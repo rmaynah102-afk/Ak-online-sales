@@ -773,10 +773,54 @@ exports.createShopInviteCode = functions.https.onCall(async (data, context) => {
   const hash = crypto.createHash("sha256").update(code).digest("hex");
   await db.collection("shopInviteCodes").doc(hash).create({
     shopId: ownerUid, role, status: "pending",
-    expiresAt: admin.firestore.Timestamp.fromMillis(Date.now() + 24 * 60 * 60 * 1000),
+    expiresAt: admin.firestore.Timestamp.fromMillis(Date.now() + 365 * 24 * 60 * 60 * 1000),
     createdBy: ownerUid, createdAt: admin.firestore.FieldValue.serverTimestamp()
   });
   return { ok: true, code, role, expiresInHours: 24 };
+});
+
+// Reusable, Gmail-free Merchant Code login. The code is a bearer credential;
+// its SHA-256 hash is stored server-side and the returned Firebase identity is shop-bound.
+exports.loginWithMerchantCode = functions.https.onCall(async (data, context) => {
+  const code = String(data.code || "").trim().toUpperCase();
+  if (!/^[A-F0-9]{10}$/.test(code)) {
+    throw new functions.https.HttpsError("invalid-argument", "Merchant Code ၁၀ လုံးကို မှန်ကန်စွာ ထည့်ပါ။");
+  }
+  const hash = crypto.createHash("sha256").update(code).digest("hex");
+  const inviteRef = db.collection("shopInviteCodes").doc(hash);
+  const inviteSnap = await inviteRef.get();
+  if (!inviteSnap.exists) throw new functions.https.HttpsError("not-found", "Merchant Code မတွေ့ပါ။");
+  const invite = inviteSnap.data() || {};
+  if (!["pending", "active"].includes(invite.status) || !invite.expiresAt ||
+      invite.expiresAt.toMillis() <= Date.now()) {
+    throw new functions.https.HttpsError("permission-denied", "Merchant Code ပိတ်ထားသည် သို့မဟုတ် သက်တမ်းကုန်နေသည်။ ဆိုင်ရှင်ထံ Code အသစ်တောင်းပါ။");
+  }
+  const shopId = String(invite.shopId || "");
+  const role = String(invite.role || "").toLowerCase();
+  if (!shopId || !SHOP_STAFF_ROLES.includes(role)) {
+    throw new functions.https.HttpsError("failed-precondition", "Merchant Code အချက်အလက် မမှန်ပါ။");
+  }
+  const licenseSnap = await db.collection("licenses").doc(shopId).get();
+  const license = licenseSnap.data() || {};
+  if (!licenseSnap.exists || license.status !== "active" || !license.expiresAt ||
+      license.expiresAt.toMillis() <= Date.now()) {
+    throw new functions.https.HttpsError("permission-denied", "ဆိုင် Subscription သက်တမ်းကုန်နေသည်။ ဆိုင်ရှင်ထံ ဆက်သွယ်ပါ။");
+  }
+  const uid = "staff_" + hash.slice(0, 32);
+  const memberRef = db.collection("shopMembers").doc(uid);
+  const memberSnap = await memberRef.get();
+  if (memberSnap.exists && (memberSnap.data().shopId !== shopId || memberSnap.data().status !== "active")) {
+    throw new functions.https.HttpsError("permission-denied", "ဤ Merchant Code ၏ ဝန်ထမ်းခွင့်ပြုချက် ပိတ်ထားသည်။");
+  }
+  await memberRef.set({
+    uid, shopId, role, status: "active", email: "",
+    createdBy: invite.createdBy || shopId,
+    createdAt: memberSnap.exists ? (memberSnap.data().createdAt || admin.firestore.FieldValue.serverTimestamp()) : admin.firestore.FieldValue.serverTimestamp(),
+    lastLoginAt: admin.firestore.FieldValue.serverTimestamp()
+  }, { merge: true });
+  const customClaims = { shopId, shopRole: role, merchantCodeLogin: true };
+  const customToken = await admin.auth().createCustomToken(uid, customClaims);
+  return { ok: true, customToken, shopId, role };
 });
 
 exports.claimShopInviteCode = functions.https.onCall(async (data, context) => {

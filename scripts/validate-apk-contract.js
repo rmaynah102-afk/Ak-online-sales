@@ -89,6 +89,16 @@ if (!/request\.auth\.uid == uid/.test(rules)) {
   console.error('Private shop access must be bound to the authenticated UID.');
   process.exitCode = 1;
 }
+if (!html.includes('async function firebaseGoogleLogin()') ||
+    !html.includes('signInWithCustomToken(result.data.customToken)') ||
+    !html.includes('httpsCallable("loginWithMerchantCode")({code})') ||
+    html.includes('signInWithEmailAndPassword(email,pass)') ||
+    html.includes('id="fbPassword"') ||
+    !functionsSource.includes('exports.loginWithMerchantCode') ||
+    !functionsSource.includes('admin.auth().createCustomToken(uid, customClaims)')) {
+  console.error('APK authentication must use Google Account for owners and Gmail-free, shop-bound Merchant Code for staff.');
+  process.exitCode = 1;
+}
 if (!html.includes('id="ownerDashboard" class="view shop-owner-only hidden"') ||
     !html.includes('id="akOwnerStaffPanel"') ||
     !html.includes('akWorkspaceMode=true') ||
@@ -99,7 +109,7 @@ if (!html.includes('id="ownerDashboard" class="view shop-owner-only hidden"') ||
 }
 if (!functionsSource.includes('async function workspaceIdentity(context)') ||
     !functionsSource.includes('const identity=await workspaceIdentity(context)') ||
-    !functionsSource.includes('ဝန်ထမ်းသည် Gmail ကို အရင် Email အတည်ပြုထားရန် လိုအပ်သည်။') ||
+    (!functionsSource.includes('ဝန်ထမ်းသည် Gmail ကို အရင် Email အတည်ပြုထားရန် လိုအပ်သည်။') || !functionsSource.includes('claims.merchantCodeLogin === true')) ||
     !functionsSource.includes('လက်ကျန်ပမာဏသာ အရောင်းနှင့်အတူ ပြောင်းနိုင်သည်။') ||
     !rules.includes('canReadShopWorkspaceMeta(shopId)')) {
   console.error('Shop workspace must enforce owner/staff roles, verified email and stock-only staff product changes.');
@@ -145,7 +155,7 @@ if (!functionsSource.includes('db.collection("platformControls").doc("shopCapaci
     !functionsSource.includes('db.collection("shops").doc(ownerUid).collection("controls").doc("staff")') ||
     !functionsSource.includes('staffLimit: 3') ||
     !functionsSource.includes('membersSnap.size >= 3') ||
-    !functionsSource.includes('members.size >= 3') ||
+    !functionsSource.includes('invites.size + legacyMembers >= 3') ||
     !functionsSource.includes('maxStaff: 3')) {
   console.error('Backend must serialize the 30-shop capacity limit and three-staff-per-shop limit.');
   process.exitCode = 1;

@@ -10,7 +10,7 @@ const checks = [
   ['single launcher name', config.appName === 'AK Sale Software'],
   ['Market disabled inside APK', html.includes('const publicMode=false;') && html.includes('if(!publicMode)return;')],
   ['Market login relocation disabled by hard guard', html.includes('const publicMode=false;') && html.includes('if(!publicMode)return;')],
-  ['Dedicated Merchant Code join view exists', html.includes('id="staffJoin"') && html.includes('id="akMerchantJoinCode"') && html.includes('httpsCallable("claimShopInviteCode")')],
+  ['Merchant Code join input and handler exist', html.includes('id="akMerchantJoinCode"') && html.includes('async function akClaimMerchantCode()') && html.includes('httpsCallable("claimShopInviteCode")')],
   ['role determined from Firebase identity', html.includes('function checkUserRole(user)') && html.includes('claims.shopId?String(claims.shopRole||"staff").toLowerCase():"shop-owner"')],
   ['role-based navigation exists', html.includes('function akApplyRoleNavigation()')],
   ['Platform Owner email gate exists', html.includes('function akIsPlatformOwner(user=fbUser)')],

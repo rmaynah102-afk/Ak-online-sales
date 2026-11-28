@@ -1192,7 +1192,7 @@ async function workspaceIdentity(context) {
 async function verifyWorkspaceMember(context, identity) {
   if (identity.isOwner) return;
   const member=await db.collection("shopMembers").doc(context.auth.uid).get();
-  if (!member.exists || member.data().shopId!==identity.shopId ||
+  if (!member.exists || member.data().status!=="active" || member.data().shopId!==identity.shopId ||
       member.data().role!==identity.role) {
     throw new functions.https.HttpsError("permission-denied","ဆိုင်ဝန်ထမ်းအဖွဲ့ဝင်ခွင့် မမှန်ပါ။");
   }

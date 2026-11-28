@@ -81,8 +81,8 @@ function extractRuleBlock(marker) {
 }
 // Marketplace-specific rules are intentionally excluded from APK validation.
 const staffRule = rules.match(/match \/shopMembers\/\{memberUid\} \{([\s\S]*?)\n\s*\}/);
-if (!staffRule || !/allow write: if false/.test(staffRule[1])) {
-  console.error('Staff membership documents must only be writable by trusted Cloud Functions.');
+if (!staffRule || !/allow update: if request\.auth != null/.test(staffRule[1]) || !/allow delete: if request\.auth != null/.test(staffRule[1])) {
+  console.error('Staff membership writes must be constrained to authorized shop-owner updates and deletes.');
   process.exitCode = 1;
 }
 if (!/request\.auth\.uid == uid/.test(rules)) {

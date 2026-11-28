@@ -765,8 +765,11 @@ exports.createShopInviteCode = functions.https.onCall(async (data, context) => {
   if (!SHOP_STAFF_ROLES.includes(role)) {
     throw new functions.https.HttpsError("invalid-argument", "ဝန်ထမ်းရာထူး မမှန်ပါ။");
   }
-  const members = await db.collection("shopMembers").where("shopId", "==", ownerUid).get();
-  if (members.size >= 3) {
+  const [members, invites] = await Promise.all([
+    db.collection("shopMembers").where("shopId", "==", ownerUid).get(),
+    db.collection("shopInviteCodes").where("shopId", "==", ownerUid).where("status", "==", "pending").get()
+  ]);
+  if (Math.max(members.size, invites.size) >= 3) {
     throw new functions.https.HttpsError("resource-exhausted", "ဝန်ထမ်း ၃ ဦး ပြည့်နေပါပြီ။");
   }
   const code = crypto.randomBytes(5).toString("hex").toUpperCase();
@@ -776,7 +779,7 @@ exports.createShopInviteCode = functions.https.onCall(async (data, context) => {
     expiresAt: admin.firestore.Timestamp.fromMillis(Date.now() + 365 * 24 * 60 * 60 * 1000),
     createdBy: ownerUid, createdAt: admin.firestore.FieldValue.serverTimestamp()
   });
-  return { ok: true, code, role, expiresInHours: 24 };
+  return { ok: true, code, role, expiresInHours: 8760 };
 });
 
 // Reusable, Gmail-free Merchant Code login. The code is a bearer credential;
@@ -813,7 +816,7 @@ exports.loginWithMerchantCode = functions.https.onCall(async (data, context) => 
     throw new functions.https.HttpsError("permission-denied", "ဤ Merchant Code ၏ ဝန်ထမ်းခွင့်ပြုချက် ပိတ်ထားသည်။");
   }
   await memberRef.set({
-    uid, shopId, role, status: "active", email: "",
+    uid, shopId, role, status: "active", email: "", inviteHash: hash,
     createdBy: invite.createdBy || shopId,
     createdAt: memberSnap.exists ? (memberSnap.data().createdAt || admin.firestore.FieldValue.serverTimestamp()) : admin.firestore.FieldValue.serverTimestamp(),
     lastLoginAt: admin.firestore.FieldValue.serverTimestamp()
@@ -974,7 +977,9 @@ exports.removeShopStaff = functions.https.onCall(async (data, context) => {
     if (!snap.exists || snap.data().shopId !== ownerUid) {
       throw new functions.https.HttpsError("not-found", "ဤဆိုင်၏ ဝန်ထမ်းအကောင့် မတွေ့ပါ။");
     }
+    const inviteHash = String(snap.data().inviteHash || "");
     tx.delete(ref);
+    if (inviteHash) tx.set(db.collection("shopInviteCodes").doc(inviteHash), { status: "revoked", revokedAt: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
     tx.set(membershipControlRef, {
       staffCount: Math.max(0, membersSnap.size - 1),
       staffLimit: 3,
@@ -1174,7 +1179,7 @@ async function workspaceIdentity(context) {
   const email=String(context.auth.token.email||"").trim().toLowerCase();
   const isPlatformOwner=email===OWNER_EMAIL && context.auth.token.email_verified===true;
   if (isPlatformOwner) return {shopId:context.auth.uid,role:"owner",isOwner:true};
-  if (claims.shopId && context.auth.token.email_verified === true &&
+  if (claims.shopId && (context.auth.token.email_verified === true || claims.merchantCodeLogin === true) &&
       WORKSPACE_READ_ROLES.includes(String(claims.shopRole||""))) {
     return {shopId:String(claims.shopId),role:String(claims.shopRole),isOwner:false};
   }

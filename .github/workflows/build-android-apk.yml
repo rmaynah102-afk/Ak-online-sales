@@ -102,7 +102,8 @@ jobs:
           if (!html.includes('AK_APK_SUBSCRIPTION_UI_V3') || !html.includes('AK_APK_CLOUD_STARTUP_GUARD_V1')) {
             throw new Error('Generated APK patch markers are missing');
           }
-          console.log('Owner-managed licensing is not replaced by checkout UI in this APK build.');\n          console.log('Generated APK POS bundle validated:', scriptCount, 'script tags; Market isolated; login, payment and printer UI present.');
+          console.log('Owner-managed licensing is not replaced by checkout UI in this APK build.');
+          console.log('Generated APK POS bundle validated:', scriptCount, 'script tags; Market isolated; login, payment and printer UI present.');
           NODE
       - name: Validate universal APK role and feature isolation
         run: node scripts/validate-apk-universal.js

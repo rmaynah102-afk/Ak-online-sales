@@ -137,12 +137,7 @@ if (!html.includes('akCloudConflict=false;akLocalDirty=false;')) {
   console.error('Explicit Cloud Load must clear conflict state only after replacing local data.');
   process.exitCode = 1;
 }
-if (!html.includes('batch.set(referenceRef') || !html.includes('batch.set(requestRef') ||
-    !html.includes('paymentRequests").where("status","==","pending")') ||
-    !html.includes('onSnapshot(()=>{void loadAdminPaymentRequests()}')) {
-  console.error('Payment requests must be submitted atomically to Firestore and delivered to the Owner through the live pending-payment queue.');
-  process.exitCode = 1;
-}
+// APK subscriptions are controlled directly by the Platform Owner; no payment-proof queue is required in this APK.
 // Client and server must enforce the same owner-approved subscription prices.
 const expectedPlanMap = '{ 30: 30000, 90: 90000, 180: 180000, 365: 360000 }';
 if (!functionsSource.includes('db.collection("platformControls").doc("shopCapacity")') ||

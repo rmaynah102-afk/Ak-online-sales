@@ -769,7 +769,8 @@ exports.createShopInviteCode = functions.https.onCall(async (data, context) => {
     db.collection("shopMembers").where("shopId", "==", ownerUid).get(),
     db.collection("shopInviteCodes").where("shopId", "==", ownerUid).where("status", "==", "pending").get()
   ]);
-  if (Math.max(members.size, invites.size) >= 3) {
+  const legacyMembers = members.docs.filter(doc => !doc.data().inviteHash).length;
+  if (invites.size + legacyMembers >= 3) {
     throw new functions.https.HttpsError("resource-exhausted", "ဝန်ထမ်း ၃ ဦး ပြည့်နေပါပြီ။");
   }
   const code = crypto.randomBytes(5).toString("hex").toUpperCase();

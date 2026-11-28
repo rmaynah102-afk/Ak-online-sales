@@ -172,20 +172,13 @@ if (!html.includes('if(!user){akWorkspaceMode=false;akWorkspaceShopId="";akWorks
   console.error('POS must remain locked until Gmail login and an owner-approved active subscription are verified online.');
   process.exitCode = 1;
 }
-// APK onboarding is injected into www/index.html by the APK-only build patch.
+// APK subscription controls are owner-managed; checkout/payment-proof UI must not be injected.
 const apkSubscriptionPatch = fs.readFileSync(path.join(__dirname, 'patch-apk-subscription-ui.js'), 'utf8');
-if (!apkSubscriptionPatch.includes('id="akPlanButtons"') ||
-    !apkSubscriptionPatch.includes('id="akOnboardingGoogleButton"') ||
-    !apkSubscriptionPatch.includes('id="akPaymentProofStep"') ||
-    !apkSubscriptionPatch.includes('function akStartSubscriptionGoogleLogin()') ||
-    !apkSubscriptionPatch.includes('AK_APK_SUBSCRIPTION_UI_V3') ||
-    !apkSubscriptionPatch.includes('nativePromise("FirebaseAuthentication","signInWithGoogle"') ||
-    !apkSubscriptionPatch.includes('document.body.classList.add("ak-license-locked")')) {
-  console.error('APK subscription onboarding patch must include Package -> Google Gmail -> payment proof.');
-  process.exitCode = 1;
-}
-if (!functionsSource.includes('!screenshotUrl') || !html.includes('function validateAndSubmitKPay(paymentData,screenshotFile)')) {
-  console.error('Payment proof validation must remain present in client and trusted server.');
+if (!apkSubscriptionPatch.includes('AK_APK_SUBSCRIPTION_UI_V3') ||
+    !apkSubscriptionPatch.includes('No checkout/proof panel injected') ||
+    apkSubscriptionPatch.includes('id="akPaymentProofStep"') ||
+    apkSubscriptionPatch.includes('function akStartSubscriptionGoogleLogin()')) {
+  console.error('APK subscription patch must preserve owner-managed licensing without checkout/payment-proof UI.');
   process.exitCode = 1;
 }
 if (!functionsSource.includes('paymentReferences') ||

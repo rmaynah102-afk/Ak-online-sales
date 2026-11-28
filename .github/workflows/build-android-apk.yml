@@ -78,8 +78,8 @@ jobs:
             ['Sponsored ads section hidden', 'html.ak-apk-pos-only #akPublicSponsoredSection'],
             ['Market product action removed', 'onclick="akSendProductToMarket()"'],
             ['Market deep-link disabled', 'public Market URL mode disabled'],
-            ['Email login handler', 'async function firebaseLogin()'],
-            ['Email registration handler', 'async function firebaseRegister()'],
+            ['Google Account login handler', 'async function firebaseGoogleLogin()'],
+            ['Gmail-free Merchant Code login handler', 'httpsCallable("loginWithMerchantCode")({code})'],
             ['Platform owner identity gate', 'function akIsPlatformOwner(user=fbUser)'],
             ['Native printer bridge', 'window.akPrintRawToDefault']
           ];

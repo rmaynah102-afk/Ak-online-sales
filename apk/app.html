@@ -2059,18 +2059,19 @@ async function refreshLicense(){
   }
   const licenseSnap=await fbStore.collection("licenses").doc(user.uid).get();
   if(!licenseSnap.exists){
-   const betaActive=await akEnsureFreeBetaAccess(user);
-   if(betaActive){
+   const betaSnap=await fbStore.collection("freeBetaUsers").doc(user.uid).get();
+   const beta=betaSnap.exists?betaSnap.data()||{}:{};
+   if(betaSnap.exists&&beta.status==="active"&&String(beta.email||"").toLowerCase()===String(user.email||"").toLowerCase()){
     currentLicense={uid:user.uid,status:"active",plan:"free-beta",expiresAt:null};
     $("shopUid").textContent=user.uid;
     renderLicenseCalendar(null,"active");
-    $("licenseStatus").textContent="Free Beta · ပထမဆုံး ဆိုင်အကောင့် ၃၀ ခုအတွင်း ပါဝင်သည်။";
-    akSetLicenseGate(true,"Free Beta အသုံးပြုခွင့် ဖွင့်ထားသည်။ ဆိုင်ဒေတာကို ကိုယ်ပိုင် Gmail အကောင့်အောက်တွင် သီးခြားသိမ်းမည်။");
+    $("licenseStatus").textContent="Owner ခွင့်ပြုထားသော Free Beta အကောင့်";
+    akSetLicenseGate(true,"Owner ခွင့်ပြုထားသော Free Beta အသုံးပြုခွင့်။");
     return true;
    }
    currentLicense=null;renderLicenseCalendar(null,"pending");
-   $("licenseStatus").textContent="Free Beta ဆိုင်အကောင့် ၃၀ ခု ပြည့်သွားပါပြီ။";
-   akSetLicenseGate(false,"Free Beta နေရာပြည့်နေပါသည်။ Subscription အတွက် Owner ထံ ဆက်သွယ်ပါ။");
+   $("licenseStatus").textContent="Owner Verify မလုပ်ရသေးပါ။";
+   akSetLicenseGate(false,"ဒီ Google Account ကို Platform Owner က Verify လုပ်ပြီးမှ POS အသုံးပြုနိုင်ပါမည်။");
    return false;
   }
   const license=licenseSnap.data()||{};

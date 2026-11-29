@@ -109,10 +109,10 @@ if (!html.includes('id="ownerDashboard" class="view shop-owner-only hidden"') ||
 }
 if (!functionsSource.includes('async function workspaceIdentity(context)') ||
     !functionsSource.includes('const identity=await workspaceIdentity(context)') ||
-    (!functionsSource.includes('ဝန်ထမ်းသည် Gmail ကို အရင် Email အတည်ပြုထားရန် လိုအပ်သည်။') || !functionsSource.includes('claims.merchantCodeLogin === true')) ||
+    (!functionsSource.includes('claims.merchantCodeLogin === true') || !functionsSource.includes('async function verifyWorkspaceMember(context, identity)') || !functionsSource.includes('member.data().shopId!==identity.shopId')) ||
     !functionsSource.includes('လက်ကျန်ပမာဏသာ အရောင်းနှင့်အတူ ပြောင်းနိုင်သည်။') ||
     !rules.includes('canReadShopWorkspaceMeta(shopId)')) {
-  console.error('Shop workspace must enforce owner/staff roles, verified email and stock-only staff product changes.');
+  console.error('Shop workspace must enforce role-bound, shop-scoped staff membership and Gmail-free Merchant Code authentication.');
   process.exitCode = 1;
 }
 const cloudSyncStart = html.indexOf('function startAkCloudSync()');

@@ -297,7 +297,9 @@ async function staffRevoke(request,origin) {
   return json({ok:true},200,origin);
 }
 
-function isAllowedOrigin(origin){return !origin||ALLOWED_ORIGINS.has(origin)||/^https:\/\/[a-z0-9-]+\.web\.app$/i.test(origin)||/^https:\/\/[a-z0-9-]+\.firebaseapp\.com$/i.test(origin)||/^https:\/\/[a-z0-9-]+\.pages\.dev$/i.test(origin)}\n\nfunction corsHeaders(origin) {
+function isAllowedOrigin(origin){return !origin||ALLOWED_ORIGINS.has(origin)||/^https:\/\/[a-z0-9-]+\.web\.app$/i.test(origin)||/^https:\/\/[a-z0-9-]+\.firebaseapp\.com$/i.test(origin)||/^https:\/\/[a-z0-9-]+\.pages\.dev$/i.test(origin)}
+
+function corsHeaders(origin) {
   // The native Android app and GitHub Pages site both call this gateway.
   // Authentication and authorization remain enforced by Firebase upstream.
   return {

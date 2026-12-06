@@ -2,8 +2,8 @@
 <html lang="my">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#102c55"><meta name="description" content="AK Sale POS 2.0 — Hardware & Electrical shop management">
-<link rel="manifest" href="./manifest.webmanifest"><title>AK Sale POS 2.0</title>
+<meta name="theme-color" content="#102c55"><meta name="description" content="AK POS — Professional Point of Sale">
+<link rel="manifest" href="./manifest.webmanifest"><title>AK POS</title>
 <script src="../firebase-config.js"></script>
 <style>
 :root{--navy:#102c55;--blue:#1765c1;--gold:#e9b84e;--bg:#f3f6fb;--line:#dce4ef;--ink:#1c2b40;--muted:#68788e;--green:#13764d;--red:#b83232}
@@ -51,7 +51,7 @@ body[data-theme="dark"]{--bg:#111827;--line:#344155;--ink:#e5edf8;--muted:#aab8c
 </style>
 </head>
 <body>
-<header><div class="brand"><img src="./icon.svg" alt="AK Hardware & Electrical Logo"><div><h1>AK Sale POS 2.0</h1><small>Hardware & Electrical Shop Management</small></div></div><div id="userBadge" class="muted" style="color:#fff"></div></header>
+<header><div class="brand"><img src="./icon.svg" alt="AK POS Logo"><div><h1>AK POS</h1><small>Professional Point of Sale</small></div></div><div id="userBadge" class="muted" style="color:#fff"></div></header>
 <main>
 <section id="loginPanel" class="card">
 <h2>အကောင့်ဝင်ရန်</h2>
@@ -118,15 +118,15 @@ body[data-theme="dark"]{--bg:#111827;--line:#344155;--ink:#e5edf8;--muted:#aab8c
 </section>
 <section id="tab-backup" class="card hidden"><h2>Backup / Restore</h2><p class="muted">ဆိုင်ဒေတာကို JSON ဖိုင်အဖြစ် သိမ်းနိုင်သည်။ Restore လုပ်ရာတွင် လက်ရှိဒေတာကို အစားထိုးမည်။</p><div class="row"><button id="exportData">Backup ဒေါင်းလုဒ်</button><input id="importFile" type="file" accept="application/json"></div><button id="restoreData" class="danger">Backup ပြန်သွင်းမည်</button></section>
 </section>
-</main><footer>AK Sale POS 2.0 · Hardware & Electrical · MMK</footer>
+</main><footer>AK POS · MMK</footer>
 <script>
 const OWNER="painglin102@gmail.com", GATEWAY="https://ak-sale-backend.painglin102.workers.dev", PROJECT=window.AK_FIREBASE_PUBLIC_CONFIG;
-let auth,db,user,shopId="",shopDisplayName="AK Hardware & Electrical",staffRole="owner",products=[],sales=[],purchases=[],people=[],expenses=[],editingProduct=null,licenses=[];
+let auth,db,user,shopId="",shopDisplayName="AK POS",staffRole="owner",products=[],sales=[],purchases=[],people=[],expenses=[],editingProduct=null,licenses=[];
 
 const $=id=>document.getElementById(id), money=n=>(Number(n)||0).toLocaleString("en-US")+" ကျပ်", dateText=d=>{const x=d?.toDate?d.toDate():new Date(d||Date.now());return isNaN(x)? "-":x.toLocaleDateString("en-GB")};
 // Theme initialization is handled by applyPosTheme below.
 function status(msg,where="status"){ $(where).textContent=msg; }
-function show(id){$("loginPanel").classList.toggle("hidden",id!=="loginPanel");$("ownerPanel").classList.toggle("hidden",id!=="ownerPanel");$("shopPanel").classList.toggle("hidden",id!=="shopPanel")}const POS_THEMES=["navy-silver","dark","green","violet"];function applyPosTheme(v){const t=POS_THEMES.includes(v)?v:"navy-silver";document.body.dataset.theme=t;if($("themeSelect"))$("themeSelect").value=t;try{localStorage.setItem("ak_pos_theme",t)}catch(_){}}function applyTheme(v){const t=POS_THEMES.includes(v)?v:"navy-silver";document.body.dataset.theme=t;if($("themeSelect"))$("themeSelect").value=t;try{localStorage.setItem("ak_pos_theme",t);if(shopId)localStorage.setItem("ak_pos_theme_"+shopId,t)}catch(_){}}$("themeSelect").onchange=()=>applyTheme($("themeSelect").value);try{applyPosTheme(localStorage.getItem("ak_pos_theme")||"navy-silver")}catch(_){applyPosTheme("navy-silver")}
+function show(id){$("loginPanel").classList.toggle("hidden",id!=="loginPanel");$("ownerPanel").classList.toggle("hidden",id!=="ownerPanel");$("shopPanel").classList.toggle("hidden",id!=="shopPanel")}const POS_THEMES=["navy-silver","dark","green","violet"];function applyPosTheme(v){const t=POS_THEMES.includes(v)?v:"navy-silver";document.body.dataset.theme=t;if($("themeSelect"))$("themeSelect").value=t;try{localStorage.setItem("ak_pos_theme",t)}catch(_){}}function applyTheme(v){const t=POS_THEMES.includes(v)?v:"navy-silver";document.body.dataset.theme=t;if($("themeSelect"))$("themeSelect").value=t;try{localStorage.setItem("ak_pos_theme",t);if(shopId)localStorage.setItem("ak_pos_theme_"+shopId,t)}catch(_){}}window.applyTheme=applyTheme;$("themeSelect").onchange=()=>window.applyTheme($("themeSelect").value);try{applyPosTheme(localStorage.getItem("ak_pos_theme")||"navy-silver")}catch(_){applyPosTheme("navy-silver")}
 async function boot(){
  $("loginBtn").disabled=true;
  if(!PROJECT?.apiKey)throw Error("Firebase config မတွေ့ပါ");
@@ -310,7 +310,7 @@ async function loadShop(){
  try{applyTheme(localStorage.getItem("ak_pos_theme_"+shopId)||"navy-silver")}catch(_){}
  const platformOwner=isPlatformOwner();
  if(platformOwner){
-  $("shopTitle").textContent="AK Hardware & Electrical · Owner POS";shopDisplayName="AK Hardware & Electrical";
+  $("shopTitle").textContent="AK POS · Owner POS";shopDisplayName="AK POS";
   $("licenseBadge").textContent="Platform Owner · ကိုယ်ပိုင်ဆိုင်";
   $("ownerControlBtn").classList.remove("hidden");
  }else{
@@ -532,7 +532,7 @@ function buildReceiptEscPos(s,paper="80mm"){
  const push=(text,size=20,bold=false,align="left")=>lines.push({text:String(text??""),size,bold,align});
  const wrap=(text,size,bold=false)=>{ctx.font=(bold?"bold ":"")+size+"px 'Noto Sans Myanmar',Arial,sans-serif";const parts=typeof Intl.Segmenter==="function"?Array.from(new Intl.Segmenter("my",{granularity:"grapheme"}).segment(String(text??"")),x=>x.segment):Array.from(String(text??""));let line="";for(const p of parts){if(line&&ctx.measureText(line+p).width>contentWidth){push(line,size,bold);line=p}else line+=p}if(line)push(line,size,bold)};
  const date=s.createdAt?.toDate?s.createdAt.toDate():new Date(s.createdAt||Date.now());
- push(shopDisplayName||"ဆိုင်",27,true,"center");push("AK Sale POS",16,false,"center");push("--------------------------------",17,false,"center");
+ push(shopDisplayName||"ဆိုင်",27,true,"center");push("AK POS",16,false,"center");push("--------------------------------",17,false,"center");
  wrap("ဘောင်ချာ: "+String(s.id||"").slice(-10),18,true);wrap("ရက်စွဲ: "+date.toLocaleString(),16);wrap("ဖောက်သည်: "+(s.customer||"လက်ငင်း"),16);
  push("--------------------------------",17,false,"center");if(Array.isArray(s.items)&&s.items.length){for(const item of s.items){wrap(item.productName||"ပစ္စည်း",18,true);wrap(Number(item.qty||0)+" × "+money(item.price)+" = "+money(item.total),17)}}else{wrap(s.productName||"ပစ္စည်း",18,true);wrap(Number(s.qty||0)+" × "+money(s.price)+" = "+money(s.total),17)}
  push("--------------------------------",17,false,"center");if(Number(s.discount||0)>0)wrap("ပစ္စည်းစုစုပေါင်း: "+money(s.subtotal),17);if(Number(s.discount||0)>0)wrap("လျှော့ဈေး: -"+money(s.discount),17);wrap("ကျသင့်ငွေ: "+money(s.total),21,true);wrap("ပေးချေပြီး: "+money(s.paid),18);wrap("ကျန်ငွေ: "+money(s.due),18,true);push("ကျေးဇူးတင်ပါသည်",18,true,"center");
@@ -553,7 +553,7 @@ window.printSaleReceipt=async(id,printWindow=null)=>{
  }
  const rows=items.map(x=>'<tr><td>'+esc(x.productName)+'</td><td>'+x.qty+'</td><td>'+money(x.price)+'</td><td>'+money(x.total)+'</td></tr>').join("");
  const w=printWindow||window.open("","_blank");if(!w){alert("Print Window ဖွင့်မရပါ။ Pop-up ခွင့်ပြုပါ။");return}
- w.document.write(`<!doctype html><html lang="my"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AK Sale Receipt</title><style>*{box-sizing:border-box}body{font-family:Arial,"Noto Sans Myanmar",sans-serif;padding:16px;max-width:440px;margin:16px auto;color:#172b49;border:1px solid #d8e1ed;border-radius:14px}.brand{text-align:center;border-bottom:3px solid #d7aa43;padding:5px 0 14px}.mark{display:inline-grid;place-items:center;width:48px;height:48px;background:#102c55;color:#f3c65b;border-radius:12px;font-weight:900;font-size:22px}.brand h2{margin:8px 0 2px;color:#102c55}.muted{color:#64748b;font-size:12px}.meta{display:flex;justify-content:space-between;gap:8px;font-size:12px;padding:5px 0}table{width:100%;border-collapse:collapse;font-size:12px;margin:14px 0}th{background:#102c55;color:#fff}td,th{padding:8px 5px;border-bottom:1px solid #e2e8f0;text-align:left}td:nth-child(n+2),th:nth-child(n+2){text-align:right}.sum{display:flex;justify-content:space-between;padding:6px 4px}.grand{background:#f1f5f9;border-left:4px solid #d7aa43;border-radius:7px;padding:11px;font-size:16px}.thanks{text-align:center;color:#64748b;margin:20px 0 6px}button{width:100%;padding:12px;border:0;border-radius:8px;background:#102c55;color:#fff}@media print{body{border:0;margin:0 auto;box-shadow:none}button{display:none}}
+ w.document.write(`<!doctype html><html lang="my"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AK POS Receipt</title><style>*{box-sizing:border-box}body{font-family:Arial,"Noto Sans Myanmar",sans-serif;padding:16px;max-width:440px;margin:16px auto;color:#172b49;border:1px solid #d8e1ed;border-radius:14px}.brand{text-align:center;border-bottom:3px solid #d7aa43;padding:5px 0 14px}.mark{display:inline-grid;place-items:center;width:48px;height:48px;background:#102c55;color:#f3c65b;border-radius:12px;font-weight:900;font-size:22px}.brand h2{margin:8px 0 2px;color:#102c55}.muted{color:#64748b;font-size:12px}.meta{display:flex;justify-content:space-between;gap:8px;font-size:12px;padding:5px 0}table{width:100%;border-collapse:collapse;font-size:12px;margin:14px 0}th{background:#102c55;color:#fff}td,th{padding:8px 5px;border-bottom:1px solid #e2e8f0;text-align:left}td:nth-child(n+2),th:nth-child(n+2){text-align:right}.sum{display:flex;justify-content:space-between;padding:6px 4px}.grand{background:#f1f5f9;border-left:4px solid #d7aa43;border-radius:7px;padding:11px;font-size:16px}.thanks{text-align:center;color:#64748b;margin:20px 0 6px}button{width:100%;padding:12px;border:0;border-radius:8px;background:#102c55;color:#fff}@media print{body{border:0;margin:0 auto;box-shadow:none}button{display:none}}
 /* Deep navy and illuminated silver visual system */
 :root{--navy:#071a33;--blue:#174777;--gold:#bdc9d7;--bg:#071326;--line:#40536d;--ink:#e8eef7;--muted:#b8c5d6}
 body[data-theme="navy-silver"]{background:linear-gradient(145deg,#061326 0%,#0a1d38 55%,#102846 100%);color:#e8eef7}
@@ -577,7 +577,7 @@ body[data-theme="navy-silver"] .notice{background:#263b56;color:#e3eaf3;border:1
 body[data-theme="navy-silver"] .pill{background:#314c69;color:#e7eef7;border:1px solid #8297b0}
 body[data-theme="dark"] .card,body[data-theme="dark"] .stat{border:1px solid #526177}
 @media print{body,body[data-theme="navy-silver"]{background:#fff!important;color:#111!important}body[data-theme="navy-silver"] .card{background:#fff!important;color:#111!important;box-shadow:none!important}body[data-theme="navy-silver"] td,body[data-theme="navy-silver"] h2{color:#111!important}}
-</style></head><body><header class="brand"><span class="mark">AK</span><h2>${esc(shopDisplayName||"ဆိုင်")}</h2><div class="muted">HARDWARE & ELECTRICAL · SALES RECEIPT</div></header><div class="meta"><span>ဘောင်ချာအမှတ်</span><b>${esc(groupId.slice(-10))}</b></div><div class="meta"><span>ရက်စွဲ</span><b>${dateText(sale.createdAt)}</b></div><div class="meta"><span>ဖောက်သည်</span><b>${esc(sale.customer||"လက်ငင်း")}</b></div><table><thead><tr><th>ပစ္စည်း</th><th>အရေ</th><th>ဈေး</th><th>စုစုပေါင်း</th></tr></thead><tbody>${rows}</tbody></table><div class="sum"><span>ပစ္စည်းစုစုပေါင်း</span><b>${money(subtotal)}</b></div><div class="sum"><span>လျှော့ဈေး</span><b>-${money(discount)}</b></div><div class="sum grand"><b>ကျသင့်ငွေ</b><b>${money(total)}</b></div><div class="sum"><span>ပေးချေပြီး</span><b>${money(paid)}</b></div><div class="sum"><span>ကျန်ငွေ</span><b>${money(due)}</b></div><p class="thanks">ဝယ်ယူအားပေးမှုအတွက် ကျေးဇူးတင်ပါသည်</p><button onclick="window.print()">Printer မှ ထုတ်ရန်</button></body></html>`);w.document.close();printerHistoryAdd(groupId,copies,"System Printer");setTimeout(()=>{try{w.focus();w.print()}catch(_){}},250);
+</style></head><body><header class="brand"><span class="mark">AK</span><h2>${esc(shopDisplayName||"ဆိုင်")}</h2><div class="muted">AK POS · SALES RECEIPT</div></header><div class="meta"><span>ဘောင်ချာအမှတ်</span><b>${esc(groupId.slice(-10))}</b></div><div class="meta"><span>ရက်စွဲ</span><b>${dateText(sale.createdAt)}</b></div><div class="meta"><span>ဖောက်သည်</span><b>${esc(sale.customer||"လက်ငင်း")}</b></div><table><thead><tr><th>ပစ္စည်း</th><th>အရေ</th><th>ဈေး</th><th>စုစုပေါင်း</th></tr></thead><tbody>${rows}</tbody></table><div class="sum"><span>ပစ္စည်းစုစုပေါင်း</span><b>${money(subtotal)}</b></div><div class="sum"><span>လျှော့ဈေး</span><b>-${money(discount)}</b></div><div class="sum grand"><b>ကျသင့်ငွေ</b><b>${money(total)}</b></div><div class="sum"><span>ပေးချေပြီး</span><b>${money(paid)}</b></div><div class="sum"><span>ကျန်ငွေ</span><b>${money(due)}</b></div><p class="thanks">ဝယ်ယူအားပေးမှုအတွက် ကျေးဇူးတင်ပါသည်</p><button onclick="window.print()">Printer မှ ထုတ်ရန်</button></body></html>`);w.document.close();printerHistoryAdd(groupId,copies,"System Printer");setTimeout(()=>{try{w.focus();w.print()}catch(_){}},250);
 };
 window.returnSaleReceipt=async id=>{
  try{
@@ -621,24 +621,24 @@ async function makeSocialAd(){
  if(!name)throw Error("ပစ္စည်းအမည် ဖြည့်ပါ။");
  const palettes={navy:["#071b42","#1454a5","#e9b84e"],light:["#f5f8ff","#dbeafe","#12315b"],red:["#5b1010","#d52b2b","#ffd66b"],green:["#073d31","#1d8a62","#f0d16a"],black:["#10151d","#303946","#e6bd58"],orange:["#702b08","#f0781c","#ffe08a"]},colors=palettes[template]||palettes.navy,gradient=ctx.createLinearGradient(0,0,1080,1080);gradient.addColorStop(0,colors[0]);gradient.addColorStop(.55,colors[1]);gradient.addColorStop(1,colors[0]);ctx.fillStyle=gradient;ctx.fillRect(0,0,1080,1080);
  ctx.strokeStyle=colors[2];ctx.lineWidth=18;ctx.strokeRect(22,22,1036,1036);
- ctx.fillStyle="#fff";ctx.textAlign="center";ctx.font="bold 48px system-ui";ctx.fillText("AK HARDWARE & ELECTRICAL",540,105);
+ ctx.fillStyle="#fff";ctx.textAlign="center";ctx.font="bold 48px system-ui";ctx.fillText("AK POS",540,105);
  ctx.fillStyle=colors[2];ctx.font="bold 70px system-ui";ctx.fillText(tag.slice(0,22),540,205);
  if(file){adImage=await new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>resolve(im);im.onerror=()=>reject(Error("ဓာတ်ပုံဖွင့်မရပါ"));im.src=URL.createObjectURL(file)});const maxW=820,maxH=480,scale=Math.min(maxW/adImage.width,maxH/adImage.height),w=adImage.width*scale,h=adImage.height*scale;ctx.fillStyle="#fff";ctx.fillRect(130,250,820,500);ctx.drawImage(adImage,(1080-w)/2,260+(480-h)/2,w,h)}else{ctx.fillStyle="#fff";ctx.fillRect(130,250,820,500);ctx.fillStyle="#102c55";ctx.font="bold 96px system-ui";ctx.fillText("AK",540,540);ctx.font="bold 38px system-ui";ctx.fillText("Hardware & Electrical",540,610)}
  ctx.fillStyle="#fff";ctx.font="bold 58px system-ui";ctx.fillText(name.slice(0,32),540,830);
  if(price){ctx.fillStyle=colors[2];ctx.font="bold 58px system-ui";ctx.fillText(Number(price).toLocaleString()+" MMK",540,915)}
- ctx.fillStyle="#fff";ctx.font="32px system-ui";ctx.fillText(contact||"ဆက်သွယ်ရန် · AK Hardware & Electrical",540,985);
+ ctx.fillStyle="#fff";ctx.font="32px system-ui";ctx.fillText(contact||"AK POS",540,985);
  ctx.fillStyle=colors[2];ctx.fillRect(210,1010,660,5);adReady=true;status("1080×1080 ကြော်ငြာပုံ ဖန်တီးပြီးပါပြီ။ Template: "+template,"adStatus");return canvas;
 }
 $("makeAd").onclick=async()=>{try{await makeSocialAd()}catch(e){status(errText(e),"adStatus")}};
-$("downloadAd").onclick=async()=>{try{if(!adReady)await makeSocialAd();const a=document.createElement("a");a.download="AK-Hardware-Ad.png";a.href=$("adCanvas").toDataURL("image/png");a.click()}catch(e){status(errText(e),"adStatus")}};
+$("downloadAd").onclick=async()=>{try{if(!adReady)await makeSocialAd();const a=document.createElement("a");a.download="AK-POS-Ad.png";a.href=$("adCanvas").toDataURL("image/png");a.click()}catch(e){status(errText(e),"adStatus")}};
 $("shareAd").onclick=async()=>{
  try{
   if(!adReady)await makeSocialAd();
   const canvas=$("adCanvas"),blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/png"));if(!blob)throw Error("ကြော်ငြာပုံ မရပါ");
-  const name=$("adName").value.trim(),caption=name+" · "+($("adPrice").value?$("adPrice").value+" MMK · ":"")+($("adContact").value||"AK Hardware & Electrical");
+  const name=$("adName").value.trim(),caption=name+" · "+($("adPrice").value?$("adPrice").value+" MMK · ":"")+($("adContact").value||"AK POS");
   const api=window.Capacitor?.isNativePlatform?.()&&window.Capacitor?.Plugins?.AkPrinter;
-  if(api?.shareReceiptImage){const data=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result).split(",")[1]);r.onerror=reject;r.readAsDataURL(blob)});await api.shareReceiptImage({data,fileName:"AK-Hardware-Ad.png",text:caption,title:name});return}
-  const file=new File([blob],"AK-Hardware-Ad.png",{type:"image/png"});
+  if(api?.shareReceiptImage){const data=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result).split(",")[1]);r.onerror=reject;r.readAsDataURL(blob)});await api.shareReceiptImage({data,fileName:"AK-POS-Ad.png",text:caption,title:name});return}
+  const file=new File([blob],"AK-POS-Ad.png",{type:"image/png"});
   if(navigator.canShare?.({files:[file]})){await navigator.share({files:[file],title:name,text:caption});return}
   await $("downloadAd").click();try{await navigator.clipboard.writeText(caption)}catch(_){}status("ပုံဒေါင်းလုဒ်လုပ်ပြီး စာသား Copy လုပ်ထားသည်။ Viber/TikTok တွင် ကိုယ်တိုင်တင်ပါ။","adStatus");
  }catch(e){if(e.name!=="AbortError")status(errText(e),"adStatus")}

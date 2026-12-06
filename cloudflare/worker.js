@@ -297,11 +297,11 @@ async function staffRevoke(request,origin) {
   return json({ok:true},200,origin);
 }
 
-function corsHeaders(origin) {
+function isAllowedOrigin(origin){return !origin||ALLOWED_ORIGINS.has(origin)||/^https:\/\/[a-z0-9-]+\.web\.app$/i.test(origin)||/^https:\/\/[a-z0-9-]+\.firebaseapp\.com$/i.test(origin)||/^https:\/\/[a-z0-9-]+\.pages\.dev$/i.test(origin)}\n\nfunction corsHeaders(origin) {
   // The native Android app and GitHub Pages site both call this gateway.
   // Authentication and authorization remain enforced by Firebase upstream.
   return {
-    "Access-Control-Allow-Origin": origin && ALLOWED_ORIGINS.has(origin) ? origin : "null",
+    "Access-Control-Allow-Origin": origin && isAllowedOrigin(origin) ? origin : "null",
     "Access-Control-Allow-Methods": "POST, OPTIONS, GET",
     "Access-Control-Allow-Headers": "Authorization, Content-Type, X-Firebase-AppCheck, X-Firebase-GMPID",
     "Access-Control-Max-Age": "86400",
@@ -325,7 +325,7 @@ export default {
     const url = new URL(request.url);
     const origin = request.headers.get("Origin");
 
-    if (origin && !ALLOWED_ORIGINS.has(origin)) return json({ ok: false, error: "origin_not_allowed" }, 403, null);
+    if (origin && !isAllowedOrigin(origin)) return json({ ok: false, error: "origin_not_allowed" }, 403, null);
     if (request.method === "OPTIONS") {
       return new Response(null, { status: 204, headers: corsHeaders(origin) });
     }

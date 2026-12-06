@@ -63,7 +63,7 @@ body[data-theme="dark"]{--bg:#111827;--line:#344155;--ink:#e5edf8;--muted:#aab8c
 </section>
 <section id="ownerPanel" class="hidden">
 <div class="card"><div class="row"><h2 style="flex:2">Platform Owner Control Center</h2><button id="ownerPOSBtn" class="secondary">Owner POS သို့</button><button id="logoutOwner" class="secondary">Logout</button></div>
-<div class="stats"><div class="stat">စုစုပေါင်းဆိုင်<b id="shopCount">0</b></div><div class="stat">အသက်ဝင်<b id="activeShopCount">0</b></div><div class="stat">ဆိုင်းငံ့<b id="suspendedShopCount">0</b></div><div class="stat">သက်တမ်းကုန်<b id="expiredShopCount">0</b></div><div class="stat">ဆိုင်အများဆုံး<b>100</b></div></div><div class="row"><button id="refreshOwnerCenter" class="secondary">စာရင်းပြန်စစ်ရန်</button><button id="ownerPOSBtn" class="secondary">Owner POS သို့</button></div>
+<div class="stats"><div class="stat">စုစုပေါင်းဆိုင်<b id="shopCount">0</b></div><div class="stat">အသက်ဝင်<b id="activeShopCount">0</b></div><div class="stat">ဆိုင်းငံ့<b id="suspendedShopCount">0</b></div><div class="stat">သက်တမ်းကုန်<b id="expiredShopCount">0</b></div><div class="stat">ဆိုင်အများဆုံး<b>100</b></div></div><div class="row"><button id="refreshOwnerCenter" class="secondary">စာရင်းပြန်စစ်ရန်</button></div>
 </div>
 <div class="card"><h2>ဆိုင်ရှင်အကောင့်အသစ် ဖန်တီးရန်</h2>
 <div class="grid"><div><label>ဆိုင်အမည်</label><input id="shopName" placeholder="AK Hardware"></div><div><label>ဆိုင်ရှင် Gmail</label><input id="newEmail" type="email" placeholder="owner@gmail.com"></div><div><label>ယာယီ Password (အနည်းဆုံး ၈ လုံး)</label><input id="newPassword" type="password" autocomplete="new-password"></div><div><label>Package</label><select id="plan"><option value="30-days">၃၀ ရက် — ၃၀,၀၀၀ ကျပ်</option><option value="90-days">၉၀ ရက် — ၉၀,၀၀၀ ကျပ်</option><option value="180-days">၁၈၀ ရက် — ၁၈၀,၀၀၀ ကျပ်</option><option value="365-days">၃၆၅ ရက် — ၃၆၀,၀၀၀ ကျပ်</option></select></div></div>
@@ -124,6 +124,7 @@ const OWNER="painglin102@gmail.com", GATEWAY="https://ak-sale-backend.painglin10
 let auth,db,user,shopId="",shopDisplayName="AK Hardware & Electrical",staffRole="owner",products=[],sales=[],purchases=[],people=[],expenses=[],editingProduct=null,licenses=[];
 
 const $=id=>document.getElementById(id), money=n=>(Number(n)||0).toLocaleString("en-US")+" ကျပ်", dateText=d=>{const x=d?.toDate?d.toDate():new Date(d||Date.now());return isNaN(x)? "-":x.toLocaleDateString("en-GB")};
+$("themeSelect")?.addEventListener("change",e=>applyTheme(e.target.value));try{applyTheme(localStorage.getItem("ak_pos_theme_default")||"blue")}catch(_){}
 function status(msg,where="status"){ $(where).textContent=msg; }
 function show(id){$("loginPanel").classList.toggle("hidden",id!=="loginPanel");$("ownerPanel").classList.toggle("hidden",id!=="ownerPanel");$("shopPanel").classList.toggle("hidden",id!=="shopPanel")}const POS_THEMES=["blue","dark","green","violet"];function applyPosTheme(v){const t=POS_THEMES.includes(v)?v:"blue";document.body.dataset.theme=t;if($("themeSelect"))$("themeSelect").value=t;try{localStorage.setItem("ak_pos_theme",t)}catch(_){}}$("themeSelect").onchange=()=>applyPosTheme($("themeSelect").value);try{applyPosTheme(localStorage.getItem("ak_pos_theme")||"blue")}catch(_){applyPosTheme("blue")}
 async function boot(){

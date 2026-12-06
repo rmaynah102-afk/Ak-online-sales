@@ -141,7 +141,8 @@ async function boot(){
   try{
    const email=(u.email||"").toLowerCase();
    // Platform Owner is the fixed, password-authenticated control account; do not block Owner login on email verification.
-   if(!u.emailVerified && email!==OWNER){await auth.signOut();show("loginPanel");status("အကောင့်အတည်ပြုမှု မပြီးသေးပါ။ Gmail Inbox/Spam မှ Verification Link ကိုအရင်ဖွင့်ပါ။");return}
+   const hasGoogleProvider=(u.providerData||[]).some(p=>p.providerId==="google.com");
+   if(!u.emailVerified && email!==OWNER && !hasGoogleProvider){await auth.signOut();show("loginPanel");status("အကောင့်အတည်ပြုမှု မပြီးသေးပါ။ Gmail Inbox/Spam မှ Verification Link ကိုအရင်ဖွင့်ပါ။ သို့မဟုတ် ဆိုင်ရှင်အကောင့်ကို Google ဖြင့် ချိတ်ဆက်ပါ။");return}
    if(email===OWNER){
     await u.reload();
     staffRole="owner";shopId=u.uid;

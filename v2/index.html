@@ -51,7 +51,7 @@ body[data-theme="dark"]{--bg:#111827;--line:#344155;--ink:#e5edf8;--muted:#aab8c
 </style>
 </head>
 <body>
-<header><div class="brand"><img src="./icon.svg" alt="AK POS Logo"><div><h1>AK POS</h1><small>Professional Point of Sale</small></div></div><div id="userBadge" class="muted" style="color:#fff"></div></header>
+<header><div class="brand"><img src="./icon.svg" alt="AK POS Logo"><div><h1>AK POS</h1></div></div><div id="userBadge" class="muted" style="color:#fff"></div></header>
 <main>
 <section id="loginPanel" class="card">
 <h2>အကောင့်ဝင်ရန်</h2>
@@ -66,7 +66,7 @@ body[data-theme="dark"]{--bg:#111827;--line:#344155;--ink:#e5edf8;--muted:#aab8c
 <div class="stats"><div class="stat">စုစုပေါင်းဆိုင်<b id="shopCount">0</b></div><div class="stat">အသက်ဝင်<b id="activeShopCount">0</b></div><div class="stat">ဆိုင်းငံ့<b id="suspendedShopCount">0</b></div><div class="stat">သက်တမ်းကုန်<b id="expiredShopCount">0</b></div><div class="stat">ဆိုင်အများဆုံး<b>100</b></div></div><div class="row"><button id="refreshOwnerCenter" class="secondary">စာရင်းပြန်စစ်ရန်</button></div>
 </div>
 <div class="card"><h2>ဆိုင်ရှင်အကောင့်အသစ် ဖန်တီးရန်</h2>
-<div class="grid"><div><label>ဆိုင်အမည်</label><input id="shopName" placeholder="AK Hardware"></div><div><label>ဆိုင်ရှင် Gmail</label><input id="newEmail" type="email" placeholder="owner@gmail.com"></div><div><label>ယာယီ Password (အနည်းဆုံး ၈ လုံး)</label><input id="newPassword" type="password" autocomplete="new-password"></div><div><label>Package</label><select id="plan"><option value="30-days">၃၀ ရက် — ၃၀,၀၀၀ ကျပ်</option><option value="90-days">၉၀ ရက် — ၉၀,၀၀၀ ကျပ်</option><option value="180-days">၁၈၀ ရက် — ၁၈၀,၀၀၀ ကျပ်</option><option value="365-days">၃၆၅ ရက် — ၃၆၀,၀၀၀ ကျပ်</option></select></div></div>
+<div class="grid"><div><label>ဆိုင်အမည်</label><input id="shopName" placeholder="AK POS"></div><div><label>ဆိုင်ရှင် Gmail</label><input id="newEmail" type="email" placeholder="owner@gmail.com"></div><div><label>ယာယီ Password (အနည်းဆုံး ၈ လုံး)</label><input id="newPassword" type="password" autocomplete="new-password"></div><div><label>Package</label><select id="plan"><option value="30-days">၃၀ ရက် — ၃၀,၀၀၀ ကျပ်</option><option value="90-days">၉၀ ရက် — ၉၀,၀၀၀ ကျပ်</option><option value="180-days">၁၈၀ ရက် — ၁၈၀,၀၀၀ ကျပ်</option><option value="365-days">၃၆၅ ရက် — ၃၆၀,၀၀၀ ကျပ်</option></select></div></div>
 <div class="row" style="margin-top:10px"><button id="createShopBtn">ဆိုင်ရှင်အကောင့် ဖန်တီးမည်</button></div>
 <p class="muted">အကောင့်ဖန်တီးပြီးနောက် ဆိုင်ရှင်၏ Gmail သို့ Verification Link ပို့မည်။ ငွေလက်ခံခြင်းကို App အပြင်တွင်သာ ဆောင်ရွက်ပါ။</p><div id="ownerStatus" class="muted"></div><button id="verifyOwnerBtn" class="secondary">Owner Gmail Verification Link ပြန်ပို့ရန်</button></div>
 <div class="card"><h2>ဆိုင်ရှင်စာရင်း / သက်တမ်းထိန်းချုပ်မှု</h2><div class="tablewrap"><table><thead><tr><th>ဆိုင် / Gmail</th><th>Package</th><th>သက်တမ်းကုန်ရက်</th><th>အခြေအနေ</th><th>လုပ်ဆောင်ချက်</th></tr></thead><tbody id="licenseRows"></tbody></table></div></div>
@@ -623,7 +623,7 @@ async function makeSocialAd(){
  ctx.strokeStyle=colors[2];ctx.lineWidth=18;ctx.strokeRect(22,22,1036,1036);
  ctx.fillStyle="#fff";ctx.textAlign="center";ctx.font="bold 48px system-ui";ctx.fillText("AK POS",540,105);
  ctx.fillStyle=colors[2];ctx.font="bold 70px system-ui";ctx.fillText(tag.slice(0,22),540,205);
- if(file){adImage=await new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>resolve(im);im.onerror=()=>reject(Error("ဓာတ်ပုံဖွင့်မရပါ"));im.src=URL.createObjectURL(file)});const maxW=820,maxH=480,scale=Math.min(maxW/adImage.width,maxH/adImage.height),w=adImage.width*scale,h=adImage.height*scale;ctx.fillStyle="#fff";ctx.fillRect(130,250,820,500);ctx.drawImage(adImage,(1080-w)/2,260+(480-h)/2,w,h)}else{ctx.fillStyle="#fff";ctx.fillRect(130,250,820,500);ctx.fillStyle="#102c55";ctx.font="bold 96px system-ui";ctx.fillText("AK",540,540);ctx.font="bold 38px system-ui";ctx.fillText("Hardware & Electrical",540,610)}
+ if(file){adImage=await new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>resolve(im);im.onerror=()=>reject(Error("ဓာတ်ပုံဖွင့်မရပါ"));im.src=URL.createObjectURL(file)});const maxW=820,maxH=480,scale=Math.min(maxW/adImage.width,maxH/adImage.height),w=adImage.width*scale,h=adImage.height*scale;ctx.fillStyle="#fff";ctx.fillRect(130,250,820,500);ctx.drawImage(adImage,(1080-w)/2,260+(480-h)/2,w,h)}else{ctx.fillStyle="#fff";ctx.fillRect(130,250,820,500);ctx.fillStyle="#102c55";ctx.font="bold 96px system-ui";ctx.fillText("AK",540,540);ctx.font="bold 38px system-ui";ctx.fillText("AK POS",540,610)}
  ctx.fillStyle="#fff";ctx.font="bold 58px system-ui";ctx.fillText(name.slice(0,32),540,830);
  if(price){ctx.fillStyle=colors[2];ctx.font="bold 58px system-ui";ctx.fillText(Number(price).toLocaleString()+" MMK",540,915)}
  ctx.fillStyle="#fff";ctx.font="32px system-ui";ctx.fillText(contact||"AK POS",540,985);

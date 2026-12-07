@@ -474,7 +474,7 @@ $("saveSale").onclick=async()=>{
     if(staffRole==="owner"||staffRole==="manager")tx.set(col("saleCosts").doc(saleRef.id),{cost:Number(cost)*line.qty,profit:lineTotal-Number(cost)*line.qty});
    });
   });
-  saleCart=[];$("saleDiscount").value=0;$("salePaid").value=0;renderSaleCart();await reloadAll();status("အရောင်းသိမ်းပြီးပါပြီ။ ဘောင်ချာကို Printer သို့ ပို့နေသည်။");await window.printSaleReceipt(receiptGroupId,receiptWindow);
+  saleCart=[];$("saleDiscount").value=0;$("salePaid").value=0;renderSaleCart();await reloadAll();status("အရောင်းသိမ်းပြီးပါပြီ။ ဘောင်ချာကို Printer ထုတ်ပြီး Viber / Telegram / Share အတွက် ဖွင့်နေသည်။");try{await window.printSaleReceipt(receiptGroupId,receiptWindow)}catch(printErr){console.error("Receipt print failed after sale was saved",printErr);status("အရောင်းသိမ်းပြီးပါပြီ။ Printer မထုတ်နိုင်ပါ: "+errText(printErr),"printerStatus")}try{await window.shareSaleReceipt(receiptGroupId)}catch(shareErr){console.error("Receipt share failed after sale was saved",shareErr);status("အရောင်းသိမ်းပြီးပါပြီ။ ဘောင်ချာ Share မအောင်မြင်ပါ: "+errText(shareErr),"printerStatus")}
  }catch(e){if(receiptWindow&&!receiptWindow.closed)receiptWindow.close();alert(errText(e))}
 };
 $("savePurchase").onclick=async()=>{

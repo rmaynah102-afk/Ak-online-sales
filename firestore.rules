@@ -96,7 +96,8 @@ service cloud.firestore {
         || (collection == 'products' && hasShopMemberRole(shopId, ['manager']))
         || (collection == 'sales' && hasShopMemberRole(shopId, ['manager','cashier','employee']))
         || (collection == 'purchases' && hasShopMemberRole(shopId, ['manager']))
-        || (collection == 'stockMovements' && hasShopMemberRole(shopId, ['manager']))
+        || (collection == 'stockMovements' && (hasShopMemberRole(shopId, ['manager'])
+          || (hasShopMemberRole(shopId, ['cashier','employee']) && request.resource.data.type == 'sale')))
         || (collection == 'people' && hasShopMemberRole(shopId, ['manager','cashier','employee']))
         || (collection == 'payments' && hasShopMemberRole(shopId, ['manager','cashier']))
         || (collection == 'expenses' && hasShopMemberRole(shopId, ['manager']))
@@ -105,7 +106,7 @@ service cloud.firestore {
 
     function canUpdatePosCollection(shopId, collection) {
       return isPosShopOwner(shopId)
-        || (collection == 'products' && hasShopMemberRole(shopId, ['manager','cashier']))
+        || (collection == 'products' && hasShopMemberRole(shopId, ['manager','cashier','employee']))
         || (collection == 'sales' && hasShopMemberRole(shopId, ['manager']))
         || (collection == 'purchases' && hasShopMemberRole(shopId, ['manager']))
         || (collection == 'people' && hasShopMemberRole(shopId, ['manager','cashier']))
@@ -140,7 +141,7 @@ service cloud.firestore {
           || posRecordHasNoCostFields(request.resource.data))
         && (collection != 'products' || isPosShopOwner(shopId)
           || hasShopMemberRole(shopId, ['manager'])
-          || (hasShopMemberRole(shopId, ['cashier'])
+          || (hasShopMemberRole(shopId, ['cashier','employee'])
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stock'])));
       allow delete: if canDeletePosCollection(shopId, collection);
     }

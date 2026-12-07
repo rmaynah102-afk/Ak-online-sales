@@ -393,10 +393,51 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    function pendingShopOwnerInvite(userId) {
+      return request.auth != null
+        && request.auth.uid == userId
+        && request.auth.token.email_verified == true
+        && request.auth.token.email is string
+        && exists(/databases/$(database)/documents/shopOwnerInvites/$(request.auth.token.email))
+        && get(/databases/$(database)/documents/shopOwnerInvites/$(request.auth.token.email)).data.email == request.auth.token.email
+        && get(/databases/$(database)/documents/shopOwnerInvites/$(request.auth.token.email)).data.status == 'pending'
+        && get(/databases/$(database)/documents/shopOwnerInvites/$(request.auth.token.email)).data.expiresAt is timestamp
+        && get(/databases/$(database)/documents/shopOwnerInvites/$(request.auth.token.email)).data.expiresAt > request.time;
+    }
+
+    // Owner-issued Google Gmail invitations; invitees may read only their own invitation.
+    match /shopOwnerInvites/{email} {
+      allow read: if isVerifiedOwner()
+        || (request.auth != null && request.auth.token.email_verified == true
+          && request.auth.token.email == email);
+      allow create: if isVerifiedOwner()
+        && request.resource.data.email == email
+        && request.resource.data.status == 'pending'
+        && request.resource.data.shopName is string
+        && request.resource.data.plan in ['30-days','90-days','180-days','365-days']
+        && request.resource.data.expiresAt is timestamp
+        && request.resource.data.expiresAt > request.time;
+      allow update: if request.auth != null
+        && request.auth.uid == request.resource.data.claimedBy
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == email
+        && resource.data.email == email
+        && resource.data.status == 'pending'
+        && resource.data.expiresAt is timestamp
+        && resource.data.expiresAt > request.time
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','claimedBy','claimedAt'])
+        && request.resource.data.status == 'claimed'
+        && request.resource.data.claimedBy == request.auth.uid
+        && request.resource.data.claimedAt == request.time
+        && existsAfter(/databases/$(database)/documents/licenses/$(request.auth.uid))
+        && getAfter(/databases/$(database)/documents/licenses/$(request.auth.uid)).data.email == email;
+      allow delete: if isVerifiedOwner();
+    }
+
     // A transactionally maintained counter enforces the 100 customer-shop limit.
     // A new license and the counter increment must be committed atomically.
     match /platformMeta/{documentId} {
-      allow read: if isVerifiedOwner();
+      allow read: if isVerifiedOwner() || (request.auth != null && documentId == 'shopCapacity');
       allow create: if isVerifiedOwner()
         && documentId == 'shopCapacity'
         && request.resource.data.keys().hasOnly(['activeShopCount','updatedAt'])
@@ -404,8 +445,7 @@ service cloud.firestore {
         && request.resource.data.activeShopCount >= 0
         && request.resource.data.activeShopCount <= 100
         && request.resource.data.updatedAt == request.time;
-      allow update: if isVerifiedOwner()
-        && documentId == 'shopCapacity'
+      allow update: if documentId == 'shopCapacity'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['activeShopCount','updatedAt','lastIssuedUid'])
         && resource.data.activeShopCount is int
         && request.resource.data.activeShopCount == resource.data.activeShopCount + 1
@@ -415,7 +455,8 @@ service cloud.firestore {
         && existsAfter(/databases/$(database)/documents/licenses/$(request.resource.data.lastIssuedUid))
         && getAfter(/databases/$(database)/documents/licenses/$(request.resource.data.lastIssuedUid)).data.uid == request.resource.data.lastIssuedUid
         && getAfter(/databases/$(database)/documents/licenses/$(request.resource.data.lastIssuedUid)).data.status == 'active'
-        && request.resource.data.updatedAt == request.time;
+        && request.resource.data.updatedAt == request.time
+        && (isVerifiedOwner() || pendingShopOwnerInvite(request.resource.data.lastIssuedUid));
       allow delete: if false;
     }
 
@@ -431,8 +472,7 @@ service cloud.firestore {
           && resource.data.expiresAt > request.time)
       );
       // Only the verified Platform Owner may issue or suspend a license after manual payment review.
-      allow create: if isVerifiedOwner()
-        && request.resource.data.uid == userId
+      allow create: if request.resource.data.uid == userId
         && request.resource.data.status == 'active'
         && request.resource.data.expiresAt is timestamp
         && request.resource.data.plan in ['30-days','90-days','180-days','365-days']
@@ -442,7 +482,8 @@ service cloud.firestore {
         && existsAfter(/databases/$(database)/documents/platformMeta/shopCapacity)
         && getAfter(/databases/$(database)/documents/platformMeta/shopCapacity).data.activeShopCount
           == get(/databases/$(database)/documents/platformMeta/shopCapacity).data.activeShopCount + 1
-        && getAfter(/databases/$(database)/documents/platformMeta/shopCapacity).data.lastIssuedUid == userId;
+        && getAfter(/databases/$(database)/documents/platformMeta/shopCapacity).data.lastIssuedUid == userId
+        && (isVerifiedOwner() || pendingShopOwnerInvite(userId));
       allow update: if isVerifiedOwner()
         && request.resource.data.uid == userId
         && request.resource.data.status in ['active','suspended']

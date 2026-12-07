@@ -48,6 +48,51 @@ th{position:sticky;top:0}
 .pos-checkout{width:100%;min-height:50px;font-size:16px;background:linear-gradient(110deg,#102c55,#1765c1);box-shadow:0 4px 12px #1765c133}
 @media(max-width:760px){.pos-workspace{grid-template-columns:1fr}.pos-entry,.pos-cart{padding:11px}.pos-heading{align-items:flex-start}.pos-checkout{position:sticky;bottom:8px;z-index:3}}
 body[data-theme="dark"]{--bg:#111827;--line:#344155;--ink:#e5edf8;--muted:#aab8cb}body[data-theme="dark"] .card{background:#1b2637;color:#e5edf8}body[data-theme="dark"] input,body[data-theme="dark"] select,body[data-theme="dark"] textarea{background:#111827;color:#e5edf8;border-color:#46566d}body[data-theme="green"]{--navy:#124734;--blue:#16835a;--gold:#d8b34c;--bg:#eff7f1;--line:#d5e8dc}body[data-theme="violet"]{--navy:#39245f;--blue:#6844a5;--gold:#e3bb68;--bg:#f5f1fb;--line:#e1d8ef}@media(min-width:900px){main{max-width:1440px;padding:18px}.card{padding:18px}#tabs{overflow-x:auto}#tabs button{white-space:nowrap}.tablewrap{max-height:65vh;overflow:auto}}
+
+/* AK POS navy / silver full interface theme */
+body[data-theme="navy-silver"]{
+ --navy:#071a33;--blue:#24466f;--gold:#c5d0dd;--bg:#061326;
+ --line:#31445e;--ink:#e3eaf3;--muted:#aab8ca;--green:#75c7a0;--red:#ff8585;
+ background:radial-gradient(ellipse at top,#102b4d 0%,#07172d 48%,#040d1b 100%);
+ color:var(--ink)
+}
+body[data-theme="navy-silver"] header{background:linear-gradient(115deg,#030b17,#0b2341 58%,#142f50);border-bottom:2px solid #b9c6d5;box-shadow:0 5px 24px #0008}
+body[data-theme="navy-silver"] .card,
+body[data-theme="navy-silver"] .pos-entry,
+body[data-theme="navy-silver"] .pos-cart{background:linear-gradient(145deg,#10243d,#0a1a30);border:1px solid #52647b;color:#e3eaf3;box-shadow:0 8px 24px #0005}
+body[data-theme="navy-silver"] h2,
+body[data-theme="navy-silver"] h3,
+body[data-theme="navy-silver"] .pos-entry-title{color:#d9e2ec}
+body[data-theme="navy-silver"] label{color:#bdc9d8}
+body[data-theme="navy-silver"] input,
+body[data-theme="navy-silver"] select,
+body[data-theme="navy-silver"] textarea{background:#071629;color:#edf2f8;border:1px solid #64758b}
+body[data-theme="navy-silver"] input::placeholder,
+body[data-theme="navy-silver"] textarea::placeholder{color:#8e9db0}
+body[data-theme="navy-silver"] button{background:linear-gradient(135deg,#536a84,#263f5d);color:#f3f6fa;border:1px solid #aab8c8;box-shadow:0 2px 8px #0004}
+body[data-theme="navy-silver"] button.secondary{background:linear-gradient(135deg,#263b55,#172b43);color:#dce5ef;border:1px solid #788ba2}
+body[data-theme="navy-silver"] button.danger{background:#702d38;border-color:#c47a83}
+body[data-theme="navy-silver"] .tabs{background:#071629;border-color:#53657c}
+body[data-theme="navy-silver"] .tabs button.active{background:linear-gradient(135deg,#d8e0e9,#899bb0);color:#071629;border-color:#f2f5f8}
+body[data-theme="navy-silver"] .stat,
+body[data-theme="navy-silver"] .pos-totals{background:#0b1d33;border-color:#52657d;color:#e1e8f1}
+body[data-theme="navy-silver"] .stat b,
+body[data-theme="navy-silver"] .pos-grand{color:#d7e0eb}
+body[data-theme="navy-silver"] th{background:#1c324c;color:#e3eaf3;border-color:#52657d}
+body[data-theme="navy-silver"] td{color:#dbe4ee;border-color:#344a64}
+body[data-theme="navy-silver"] tr:nth-child(even) td{background:#0d2037}
+body[data-theme="navy-silver"] .muted,
+body[data-theme="navy-silver"] footer{color:#aab8ca}
+body[data-theme="navy-silver"] .notice{background:#24354a;color:#e3eaf3;border:1px solid #788ba2}
+body[data-theme="navy-silver"] .pill{background:#263d56;color:#e3eaf3;border:1px solid #8496ab}
+body[data-theme="navy-silver"] .pos-checkout{background:linear-gradient(110deg,#d6dee8,#71869f);color:#071629;border:1px solid #f2f5f8}
+body[data-theme="dark"] header{border-bottom-color:#aebdce}
+body[data-theme="dark"] th{color:#e5edf8}
+body[data-theme="dark"] td{color:#e5edf8}
+body[data-theme="dark"] .pos-entry,body[data-theme="dark"] .pos-cart{background:#1b2637;color:#e5edf8;border-color:#46566d}
+body[data-theme="dark"] .stat,body[data-theme="dark"] .pos-totals{background:#111827;color:#e5edf8;border-color:#46566d}
+body[data-theme="dark"] th{background:#26364b}
+
 </style>
 </head>
 <body>
@@ -126,7 +171,7 @@ let auth,db,user,shopId="",shopDisplayName="AK POS",staffRole="owner",products=[
 const $=id=>document.getElementById(id), money=n=>(Number(n)||0).toLocaleString("en-US")+" ကျပ်", dateText=d=>{const x=d?.toDate?d.toDate():new Date(d||Date.now());return isNaN(x)? "-":x.toLocaleDateString("en-GB")};
 // Theme initialization is handled by applyPosTheme below.
 function status(msg,where="status"){ $(where).textContent=msg; }
-function show(id){$("loginPanel").classList.toggle("hidden",id!=="loginPanel");$("ownerPanel").classList.toggle("hidden",id!=="ownerPanel");$("shopPanel").classList.toggle("hidden",id!=="shopPanel")}const POS_THEMES=["navy-silver","dark","green","violet"];function applyPosTheme(v){const t=POS_THEMES.includes(v)?v:"navy-silver";document.body.dataset.theme=t;if($("themeSelect"))$("themeSelect").value=t;try{localStorage.setItem("ak_pos_theme",t)}catch(_){}}function applyTheme(v){const t=POS_THEMES.includes(v)?v:"navy-silver";document.body.dataset.theme=t;if($("themeSelect"))$("themeSelect").value=t;try{localStorage.setItem("ak_pos_theme",t);if(shopId)localStorage.setItem("ak_pos_theme_"+shopId,t)}catch(_){}}window.applyTheme=applyTheme;$("themeSelect").onchange=()=>window.applyTheme($("themeSelect").value);try{applyPosTheme(localStorage.getItem("ak_pos_theme")||"navy-silver")}catch(_){applyPosTheme("navy-silver")}
+function show(id){$("loginPanel").classList.toggle("hidden",id!=="loginPanel");$("ownerPanel").classList.toggle("hidden",id!=="ownerPanel");$("shopPanel").classList.toggle("hidden",id!=="shopPanel")}const POS_THEMES=["navy-silver","dark","green","violet"];function applyPosTheme(v){const t=POS_THEMES.includes(v)?v:"navy-silver";document.body.dataset.theme=t;if($("themeSelect"))$("themeSelect").value=t;try{localStorage.setItem("ak_pos_theme",t)}catch(_){}}function applyTheme(v){const t=POS_THEMES.includes(v)?v:"navy-silver";document.body.dataset.theme=t;if($("themeSelect"))$("themeSelect").value=t;try{localStorage.setItem("ak_pos_theme",t);if(shopId)localStorage.setItem("ak_pos_theme_"+shopId,t)}catch(_){}}window.applyTheme=applyTheme;window.applyPosTheme=applyPosTheme;$("themeSelect").onchange=()=>window.applyTheme($("themeSelect").value);try{applyPosTheme(localStorage.getItem("ak_pos_theme")||"navy-silver")}catch(_){applyPosTheme("navy-silver")}
 async function boot(){
  $("loginBtn").disabled=true;
  if(!PROJECT?.apiKey)throw Error("Firebase config မတွေ့ပါ");
@@ -162,7 +207,7 @@ async function boot(){
     const licenseCheck=await db.collection("licenses").doc(shopId).get();
     if(linkedGoogle&&!licenseCheck.exists){
      await auth.signOut();show("loginPanel");
-     status("ဤ Google Gmail ကို AK Sale ဆိုင်လိုင်စင်နှင့် မချိတ်ရသေးပါ။ ပထမဆုံး Platform Owner ပေးထားသော Gmail/Password ဖြင့် ဝင်ပြီး Dashboard ထဲမှ Google ချိတ်ဆက်ရန်ကို တစ်ကြိမ်နှိပ်ပါ။");
+     status("ဤ Google Gmail ကို AK POS ဆိုင်လိုင်စင်နှင့် မချိတ်ရသေးပါ။ ပထမဆုံး Platform Owner ပေးထားသော Gmail/Password ဖြင့် ဝင်ပြီး Dashboard ထဲမှ Google ချိတ်ဆက်ရန်ကို တစ်ကြိမ်နှိပ်ပါ။");
      return;
     }
     await loadShop();
@@ -453,7 +498,7 @@ async function akLoadZxing(){
  return akZxingPromise;
 }
 async function akStartBarcodeScanner(target="product",cameraId=""){
- if(!navigator.mediaDevices?.getUserMedia){alert("ဒီစက်တွင် Camera API မရပါ။ HTTPS Website သို့မဟုတ် AK Sale APK အသစ်ကို အသုံးပြုပါ။");return}
+ if(!navigator.mediaDevices?.getUserMedia){alert("ဒီစက်တွင် Camera API မရပါ။ HTTPS Website သို့မဟုတ် AK POS APK အသစ်ကို အသုံးပြုပါ။");return}
  await akStopBarcodeScanner();
  const box=document.createElement("div");box.id="akBarcodeScanner";box.style.cssText="position:fixed;inset:0;background:#06152bee;z-index:99999;display:grid;place-items:center;padding:12px;overflow:auto";
  box.innerHTML='<div style="background:white;border-radius:16px;padding:14px;width:min(100%,560px);color:#172820"><h3>Barcode / QR Camera Scanner</h3><label>Camera ရွေးရန်</label><select id="akCameraSelect" style="width:100%;padding:10px;margin:6px 0 10px"></select><video id="akBarcodeVideo" autoplay muted playsinline style="width:100%;border-radius:12px;background:#111;min-height:220px;object-fit:contain"></video><p id="akBarcodeStatus">Camera စတင်နေသည်...</p><small>QR · EAN · UPC · Code 128 · Code 39 · ITF စသည်</small><br><button type="button" id="akBarcodeClose">ပိတ်မည်</button></div>';
@@ -606,8 +651,8 @@ window.returnSaleReceipt=async id=>{
 $("testPrinter").onclick=async()=>{
  const p=printerRead().find(x=>x.default)||printerRead()[0];if(!p){status("Printer အရင်သိမ်းပါ။","printerStatus");return}
  if(["bluetooth","wifi"].includes(p.type)&&window.Capacitor?.isNativePlatform?.()){
-  try{await window.akPrintRawToDefault(buildReceiptEscPos({id:"TEST",createdAt:new Date(),productName:"AK Sale Printer Test",qty:1,price:0,total:0,paid:0,due:0}));status("Test data ပို့ပြီးပါပြီ။ Printer စစ်ပါ။","printerStatus")}catch(e){status(errText(e),"printerStatus")}
- }else{const w=window.open("","_blank");if(w){w.document.write("<h2>AK Sale Printer Test</h2><p>Android Print Service မှ Printer ရွေးပါ။</p>");w.document.close();setTimeout(()=>{try{w.focus();w.print()}catch(_){}},250)}}
+  try{await window.akPrintRawToDefault(buildReceiptEscPos({id:"TEST",createdAt:new Date(),productName:"AK POS Printer Test",qty:1,price:0,total:0,paid:0,due:0}));status("Test data ပို့ပြီးပါပြီ။ Printer စစ်ပါ။","printerStatus")}catch(e){status(errText(e),"printerStatus")}
+ }else{const w=window.open("","_blank");if(w){w.document.write("<h2>AK POS Printer Test</h2><p>Android Print Service မှ Printer ရွေးပါ။</p>");w.document.close();setTimeout(()=>{try{w.focus();w.print()}catch(_){}},250)}}
 };
 $("systemPrint").onclick=()=>window.print();
 const savedPrinter=printerRead()[0];if(savedPrinter&&$("printerCopies"))$("printerCopies").value=String(savedPrinter.copies||1);printerTypeChanged();printerRender();printerRenderHistory();

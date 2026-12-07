@@ -227,6 +227,10 @@ function errText(e){return e?.message||String(e)}
 function friendlyAuthError(e){
  const code=e?.code||"",map={
   "auth/invalid-credential":"Gmail သို့မဟုတ် Password မမှန်ပါ။",
+   "auth/invalid-login-credentials":"Gmail သို့မဟုတ် Password မမှန်ပါ။ Owner ထံမှ သတ်မှတ်ထားသော Password ကို ပြန်စစ်ပါ။",
+   "auth/user-disabled":"ဤ Firebase အကောင့်ကို ပိတ်ထားသည်။ Platform Owner ထံ အကောင့်အခြေအနေ စစ်ဆေးခိုင်းပါ။",
+   "permission-denied":"ဆိုင်လိုင်စင် သက်တမ်း၊ ဆိုင်အကောင့် UID နှင့် Firestore Security Rules ကို စစ်ဆေးရန်လိုသည်။",
+   "unavailable":"Firebase ဆာဗာကို လောလောဆယ် မချိတ်ဆက်နိုင်ပါ။ အင်တာနက်ပြန်စစ်ပြီး ထပ်ဝင်ပါ။",
   "auth/wrong-password":"Password မမှန်ပါ။",
   "auth/user-not-found":"ဤ Gmail ဖြင့် Firebase အကောင့်မရှိပါ။",
   "auth/invalid-email":"Gmail ပုံစံ မမှန်ပါ။",

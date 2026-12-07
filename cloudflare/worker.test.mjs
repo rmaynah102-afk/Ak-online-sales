@@ -192,3 +192,30 @@ test("refuses Merchant Code staff creation when the shop license is inactive", a
     assert.equal(calls.length,2);
   }finally{globalThis.fetch=originalFetch}
 });
+
+
+test("allows Android WebView and browser preflight origins without weakening bearer-token authorization", async () => {
+  const response = await worker.fetch(new Request("https://ak-sale-backend.painglin102.workers.dev/staff/provision", {
+    method: "OPTIONS",
+    headers: {
+      "Origin": "https://localhost",
+      "Access-Control-Request-Method": "POST",
+      "Access-Control-Request-Headers": "authorization,content-type"
+    }
+  }), {});
+  assert.equal(response.status, 204);
+  assert.equal(response.headers.get("Access-Control-Allow-Origin"), "*");
+  assert.match(response.headers.get("Access-Control-Allow-Headers"), /authorization/i);
+  assert.match(response.headers.get("Access-Control-Allow-Methods"), /POST/);
+});
+
+test("does not bypass Firebase authorization on cross-origin staff requests", async () => {
+  const response = await worker.fetch(new Request("https://ak-sale-backend.painglin102.workers.dev/staff/provision", {
+    method: "POST",
+    headers: { "Origin": "https://unexpected.example", "Content-Type": "application/json" },
+    body: JSON.stringify({ apiKey: "test", name: "Cashier", role: "cashier", password: "strong-pass-123" })
+  }), {});
+  assert.equal(response.status, 401);
+  assert.equal((await response.json()).error, "unauthenticated");
+  assert.equal(response.headers.get("Access-Control-Allow-Origin"), "*");
+});

@@ -946,6 +946,24 @@ service cloud.firestore {
       allow delete: if isVerifiedOwner();
     }
 
+    // Per-shop business identity used on receipts and shop settings.
+    match /shops/{shopId}/settings/{documentId} {
+      allow read: if documentId == 'profile' && canReadShopWorkspaceMeta(shopId);
+      allow create, update: if documentId == 'profile'
+        && isPosShopOwner(shopId)
+        && request.resource.data.keys().hasOnly(['shopName','address','phone','updatedAt'])
+        && request.resource.data.keys().hasAll(['shopName','address','phone','updatedAt'])
+        && request.resource.data.shopName is string
+        && request.resource.data.shopName.size() >= 1
+        && request.resource.data.shopName.size() <= 100
+        && request.resource.data.address is string
+        && request.resource.data.address.size() <= 200
+        && request.resource.data.phone is string
+        && request.resource.data.phone.size() <= 40
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if false;
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }

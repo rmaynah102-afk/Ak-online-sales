@@ -39,7 +39,8 @@ const ALLOWED_FUNCTIONS = new Set([
 ]);
 
 
-const ALLOWED_ORIGINS = new Set(["https://rmaynah102-afk.github.io","capacitor://localhost","https://localhost","http://localhost","http://localhost:8100"]);
+// CORS is not an authorization boundary: every write route still verifies the Firebase ID token and shop role.
+const ALLOWED_ORIGINS = new Set(["https://rmaynah102-afk.github.io","capacitor://localhost","ionic://localhost","https://localhost","http://localhost","http://localhost:8100"]);
 async function provisionShopOwner(request, env, origin) {
   const auth = (request.headers.get("Authorization") || "").match(/^Bearer\s+(\S+)$/i);
   if (!auth) return json({ ok: false, error: "unauthenticated" }, 401, origin);
@@ -297,17 +298,24 @@ async function staffRevoke(request,origin) {
   return json({ok:true},200,origin);
 }
 
-function isAllowedOrigin(origin){return !origin||ALLOWED_ORIGINS.has(origin)||/^https:\/\/[a-z0-9-]+\.web\.app$/i.test(origin)||/^https:\/\/[a-z0-9-]+\.firebaseapp\.com$/i.test(origin)||/^https:\/\/[a-z0-9-]+\.pages\.dev$/i.test(origin)}
+function isAllowedOrigin(origin){
+  if(!origin)return true;
+  if(ALLOWED_ORIGINS.has(origin))return true;
+  return /^https:\/\/[a-z0-9-]+\.(?:web\.app|firebaseapp\.com|pages\.dev|github\.io)$/i.test(origin)
+    || /^https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?$/i.test(origin)
+    || /^(?:capacitor|ionic):\/\/localhost$/i.test(origin);
+}
 
-function corsHeaders(origin) {
-  // The native Android app and GitHub Pages site both call this gateway.
-  // Authentication and authorization remain enforced by Firebase upstream.
+function corsHeaders(origin, request) {
+  // Requests are bearer-token authenticated; no cookies or ambient credentials are used.
+  // A wildcard avoids WebView/Capacitor origin variations causing opaque Failed to fetch errors.
+  const requestedHeaders = request?.headers?.get("Access-Control-Request-Headers");
   return {
-    "Access-Control-Allow-Origin": origin && isAllowedOrigin(origin) ? origin : "null",
+    "Access-Control-Allow-Origin": "*",
     "Access-Control-Allow-Methods": "POST, OPTIONS, GET",
-    "Access-Control-Allow-Headers": "Authorization, Content-Type, X-Firebase-AppCheck, X-Firebase-GMPID",
+    "Access-Control-Allow-Headers": requestedHeaders || "Authorization, Content-Type, X-Firebase-AppCheck, X-Firebase-GMPID",
     "Access-Control-Max-Age": "86400",
-    "Vary": "Origin"
+    "Access-Control-Allow-Private-Network": "true"
   };
 }
 
@@ -327,9 +335,9 @@ export default {
     const url = new URL(request.url);
     const origin = request.headers.get("Origin");
 
-    if (origin && !isAllowedOrigin(origin)) return json({ ok: false, error: "origin_not_allowed" }, 403, null);
+    // CORS permits WebView variants; Firebase bearer-token authorization remains mandatory.
     if (request.method === "OPTIONS") {
-      return new Response(null, { status: 204, headers: corsHeaders(origin) });
+      return new Response(null, { status: 204, headers: corsHeaders(origin, request) });
     }
 
     if (url.pathname === "/owner/provision" && request.method === "POST") return provisionShopOwner(request, env, origin);

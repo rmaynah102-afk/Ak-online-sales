@@ -67,5 +67,5 @@ jobs:
           console.log('JavaScript syntax OK:', checked, 'inline script block(s) across', pages.length, 'pages');
           NODE
 
-      - name: Deploy Hosting, Firestore rules/indexes, and APK owner provisioning functions
-        run: firebase deploy --only hosting,firestore:rules,firestore:indexes,functions:createShopOwnerAccount,functions:claimOwnerProvisioning,functions:listPlatformUsers,functions:setPlatformUserAccess,functions:grantSubscription --project ak-onlin-sales --non-interactive
+      - name: Deploy Hosting and Firestore rules/indexes (Spark-plan compatible)
+        run: firebase deploy --only hosting,firestore:rules,firestore:indexes --project ak-onlin-sales --non-interactive

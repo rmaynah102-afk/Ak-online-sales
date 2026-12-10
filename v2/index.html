@@ -104,7 +104,7 @@ body[data-theme="dark"] th{background:#26364b}
 <div class="notice">Platform Owner သည် မိမိသတ်မှတ်ထားသော Gmail/Password သို့မဟုတ် Google Login ဖြင့်ဝင်ပါ။ ဆိုင်ရှင်သည် Owner ပေးထားသော Gmail/Password ဖြင့်ဝင်ပါ။ ဝန်ထမ်းသည် Merchant Code/Password ဖြင့်ဝင်ပါ။</div>
 <label>Login အမျိုးအစား</label><select id="loginType"><option value="shop">ဆိုင်ရှင်</option><option value="owner">Platform Owner · Google</option><option value="staff">ဝန်ထမ်း (Merchant Code)</option></select>
 <div class="grid"><div id="emailLoginFields"><label>Gmail</label><input id="email" type="email" autocomplete="username" placeholder="name@gmail.com"></div><div id="staffLoginFields" class="hidden"><label>Merchant Code</label><input id="merchantCode" autocomplete="username" placeholder="ဥပမာ A1B2C3D4E5F6"></div><div id="passwordLoginFields"><label>Password</label><input id="password" type="password" autocomplete="current-password" placeholder="Password"></div></div>
-<div class="row" style="margin-top:12px"><button id="loginBtn">Login ဝင်မည်</button><button id="shopGoogleBtn" class="secondary">Google ဖြင့် ဆိုင်ရှင်ဝင်မည်</button><button id="ownerGoogleBtn" class="secondary">Google ဖြင့် Platform Owner ဝင်မည်</button><button id="resetBtn" class="secondary">Password Reset</button></div>
+<div class="row" style="margin-top:12px"><button id="loginBtn">Login ဝင်မည်</button><button id="shopGoogleBtn" class="secondary">Google ဖြင့် ဆိုင်ရှင်ဝင်မည်</button><button id="ownerGoogleBtn" class="secondary" disabled>Google ဖြင့် Platform Owner ဝင်မည်</button><button id="resetBtn" class="secondary">Password Reset</button></div>
 <div id="status"></div>
 </section>
 <section id="ownerPanel" class="hidden">
@@ -170,46 +170,55 @@ body[data-theme="dark"] th{background:#26364b}
 </main><footer>AK POS · MMK</footer>
 <script>
 const OWNER="painglin102@gmail.com", GATEWAY="https://ak-sale-backend.painglin102.workers.dev", PROJECT=window.AK_FIREBASE_PUBLIC_CONFIG;
-let auth,db,user,firebaseBootError="",shopId="",shopDisplayName="AK POS",shopProfile={shopName:"",address:"",phone:""},staffRole="owner",products=[],sales=[],purchases=[],people=[],expenses=[],payments=[],stockMovements=[],editingProduct=null,licenses=[];
+let auth,db,user,firebaseBootError="",firebaseReadyPromise=null,shopId="",shopDisplayName="AK POS",shopProfile={shopName:"",address:"",phone:""},staffRole="owner",products=[],sales=[],purchases=[],people=[],expenses=[],payments=[],stockMovements=[],editingProduct=null,licenses=[];
 
 const $=id=>document.getElementById(id), money=n=>(Number(n)||0).toLocaleString("en-US")+" ကျပ်", dateText=d=>{const x=d?.toDate?d.toDate():new Date(d||Date.now());return isNaN(x)? "-":x.toLocaleDateString("en-GB")};
 // Theme initialization is handled by applyPosTheme below.
 function status(msg,where="status"){ $(where).textContent=msg; }
 function show(id){$("loginPanel").classList.toggle("hidden",id!=="loginPanel");$("ownerPanel").classList.toggle("hidden",id!=="ownerPanel");$("shopPanel").classList.toggle("hidden",id!=="shopPanel")}const POS_THEMES=["navy-silver","dark","green","violet"];function applyPosTheme(v){const t=POS_THEMES.includes(v)?v:"navy-silver";document.body.dataset.theme=t;if($("themeSelect"))$("themeSelect").value=t;try{localStorage.setItem("ak_pos_theme",t)}catch(_){}}function applyTheme(v){const t=POS_THEMES.includes(v)?v:"navy-silver";document.body.dataset.theme=t;if($("themeSelect"))$("themeSelect").value=t;try{localStorage.setItem("ak_pos_theme",t);if(shopId)localStorage.setItem("ak_pos_theme_"+shopId,t)}catch(_){}}window.applyTheme=applyTheme;window.applyPosTheme=applyPosTheme;$("themeSelect").onchange=()=>window.applyTheme($("themeSelect").value);try{applyPosTheme(localStorage.getItem("ak_pos_theme")||"navy-silver")}catch(_){applyPosTheme("navy-silver")}
+let firebaseRuntimePromise=null;
 async function ensureFirebaseRuntime(){
  const valid=()=>!!window.firebase&&typeof window.firebase.initializeApp==="function"&&typeof window.firebase.auth==="function"&&typeof window.firebase.firestore==="function";
  if(valid())return window.firebase;
- const loadScript=(src)=>new Promise((resolve,reject)=>{
-  const absolute=new URL(src,document.baseURI).href;
-  let script=[...document.scripts].find(x=>x.src===absolute);
-  if(script?.dataset.akLoaded==="true")return resolve();
-  if(script?.dataset.akLoaded==="true")return resolve();
-  if(script)script.remove();
-  script=document.createElement("script");script.src=src;script.async=false;
-  let settled=false,timer;
-  const finish=(fn,value)=>{if(settled)return;settled=true;clearTimeout(timer);script.removeEventListener("load",onload);script.removeEventListener("error",onerror);fn(value)};
-  const onload=()=>{script.dataset.akLoaded="true";finish(resolve)};
-  const onerror=()=>finish(reject,new Error("SDK script load failed: "+src));
-  timer=setTimeout(()=>finish(reject,new Error("SDK script timeout: "+src)),15000);
-  script.addEventListener("load",onload,{once:true});
-  script.addEventListener("error",onerror,{once:true});
-  document.head.appendChild(script);
- });
- let cdnError="";
- try{
-  for(const file of ["firebase-app-compat.js","firebase-auth-compat.js","firebase-firestore-compat.js"]){
-   await loadScript("https://www.gstatic.com/firebasejs/10.12.2/"+file);
+ if(firebaseRuntimePromise)return firebaseRuntimePromise;
+ firebaseRuntimePromise=(async()=>{
+  const loadScript=(src)=>new Promise((resolve,reject)=>{
+   const absolute=new URL(src,document.baseURI).href;
+   let script=[...document.scripts].find(x=>x.src===absolute);
+   if(script?.dataset.akLoaded==="true")return resolve();
+   if(script)script.remove();
+   script=document.createElement("script");script.src=src;script.async=false;
+   let settled=false,timer;
+   const finish=(fn,value)=>{if(settled)return;settled=true;clearTimeout(timer);script.removeEventListener("load",onload);script.removeEventListener("error",onerror);fn(value)};
+   const onload=()=>{script.dataset.akLoaded="true";finish(resolve)};
+   const onerror=()=>finish(reject,new Error("SDK script load failed: "+src));
+   timer=setTimeout(()=>finish(reject,new Error("SDK script timeout: "+src)),10000);
+   script.addEventListener("load",onload,{once:true});
+   script.addEventListener("error",onerror,{once:true});
+   document.head.appendChild(script);
+  });
+  const native=!!(window.Capacitor&&typeof window.Capacitor.isNativePlatform==="function"&&window.Capacitor.isNativePlatform());
+  let localError="",cdnError="";
+  // APK တွင် Local SDK ကိုအရင်တင်သည်။ Internet/CDN မရသော်လည်း Login စတင်နိုင်ရန်။
+  if(native){
+   try{await loadScript("./vendor/firebase-compat.js");if(valid())return window.firebase;throw Error("Local Compat APIs are incomplete.");}
+   catch(e){localError=e?.message||String(e)}
   }
-  if(valid())return window.firebase;
-  cdnError="Firebase 10.12.2 CDN loaded but Compat APIs are incomplete.";
- }catch(e){cdnError=e?.message||String(e)}
- try{
-  await loadScript("./vendor/firebase-compat.js");
-  if(valid())return window.firebase;
-  throw Error("Local Compat APIs are incomplete.");
- }catch(e){
-  throw Error("Firebase SDK မစတင်နိုင်ပါ။ အရင် 2.1.317 တွင်သုံးခဲ့သော CDN SDK နှင့် APK Local SDK နှစ်မျိုးစလုံး မအောင်မြင်ပါ။ CDN: "+cdnError+"; Local: "+(e?.message||String(e)));
- }
+  try{
+   for(const file of ["firebase-app-compat.js","firebase-auth-compat.js","firebase-firestore-compat.js"]){
+    await loadScript("https://www.gstatic.com/firebasejs/10.12.2/"+file);
+   }
+   if(valid())return window.firebase;
+   cdnError="Firebase 10.12.2 CDN loaded but Compat APIs are incomplete.";
+  }catch(e){cdnError=e?.message||String(e)}
+  if(!native){
+   try{await loadScript("./vendor/firebase-compat.js");if(valid())return window.firebase;throw Error("Local Compat APIs are incomplete.");}
+   catch(e){localError=e?.message||String(e)}
+  }
+  throw Error("Firebase SDK မစတင်နိုင်ပါ။ CDN: "+(cdnError||"မစမ်းသပ်ရသေးပါ")+"; Local: "+(localError||"မစမ်းသပ်ရသေးပါ"));
+ })();
+ try{return await firebaseRuntimePromise}
+ finally{firebaseRuntimePromise=null}
 }
 async function boot(){
  $("loginBtn").disabled=true;$("ownerGoogleBtn").disabled=true;
@@ -323,8 +332,13 @@ $("loginType").onchange();
 $("ownerGoogleBtn").onclick=async()=>{
  const button=$("ownerGoogleBtn");
  try{
-  if(!auth)throw Error("Firebase စနစ် မစတင်ရသေးပါ။ အကြောင်းရင်း: "+(firebaseBootError||"SDK initialization မပြီးသေးပါ။"));
-  button.disabled=true;button.textContent="Google အကောင့်အတည်ပြုနေသည်...";
+  button.disabled=true;
+  if(!auth&&firebaseReadyPromise){
+   status("Firebase စနစ် စတင်နေဆဲဖြစ်သည်။ ခဏစောင့်ပါ...");
+   await firebaseReadyPromise;
+  }
+  if(!auth)throw Error("Firebase စတင်မရပါ။ "+(firebaseBootError||"SDK initialization မပြီးသေးပါ။"));
+  button.textContent="Google အကောင့်အတည်ပြုနေသည်...";
   status("Platform Owner Google Login စစ်ဆေးနေသည်...");
   await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
   let signed;
@@ -876,6 +890,7 @@ $("exportCsv").onclick=()=>{
  const csv="\uFEFF"+rows.map(row=>row.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\r\n"),blob=new Blob([csv],{type:"text/csv;charset=utf-8"}),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="AK-Sale-"+new Date().toISOString().slice(0,10)+".csv";a.click();URL.revokeObjectURL(a.href);
 };
 
-boot().catch(e=>{ firebaseBootError=(e&&e.message)||friendlyAuthError(e);window.AK_FIREBASE_READY=false;$("loginBtn").disabled=true;$("ownerGoogleBtn").disabled=true;status("Firebase စတင်မရပါ: "+firebaseBootError);console.error("AK POS Firebase startup failed:",e); });
+firebaseReadyPromise=boot();
+firebaseReadyPromise.catch(e=>{ firebaseBootError=(e&&e.message)||friendlyAuthError(e);window.AK_FIREBASE_READY=false;$("loginBtn").disabled=true;$("ownerGoogleBtn").disabled=true;status("Firebase စတင်မရပါ: "+firebaseBootError);console.error("AK POS Firebase startup failed:",e); });
 if("serviceWorker" in navigator)navigator.serviceWorker.register("./sw.js").catch(()=>{});
 </script></body></html>

@@ -5,7 +5,7 @@
 <meta name="theme-color" content="#102c55"><meta name="description" content="AK POS — Professional Point of Sale">
 <link rel="manifest" href="./manifest.webmanifest"><title>AK POS</title>
 <script src="../firebase-config.js"></script>
-<script src="./vendor/firebase-compat.js"></script>
+
 <style>
 :root{--navy:#102c55;--blue:#1765c1;--gold:#e9b84e;--bg:#f3f6fb;--line:#dce4ef;--ink:#1c2b40;--muted:#68788e;--green:#13764d;--red:#b83232}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px system-ui,"Noto Sans Myanmar",sans-serif}
@@ -158,7 +158,7 @@ body[data-theme="dark"] th{background:#26364b}
 <section id="tab-printer" class="card hidden">
 <h2>Printer ချိတ်ဆက်မှု</h2><p class="muted">APK တွင် Bluetooth Classic ESC/POS နှင့် Wi-Fi RAW TCP 9100 ကို တိုက်ရိုက်အသုံးပြုနိုင်သည်။ Website တွင် Android/System Print သို့မဟုတ် Browser Print ကို အသုံးပြုပါ။</p>
 <div class="grid"><div><label>Printer အမည်</label><input id="printerName" placeholder="ဥပမာ Xprinter 58mm"></div><div><label>Printer အမျိုးအစား</label><select id="printerType"><option value="system">Android / USB OTG / System Print Service</option><option value="bluetooth">Bluetooth ESC/POS</option><option value="wifi">Wi-Fi RAW TCP</option></select></div><div id="printerBluetoothBox" class="hidden"><label>Pair လုပ်ထားသော Printer</label><select id="printerBluetoothDevice"><option value="">Printer ရှာရန်နှိပ်ပါ</option></select><button type="button" class="secondary" id="findBluetoothPrinters">Bluetooth Printer ရှာရန်</button></div><div id="printerWifiBox" class="hidden"><label>Printer IP Address</label><input id="printerHost" placeholder="192.168.1.100"><label>Port</label><input id="printerPort" type="number" value="9100"></div></div>
-<div class="row"><button id="savePrinter">Printer သိမ်းမည်</button><button id="testPrinter" class="secondary">စမ်းသပ် Print</button><button id="systemPrint" class="secondary">System Print / PDF</button></div><div class="grid no-print"><div><label>ဘောင်ချာတစ်စောင်အတွက် Print အကြိမ်ရေ</label><select id="printerCopies"><option value="1">၁ စောင်</option><option value="2">၂ စောင်</option><option value="3">၃ စောင်</option><option value="4">၄ စောင်</option><option value="5">၅ စောင်</option></select></div></div><div id="printerStatus" class="muted"></div><div id="printerRows"></div><h3>Print လုပ်ဆောင်မှုမှတ်တမ်း</h3><div class="tablewrap"><table><thead><tr><th>ရက်စွဲ</th><th>ဘောင်ချာ</th><th>Print အကြိမ်</th><th>နည်းလမ်း</th></tr></thead><tbody id="printHistoryRows"></tbody></table></div>
+<div class="row"><button id="savePrinter">Printer သိမ်းမည်</button><button id="testPrinter" class="secondary">စမ်းသပ် Print</button><button id="systemPrint" class="secondary">System Print / PDF</button></div><div class="grid no-print"><div><label>စက္ကူအကျယ်</label><select id="printerPaper"><option value="58mm">58mm</option><option value="80mm" selected>80mm</option></select></div><div><label>ဘောင်ချာတစ်စောင်အတွက် Print အကြိမ်ရေ</label><select id="printerCopies"><option value="1">၁ စောင်</option><option value="2">၂ စောင်</option><option value="3">၃ စောင်</option><option value="4">၄ စောင်</option><option value="5">၅ စောင်</option></select></div></div><div id="printerStatus" class="muted"></div><div id="printerRows"></div><h3>Print လုပ်ဆောင်မှုမှတ်တမ်း</h3><div class="tablewrap"><table><thead><tr><th>ရက်စွဲ</th><th>ဘောင်ချာ</th><th>Print အကြိမ်</th><th>နည်းလမ်း</th></tr></thead><tbody id="printHistoryRows"></tbody></table></div>
 </section>
 <section id="tab-ads" class="card hidden">
 <h2>Social Media ကြော်ငြာဖန်တီးရန်</h2><p class="muted">ကုန်ပစ္စည်းအမည်၊ ဈေးနှုန်း၊ ဆက်သွယ်ရန်နှင့် ဓာတ်ပုံဖြင့် 1080×1080 ကြော်ငြာပုံဖန်တီးပြီး Android Share Menu မှ Viber၊ TikTok၊ Facebook စသည်သို့ မျှဝေနိုင်သည်။</p>
@@ -183,15 +183,17 @@ async function ensureFirebaseRuntime(){
   const absolute=new URL(src,document.baseURI).href;
   let script=[...document.scripts].find(x=>x.src===absolute);
   if(script?.dataset.akLoaded==="true")return resolve();
-  if(!script){script=document.createElement("script");script.src=src;script.async=false;document.head.appendChild(script)}
-  let settled=false;
+  if(script?.dataset.akLoaded==="true")return resolve();
+  if(script)script.remove();
+  script=document.createElement("script");script.src=src;script.async=false;
+  let settled=false,timer;
   const finish=(fn,value)=>{if(settled)return;settled=true;clearTimeout(timer);script.removeEventListener("load",onload);script.removeEventListener("error",onerror);fn(value)};
   const onload=()=>{script.dataset.akLoaded="true";finish(resolve)};
   const onerror=()=>finish(reject,new Error("SDK script load failed: "+src));
-  const timer=setTimeout(()=>finish(reject,new Error("SDK script timeout: "+src)),15000);
+  timer=setTimeout(()=>finish(reject,new Error("SDK script timeout: "+src)),15000);
   script.addEventListener("load",onload,{once:true});
   script.addEventListener("error",onerror,{once:true});
-  if(script.dataset.akLoaded==="true")finish(resolve);
+  document.head.appendChild(script);
  });
  let cdnError="";
  try{
@@ -648,7 +650,7 @@ $("savePrinter").onclick=()=>{
  if(!name) return status("Printer အမည်ထည့်ပါ။","printerStatus");
  if(type==="bluetooth"&&!address)return status("Bluetooth Printer ကို ရွေးပါ။","printerStatus");
  if(type==="wifi"&&(!host||!Number.isInteger(port)||port<1||port>65535))return status("Wi-Fi IP နှင့် Port မှန်ကန်စွာ ဖြည့်ပါ။","printerStatus");
- printerWrite([{name,type,address,host,port,copies:Number($("printerCopies")?.value||1),default:true}]);$("printerName").value="";status("Printer Profile သိမ်းပြီးပါပြီ။","printerStatus");
+ printerWrite([{name,type,address,host,port,paper:$("printerPaper")?.value||"80mm",copies:Number($("printerCopies")?.value||1),default:true}]);$("printerName").value="";status("Printer Profile သိမ်းပြီးပါပြီ။","printerStatus");
 };
 window.akPrintRawToDefault=async bytes=>{
  const p=printerRead().find(x=>x.default)||printerRead()[0],api=window.Capacitor?.Plugins?.AkPrinter;
@@ -683,7 +685,7 @@ window.printSaleReceipt=async(id,printWindow=null)=>{
  const receipt={...sale,id:groupId,items,total,paid,due,discount,subtotal,productName:items.map(x=>x.productName+" × "+x.qty).join("၊ ")};
  const p=printerRead().find(x=>x.default)||printerRead()[0],copies=Math.min(5,Math.max(1,Number(p?.copies||$("printerCopies")?.value||1)));
  if(p&&["bluetooth","wifi"].includes(p.type)&&window.Capacitor?.isNativePlatform?.()){
-  try{for(let i=0;i<copies;i++)await window.akPrintRawToDefault(buildReceiptEscPos(receipt));printerHistoryAdd(groupId,copies,"Direct "+p.type.toUpperCase());status("ဘောင်ချာ "+copies+" စောင်ကို "+p.name+" သို့ ပို့ပြီးပါပြီ။ စာရွက်ထွက်လာကြောင်း စစ်ပါ။","printerStatus")}catch(e){alert("Direct Print မအောင်မြင်ပါ: "+errText(e))}return;
+  try{for(let i=0;i<copies;i++)await window.akPrintRawToDefault(buildReceiptEscPos(receipt,p.paper||$("printerPaper")?.value||"80mm"));printerHistoryAdd(groupId,copies,"Direct "+p.type.toUpperCase()+" "+(p.paper||"80mm"));status("ဘောင်ချာ "+copies+" စောင်ကို "+p.name+" သို့ ပို့ပြီးပါပြီ။ စာရွက်ထွက်လာကြောင်း စစ်ပါ။","printerStatus")}catch(e){alert("Direct Print မအောင်မြင်ပါ: "+errText(e))}return;
  }
  const rows=items.map(x=>'<tr><td>'+esc(x.productName)+'</td><td>'+x.qty+'</td><td>'+money(x.price)+'</td><td>'+money(x.total)+'</td></tr>').join("");
  const w=printWindow||window.open("","_blank");if(!w){alert("Print Window ဖွင့်မရပါ။ Pop-up ခွင့်ပြုပါ။");return}
@@ -770,7 +772,7 @@ $("testPrinter").onclick=async()=>{
  }else{const w=window.open("","_blank");if(w){w.document.write("<h2>AK POS Printer Test</h2><p>Android Print Service မှ Printer ရွေးပါ။</p>");w.document.close();setTimeout(()=>{try{w.focus();w.print()}catch(_){}},250)}}
 };
 $("systemPrint").onclick=()=>window.print();
-const savedPrinter=printerRead()[0];if(savedPrinter&&$("printerCopies"))$("printerCopies").value=String(savedPrinter.copies||1);printerTypeChanged();printerRender();printerRenderHistory();
+const savedPrinter=printerRead()[0];if(savedPrinter&&$("printerCopies"))$("printerCopies").value=String(savedPrinter.copies||1);if(savedPrinter&&$("printerPaper"))$("printerPaper").value=savedPrinter.paper||"80mm";printerTypeChanged();printerRender();printerRenderHistory();
 
 // Social advert image creator and native share-sheet handoff (no automatic posting).
 let adImage=null,adReady=false;

@@ -5,6 +5,7 @@ on:
     branches: [ak-sale-pos-v2-main, main]
     paths:
       - "v2/**"
+      - "scripts/**"
       - "firebase-config.js"
       - "google-services.json"
       - "firestore.rules"
@@ -73,6 +74,8 @@ jobs:
           JSON
       - name: Bundle local ZXing barcode scanner before Capacitor sync
         run: node scripts/copy-zxing.js
+      - name: Bundle Firebase App, Auth and Firestore locally for Android WebView
+        run: node scripts/bundle-firebase.js
       - name: Validate app JavaScript
         run: |
           node - <<'NODE'
@@ -84,6 +87,10 @@ jobs:
           if(!html.includes('id="ownerGoogleBtn"')||!html.includes('nativeAuth.signInWithGoogle({skipNativeAuth:true})')||!html.includes('GoogleAuthProvider.credential(idToken)')) throw new Error('Native Google Platform Owner login bridge is missing');
           if(!html.includes('function isPlatformOwner')||!html.includes('AK POS · Owner POS')||!html.includes('ownerControlBtn')) throw new Error('Separate Owner POS and Control Center routing is missing');
           if(!html.includes('async function akStartBarcodeScanner')||!html.includes('window.akPrintRawToDefault')||!html.includes('shareReceiptImage')||!html.includes('id="adCanvas"')||!html.includes('id="exportCsv"')) throw new Error('Barcode, native printer, social advertising or CSV/PDF modules are missing');
+          const firebaseBundle='www/vendor/firebase-compat.js';
+          if(!fs.existsSync(firebaseBundle)||fs.statSync(firebaseBundle).size<100000) throw new Error('Local Firebase SDK bundle is missing');
+          if(!html.includes('./vendor/firebase-compat.js')||/gstatic\\.com\\/firebasejs/.test(html)) throw new Error('APK must load Firebase SDK locally, not from CDN');
+          if(!fs.existsSync('www/firebase-config.js')) throw new Error('Firebase web config was not copied into APK assets');
           const config=JSON.parse(fs.readFileSync('capacitor.config.json','utf8'));
           if(config.appId!=='com.ak.hardware.sales'||config.plugins?.FirebaseAuthentication?.providers?.includes('google.com')!==true) throw new Error('Capacitor Android package or Google provider config is invalid');
           console.log('Validated',scripts.length,'inline script block(s), Owner Google login and Owner POS contract');

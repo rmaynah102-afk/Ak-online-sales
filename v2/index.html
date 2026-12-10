@@ -176,12 +176,38 @@ const $=id=>document.getElementById(id), money=n=>(Number(n)||0).toLocaleString(
 // Theme initialization is handled by applyPosTheme below.
 function status(msg,where="status"){ $(where).textContent=msg; }
 function show(id){$("loginPanel").classList.toggle("hidden",id!=="loginPanel");$("ownerPanel").classList.toggle("hidden",id!=="ownerPanel");$("shopPanel").classList.toggle("hidden",id!=="shopPanel")}const POS_THEMES=["navy-silver","dark","green","violet"];function applyPosTheme(v){const t=POS_THEMES.includes(v)?v:"navy-silver";document.body.dataset.theme=t;if($("themeSelect"))$("themeSelect").value=t;try{localStorage.setItem("ak_pos_theme",t)}catch(_){}}function applyTheme(v){const t=POS_THEMES.includes(v)?v:"navy-silver";document.body.dataset.theme=t;if($("themeSelect"))$("themeSelect").value=t;try{localStorage.setItem("ak_pos_theme",t);if(shopId)localStorage.setItem("ak_pos_theme_"+shopId,t)}catch(_){}}window.applyTheme=applyTheme;window.applyPosTheme=applyPosTheme;$("themeSelect").onchange=()=>window.applyTheme($("themeSelect").value);try{applyPosTheme(localStorage.getItem("ak_pos_theme")||"navy-silver")}catch(_){applyPosTheme("navy-silver")}
+async function ensureFirebaseRuntime(){
+ const valid=()=>!!window.firebase&&typeof window.firebase.initializeApp==="function"&&typeof window.firebase.auth==="function"&&typeof window.firebase.firestore==="function";
+ if(valid())return window.firebase;
+ let lastError="";
+ for(const src of ["./vendor/firebase-compat.js","vendor/firebase-compat.js"]){
+  try{
+   await new Promise((resolve,reject)=>{
+    const target=new URL(src,location.href).href;
+    const existing=[...document.scripts].find(x=>x.src&&x.src===target);
+    const script=existing||document.createElement("script");
+    let settled=false;
+    const finish=(fn,value)=>{if(settled)return;settled=true;clearTimeout(timer);script.onload=script.onerror=null;fn(value)};
+    const timer=setTimeout(()=>finish(reject,new Error("Firebase SDK load timeout: "+src)),12000);
+    script.onload=()=>finish(resolve);
+    script.onerror=()=>finish(reject,new Error("Firebase SDK file could not load: "+src));
+    if(!existing){script.src=src;script.async=false;document.head.appendChild(script)}
+    else if(valid())finish(resolve);
+   });
+   if(valid())return window.firebase;
+   lastError="SDK loaded but Compat Auth/Firestore APIs are missing ("+src+")";
+  }catch(e){lastError=e?.message||String(e)}
+ }
+ throw Error("Local Firebase SDK မတင်နိုင်ပါ။ "+lastError+"။ APK ထဲရှိ vendor/firebase-compat.js ကိုစစ်ပါ။");
+}
 async function boot(){
  $("loginBtn").disabled=true;$("ownerGoogleBtn").disabled=true;
- if(!PROJECT?.apiKey||!PROJECT?.authDomain||!PROJECT?.projectId)throw Error("Firebase config မပြည့်စုံပါ။ firebase-config.js ကိုစစ်ပါ။");
- if(!window.firebase||typeof firebase.initializeApp!=="function")throw Error("APK ထဲရှိ Firebase SDK ဖိုင် မတွေ့ပါ။ Local SDK bundle ကိုပြန်တည်ဆောက်ရန်လိုသည်။");
+ if(!PROJECT?.apiKey||!PROJECT?.authDomain||!PROJECT?.projectId)throw Error("Firebase config မပြည့်စုံပါ။ firebase-config.js မပါခြင်း သို့မဟုတ် apiKey/authDomain/projectId ပျောက်နေခြင်း ဖြစ်နိုင်သည်။");
+ await ensureFirebaseRuntime();
+ if(!firebase.apps||!Array.isArray(firebase.apps))throw Error("Firebase Compat SDK တင်ပြီးသော်လည်း firebase.apps API မရပါ။");
  if(!firebase.apps.length)firebase.initializeApp(PROJECT);
  auth=firebase.auth();db=firebase.firestore();auth.languageCode="my";
+ if(!auth||typeof auth.signInWithCredential!=="function"||!db||typeof db.collection!=="function")throw Error("Firebase Auth / Firestore service မရရှိပါ။ SDK bundle ကိုစစ်ပါ။");
  try{await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL)}
  catch(persistenceError){console.warn("Firebase LOCAL persistence unavailable; trying SESSION.",persistenceError);try{await auth.setPersistence(firebase.auth.Auth.Persistence.SESSION)}catch(sessionError){console.warn("Firebase SESSION persistence unavailable; continuing with SDK default.",sessionError)}}
  window.AK_FIREBASE_READY=true;
@@ -839,6 +865,6 @@ $("exportCsv").onclick=()=>{
  const csv="\uFEFF"+rows.map(row=>row.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\r\n"),blob=new Blob([csv],{type:"text/csv;charset=utf-8"}),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="AK-Sale-"+new Date().toISOString().slice(0,10)+".csv";a.click();URL.revokeObjectURL(a.href);
 };
 
-boot().catch(e=>{ firebaseBootError=friendlyAuthError(e);$("loginBtn").disabled=true;$("ownerGoogleBtn").disabled=true;status("Firebase စတင်မရပါ: "+firebaseBootError);console.error("AK POS Firebase startup failed:",e); });
+boot().catch(e=>{ firebaseBootError=(e&&e.message)||friendlyAuthError(e);window.AK_FIREBASE_READY=false;$("loginBtn").disabled=true;$("ownerGoogleBtn").disabled=true;status("Firebase စတင်မရပါ: "+firebaseBootError);console.error("AK POS Firebase startup failed:",e); });
 if("serviceWorker" in navigator)navigator.serviceWorker.register("./sw.js").catch(()=>{});
 </script></body></html>

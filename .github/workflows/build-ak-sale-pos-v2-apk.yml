@@ -46,10 +46,24 @@ jobs:
           set -o pipefail
           test "$LICENSE_STATUS" -eq 0
           "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-36" "build-tools;36.0.0"
-      - name: Install dependencies
-        run: npm install
+      - name: Install dependencies (retry transient registry throttling)
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3 4; do
+            if npm install --no-audit --no-fund; then exit 0; fi
+            if [ "$attempt" -eq 4 ]; then exit 1; fi
+            echo "npm registry request failed; retrying in $((attempt * 20)) seconds..."
+            sleep $((attempt * 20))
+          done
       - name: Install Excel workbook library for APK bundling
-        run: npm install xlsx@0.18.5 --no-save --package-lock=false
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3 4; do
+            if npm install xlsx@0.18.5 --no-save --package-lock=false --no-audit --no-fund; then exit 0; fi
+            if [ "$attempt" -eq 4 ]; then exit 1; fi
+            echo "Excel library download throttled; retrying in $((attempt * 20)) seconds..."
+            sleep $((attempt * 20))
+          done
       - name: Prepare clean v2 web bundle
         run: |
           mkdir -p www
@@ -233,14 +247,21 @@ jobs:
             exit 1
           fi
           echo "Release signing SHA-1 matches Firebase Android OAuth."
-      - name: Build signed release APK
+      - name: Build signed release APK (retry transient Maven HTTP 429)
         if: steps.signing.outputs.ready == 'true'
         working-directory: android
         env:
           AK_RELEASE_STORE_PASSWORD: ${{ secrets.AK_RELEASE_STORE_PASSWORD }}
           AK_RELEASE_KEY_ALIAS: ${{ secrets.AK_RELEASE_KEY_ALIAS }}
           AK_RELEASE_KEY_PASSWORD: ${{ secrets.AK_RELEASE_KEY_PASSWORD }}
-        run: ./gradlew assembleRelease --no-daemon
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3 4; do
+            if ./gradlew assembleRelease --no-daemon --max-workers=2; then exit 0; fi
+            if [ "$attempt" -eq 4 ]; then exit 1; fi
+            echo "Gradle dependency fetch failed (often transient Maven 429); retrying in $((attempt * 30)) seconds..."
+            sleep $((attempt * 30))
+          done
       - name: Upload signed release APK
         if: steps.signing.outputs.ready == 'true'
         uses: actions/upload-artifact@v4
@@ -249,10 +270,17 @@ jobs:
           path: android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 30
-      - name: Build temporary debug APK when release key is unavailable
+      - name: Build temporary debug APK when release key is unavailable (retry transient Maven HTTP 429)
         if: steps.signing.outputs.ready != 'true'
         working-directory: android
-        run: ./gradlew assembleDebug --no-daemon
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3 4; do
+            if ./gradlew assembleDebug --no-daemon --max-workers=2; then exit 0; fi
+            if [ "$attempt" -eq 4 ]; then exit 1; fi
+            echo "Gradle dependency fetch failed (often transient Maven 429); retrying in $((attempt * 30)) seconds..."
+            sleep $((attempt * 30))
+          done
       - name: Upload temporary debug APK
         if: steps.signing.outputs.ready != 'true'
         uses: actions/upload-artifact@v4

@@ -5,6 +5,7 @@
 <meta name="theme-color" content="#102c55"><meta name="description" content="AK POS — Professional Point of Sale">
 <link rel="manifest" href="./manifest.webmanifest"><title>AK POS</title>
 <script src="../firebase-config.js"></script>
+<script src="./vendor/firebase-compat.js"></script>
 <style>
 :root{--navy:#102c55;--blue:#1765c1;--gold:#e9b84e;--bg:#f3f6fb;--line:#dce4ef;--ink:#1c2b40;--muted:#68788e;--green:#13764d;--red:#b83232}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px system-ui,"Noto Sans Myanmar",sans-serif}
@@ -169,20 +170,21 @@ body[data-theme="dark"] th{background:#26364b}
 </main><footer>AK POS · MMK</footer>
 <script>
 const OWNER="painglin102@gmail.com", GATEWAY="https://ak-sale-backend.painglin102.workers.dev", PROJECT=window.AK_FIREBASE_PUBLIC_CONFIG;
-let auth,db,user,shopId="",shopDisplayName="AK POS",shopProfile={shopName:"",address:"",phone:""},staffRole="owner",products=[],sales=[],purchases=[],people=[],expenses=[],payments=[],stockMovements=[],editingProduct=null,licenses=[];
+let auth,db,user,firebaseBootError="",shopId="",shopDisplayName="AK POS",shopProfile={shopName:"",address:"",phone:""},staffRole="owner",products=[],sales=[],purchases=[],people=[],expenses=[],payments=[],stockMovements=[],editingProduct=null,licenses=[];
 
 const $=id=>document.getElementById(id), money=n=>(Number(n)||0).toLocaleString("en-US")+" ကျပ်", dateText=d=>{const x=d?.toDate?d.toDate():new Date(d||Date.now());return isNaN(x)? "-":x.toLocaleDateString("en-GB")};
 // Theme initialization is handled by applyPosTheme below.
 function status(msg,where="status"){ $(where).textContent=msg; }
 function show(id){$("loginPanel").classList.toggle("hidden",id!=="loginPanel");$("ownerPanel").classList.toggle("hidden",id!=="ownerPanel");$("shopPanel").classList.toggle("hidden",id!=="shopPanel")}const POS_THEMES=["navy-silver","dark","green","violet"];function applyPosTheme(v){const t=POS_THEMES.includes(v)?v:"navy-silver";document.body.dataset.theme=t;if($("themeSelect"))$("themeSelect").value=t;try{localStorage.setItem("ak_pos_theme",t)}catch(_){}}function applyTheme(v){const t=POS_THEMES.includes(v)?v:"navy-silver";document.body.dataset.theme=t;if($("themeSelect"))$("themeSelect").value=t;try{localStorage.setItem("ak_pos_theme",t);if(shopId)localStorage.setItem("ak_pos_theme_"+shopId,t)}catch(_){}}window.applyTheme=applyTheme;window.applyPosTheme=applyPosTheme;$("themeSelect").onchange=()=>window.applyTheme($("themeSelect").value);try{applyPosTheme(localStorage.getItem("ak_pos_theme")||"navy-silver")}catch(_){applyPosTheme("navy-silver")}
 async function boot(){
- $("loginBtn").disabled=true;
- if(!PROJECT?.apiKey)throw Error("Firebase config မတွေ့ပါ");
- await new Promise((resolve,reject)=>{const x=document.createElement("script");x.src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js";x.onload=resolve;x.onerror=reject;document.head.appendChild(x)});
- await Promise.all(["firebase-auth-compat.js","firebase-firestore-compat.js"].map(name=>new Promise((resolve,reject)=>{const x=document.createElement("script");x.src="https://www.gstatic.com/firebasejs/10.12.2/"+name;x.onload=resolve;x.onerror=reject;document.head.appendChild(x)})));
+ $("loginBtn").disabled=true;$("ownerGoogleBtn").disabled=true;
+ if(!PROJECT?.apiKey||!PROJECT?.authDomain||!PROJECT?.projectId)throw Error("Firebase config မပြည့်စုံပါ။ firebase-config.js ကိုစစ်ပါ။");
+ if(!window.firebase||typeof firebase.initializeApp!=="function")throw Error("APK ထဲရှိ Firebase SDK ဖိုင် မတွေ့ပါ။ Local SDK bundle ကိုပြန်တည်ဆောက်ရန်လိုသည်။");
  if(!firebase.apps.length)firebase.initializeApp(PROJECT);
  auth=firebase.auth();db=firebase.firestore();auth.languageCode="my";
- await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
+ try{await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL)}
+ catch(persistenceError){console.warn("Firebase LOCAL persistence unavailable; trying SESSION.",persistenceError);try{await auth.setPersistence(firebase.auth.Auth.Persistence.SESSION)}catch(sessionError){console.warn("Firebase SESSION persistence unavailable; continuing with SDK default.",sessionError)}}
+ window.AK_FIREBASE_READY=true;
  $("loginBtn").disabled=false;$("ownerGoogleBtn").disabled=false;
  async function claimShopOwnerInvite(u){
  const email=String(u?.email||"").trim().toLowerCase();
@@ -284,7 +286,7 @@ $("loginType").onchange();
 $("ownerGoogleBtn").onclick=async()=>{
  const button=$("ownerGoogleBtn");
  try{
-  if(!auth)throw Error("Firebase စနစ် မစတင်ရသေးပါ။");
+  if(!auth)throw Error("Firebase စနစ် မစတင်ရသေးပါ။ အကြောင်းရင်း: "+(firebaseBootError||"SDK initialization မပြီးသေးပါ။"));
   button.disabled=true;button.textContent="Google အကောင့်အတည်ပြုနေသည်...";
   status("Platform Owner Google Login စစ်ဆေးနေသည်...");
   await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
@@ -837,6 +839,6 @@ $("exportCsv").onclick=()=>{
  const csv="\uFEFF"+rows.map(row=>row.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\r\n"),blob=new Blob([csv],{type:"text/csv;charset=utf-8"}),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="AK-Sale-"+new Date().toISOString().slice(0,10)+".csv";a.click();URL.revokeObjectURL(a.href);
 };
 
-boot().catch(e=>{ $("loginBtn").disabled=true;$("ownerGoogleBtn").disabled=true; status("စနစ်စတင်မရပါ: "+friendlyAuthError(e)); });
+boot().catch(e=>{ firebaseBootError=friendlyAuthError(e);$("loginBtn").disabled=true;$("ownerGoogleBtn").disabled=true;status("Firebase စတင်မရပါ: "+firebaseBootError);console.error("AK POS Firebase startup failed:",e); });
 if("serviceWorker" in navigator)navigator.serviceWorker.register("./sw.js").catch(()=>{});
 </script></body></html>

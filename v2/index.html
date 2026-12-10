@@ -827,7 +827,7 @@ function renderAccounting(){
 }
 ["accountFrom","accountTo","accountPeriod"].forEach(id=>$(id)?.addEventListener("change",renderAccounting));
 $("exportExcel").onclick=async()=>{try{
- if(!window.XLSX){await new Promise((resolve,reject)=>{const x=document.createElement("script");x.src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js";x.onload=resolve;x.onerror=reject;document.head.appendChild(x)})}
+ if(!window.XLSX){const loadXlsx=src=>new Promise((resolve,reject)=>{const x=document.createElement("script");x.src=src;x.onload=resolve;x.onerror=()=>reject(new Error("Excel library load failed: "+src));document.head.appendChild(x)});try{await loadXlsx("./vendor/xlsx.full.min.js")}catch(localError){await loadXlsx("https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js")}}
  const wb=XLSX.utils.book_new();
  const add=(name,rows,widths)=>{const ws=XLSX.utils.aoa_to_sheet(rows);if(widths)ws["!cols"]=widths.map(w=>({wch:w}));if(ws["!ref"])ws["!autofilter"]={ref:ws["!ref"]};ws["!freeze"]={xSplit:0,ySplit:1};XLSX.utils.book_append_sheet(wb,ws,name)};
  const active=sales.filter(x=>x.returnStatus!=="returned"),returned=sales.filter(x=>x.returnStatus==="returned");

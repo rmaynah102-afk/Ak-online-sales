@@ -179,26 +179,35 @@ function show(id){$("loginPanel").classList.toggle("hidden",id!=="loginPanel");$
 async function ensureFirebaseRuntime(){
  const valid=()=>!!window.firebase&&typeof window.firebase.initializeApp==="function"&&typeof window.firebase.auth==="function"&&typeof window.firebase.firestore==="function";
  if(valid())return window.firebase;
- let lastError="";
- for(const src of ["./vendor/firebase-compat.js","vendor/firebase-compat.js"]){
-  try{
-   await new Promise((resolve,reject)=>{
-    const target=new URL(src,location.href).href;
-    const existing=[...document.scripts].find(x=>x.src&&x.src===target);
-    const script=existing||document.createElement("script");
-    let settled=false;
-    const finish=(fn,value)=>{if(settled)return;settled=true;clearTimeout(timer);script.onload=script.onerror=null;fn(value)};
-    const timer=setTimeout(()=>finish(reject,new Error("Firebase SDK load timeout: "+src)),12000);
-    script.onload=()=>finish(resolve);
-    script.onerror=()=>finish(reject,new Error("Firebase SDK file could not load: "+src));
-    if(!existing){script.src=src;script.async=false;document.head.appendChild(script)}
-    else if(valid())finish(resolve);
-   });
-   if(valid())return window.firebase;
-   lastError="SDK loaded but Compat Auth/Firestore APIs are missing ("+src+")";
-  }catch(e){lastError=e?.message||String(e)}
+ const loadScript=(src)=>new Promise((resolve,reject)=>{
+  const absolute=new URL(src,document.baseURI).href;
+  let script=[...document.scripts].find(x=>x.src===absolute);
+  if(script?.dataset.akLoaded==="true")return resolve();
+  if(!script){script=document.createElement("script");script.src=src;script.async=false;document.head.appendChild(script)}
+  let settled=false;
+  const finish=(fn,value)=>{if(settled)return;settled=true;clearTimeout(timer);script.removeEventListener("load",onload);script.removeEventListener("error",onerror);fn(value)};
+  const onload=()=>{script.dataset.akLoaded="true";finish(resolve)};
+  const onerror=()=>finish(reject,new Error("SDK script load failed: "+src));
+  const timer=setTimeout(()=>finish(reject,new Error("SDK script timeout: "+src)),15000);
+  script.addEventListener("load",onload,{once:true});
+  script.addEventListener("error",onerror,{once:true});
+  if(script.dataset.akLoaded==="true")finish(resolve);
+ });
+ let cdnError="";
+ try{
+  for(const file of ["firebase-app-compat.js","firebase-auth-compat.js","firebase-firestore-compat.js"]){
+   await loadScript("https://www.gstatic.com/firebasejs/10.12.2/"+file);
+  }
+  if(valid())return window.firebase;
+  cdnError="Firebase 10.12.2 CDN loaded but Compat APIs are incomplete.";
+ }catch(e){cdnError=e?.message||String(e)}
+ try{
+  await loadScript("./vendor/firebase-compat.js");
+  if(valid())return window.firebase;
+  throw Error("Local Compat APIs are incomplete.");
+ }catch(e){
+  throw Error("Firebase SDK မစတင်နိုင်ပါ။ အရင် 2.1.317 တွင်သုံးခဲ့သော CDN SDK နှင့် APK Local SDK နှစ်မျိုးစလုံး မအောင်မြင်ပါ။ CDN: "+cdnError+"; Local: "+(e?.message||String(e)));
  }
- throw Error("Local Firebase SDK မတင်နိုင်ပါ။ "+lastError+"။ APK ထဲရှိ vendor/firebase-compat.js ကိုစစ်ပါ။");
 }
 async function boot(){
  $("loginBtn").disabled=true;$("ownerGoogleBtn").disabled=true;

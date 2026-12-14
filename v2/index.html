@@ -444,7 +444,7 @@ $("claimStaffInviteBtn").onclick=async()=>{
    batch.set(db.collection("shopMembers").doc(current.uid),{shopId:invite.shopId,role:invite.role,status:"active",email:String(current.email||""),createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:invite.shopId,inviteCode:code,slotId,canPrint:false});
    batch.set(db.collection("shopStaffSlots").doc(slotId),{shopId:invite.shopId,uid:current.uid,slot,createdAt:firebase.firestore.FieldValue.serverTimestamp(),inviteCode:code});
    batch.update(inviteRef,{status:"claimed",claimedBy:current.uid,claimedAt:firebase.firestore.FieldValue.serverTimestamp()});
-   try{await batch.commit();joined=true;shopId=invite.shopId;staffRole=invite.role}catch(e){lastError=e}
+   try{await batch.commit();joined=true;user=current;shopId=invite.shopId;staffRole=invite.role}catch(e){lastError=e}
   }
   if(!joined)throw Error(lastError?.message||"ဝန်ထမ်းနေရာ ၃ ခု ပြည့်နေပါပြီ သို့မဟုတ် ဖိတ်ကြားချက်ကို အသုံးပြုပြီးဖြစ်သည်။");
   $("staffInviteCode").value="";status("ဝန်ထမ်းအဖြစ် ချိတ်ဆက်ပြီးပါပြီ။ POS ဖွင့်နေသည်။");await loadShop();

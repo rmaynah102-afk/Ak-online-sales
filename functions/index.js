@@ -1134,6 +1134,22 @@ async function workspaceIdentity(context) {
       WORKSPACE_READ_ROLES.includes(String(claims.shopRole||""))) {
     return {shopId:String(claims.shopId),role:String(claims.shopRole),isOwner:false};
   }
+  // Merchant Code staff are provisioned by the Cloudflare Worker. That flow
+  // records a verified Firebase user in shopMembers but cannot set Admin SDK
+  // custom claims. Resolve that trusted membership record as a fallback.
+  if (context.auth.token.email_verified === true) {
+    const memberSnap=await db.collection("shopMembers").doc(context.auth.uid).get();
+    if (memberSnap.exists) {
+      const member=memberSnap.data()||{};
+      if (member.merchantStaff === true) {
+        if (member.status !== "active" || !member.shopId ||
+            !WORKSPACE_READ_ROLES.includes(String(member.role||""))) {
+          throw new functions.https.HttpsError("permission-denied","ဝန်ထမ်းအကောင့် ပိတ်ထားသည် သို့မဟုတ် ရာထူးမမှန်ပါ။");
+        }
+        return {shopId:String(member.shopId),role:String(member.role),isOwner:false};
+      }
+    }
+  }
   // Any paid, licensed account without a shopId claim is the owner of its own shop.
   // This lets normal subscribing merchants use the same isolated workspace as their staff.
   const ownerUid=await requireActiveShop(context);
@@ -1142,9 +1158,11 @@ async function workspaceIdentity(context) {
 async function verifyWorkspaceMember(context, identity) {
   if (identity.isOwner) return;
   const member=await db.collection("shopMembers").doc(context.auth.uid).get();
-  if (!member.exists || member.data().shopId!==identity.shopId ||
-      member.data().role!==identity.role) {
-    throw new functions.https.HttpsError("permission-denied","ဆိုင်ဝန်ထမ်းအဖွဲ့ဝင်ခွင့် မမှန်ပါ။");
+  const memberData=member.data()||{};
+  if (!member.exists || memberData.shopId!==identity.shopId ||
+      memberData.role!==identity.role || memberData.status==="suspended" ||
+      (memberData.merchantStaff===true && memberData.status!=="active")) {
+    throw new functions.https.HttpsError("permission-denied","ဆိုင်ဝန်ထမ်းအဖွဲ့ဝင်ခွင့် မမှန်ပါ သို့မဟုတ် အကောင့်ပိတ်ထားသည်။");
   }
   const license=await db.collection("licenses").doc(identity.shopId).get();
   const l=license.data()||{};

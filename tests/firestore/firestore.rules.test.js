@@ -551,4 +551,58 @@ describe('AK Sale Firestore security baseline', function () {
   });
 
 
+  it('allows cashier and manager to publish an expiring receipt but exposes no list access', async () => {
+    await seedLicense('shop-a');
+    await seedMember('cashier-a', 'shop-a', 'cashier');
+    const cashier = testEnv.authenticatedContext('cashier-a', {
+      email: 'cashier-a@example.com', email_verified: true,
+    }).firestore();
+    const token = 'A'.repeat(64);
+    const receipt = {
+      shopId: 'shop-a', shopName: 'AK Hardware', address: 'Mandalay',
+      phone: '09-0000000', receiptNumber: 'POS-000001',
+      createdAt: serverTimestamp(), expiresAt: futureTimestamp(30),
+      customer: 'Walk-in',
+      items: [{ productName: 'Hammer', qty: 1, price: 5000, total: 5000 }],
+      subtotal: 5000, discount: 0, total: 5000, paid: 5000, due: 0,
+    };
+    await assertSucceeds(setDoc(doc(cashier, 'publicReceipts', token), receipt));
+    const publicDb = testEnv.unauthenticatedContext().firestore();
+    const publicReceipt = await assertSucceeds(getDoc(doc(publicDb, 'publicReceipts', token)));
+    assert.equal(publicReceipt.data().shopName, 'AK Hardware');
+    await assertFails(getDocs(collection(publicDb, 'publicReceipts')));
+    await assertFails(setDoc(doc(cashier, 'publicReceipts', 'b'.repeat(64)), receipt));
+  });
+
+  it('denies public receipt creation to employees and cross-tenant users and denies expired receipt reads', async () => {
+    await seedLicense('shop-a');
+    await seedLicense('shop-b');
+    await seedMember('employee-a', 'shop-a', 'employee');
+    const employee = testEnv.authenticatedContext('employee-a', {
+      email: 'employee-a@example.com', email_verified: true,
+    }).firestore();
+    const receipt = {
+      shopId: 'shop-a', shopName: 'AK Hardware', address: '', phone: '',
+      receiptNumber: 'POS-000002', createdAt: serverTimestamp(),
+      expiresAt: futureTimestamp(30), customer: 'Walk-in',
+      items: [{ productName: 'Saw', qty: 1, price: 10000, total: 10000 }],
+      subtotal: 10000, discount: 0, total: 10000, paid: 10000, due: 0,
+    };
+    await assertFails(setDoc(doc(employee, 'publicReceipts', 'C'.repeat(64)), receipt));
+    const cashier = testEnv.authenticatedContext('shop-a', {
+      email: 'shop-a@example.com', email_verified: true,
+    }).firestore();
+    await assertFails(setDoc(doc(cashier, 'publicReceipts', 'D'.repeat(64)), {
+      ...receipt, shopId: 'shop-b',
+    }));
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore(), 'publicReceipts', 'E'.repeat(64)), {
+        ...receipt, expiresAt: Timestamp.fromMillis(Date.now() - 60_000),
+      });
+    });
+    const publicDb = testEnv.unauthenticatedContext().firestore();
+    await assertFails(getDoc(doc(publicDb, 'publicReceipts', 'E'.repeat(64))));
+  });
+
+
 });

@@ -972,6 +972,7 @@ window.shareSaleReceipt=async id=>{try{
  const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);try{await navigator.clipboard.writeText(caption)}catch(_){}alert("ဘောင်ချာပုံ ဒေါင်းလုဒ်လုပ်ပြီးပါပြီ။ Viber / Telegram မှာ ပုံကိုရွေးပို့ပါ။");
  }catch(e){if(e.name!=="AbortError")alert("ဘောင်ချာ Share မရပါ: "+errText(e))}};
 window.returnSaleReceipt=async id=>{
+ let returnWindow=null;
  try{
   if(staffRole!=="owner"&&staffRole!=="manager")throw Error("ဆိုင်ရှင် သို့မဟုတ် မန်နေဂျာသာ ဘောင်ချာပြန်အမ်းနိုင်သည်။");
   const lines=sales.filter(x=>(x.receiptGroupId||x.id)===id);
@@ -981,6 +982,7 @@ window.returnSaleReceipt=async id=>{
   if(lines.some(x=>!x.productId))throw Error("ပစ္စည်းချိတ်ဆက်မှု မရှိသော ဘောင်ချာဖြစ်၍ အလိုအလျောက်ပြန်အမ်းမရပါ။");
   const amount=lines.reduce((a,x)=>a+Number(x.total||0),0);
   if(!confirm("ဘောင်ချာ "+id.slice(-10)+" ကို ပစ္စည်းအားလုံး ပြန်လက်ခံပြီး လက်ကျန်ပြန်တိုးမလား?\\nပြန်အမ်းစာရင်း: "+money(amount)))return;
+  returnWindow=window.open("about:blank","_blank");
   const saleRefs=lines.map(x=>col("sales").doc(x.id)),stockTotals=new Map();
   lines.forEach(x=>stockTotals.set(x.productId,(stockTotals.get(x.productId)||0)+Number(x.qty||0)));
   const productRefs=new Map(Array.from(stockTotals.keys()).map(pid=>[pid,col("products").doc(pid)])),movementRefs=new Map(Array.from(stockTotals.keys()).map(pid=>[pid,col("stockMovements").doc()]));
@@ -992,8 +994,8 @@ window.returnSaleReceipt=async id=>{
    for(let i=0;i<saleRefs.length;i++)tx.update(saleRefs[i],{returnStatus:"returned",returnedQty:Number(saleSnaps[i].data().qty||0),returnedAt:firebase.firestore.FieldValue.serverTimestamp(),returnAmount:Number(saleSnaps[i].data().total||0),refundPaid:Number(saleSnaps[i].data().paid||0)});
    for(const [pid,ref] of productRefs){const snap=productSnaps.get(pid),before=Number(snap.data().stock||0),delta=stockTotals.get(pid),after=before+delta;tx.update(ref,{stock:after});tx.set(movementRefs.get(pid),{productId:pid,productName:snap.data().name||"",type:"return",reason:"sale_return",referenceId:id,before,delta,after,actorUid:user.uid,createdAt:firebase.firestore.FieldValue.serverTimestamp()});}
   });
-  await reloadAll();status("ဘောင်ချာ ပြန်အမ်းပြီး ပစ္စည်းလက်ကျန် ပြန်တိုးပြီးပါပြီ။ ငွေပြန်ပေးချေမှုကို သီးခြားစာရင်းသွင်းပါ။");
- }catch(e){alert("ပြန်အမ်းမရပါ: "+errText(e))}
+  await reloadAll();status("ဘောင်ချာ ပြန်အမ်းပြီး ပစ္စည်းလက်ကျန် ပြန်တိုးပြီးပါပြီ။ ငွေပြန်ပေးချေမှုကို သီးခြားစာရင်းသွင်းပါ။");try{await window.printSaleReceipt(lines[0].id,returnWindow)}catch(printErr){status("ပြန်အမ်းစာရင်း သိမ်းပြီးပါပြီ။ Return Receipt Print မရပါ: "+errText(printErr),"printerStatus")}finally{returnWindow=null}
+ }catch(e){if(returnWindow)try{returnWindow.close()}catch(_){}alert("ပြန်အမ်းမရပါ: "+errText(e))}
 };
 $("testPrinter").onclick=async()=>{
  const p=printerRead().find(x=>x.default)||printerRead()[0];if(!p){status("Printer အရင်သိမ်းပါ။","printerStatus");return}

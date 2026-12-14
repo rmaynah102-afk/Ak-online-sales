@@ -25,6 +25,13 @@ async function main() {
   fs.writeFileSync(path.join(www, 'index.html'), html, 'utf8');
   fs.writeFileSync(path.join(www, 'app.html'), html, 'utf8');
 
+  let receiptHtml = fs.readFileSync(path.join(pos, 'receipt.html'), 'utf8');
+  if (!receiptHtml.includes('../firebase-config.js')) {
+    throw new Error('Expected online receipt Firebase config path was not found.');
+  }
+  receiptHtml = receiptHtml.replace('../firebase-config.js', './firebase-config.js');
+  fs.writeFileSync(path.join(www, 'receipt.html'), receiptHtml, 'utf8');
+
   copyRequired(path.join(root, 'firebase-config.js'), path.join(www, 'firebase-config.js'));
   copyRequired(path.join(pos, 'manifest.webmanifest'), path.join(www, 'manifest.webmanifest'));
   copyRequired(path.join(pos, 'icon.svg'), path.join(www, 'icon.svg'));

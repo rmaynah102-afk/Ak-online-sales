@@ -1099,6 +1099,7 @@ $("importExcelProducts").onclick=async()=>{
    if(rawId.includes("/")||rawId.length>150)throw Error("Excel Row "+(i+1)+" တွင် Product ID မမှန်ပါ။");
    if(rawId&&seenIds.has(rawId))throw Error("Excel ထဲတွင် Product ID ထပ်နေသည်: "+rawId);if(rawId)seenIds.add(rawId);
    const skuKey=sku.toLowerCase();if(skuKey&&seenSkus.has(skuKey))throw Error("Excel ထဲတွင် SKU/Barcode ထပ်နေသည်: "+sku);if(skuKey)seenSkus.add(skuKey);
+   if(rawId&&existingById.has(rawId)&&skuKey&&existingBySku.has(skuKey)&&existingBySku.get(skuKey).id!==rawId)throw Error("Excel Row "+(i+1)+" တွင် SKU/Barcode သည် အခြားပစ္စည်းတစ်ခုနှင့် ထပ်နေသည်: "+sku);
    let productId=rawId&&existingById.has(rawId)?rawId:(skuKey&&existingBySku.has(skuKey)?existingBySku.get(skuKey).id:(rawId||col("products").doc().id));
    const data={name,category,sku,stock:number(cell("လက်ကျန်"),"လက်ကျန်",i+1),alert:number(cell("အနည်းဆုံးသတိပေး"),"သတိပေးအဆင့်",i+1),retail:number(cell("လက်လီဈေး"),"လက်လီဈေး",i+1),wholesale:number(cell("လက်ကားဈေး"),"လက်ကားဈေး",i+1)};
    const cost=number(cell("တစ်ခုဝယ်ဈေး"),"ဝယ်ဈေး",i+1);

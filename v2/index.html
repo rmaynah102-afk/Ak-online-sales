@@ -475,9 +475,9 @@ async function akIdbAll(store){const d=await akOfflineDb();return new Promise((r
 const akShopCacheKey=name=>String(shopId)+":"+String(name);
 async function akCacheRows(name,rows){await akIdbPut("snapshots",{key:akShopCacheKey(name),rows,updatedAt:new Date().toISOString()})}
 async function akCachedRows(name){const x=await akIdbGet("snapshots",akShopCacheKey(name));if(!x||!Array.isArray(x.rows))throw Error("Offline အတွက် "+name+" စာရင်းကို အရင် Online ဝင်ပြီး Sync လုပ်ထားရန်လိုသည်။");return x.rows}
-async function akPendingSales(){return (await akIdbAll("outbox")).filter(x=>x.shopId===shopId&&x.type==="sale")}
+async function akPendingSales(){try{return (await akIdbAll("outbox")).filter(x=>x.shopId===shopId&&x.type==="sale")}catch(e){if(navigator.onLine!==false){console.warn("Offline outbox unavailable while online",e);return[]}throw e}}
 async function getRows(name){
- try{const s=await col(name).get(),rows=s.docs.map(d=>({id:d.id,...d.data()}));await akCacheRows(name,rows);return rows}
+ try{const s=await col(name).get(),rows=s.docs.map(d=>({id:d.id,...d.data()}));try{await akCacheRows(name,rows)}catch(cacheError){console.warn("AK POS local cache write skipped:",cacheError)}return rows}
  catch(e){const code=String(e?.code||"").replace(/^firestore\//,"");if(navigator.onLine!==false&&!["unavailable","deadline-exceeded","network-request-failed"].includes(code)&&!/network|failed to fetch|offline/i.test(String(e?.message||"")))throw e;return akCachedRows(name)}
 }
 async function syncOfflineSales(){
@@ -528,7 +528,7 @@ async function loadShop(){
   let licenseData=null;
   try{
    const lic=await db.collection("licenses").doc(shopId).get();
-   if(lic.exists){const d=lic.data(),expiry=d.expiresAt?.toDate?.();licenseData={status:d.status,shopName:d.shopName||"ဆိုင် Dashboard",expiresAtMs:expiry?.getTime?.()||0};await akIdbPut("snapshots",{key:"license:"+shopId,row:licenseData,updatedAt:new Date().toISOString()});}
+   if(lic.exists){const d=lic.data(),expiry=d.expiresAt?.toDate?.();licenseData={status:d.status,shopName:d.shopName||"ဆိုင် Dashboard",expiresAtMs:expiry?.getTime?.()||0};try{await akIdbPut("snapshots",{key:"license:"+shopId,row:licenseData,updatedAt:new Date().toISOString()})}catch(cacheError){console.warn("AK POS license cache write skipped:",cacheError)}}
   }catch(e){
    if(navigator.onLine!==false&&!/network|offline|unavailable|failed to fetch/i.test(String(e?.message||"")))throw e;
    const cached=await akIdbGet("snapshots","license:"+shopId);licenseData=cached?.row||null;

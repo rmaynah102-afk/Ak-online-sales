@@ -560,7 +560,14 @@ async function reloadAll(){
  purchases=manager?await getRows("purchases"):[];people=cashier?await getRows("people"):[];expenses=manager?await getRows("expenses"):[];payments=manager?await getRows("payments"):[];stockMovements=manager?await getRows("stockMovements"):[];
  if(manager){const [costs,saleCostRows]=await Promise.all([getRows("productCosts"),getRows("saleCosts")]);const costMap=new Map(costs.map(x=>[x.id,x.cost||0])),saleCostMap=new Map(saleCostRows.map(x=>[x.id,x]));products=products.map(p=>({...p,cost:costMap.get(p.id)||0}));sales=sales.map(x=>({...x,cost:saleCostMap.get(x.id)?.cost||0,profit:saleCostMap.get(x.id)?.profit||0}))}else{products=products.map(p=>({...p,cost:0}));sales=sales.map(x=>({...x,cost:0,profit:0}))}
  const pending=await akPendingSales();
- for(const job of pending){for(const d of job.productDeltas){const p=products.find(x=>x.id===d.productId);if(p)p.stock=Math.max(0,Number(p.stock||0)-Number(d.qty||0));}sales.push(...job.lines.map(line=>({...line.data,id:line.id,offlinePending:true,cost:line.costData?.cost||0,profit:line.costData?.profit||0})));if(manager)stockMovements.push(...job.movements.map(x=>({...x,createdAt:job.createdAt,offlinePending:true})));}
+ for(const job of pending){
+  // If the first deterministic receipt document is already on the server, the commit succeeded;
+  // do not double-subtract stock or show duplicate rows while the outbox cleanup retries.
+  if(sales.some(x=>x.id===job.id))continue;
+  for(const d of job.productDeltas){const p=products.find(x=>x.id===d.productId);if(p)p.stock=Math.max(0,Number(p.stock||0)-Number(d.qty||0));}
+  sales.push(...job.lines.map(line=>({...line.data,id:line.id,offlinePending:true,cost:line.costData?.cost||0,profit:line.costData?.profit||0})));
+  if(manager)stockMovements.push(...job.movements.map(x=>({...x,createdAt:job.createdAt,offlinePending:true})));
+ }
  renderAll();
  if(navigator.onLine!==false&&pending.length)void syncOfflineSales();
 }

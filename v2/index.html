@@ -427,6 +427,29 @@ $("verifyOwnerBtn").onclick=async()=>{try{const current=auth.currentUser;if(!cur
 $("logoutOwner").onclick=$("logoutShop").onclick=()=>auth.signOut();
 async function nativeShopGoogleCredential(){const cap=window.Capacitor,nativeAuth=cap&&cap.Plugins&&cap.Plugins.FirebaseAuthentication;if(!cap||!cap.isNativePlatform||!cap.isNativePlatform()||!nativeAuth||typeof nativeAuth.signInWithGoogle!=="function")throw Error("ဒီလုပ်ဆောင်ချက်အတွက် APK ၏ Google Login Plugin လိုအပ်သည်။");const result=await nativeAuth.signInWithGoogle({skipNativeAuth:true}),token=result&&result.credential&&result.credential.idToken;if(!token)throw Error("Google ID Token မရပါ။ Firebase SHA-1 / Google Provider ကိုစစ်ပါ။");return firebase.auth.GoogleAuthProvider.credential(token)}
 $("shopGoogleBtn").onclick=async()=>{try{await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);let signed;if(window.Capacitor?.isNativePlatform?.()){signed=await auth.signInWithCredential(await nativeShopGoogleCredential())}else{const provider=new firebase.auth.GoogleAuthProvider();provider.setCustomParameters({prompt:"select_account"});signed=await auth.signInWithPopup(provider)}if(String(signed.user.email||"").toLowerCase()===OWNER){await auth.signOut();throw Error("ဒီ Gmail သည် Platform Owner Gmail ဖြစ်သည်။")}}catch(e){const code=e&&e.code||"";status(code==="auth/account-exists-with-different-credential"?"ဒီ Gmail အကောင့်ကို Password ဖြင့် အရင်ဖန်တီးထားသည်။ ပထမတစ်ကြိမ် Password Login ဝင်ပြီး Dashboard မှ Google ချိတ်ဆက်ရန်နှိပ်ပါ။":friendlyAuthError(e))}};
+$("staffGoogleBtn").onclick=async()=>{try{await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);let signed;if(window.Capacitor?.isNativePlatform?.()){signed=await auth.signInWithCredential(await nativeShopGoogleCredential())}else{const provider=new firebase.auth.GoogleAuthProvider();provider.setCustomParameters({prompt:"select_account"});signed=await auth.signInWithPopup(provider)}if(String(signed.user.email||"").toLowerCase()===OWNER){await auth.signOut();throw Error("Platform Owner Gmail ကို ဝန်ထမ်းအဖြစ် မသုံးနိုင်ပါ။")}if(!signed.user.emailVerified)throw Error("Google Gmail ကို အတည်ပြုထားရန်လိုသည်။")}catch(e){status("ဝန်ထမ်း Google Login မအောင်မြင်: "+friendlyAuthError(e))}};
+$("claimStaffInviteBtn").onclick=async()=>{
+ try{
+  if(!user)throw Error("Google Account ဖြင့် အရင်ဝင်ပါ။");
+  await user.reload();const current=auth.currentUser;
+  if(!current||!current.emailVerified||!(current.providerData||[]).some(p=>p.providerId==="google.com"))throw Error("Verified Google Account လိုအပ်သည်။");
+  const code=$("staffInviteCode").value.trim().toUpperCase();if(!/^[A-F0-9]{32}$/.test(code))throw Error("ဖိတ်ကြား Code အက္ခရာ/ဂဏန်း ၃၂ လုံး ဖြည့်ပါ။");
+  const inviteRef=db.collection("shopInvites").doc(code),inviteSnap=await inviteRef.get();if(!inviteSnap.exists)throw Error("ဖိတ်ကြား Code မတွေ့ပါ။");
+  const invite=inviteSnap.data(),expiry=invite.expiresAt?.toDate?.();
+  if(invite.status!=="open"||!expiry||expiry<=new Date())throw Error("ဖိတ်ကြား Code သက်တမ်းကုန်နေသည် သို့မဟုတ် အသုံးပြုပြီးဖြစ်သည်။");
+  if(invite.shopId===current.uid||String(current.email||"").toLowerCase()===OWNER)throw Error("ဤ Google Account ကို ဝန်ထမ်းအဖြစ် မချိတ်နိုင်ပါ။");
+  let joined=false,lastError=null;
+  for(let slot=1;slot<=3&&!joined;slot++){
+   const slotId=invite.shopId+"_"+slot,batch=db.batch();
+   batch.set(db.collection("shopMembers").doc(current.uid),{shopId:invite.shopId,role:invite.role,status:"active",email:String(current.email||"").toLowerCase(),createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:invite.shopId,inviteCode:code,slotId,canPrint:false});
+   batch.set(db.collection("shopStaffSlots").doc(slotId),{shopId:invite.shopId,uid:current.uid,slot,createdAt:firebase.firestore.FieldValue.serverTimestamp(),inviteCode:code});
+   batch.update(inviteRef,{status:"claimed",claimedBy:current.uid,claimedAt:firebase.firestore.FieldValue.serverTimestamp()});
+   try{await batch.commit();joined=true;shopId=invite.shopId;staffRole=invite.role}catch(e){lastError=e}
+  }
+  if(!joined)throw Error(lastError?.message||"ဝန်ထမ်းနေရာ ၃ ခု ပြည့်နေပါပြီ သို့မဟုတ် ဖိတ်ကြားချက်ကို အသုံးပြုပြီးဖြစ်သည်။");
+  $("staffInviteCode").value="";status("ဝန်ထမ်းအဖြစ် ချိတ်ဆက်ပြီးပါပြီ။ POS ဖွင့်နေသည်။");await loadShop();
+ }catch(e){status("ဝန်ထမ်းဖိတ်ကြားမှု မအောင်မြင်: "+errText(e))}
+};
 $("linkShopGoogleBtn").onclick=async()=>{try{if(!user||isPlatformOwner())throw Error("ဆိုင်ရှင်အကောင့်ဖြင့် ဝင်ထားမှ Google ချိတ်နိုင်သည်။");await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);if(window.Capacitor?.isNativePlatform?.()){await user.linkWithCredential(await nativeShopGoogleCredential())}else{const provider=new firebase.auth.GoogleAuthProvider();provider.setCustomParameters({prompt:"select_account"});await user.linkWithPopup(provider)}$("linkShopGoogleBtn").classList.add("hidden");status("Google အကောင့်ချိတ်ပြီးပါပြီ။ နောက်တစ်ကြိမ်မှ Google ဖြင့် Password မလိုဘဲ ဝင်နိုင်ပါပြီ။")}catch(e){if(e&&e.code==="auth/provider-already-linked")status("Google အကောင့် ချိတ်ပြီးသားဖြစ်သည်။");else if(e&&e.code==="auth/credential-already-in-use")status("ဤ Google Gmail ကို အခြား Firebase အကောင့်တွင် ချိတ်ထားပြီးဖြစ်သည်။");else status("Google ချိတ်ဆက်မရပါ: "+friendlyAuthError(e))}};
 function planDays(p){return Number(p.split("-")[0])}
 async function ownerToken(){const t=await user.getIdToken(true);return t}
@@ -451,15 +474,31 @@ async function staffGateway(path,data={}){
 }
 async function loadMerchantStaff(){
  try{
-  const r=await staffGateway("/staff/list");
-  $("staffRows").innerHTML=(r.members||[]).map(m=>'<tr><td>'+esc(m.name)+'</td><td>'+esc(m.role)+'</td><td>'+esc(m.status)+'</td><td><button class="danger" data-remove-staff="'+esc(m.uid)+'">ဖယ်ရှား</button></td></tr>').join("")||'<tr><td colspan="4">ဝန်ထမ်း မရှိသေးပါ</td></tr>';
+  const snap=await db.collection("shopMembers").where("shopId","==",shopId).get();
+  const members=snap.docs.map(doc=>({uid:doc.id,...doc.data()})).filter(m=>m.uid!==shopId);
+  $("staffRows").innerHTML=members.map(m=>'<tr><td>'+esc(m.email||"Google Account")+'</td><td>'+esc(m.role||"employee")+'</td><td>'+esc(m.status||"active")+'</td><td><button class="danger" data-remove-staff="'+esc(m.uid)+'">ဖယ်ရှား</button></td></tr>').join("")||'<tr><td colspan="4">ဝန်ထမ်း မရှိသေးပါ</td></tr>';
   $("staffRows").querySelectorAll("[data-remove-staff]").forEach(button=>button.onclick=()=>removeMerchantStaff(button.dataset.removeStaff));
+  $("staffStatus").textContent="ချိတ်ဆက်ထားသော ဝန်ထမ်း "+members.length+" / 3 ဦး";
  }catch(e){$("staffStatus").textContent="ဝန်ထမ်းစာရင်း ဖတ်မရပါ: "+errText(e)}
 }
-$("createStaffBtn").onclick=async()=>{try{const name=$("staffName").value.trim(),role=$("staffRole").value,password=$("staffPassword").value;if(!name||password.length<8)throw Error("အမည်နှင့် အနည်းဆုံး ၈ လုံး Password ဖြည့်ပါ");$("createStaffBtn").disabled=true;$("staffStatus").textContent="Merchant Code ဖန်တီးနေသည်...";const r=await staffGateway("/staff/provision",{name,role,password});$("staffStatus").textContent="အောင်မြင်ပါသည်။ Merchant Code: "+r.code+" · ဒီ Code ကို ဝန်ထမ်းထံ တစ်ကြိမ်သာ ပေးပါ။";try{await navigator.clipboard.writeText(r.code)}catch(_){}$("staffPassword").value="";await loadMerchantStaff()}catch(e){$("staffStatus").textContent="ဖန်တီးမရပါ: "+errText(e)}finally{$("createStaffBtn").disabled=false}};
+$("createStaffInviteBtn").onclick=async()=>{
+ const button=$("createStaffInviteBtn");
+ try{
+  if(staffRole!=="owner"||isPlatformOwner())throw Error("ဆိုင်ရှင်အကောင့်ဖြင့်သာ ဝန်ထမ်းဖိတ်ကြားနိုင်သည်။");
+  const members=await db.collection("shopMembers").where("shopId","==",shopId).get();
+  if(members.size>=3)throw Error("ဝန်ထမ်း ၃ ဦး ပြည့်နေပါပြီ။");
+  const role=$("staffRole").value,bytes=new Uint8Array(16);crypto.getRandomValues(bytes);
+  const code=Array.from(bytes,x=>x.toString(16).padStart(2,"0")).join("").toUpperCase(),expiresAt=new Date(Date.now()+24*60*60*1000);
+  button.disabled=true;$("staffStatus").textContent="ဖိတ်ကြား Code ဖန်တီးနေသည်...";
+  await db.collection("shopInvites").doc(code).create({shopId,role,status:"open",createdAt:firebase.firestore.FieldValue.serverTimestamp(),expiresAt:firebase.firestore.Timestamp.fromDate(expiresAt),createdBy:shopId});
+  try{await navigator.clipboard.writeText(code)}catch(_){}
+  $("staffStatus").textContent="ဖိတ်ကြား Code: "+code+" · ၂၄ နာရီအတွင်း အသုံးပြုပါ။ ဝန်ထမ်းက ကိုယ်ပိုင် Verified Google Gmail ဖြင့် ဝင်ပြီး Code ကို တစ်ကြိမ်ထည့်ရမည်။";
+ }catch(e){$("staffStatus").textContent="ဖိတ်ကြား Code ဖန်တီးမရပါ: "+errText(e)}
+ finally{button.disabled=false}
+};
 $("refreshStaffBtn").onclick=loadMerchantStaff;
 $("saveShopProfile").onclick=async()=>{try{if(staffRole!=="owner")throw Error("ဆိုင်ရှင်သာ ပြင်ဆင်နိုင်သည်။");const shopName=$("profileShopName").value.trim(),address=$("profileAddress").value.trim(),phone=$("profilePhone").value.trim();if(!shopName)throw Error("ဆိုင်အမည် ဖြည့်ပါ။");$("saveShopProfile").disabled=true;$("profileStatus").textContent="သိမ်းဆည်းနေသည်...";await db.collection("shops").doc(shopId).collection("settings").doc("profile").set({shopName,address,phone,updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});shopProfile={shopName,address,phone};shopDisplayName=shopName;$("shopTitle").textContent=shopName;$("profileStatus").textContent="ဆိုင်အချက်အလက် သိမ်းပြီးပါပြီ။"}catch(e){$("profileStatus").textContent="သိမ်းမရပါ: "+errText(e)}finally{$("saveShopProfile").disabled=false}};
-window.removeMerchantStaff=async uid=>{if(!confirm("ဤဝန်ထမ်းအကောင့်ကို ပိတ်မလား။"))return;try{await staffGateway("/staff/revoke",{memberUid:uid});await loadMerchantStaff();$("staffStatus").textContent="ဝန်ထမ်းအကောင့် ပိတ်ပြီးပါပြီ။"}catch(e){$("staffStatus").textContent="ပိတ်မရပါ: "+errText(e)}};
+window.removeMerchantStaff=async uid=>{if(!confirm("ဤ Google ဝန်ထမ်းကို ဤဆိုင်မှ ဖယ်ရှားမလား။"))return;try{const ref=db.collection("shopMembers").doc(uid),snap=await ref.get();if(!snap.exists||snap.data().shopId!==shopId)throw Error("ဤဆိုင်၏ ဝန်ထမ်းမဟုတ်ပါ။");const batch=db.batch();batch.delete(ref);if(snap.data().slotId)batch.delete(db.collection("shopStaffSlots").doc(snap.data().slotId));await batch.commit();await loadMerchantStaff();$("staffStatus").textContent="ဝန်ထမ်းကို ဆိုင်မှ ဖယ်ရှားပြီးပါပြီ။"}catch(e){$("staffStatus").textContent="ဖယ်ရှားမရပါ: "+errText(e)}};
 
 const col=name=>db.collection("shops").doc(shopId).collection("pos").doc(name).collection("records");
 // Local IndexedDB is a per-shop cache plus a durable outbox for sales not yet accepted by Firestore.

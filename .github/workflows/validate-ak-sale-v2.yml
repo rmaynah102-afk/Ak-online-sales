@@ -1,9 +1,12 @@
 name: Validate AK Sale POS 2.0
 on:
   push:
-    branches: [ak-sale-pos-v2-main]
+    branches: [ak-sale-pos-v2-main, ak-pos-professional-audit-2026-12]
     paths:
       - "v2/**"
+      - "scripts/**"
+      - "native/android/**"
+      - "package.json"
       - "firebase-config.js"
       - "firestore.rules"
       - ".github/workflows/validate-ak-sale-v2.yml"
@@ -25,6 +28,21 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Install app dependencies
+        run: npm install --no-audit --no-fund
+      - name: Build POS web bundle for Android
+        run: npm run copy-web
+      - name: Verify Android POS bundle and offline libraries
+        run: |
+          node - <<'NODE'
+          const fs = require('fs');
+          const html = fs.readFileSync('www/index.html', 'utf8');
+          if (!html.includes('AK POS') || html.includes('../firebase-config.js')) throw new Error('Android entry point is not the packaged POS app');
+          for (const file of ['www/firebase-config.js','www/manifest.webmanifest','www/sw.js','www/vendor/firebase-compat.js','www/vendor/xlsx.full.min.js','www/vendor/zxing.min.js']) {
+            if (!fs.existsSync(file) || fs.statSync(file).size < 100) throw new Error('Missing Android runtime asset: ' + file);
+          }
+          console.log('Android POS entry point and local runtime assets verified.');
+          NODE
       - name: Validate inline JavaScript
         run: |
           node - <<'NODE'

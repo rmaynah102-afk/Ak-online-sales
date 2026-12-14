@@ -678,8 +678,7 @@ $("saveSale").onclick=async()=>{
   if(!saleCart.length)throw Error("ဘောင်ချာထဲသို့ ပစ္စည်းအရင်ထည့်ပါ။");
   if(saleCart.length>100)throw Error("ဘောင်ချာတစ်စောင်တွင် ပစ္စည်းအမျိုးအစား ၁၀၀ ထက်မပိုရပါ။");
   const totals=saleCartTotals();if(!Number.isFinite(totals.total)||totals.total<=0)throw Error("စုစုပေါင်းငွေ မမှန်ပါ။");
-  const activePrinter=printerRead().find(x=>x.default)||printerRead()[0],directPrinter=!!(activePrinter&&["bluetooth","wifi"].includes(activePrinter.type)&&window.Capacitor?.isNativePlatform?.());
-  if(!directPrinter)receiptWindow=window.open("about:blank","_blank");
+  receiptWindow=window.open("about:blank","_blank");
   const job=offlineJob=await getPendingOfflineSalePayload();
   if(navigator.onLine===false){
    await akIdbPut("outbox",job);saleCart=[];$("saleDiscount").value=0;$("salePaid").value=0;renderSaleCart();await reloadAll();status("အရောင်းကို ဖုန်းထဲ Offline သိမ်းပြီးပါပြီ။ Internet ပြန်ရလျှင် အလိုအလျောက် Sync လုပ်မည်။");try{await window.printSaleReceipt(job.id,receiptWindow)}catch(printErr){status("Offline အရောင်း သိမ်းပြီးပါပြီ။ ဘောင်ချာ Print မရပါ: "+errText(printErr),"printerStatus")}finally{receiptWindow=null}try{await window.shareSaleReceipt(job.id)}catch(shareErr){status("Offline အရောင်း သိမ်းပြီးပါပြီ။ ဘောင်ချာ Share မရပါ: "+errText(shareErr),"printerStatus")}return;
@@ -907,7 +906,8 @@ window.printSaleReceipt=async(id,printWindow=null)=>{
  const receipt={...sale,id:groupId,items,total,paid,due,discount,subtotal,productName:items.map(x=>x.productName+" × "+x.qty).join("၊ ")};
  const p=printerRead().find(x=>x.default)||printerRead()[0],copies=Math.min(5,Math.max(1,Number(p?.copies||$("printerCopies")?.value||1)));
  if(p&&["bluetooth","wifi"].includes(p.type)&&window.Capacitor?.isNativePlatform?.()){
-  try{for(let i=0;i<copies;i++)await window.akPrintRawToDefault(buildReceiptEscPos(receipt,p.paper||$("printerPaper")?.value||"80mm"));printerHistoryAdd(groupId,copies,"Direct "+p.type.toUpperCase()+" "+(p.paper||"80mm"));status("ဘောင်ချာ "+copies+" စောင်ကို "+p.name+" သို့ ပို့ပြီးပါပြီ။ စာရွက်ထွက်လာကြောင်း စစ်ပါ။","printerStatus")}catch(e){alert("Direct Print မအောင်မြင်ပါ: "+errText(e))}return;
+  try{for(let i=0;i<copies;i++)await window.akPrintRawToDefault(buildReceiptEscPos(receipt,p.paper||$("printerPaper")?.value||"80mm"));printerHistoryAdd(groupId,copies,"Direct "+p.type.toUpperCase()+" "+(p.paper||"80mm"));status("ဘောင်ချာ "+copies+" စောင်ကို "+p.name+" သို့ ပို့ပြီးပါပြီ။ စာရွက်ထွက်လာကြောင်း စစ်ပါ။","printerStatus");if(printWindow&&!printWindow.closed)printWindow.close();return}
+  catch(e){status("Direct Print မအောင်မြင်ပါ: "+errText(e)+" · Android System Print ဖြင့် ထပ်ကြိုးစားမည်။","printerStatus")}
  }
  const rows=items.map(x=>'<tr><td>'+esc(x.productName)+'</td><td>'+x.qty+'</td><td>'+money(x.price)+'</td><td>'+money(x.total)+'</td></tr>').join("");
  const w=printWindow||window.open("","_blank");if(!w){alert("Print Window ဖွင့်မရပါ။ Pop-up ခွင့်ပြုပါ။");return}

@@ -525,10 +525,17 @@ async function loadShop(){
   $("licenseBadge").textContent="Platform Owner · ကိုယ်ပိုင်ဆိုင်";
   $("ownerControlBtn").classList.remove("hidden");
  }else{
-  const lic=await db.collection("licenses").doc(shopId).get();
-  if(!lic.exists||lic.data().status!=="active"||!lic.data().expiresAt||lic.data().expiresAt.toDate()<=new Date())throw Error("ဆိုင်သက်တမ်းကုန်နေပါသည်။ Platform Owner ထံ သက်တမ်းတိုးရန် ဆက်သွယ်ပါ။");
-  $("shopTitle").textContent=lic.data().shopName||"ဆိုင် Dashboard";shopDisplayName=lic.data().shopName||"ဆိုင် Dashboard";
-  $("licenseBadge").textContent="သက်တမ်းကုန်ရက် "+dateText(lic.data().expiresAt);
+  let licenseData=null;
+  try{
+   const lic=await db.collection("licenses").doc(shopId).get();
+   if(lic.exists){const d=lic.data(),expiry=d.expiresAt?.toDate?.();licenseData={status:d.status,shopName:d.shopName||"ဆိုင် Dashboard",expiresAtMs:expiry?.getTime?.()||0};await akIdbPut("snapshots",{key:"license:"+shopId,row:licenseData,updatedAt:new Date().toISOString()});}
+  }catch(e){
+   if(navigator.onLine!==false&&!/network|offline|unavailable|failed to fetch/i.test(String(e?.message||"")))throw e;
+   const cached=await akIdbGet("snapshots","license:"+shopId);licenseData=cached?.row||null;
+  }
+  if(!licenseData||licenseData.status!=="active"||!licenseData.expiresAtMs||licenseData.expiresAtMs<=Date.now())throw Error("ဆိုင်သက်တမ်းကို အတည်မပြုနိုင်ပါ သို့မဟုတ် သက်တမ်းကုန်နေပါသည်။ Online ပြန်ချိတ်ပြီး စစ်ဆေးပါ။");
+  $("shopTitle").textContent=licenseData.shopName||"ဆိုင် Dashboard";shopDisplayName=licenseData.shopName||"ဆိုင် Dashboard";
+  $("licenseBadge").textContent="သက်တမ်းကုန်ရက် "+dateText(new Date(licenseData.expiresAtMs))+(navigator.onLine===false?" · Offline":"");
   $("ownerControlBtn").classList.add("hidden");
  }
  try{

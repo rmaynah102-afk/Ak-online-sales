@@ -426,12 +426,12 @@ $("resetBtn").onclick=async()=>{try{await auth.sendPasswordResetEmail($("email")
 $("verifyOwnerBtn").onclick=async()=>{try{const current=auth.currentUser;if(!current||current.email.toLowerCase()!==OWNER)throw Error("Owner အကောင့်ဖြင့် အရင်ဝင်ပါ");await current.reload();if(current.emailVerified){$("ownerStatus").textContent="Owner Gmail အတည်ပြုပြီးပါပြီ။";$("verifyOwnerBtn").classList.add("hidden");return}await current.sendEmailVerification();$("ownerStatus").textContent="Verification Link ပို့ပြီးပါပြီ။ "+OWNER+" Gmail Inbox/Spam ထဲက Link ကိုဖွင့်ပြီး ပြန် Login ဝင်ပါ။"}catch(e){$("ownerStatus").textContent="Verification မပို့နိုင်ပါ: "+friendlyAuthError(e)}};
 $("logoutOwner").onclick=$("logoutShop").onclick=()=>auth.signOut();
 async function nativeShopGoogleCredential(){const cap=window.Capacitor,nativeAuth=cap&&cap.Plugins&&cap.Plugins.FirebaseAuthentication;if(!cap||!cap.isNativePlatform||!cap.isNativePlatform()||!nativeAuth||typeof nativeAuth.signInWithGoogle!=="function")throw Error("ဒီလုပ်ဆောင်ချက်အတွက် APK ၏ Google Login Plugin လိုအပ်သည်။");const result=await nativeAuth.signInWithGoogle({skipNativeAuth:true}),token=result&&result.credential&&result.credential.idToken;if(!token)throw Error("Google ID Token မရပါ။ Firebase SHA-1 / Google Provider ကိုစစ်ပါ။");return firebase.auth.GoogleAuthProvider.credential(token)}
-$("shopGoogleBtn").onclick=async()=>{try{await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);let signed;if(window.Capacitor?.isNativePlatform?.()){signed=await auth.signInWithCredential(await nativeShopGoogleCredential())}else{const provider=new firebase.auth.GoogleAuthProvider();provider.setCustomParameters({prompt:"select_account"});signed=await auth.signInWithPopup(provider)}if(String(signed.user.email||"").toLowerCase()===OWNER){await auth.signOut();throw Error("ဒီ Gmail သည် Platform Owner Gmail ဖြစ်သည်။")}}catch(e){const code=e&&e.code||"";status(code==="auth/account-exists-with-different-credential"?"ဒီ Gmail အကောင့်ကို Password ဖြင့် အရင်ဖန်တီးထားသည်။ ပထမတစ်ကြိမ် Password Login ဝင်ပြီး Dashboard မှ Google ချိတ်ဆက်ရန်နှိပ်ပါ။":friendlyAuthError(e))}};
+$("shopGoogleBtn").onclick=async()=>{try{await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);let signed;if(window.Capacitor?.isNativePlatform?.()){signed=await auth.signInWithCredential(await nativeShopGoogleCredential())}else{const provider=new firebase.auth.GoogleAuthProvider();provider.setCustomParameters({prompt:"select_account"});signed=await auth.signInWithPopup(provider)}if(String(signed.user.email||"").toLowerCase()===OWNER){await auth.signOut();throw Error("ဒီ Gmail သည် Platform Owner Gmail ဖြစ်သည်။")}}catch(e){const code=e&&e.code||"";status(code==="auth/account-exists-with-different-credential"?"ဤ Gmail သည် အခြား Firebase Login နည်းလမ်းဖြင့် ရှိပြီးသားဖြစ်သည်။ အကောင့်ဟောင်းကို Google နှင့် ချိတ်ဆက်ပြောင်းရွှေ့ရန် လိုအပ်သည်။":friendlyAuthError(e))}};
 $("staffGoogleBtn").onclick=async()=>{try{await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);let signed;if(window.Capacitor?.isNativePlatform?.()){signed=await auth.signInWithCredential(await nativeShopGoogleCredential())}else{const provider=new firebase.auth.GoogleAuthProvider();provider.setCustomParameters({prompt:"select_account"});signed=await auth.signInWithPopup(provider)}if(String(signed.user.email||"").toLowerCase()===OWNER){await auth.signOut();throw Error("Platform Owner Gmail ကို ဝန်ထမ်းအဖြစ် မသုံးနိုင်ပါ။")}if(!signed.user.emailVerified)throw Error("Google Gmail ကို အတည်ပြုထားရန်လိုသည်။")}catch(e){status("ဝန်ထမ်း Google Login မအောင်မြင်: "+friendlyAuthError(e))}};
 $("claimStaffInviteBtn").onclick=async()=>{
  try{
-  if(!user)throw Error("Google Account ဖြင့် အရင်ဝင်ပါ။");
-  await user.reload();const current=auth.currentUser;
+  let current=auth.currentUser;if(!current)throw Error("Google Account ဖြင့် အရင်ဝင်ပါ။");
+  await current.reload();current=auth.currentUser;
   if(!current||!current.emailVerified||!(current.providerData||[]).some(p=>p.providerId==="google.com"))throw Error("Verified Google Account လိုအပ်သည်။");
   const code=$("staffInviteCode").value.trim().toUpperCase();if(!/^[A-F0-9]{32}$/.test(code))throw Error("ဖိတ်ကြား Code အက္ခရာ/ဂဏန်း ၃၂ လုံး ဖြည့်ပါ။");
   const inviteRef=db.collection("shopInvites").doc(code),inviteSnap=await inviteRef.get();if(!inviteSnap.exists)throw Error("ဖိတ်ကြား Code မတွေ့ပါ။");
@@ -441,10 +441,10 @@ $("claimStaffInviteBtn").onclick=async()=>{
   let joined=false,lastError=null;
   for(let slot=1;slot<=3&&!joined;slot++){
    const slotId=invite.shopId+"_"+slot,batch=db.batch();
-   batch.set(db.collection("shopMembers").doc(current.uid),{shopId:invite.shopId,role:invite.role,status:"active",email:String(current.email||"").toLowerCase(),createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:invite.shopId,inviteCode:code,slotId,canPrint:false});
+   batch.set(db.collection("shopMembers").doc(current.uid),{shopId:invite.shopId,role:invite.role,status:"active",email:String(current.email||""),createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:invite.shopId,inviteCode:code,slotId,canPrint:false});
    batch.set(db.collection("shopStaffSlots").doc(slotId),{shopId:invite.shopId,uid:current.uid,slot,createdAt:firebase.firestore.FieldValue.serverTimestamp(),inviteCode:code});
    batch.update(inviteRef,{status:"claimed",claimedBy:current.uid,claimedAt:firebase.firestore.FieldValue.serverTimestamp()});
-   try{await batch.commit();joined=true;shopId=invite.shopId;staffRole=invite.role}catch(e){lastError=e}
+   try{await batch.commit();joined=true;user=current;shopId=invite.shopId;staffRole=invite.role}catch(e){lastError=e}
   }
   if(!joined)throw Error(lastError?.message||"ဝန်ထမ်းနေရာ ၃ ခု ပြည့်နေပါပြီ သို့မဟုတ် ဖိတ်ကြားချက်ကို အသုံးပြုပြီးဖြစ်သည်။");
   $("staffInviteCode").value="";status("ဝန်ထမ်းအဖြစ် ချိတ်ဆက်ပြီးပါပြီ။ POS ဖွင့်နေသည်။");await loadShop();
@@ -728,6 +728,15 @@ function akBackupNormalize(value){
  if(value&&typeof value==="object"){const out={};for(const [k,v] of Object.entries(value))out[k]=akBackupNormalize(v);return out}
  return value;
 }
+function akRestoreNormalize(value){
+ if(Array.isArray(value))return value.map(akRestoreNormalize);
+ if(value&&typeof value==="object"){
+  const seconds=Number(value.seconds??value._seconds),nanos=Number(value.nanoseconds??value._nanoseconds);
+  if(Number.isFinite(seconds)&&Number.isFinite(nanos)&&(value.type==="firestore/timestamp/1.0"||("_seconds" in value&&"_nanoseconds" in value)))return new Date(seconds*1000+nanos/1e6).toISOString();
+  const out={};for(const [key,item] of Object.entries(value))out[key]=akRestoreNormalize(item);return out;
+ }
+ return value;
+}
 $("exportData").onclick=async()=>{try{
  const profile={shopName:shopProfile.shopName||shopDisplayName,address:shopProfile.address||"",phone:shopProfile.phone||""};
  const payload=akBackupNormalize({schemaVersion:5,shopId,createdAt:new Date().toISOString(),profile,products,sales,purchases,people,expenses,payments,stockMovements});
@@ -751,7 +760,7 @@ $("restoreData").onclick=async()=>{
    for(let i=0;i<arr.length;i++){
     const raw=arr[i];if(!raw||typeof raw!=="object"||Array.isArray(raw))throw Error(key+" အမှတ် "+(i+1)+" ပုံစံမမှန်ပါ။");
     const id=String(raw.id||"");if(!id||id.includes("/")||id.length>150)throw Error(key+" အမှတ် "+(i+1)+" တွင် ID မမှန်ပါ။");
-    const x={...raw};delete x.id;
+    const x=akRestoreNormalize(raw);delete x.id;
     if(key==="products"){
      const cost=Number(x.cost||0);if(!Number.isFinite(cost)||cost<0)throw Error("Product cost မမှန်ပါ: "+id);delete x.cost;
      writes.push({ref:col("products").doc(id),data:x},{ref:col("productCosts").doc(id),data:{cost}});

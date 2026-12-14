@@ -165,7 +165,7 @@ body[data-theme="dark"] th{background:#26364b}
 <div class="grid"><div><label>ကြော်ငြာဒီဇိုင်း</label><select id="adTemplate"><option value="navy">အပြာ / ရွှေ Professional</option><option value="light">အဖြူ / အပြာ Clean</option><option value="red">အနီ Promotion</option><option value="green">အစိမ်း / ရွှေ Hardware</option><option value="black">အနက် / ရွှေ Premium</option><option value="orange">လိမ္မော် Discount Sale</option></select></div><div><label>ကြော်ငြာခေါင်းစဉ်</label><input id="adTag" value="အထူးရောင်းချမှု" maxlength="22"></div><div><label>ပစ္စည်းရွေးရန်</label><select id="adProduct"><option value="">ကိုယ်တိုင်ဖြည့်မည်</option></select></div><div><label>ပစ္စည်းအမည်</label><input id="adName"></div><div><label>ဈေးနှုန်း (MMK)</label><input id="adPrice" type="number" min="0"></div><div><label>ဆက်သွယ်ရန်</label><input id="adContact" placeholder="ဖုန်း / Viber"></div><div><label>ပစ္စည်းဓာတ်ပုံ</label><input id="adPhoto" type="file" accept="image/*"></div></div>
 <div class="row"><button id="makeAd">ကြော်ငြာပုံဖန်တီးမည်</button><button id="shareAd" class="secondary">Viber / TikTok / Social Share</button><button id="downloadAd" class="secondary">ပုံဒေါင်းလုဒ်</button></div><canvas id="adCanvas" width="1080" height="1080" style="width:100%;max-width:560px;border-radius:12px;border:1px solid #dce4ef;background:#fff"></canvas><div id="adStatus" class="muted"></div>
 </section>
-<section id="tab-backup" class="card hidden"><h2>Backup / Restore</h2><p class="muted">ဆိုင်ဒေတာကို JSON ဖိုင်အဖြစ် သိမ်းနိုင်သည်။ Restore လုပ်ရာတွင် လက်ရှိဒေတာကို အစားထိုးမည်။</p><div class="row"><button id="exportData">Backup ဒေါင်းလုဒ်</button><input id="importFile" type="file" accept="application/json"></div><button id="restoreData" class="danger">Backup ပြန်သွင်းမည်</button><div id="backupStatus" class="muted"></div></section>
+<section id="tab-backup" class="card hidden"><h2>Backup / Restore</h2><p class="muted">ဆိုင်ဒေတာကို JSON Backup အဖြစ် သိမ်းနိုင်သည်။ Restore သည် Backup ထဲရှိ ID တူမှတ်တမ်းများကို အပ်ဒိတ်လုပ်ပြီး ID အသစ်များကို ထည့်မည်။ Backup ထဲမပါသော လက်ရှိမှတ်တမ်းများကို မဖျက်ပါ။ ဆိုင်အကောင့် ID မတူသော Backup ကို လက်မခံပါ။</p><div class="row"><button id="exportData">Backup ဒေါင်းလုဒ်</button><input id="importFile" type="file" accept="application/json"></div><button id="restoreData" class="danger">Backup ပြန်သွင်းမည်</button><div id="backupStatus" class="muted"></div></section>
 </section>
 </main><footer>AK POS · MMK</footer>
 <script>
@@ -687,8 +687,63 @@ window.collectSaleDebt=async id=>{try{if(staffRole!=="owner"&&staffRole!=="manag
 $("savePerson").onclick=async()=>{try{if(!$("personName").value.trim())throw Error("အမည်ဖြည့်ပါ");await col("people").add({name:$("personName").value.trim(),phone:$("personPhone").value.trim(),type:$("personType").value,createdAt:firebase.firestore.FieldValue.serverTimestamp()});await reloadAll()}catch(e){alert(errText(e))}};
 $("saveExpense").onclick=async()=>{try{if(!$("expenseName").value.trim()||+$("expenseAmount").value<=0)throw Error("အချက်အလက် ဖြည့်ပါ");await col("expenses").add({name:$("expenseName").value.trim(),amount:+$("expenseAmount").value,createdAt:firebase.firestore.FieldValue.serverTimestamp()});await reloadAll()}catch(e){alert(errText(e))}};
 $("tabs").onclick=e=>{const b=e.target.closest("button[data-tab]");if(!b||b.classList.contains("hidden"))return;document.querySelectorAll("#tabs button").forEach(x=>x.classList.toggle("active",x===b));["products","sales","purchases","people","expenses","reports","printer","ads","backup","shopinfo"].forEach(t=>{const panel=$("tab-"+t);if(panel)panel.classList.toggle("hidden",t!==b.dataset.tab)})};
-$("exportData").onclick=async()=>{try{const profile={shopName:shopProfile.shopName||shopDisplayName,address:shopProfile.address||"",phone:shopProfile.phone||""};const payload={schemaVersion:4,shopId,createdAt:new Date().toISOString(),profile,products,sales,purchases,people,expenses,payments,stockMovements};const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"}),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="AK-POS-backup-"+new Date().toISOString().slice(0,10)+".json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);status("Backup ဖိုင် ပြုလုပ်ပြီးပါပြီ။","backupStatus")}catch(e){alert("Backup မရပါ: "+errText(e))}};
-$("restoreData").onclick=async()=>{try{const f=$("importFile").files[0];if(!f)throw Error("Backup ဖိုင်ရွေးပါ");if(!confirm("လက်ရှိစာရင်းကို Backup ဒေတာဖြင့် အစားထိုးမည်။ ဆက်လုပ်မလား?"))return;const d=JSON.parse(await f.text()),batch=db.batch();for(const [key,arr] of Object.entries({products:d.products||[],sales:d.sales||[],purchases:d.purchases||[],people:d.people||[],expenses:d.expenses||[],payments:d.payments||[],stockMovements:d.stockMovements||[]})){for(const raw of arr){const x={...raw},id=x.id||db.collection("_ids").doc().id;delete x.id;if(key==="products"){const cost=Number(x.cost||0);delete x.cost;batch.set(col("products").doc(id),x);batch.set(col("productCosts").doc(id),{cost})}else if(key==="sales"){const cost=Number(x.cost||0),profit=Number(x.profit||0);delete x.cost;delete x.profit;batch.set(col("sales").doc(id),x);batch.set(col("saleCosts").doc(id),{cost,profit})}else{batch.set(col(key).doc(id),x)}}}await batch.commit();if(d.profile&&typeof d.profile.shopName==="string"&&d.profile.shopName.trim()){await db.collection("shops").doc(shopId).collection("settings").doc("profile").set({shopName:d.profile.shopName.trim(),address:String(d.profile.address||""),phone:String(d.profile.phone||""),updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});shopProfile={shopName:d.profile.shopName.trim(),address:String(d.profile.address||""),phone:String(d.profile.phone||"")};shopDisplayName=shopProfile.shopName;$("shopTitle").textContent=shopDisplayName;$("profileShopName").value=shopProfile.shopName;$("profileAddress").value=shopProfile.address;$("profilePhone").value=shopProfile.phone;}await reloadAll();alert("Restore ပြီးပါပြီ")}catch(e){alert(errText(e))}};
+function akBackupNormalize(value){
+ if(value&&typeof value.toDate==="function"){const d=value.toDate();return Number.isNaN(d.getTime())?null:d.toISOString()}
+ if(value instanceof Date)return Number.isNaN(value.getTime())?null:value.toISOString();
+ if(Array.isArray(value))return value.map(akBackupNormalize);
+ if(value&&typeof value==="object"){const out={};for(const [k,v] of Object.entries(value))out[k]=akBackupNormalize(v);return out}
+ return value;
+}
+$("exportData").onclick=async()=>{try{
+ const profile={shopName:shopProfile.shopName||shopDisplayName,address:shopProfile.address||"",phone:shopProfile.phone||""};
+ const payload=akBackupNormalize({schemaVersion:5,shopId,createdAt:new Date().toISOString(),profile,products,sales,purchases,people,expenses,payments,stockMovements});
+ const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"}),a=document.createElement("a"),url=URL.createObjectURL(blob);
+ a.href=url;a.download="AK-POS-backup-"+new Date().toISOString().slice(0,10)+".json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);
+ status("Backup ဖိုင် ပြုလုပ်ပြီးပါပြီ။ Timestamp များကို ISO ရက်စွဲအဖြစ် ထိန်းသိမ်းထားသည်။","backupStatus");
+ }catch(e){alert("Backup မရပါ: "+errText(e))}};
+$("restoreData").onclick=async()=>{
+ const button=$("restoreData"),out=$("backupStatus");
+ try{
+  const file=$("importFile").files[0];if(!file)throw Error("Backup ဖိုင်ရွေးပါ");
+  if(file.size>50*1024*1024)throw Error("Backup ဖိုင် ၅၀ MB ထက်ကြီးနေသည်။ အပိုင်းခွဲ Backup လုပ်ရန်လိုသည်။");
+  const d=JSON.parse(await file.text());
+  if(!d||typeof d!=="object"||Array.isArray(d)||![4,5].includes(Number(d.schemaVersion)))throw Error("Backup ပုံစံ သို့မဟုတ် Version မထောက်ပံ့ပါ။");
+  if(String(d.shopId||"")!==String(shopId))throw Error("ဤ Backup သည် အခြားဆိုင်အကောင့်မှ ဖြစ်သည်။ လက်ရှိဆိုင်သို့ Restore မလုပ်နိုင်ပါ။");
+  const collections={products:d.products||[],sales:d.sales||[],purchases:d.purchases||[],people:d.people||[],expenses:d.expenses||[],payments:d.payments||[],stockMovements:d.stockMovements||[]};
+  const writes=[];let totalRows=0;
+  for(const [key,arr] of Object.entries(collections)){
+   if(!Array.isArray(arr)||arr.length>100000)throw Error(key+" စာရင်းပုံစံ မမှန်ပါ သို့မဟုတ် အလွန်များနေသည်။");
+   totalRows+=arr.length;
+   for(let i=0;i<arr.length;i++){
+    const raw=arr[i];if(!raw||typeof raw!=="object"||Array.isArray(raw))throw Error(key+" အမှတ် "+(i+1)+" ပုံစံမမှန်ပါ။");
+    const id=String(raw.id||"");if(!id||id.includes("/")||id.length>150)throw Error(key+" အမှတ် "+(i+1)+" တွင် ID မမှန်ပါ။");
+    const x={...raw};delete x.id;
+    if(key==="products"){
+     const cost=Number(x.cost||0);if(!Number.isFinite(cost)||cost<0)throw Error("Product cost မမှန်ပါ: "+id);delete x.cost;
+     writes.push({ref:col("products").doc(id),data:x},{ref:col("productCosts").doc(id),data:{cost}});
+    }else if(key==="sales"){
+     const cost=Number(x.cost||0),profit=Number(x.profit||0);if(!Number.isFinite(cost)||!Number.isFinite(profit))throw Error("Sale cost/profit မမှန်ပါ: "+id);delete x.cost;delete x.profit;
+     writes.push({ref:col("sales").doc(id),data:x},{ref:col("saleCosts").doc(id),data:{cost,profit}});
+    }else writes.push({ref:col(key).doc(id),data:x});
+   }
+  }
+  if(totalRows>100000)throw Error("Backup စုစုပေါင်းမှတ်တမ်း ၁၀၀,၀၀၀ ကျော်နေသည်။");
+  if(d.profile&&typeof d.profile!=="object")throw Error("ဆိုင်အချက်အလက် ပုံစံမမှန်ပါ။");
+  if(!confirm("Backup မှတ်တမ်း "+totalRows+" ခုကို လက်ရှိဆိုင်ထဲသို့ ပေါင်းထည့်/အပ်ဒိတ်လုပ်မည်။ ID တူမှတ်တမ်းများကို အပ်ဒိတ်လုပ်မည်။ Backup ထဲမပါသော လက်ရှိမှတ်တမ်းများကို မဖျက်ပါ။ ဆက်လုပ်မလား?"))return;
+  button.disabled=true;out.textContent="Backup စစ်ဆေးပြီးပါပြီ။ "+writes.length+" ခု သိမ်းဆည်းရန် ပြင်ဆင်နေသည်...";
+  for(let start=0;start<writes.length;start+=400){
+   const batch=db.batch();for(const item of writes.slice(start,start+400))batch.set(item.ref,item.data);
+   await batch.commit();out.textContent="Restore လုပ်နေသည်... "+Math.min(start+400,writes.length)+" / "+writes.length+" မှတ်တမ်း";
+  }
+  if(d.profile&&typeof d.profile.shopName==="string"&&d.profile.shopName.trim()){
+   const profile={shopName:d.profile.shopName.trim(),address:String(d.profile.address||""),phone:String(d.profile.phone||"")};
+   await db.collection("shops").doc(shopId).collection("settings").doc("profile").set({...profile,updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
+   shopProfile=profile;shopDisplayName=profile.shopName;$("shopTitle").textContent=shopDisplayName;$("profileShopName").value=profile.shopName;$("profileAddress").value=profile.address;$("profilePhone").value=profile.phone;
+  }
+  await reloadAll();out.textContent="Restore ပြီးပါပြီ။ "+totalRows+" ခု စာရင်းကို အတည်ပြုသိမ်းဆည်းပြီးပါပြီ။";
+ }catch(e){out.textContent="Restore မပြီးဆုံးပါ: "+errText(e)+" · တူညီသော Backup ဖိုင်ကို ပြန်ရွေးပြီး ထပ်လုပ်နိုင်သည်။"}
+ finally{button.disabled=false}
+};
 
 // Barcode / QR camera scanner. APK bundles ZXing locally; website falls back to the public library CDN.
 let akBarcodeStream=null,akBarcodeReader=null,akBarcodeActive=false,akZxingPromise=null;

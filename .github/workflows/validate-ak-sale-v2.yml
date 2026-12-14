@@ -14,9 +14,13 @@ on:
     branches: [main]
     paths:
       - "v2/**"
+      - "scripts/**"
+      - "native/android/**"
+      - "package.json"
       - "firebase-config.js"
       - "firestore.rules"
       - ".github/workflows/validate-ak-sale-v2.yml"
+      - ".github/workflows/build-ak-pos-apk.yml"
   workflow_dispatch:
 permissions:
   contents: read
@@ -38,7 +42,7 @@ jobs:
           const fs = require('fs');
           const html = fs.readFileSync('www/index.html', 'utf8');
           if (!html.includes('AK POS') || html.includes('../firebase-config.js')) throw new Error('Android entry point is not the packaged POS app');
-          for (const file of ['www/firebase-config.js','www/manifest.webmanifest','www/sw.js','www/vendor/firebase-compat.js','www/vendor/xlsx.full.min.js','www/vendor/zxing.min.js']) {
+          for (const file of ['www/firebase-config.js','www/manifest.webmanifest','www/sw.js','www/vendor/firebase-compat.js','www/vendor/xlsx.full.min.js','www/vendor/zxing.min.js','www/receipt.html']) {
             if (!fs.existsSync(file) || fs.statSync(file).size < 100) throw new Error('Missing Android runtime asset: ' + file);
           }
           console.log('Android POS entry point and local runtime assets verified.');

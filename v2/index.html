@@ -402,27 +402,8 @@ $("ownerGoogleBtn").onclick=async()=>{
 $("ownerPOSBtn").onclick=async()=>{try{shopId=user.uid;staffRole="owner";await loadShop()}catch(e){status("Owner POS မဖွင့်နိုင်ပါ: "+errText(e),"ownerStatus")}};$("refreshOwnerCenter").onclick=async()=>{try{$("refreshOwnerCenter").disabled=true;await loadLicenses();$("ownerStatus").textContent="ဆိုင်စာရင်း ပြန်စစ်ပြီးပါပြီ။"}catch(e){$("ownerStatus").textContent="စာရင်းဖတ်မရပါ: "+friendlyAuthError(e)}finally{$("refreshOwnerCenter").disabled=false}};
 $("ownerControlBtn").onclick=async()=>{try{show("ownerPanel");$("userBadge").textContent="Platform Owner";await loadLicenses()}catch(e){status("Control Center မဖွင့်နိုင်ပါ: "+errText(e),"ownerStatus")}};
 $("loginType").onchange();
-$("loginBtn").onclick=async()=>{
- try{
-  status("Login စစ်ဆေးနေသည်...");
-  const password=$("password").value;
-  if($("loginType").value!=="staff")throw Error("ဆိုင်ရှင်နှင့် Platform Owner သည် Google Login ကို အသုံးပြုပါ။");
-  if($("loginType").value==="staff"){
-   const code=$("merchantCode").value.trim().toUpperCase();
-   if(!/^[A-F0-9]{12}$/.test(code))throw Error("Merchant Code ၁၂ လုံး မှန်ကန်စွာထည့်ပါ");
-   await auth.signInWithEmailAndPassword("staff."+code.toLowerCase()+"@akstaff.app",password);
-  }else{
-   const email=$("email").value.trim().toLowerCase();
-   const c=await auth.signInWithEmailAndPassword(email,password);
-   if(email===OWNER){
-    status("Platform Owner အကောင့်ကို အတည်ပြုနေသည်...");
-   }else if($("loginType").value==="owner"){
-    await auth.signOut();throw Error("Platform Owner Gmail မဟုတ်ပါ။ Owner Gmail သည် "+OWNER+" ဖြစ်ရပါမည်။");
-   }
-  }
- }catch(e){status("Login မအောင်မြင်: "+friendlyAuthError(e))}
-};
-$("resetBtn").onclick=async()=>{try{await auth.sendPasswordResetEmail($("email").value.trim());status("Password Reset Link ပို့ပြီးပါပြီ။ Gmail Inbox/Spam စစ်ပါ။")}catch(e){status(errText(e))}};
+$("loginBtn").onclick=()=>status("Password နှင့် Merchant Code Login ကို ပိတ်ထားပါသည်။ Google Account ဖြင့်သာ ဝင်ပါ။");
+$("resetBtn").onclick=()=>status("Password Reset ကို ပိတ်ထားပါသည်။ Google Account Password ကို Google Account မှ စီမံပါ။");
 $("verifyOwnerBtn").onclick=async()=>{try{const current=auth.currentUser;if(!current||current.email.toLowerCase()!==OWNER)throw Error("Owner အကောင့်ဖြင့် အရင်ဝင်ပါ");await current.reload();if(current.emailVerified){$("ownerStatus").textContent="Owner Gmail အတည်ပြုပြီးပါပြီ။";$("verifyOwnerBtn").classList.add("hidden");return}await current.sendEmailVerification();$("ownerStatus").textContent="Verification Link ပို့ပြီးပါပြီ။ "+OWNER+" Gmail Inbox/Spam ထဲက Link ကိုဖွင့်ပြီး ပြန် Login ဝင်ပါ။"}catch(e){$("ownerStatus").textContent="Verification မပို့နိုင်ပါ: "+friendlyAuthError(e)}};
 $("logoutOwner").onclick=$("logoutShop").onclick=()=>auth.signOut();
 async function nativeShopGoogleCredential(){const cap=window.Capacitor,nativeAuth=cap&&cap.Plugins&&cap.Plugins.FirebaseAuthentication;if(!cap||!cap.isNativePlatform||!cap.isNativePlatform()||!nativeAuth||typeof nativeAuth.signInWithGoogle!=="function")throw Error("ဒီလုပ်ဆောင်ချက်အတွက် APK ၏ Google Login Plugin လိုအပ်သည်။");const result=await nativeAuth.signInWithGoogle({skipNativeAuth:true}),token=result&&result.credential&&result.credential.idToken;if(!token)throw Error("Google ID Token မရပါ။ Firebase SHA-1 / Google Provider ကိုစစ်ပါ။");return firebase.auth.GoogleAuthProvider.credential(token)}
@@ -469,9 +450,6 @@ function applyRoleUI(){
  ["saveSale","savePurchase","savePerson","saveExpense"].forEach(id=>{const b=$(id);if(b)b.disabled=(id==="saveSale"?! (manager||cashier||staffRole==="employee"):id==="savePurchase"||id==="saveExpense"?!manager:!(manager||cashier))});
 }
 async function gatewayPost(path,data,token){let response;try{response=await fetch(GATEWAY+path,{method:"POST",mode:"cors",credentials:"omit",cache:"no-store",headers:{"Authorization":"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({...data,apiKey:PROJECT.apiKey})})}catch(e){const x=new Error("Backend ကို ချိတ်မရပါ (Failed to fetch)။ Internet၊ Cloudflare Worker Deploy နှင့် CORS Domain ကို စစ်ပါ။ "+(e?.message||""));x.code="gateway_network_error";throw x}const result=await response.json().catch(()=>({}));if(!response.ok||!result.ok){const x=new Error(result.error||("Backend Error "+response.status));x.code=result.error||"gateway_error";x.details=result;x.status=response.status;throw x}return result}
-async function staffGateway(path,data={}){
- const token=await user.getIdToken(true);return gatewayPost(path,data,token);
-}
 async function loadMerchantStaff(){
  try{
   const snap=await db.collection("shopMembers").where("shopId","==",shopId).get();

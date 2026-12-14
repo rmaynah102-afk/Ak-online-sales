@@ -1,0 +1,49 @@
+name: Build AK Sale POS APK
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "v2/**"
+      - "scripts/**"
+      - "native/android/**"
+      - "package.json"
+      - "capacitor.config.json"
+      - ".github/workflows/build-ak-pos-apk.yml"
+  push:
+    branches: [ak-pos-professional-audit-2026-12]
+    paths:
+      - "v2/**"
+      - "scripts/**"
+      - "native/android/**"
+      - "package.json"
+      - "capacitor.config.json"
+      - ".github/workflows/build-ak-pos-apk.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build-debug-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Prepare AK POS Android project
+        run: npm run android:sync
+      - name: Build debug APK
+        working-directory: android
+        run: ./gradlew assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AK-Sale-POS-debug-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14

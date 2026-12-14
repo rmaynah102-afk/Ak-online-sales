@@ -728,6 +728,15 @@ function akBackupNormalize(value){
  if(value&&typeof value==="object"){const out={};for(const [k,v] of Object.entries(value))out[k]=akBackupNormalize(v);return out}
  return value;
 }
+function akRestoreNormalize(value){
+ if(Array.isArray(value))return value.map(akRestoreNormalize);
+ if(value&&typeof value==="object"){
+  const seconds=Number(value.seconds??value._seconds),nanos=Number(value.nanoseconds??value._nanoseconds);
+  if(Number.isFinite(seconds)&&Number.isFinite(nanos)&&(value.type==="firestore/timestamp/1.0"||("_seconds" in value&&"_nanoseconds" in value)))return new Date(seconds*1000+nanos/1e6).toISOString();
+  const out={};for(const [key,item] of Object.entries(value))out[key]=akRestoreNormalize(item);return out;
+ }
+ return value;
+}
 $("exportData").onclick=async()=>{try{
  const profile={shopName:shopProfile.shopName||shopDisplayName,address:shopProfile.address||"",phone:shopProfile.phone||""};
  const payload=akBackupNormalize({schemaVersion:5,shopId,createdAt:new Date().toISOString(),profile,products,sales,purchases,people,expenses,payments,stockMovements});
@@ -751,7 +760,7 @@ $("restoreData").onclick=async()=>{
    for(let i=0;i<arr.length;i++){
     const raw=arr[i];if(!raw||typeof raw!=="object"||Array.isArray(raw))throw Error(key+" အမှတ် "+(i+1)+" ပုံစံမမှန်ပါ။");
     const id=String(raw.id||"");if(!id||id.includes("/")||id.length>150)throw Error(key+" အမှတ် "+(i+1)+" တွင် ID မမှန်ပါ။");
-    const x={...raw};delete x.id;
+    const x=akRestoreNormalize(raw);delete x.id;
     if(key==="products"){
      const cost=Number(x.cost||0);if(!Number.isFinite(cost)||cost<0)throw Error("Product cost မမှန်ပါ: "+id);delete x.cost;
      writes.push({ref:col("products").doc(id),data:x},{ref:col("productCosts").doc(id),data:{cost}});

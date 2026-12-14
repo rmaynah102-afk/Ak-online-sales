@@ -497,13 +497,13 @@ async function syncOfflineSales(){
   const pending=(await akPendingSales()).sort((a,b)=>String(a.createdAt).localeCompare(String(b.createdAt)));
   let synced=0;
   for(const job of pending){
-   const receiptRef=col("sales").doc(job.id),productRefs=job.productDeltas.map(x=>col("products").doc(x.productId));
+   const offlineCreatedAt=new Date(job.createdAt);if(Number.isNaN(offlineCreatedAt.getTime()))throw Error("Offline အရောင်းရက်စွဲ မမှန်ပါ။ Sync မလုပ်မီ Outbox ကို စစ်ဆေးရန်လိုသည်။");const receiptRef=col("sales").doc(job.id),productRefs=job.productDeltas.map(x=>col("products").doc(x.productId));
    await db.runTransaction(async tx=>{
     const existing=await tx.get(receiptRef);if(existing.exists)return;
     const productSnaps=[];for(const ref of productRefs)productSnaps.push(await tx.get(ref));
     for(let i=0;i<productSnaps.length;i++){if(!productSnaps[i].exists)throw Error("Offline အရောင်း Sync မအောင်မြင်: ပစ္စည်းမတွေ့ပါ။");const before=Number(productSnaps[i].data().stock||0),qty=Number(job.productDeltas[i].qty||0);if(!Number.isInteger(qty)||qty<1||before<qty)throw Error("Offline အရောင်း Sync မအောင်မြင်: "+(productSnaps[i].data().name||job.productDeltas[i].productId)+" လက်ကျန်မလုံလောက်ပါ။ Server လက်ကျန် "+before);}
     for(let i=0;i<productSnaps.length;i++){const d=job.productDeltas[i],before=Number(productSnaps[i].data().stock||0),qty=Number(d.qty),after=before-qty;tx.update(productRefs[i],{stock:after});const movement=job.movements.find(x=>x.productId===d.productId);if(movement)tx.set(col("stockMovements").doc(movement.id),{...movement,before,delta:-qty,after,createdAt:firebase.firestore.FieldValue.serverTimestamp()});}
-    for(const line of job.lines){const sale={...line.data,createdAt:firebase.firestore.FieldValue.serverTimestamp(),offlineCreatedAt:job.createdAt};delete sale.offlinePending;tx.set(col("sales").doc(line.id),sale);if(line.costData)tx.set(col("saleCosts").doc(line.id),line.costData);}
+    for(const line of job.lines){const sale={...line.data,createdAt:firebase.firestore.Timestamp.fromDate(offlineCreatedAt),offlineCreatedAt:job.createdAt,syncedAt:firebase.firestore.FieldValue.serverTimestamp()};delete sale.offlinePending;tx.set(col("sales").doc(line.id),sale);if(line.costData)tx.set(col("saleCosts").doc(line.id),line.costData);}
    });
    await akIdbDelete("outbox",job.id);synced++;
   }

@@ -14,7 +14,6 @@ const ALLOWED_FUNCTIONS = new Set([
   "listPendingAds",
   "reviewSponsoredAd",
   "createShopOwnerAccount",
-  "claimOwnerProvisioning",
   "verifyShopOwnerLogin",
   "listPlatformUsers",
   "requestSubscriptionAccess",

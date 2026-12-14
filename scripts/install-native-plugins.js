@@ -29,4 +29,19 @@ for (const permission of permissions) {
   }
 }
 fs.writeFileSync(manifestPath, manifest, 'utf8');
-console.log('AK native printer plugin registered and Bluetooth permissions installed.');
+
+// Prefer Google's Maven Central mirror before Maven Central to avoid transient 429 rate limits in CI.
+const mirror = "maven { url 'https://maven-central.storage-download.googleapis.com/maven2' }";
+for (const gradleFile of [
+  path.join(root, 'android', 'settings.gradle'),
+  path.join(root, 'android', 'build.gradle'),
+  path.join(root, 'android', 'app', 'build.gradle')
+]) {
+  if (!fs.existsSync(gradleFile)) continue;
+  let source = fs.readFileSync(gradleFile, 'utf8');
+  if (!source.includes('maven-central.storage-download.googleapis.com')) {
+    source = source.replace(/mavenCentral\\(\\)/g, mirror + '\\n            mavenCentral()');
+    fs.writeFileSync(gradleFile, source, 'utf8');
+  }
+}
+console.log('AK native printer plugin registered, Bluetooth permissions installed and Maven Central mirror configured.');

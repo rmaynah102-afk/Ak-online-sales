@@ -1,0 +1,42 @@
+name: Test AK POS owner provisioning gateway
+on:
+  push:
+    branches: [ak-pos-professional-audit-2026-12, main]
+    paths:
+      - "v2/index.html"
+      - "cloudflare/**"
+      - "functions/index.js"
+      - ".github/workflows/test-ak-pos-owner-gateway.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "v2/index.html"
+      - "cloudflare/**"
+      - "functions/index.js"
+      - ".github/workflows/test-ak-pos-owner-gateway.yml"
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Test Cloudflare gateway routes
+        run: node --test cloudflare/worker.test.mjs
+      - name: Check backend JavaScript syntax
+        run: node --check functions/index.js && node --check cloudflare/worker.js
+      - name: Check POS inline JavaScript syntax
+        run: |
+          node - <<'NODE'
+          const fs = require('fs');
+          const vm = require('vm');
+          const html = fs.readFileSync('v2/index.html', 'utf8');
+          const scripts = [...html.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script>/gi)]
+            .filter(([, attrs]) => !/\\bsrc\\s*=/.test(attrs));
+          if (!scripts.length) throw new Error('No inline JavaScript found');
+          scripts.forEach((match, index) => new vm.Script(match[2], { filename: 'v2/index.html:inline-' + (index + 1) }));
+          console.log('POS inline JavaScript syntax OK:', scripts.length, 'block(s)');
+          NODE

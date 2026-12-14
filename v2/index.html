@@ -478,7 +478,7 @@ async function akCachedRows(name){const x=await akIdbGet("snapshots",akShopCache
 async function akPendingSales(){return (await akIdbAll("outbox")).filter(x=>x.shopId===shopId&&x.type==="sale")}
 async function getRows(name){
  try{const s=await col(name).get(),rows=s.docs.map(d=>({id:d.id,...d.data()}));await akCacheRows(name,rows);return rows}
- catch(e){const code=String(e?.code||"").replace(/^firestore\\//,"");if(navigator.onLine!==false&&!["unavailable","deadline-exceeded","network-request-failed"].includes(code)&&!/network|failed to fetch|offline/i.test(String(e?.message||"")))throw e;return akCachedRows(name)}
+ catch(e){const code=String(e?.code||"").replace(/^firestore\//,"");if(navigator.onLine!==false&&!["unavailable","deadline-exceeded","network-request-failed"].includes(code)&&!/network|failed to fetch|offline/i.test(String(e?.message||"")))throw e;return akCachedRows(name)}
 }
 async function syncOfflineSales(){
  if(navigator.onLine===false||!user||!shopId||akOfflineSyncPromise)return akOfflineSyncPromise||false;

@@ -456,7 +456,67 @@ $("saveShopProfile").onclick=async()=>{try{if(staffRole!=="owner")throw Error("�
 window.removeMerchantStaff=async uid=>{if(!confirm("ဤဝန်ထမ်းအကောင့်ကို ပိတ်မလား။"))return;try{await staffGateway("/staff/revoke",{memberUid:uid});await loadMerchantStaff();$("staffStatus").textContent="ဝန်ထမ်းအကောင့် ပိတ်ပြီးပါပြီ။"}catch(e){$("staffStatus").textContent="ပိတ်မရပါ: "+errText(e)}};
 
 const col=name=>db.collection("shops").doc(shopId).collection("pos").doc(name).collection("records");
-async function getRows(name){const s=await col(name).get();return s.docs.map(d=>({id:d.id,...d.data()}))}
+// Local IndexedDB is a per-shop cache plus a durable outbox for sales not yet accepted by Firestore.
+let akOfflineDbPromise=null,akOfflineSyncPromise=null;
+function akOfflineDb(){
+ if(!("indexedDB" in window))return Promise.reject(Error("ဒီစက်တွင် IndexedDB မရပါ။ Offline အရောင်းသိမ်းမရပါ။"));
+ if(akOfflineDbPromise)return akOfflineDbPromise;
+ akOfflineDbPromise=new Promise((resolve,reject)=>{
+  const req=indexedDB.open("ak-pos-offline-v1",1);
+  req.onupgradeneeded=()=>{const d=req.result;if(!d.objectStoreNames.contains("snapshots"))d.createObjectStore("snapshots",{keyPath:"key"});if(!d.objectStoreNames.contains("outbox"))d.createObjectStore("outbox",{keyPath:"id"})};
+  req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error||Error("Offline database ဖွင့်မရပါ"));
+ });
+ return akOfflineDbPromise;
+}
+async function akIdbGet(store,key){const d=await akOfflineDb();return new Promise((resolve,reject)=>{const r=d.transaction(store,"readonly").objectStore(store).get(key);r.onsuccess=()=>resolve(r.result||null);r.onerror=()=>reject(r.error)})}
+async function akIdbPut(store,value){const d=await akOfflineDb();return new Promise((resolve,reject)=>{const t=d.transaction(store,"readwrite");t.objectStore(store).put(value);t.oncomplete=()=>resolve();t.onerror=()=>reject(t.error||Error("Offline data သိမ်းမရပါ"));t.onabort=()=>reject(t.error||Error("Offline data သိမ်းမှု ပယ်ဖျက်ခံရသည်"))})}
+async function akIdbDelete(store,key){const d=await akOfflineDb();return new Promise((resolve,reject)=>{const t=d.transaction(store,"readwrite");t.objectStore(store).delete(key);t.oncomplete=()=>resolve();t.onerror=()=>reject(t.error)})}
+async function akIdbAll(store){const d=await akOfflineDb();return new Promise((resolve,reject)=>{const r=d.transaction(store,"readonly").objectStore(store).getAll();r.onsuccess=()=>resolve(r.result||[]);r.onerror=()=>reject(r.error)})}
+const akShopCacheKey=name=>String(shopId)+":"+String(name);
+async function akCacheRows(name,rows){await akIdbPut("snapshots",{key:akShopCacheKey(name),rows,updatedAt:new Date().toISOString()})}
+async function akCachedRows(name){const x=await akIdbGet("snapshots",akShopCacheKey(name));if(!x||!Array.isArray(x.rows))throw Error("Offline အတွက် "+name+" စာရင်းကို အရင် Online ဝင်ပြီး Sync လုပ်ထားရန်လိုသည်။");return x.rows}
+async function akPendingSales(){return (await akIdbAll("outbox")).filter(x=>x.shopId===shopId&&x.type==="sale")}
+async function getRows(name){
+ try{const s=await col(name).get(),rows=s.docs.map(d=>({id:d.id,...d.data()}));await akCacheRows(name,rows);return rows}
+ catch(e){if(navigator.onLine!==false)throw e;return akCachedRows(name)}
+}
+async function syncOfflineSales(){
+ if(navigator.onLine===false||!user||!shopId||akOfflineSyncPromise)return akOfflineSyncPromise||false;
+ akOfflineSyncPromise=(async()=>{
+  const pending=(await akPendingSales()).sort((a,b)=>String(a.createdAt).localeCompare(String(b.createdAt)));
+  let synced=0;
+  for(const job of pending){
+   const receiptRef=col("sales").doc(job.id),productRefs=job.productDeltas.map(x=>col("products").doc(x.productId));
+   await db.runTransaction(async tx=>{
+    const existing=await tx.get(receiptRef);if(existing.exists)return;
+    const productSnaps=[];for(const ref of productRefs)productSnaps.push(await tx.get(ref));
+    for(let i=0;i<productSnaps.length;i++){if(!productSnaps[i].exists)throw Error("Offline အရောင်း Sync မအောင်မြင်: ပစ္စည်းမတွေ့ပါ။");const before=Number(productSnaps[i].data().stock||0),qty=Number(job.productDeltas[i].qty||0);if(!Number.isInteger(qty)||qty<1||before<qty)throw Error("Offline အရောင်း Sync မအောင်မြင်: "+(productSnaps[i].data().name||job.productDeltas[i].productId)+" လက်ကျန်မလုံလောက်ပါ။ Server လက်ကျန် "+before);}
+    for(let i=0;i<productSnaps.length;i++){const d=job.productDeltas[i],before=Number(productSnaps[i].data().stock||0),after=before-Number(d.qty);tx.update(productRefs[i],{stock:after});const movement=job.movements.find(x=>x.productId===d.productId);if(movement)tx.set(col("stockMovements").doc(movement.id),{...movement,createdAt:firebase.firestore.FieldValue.serverTimestamp()});}
+    for(const line of job.lines){const sale={...line.data,createdAt:firebase.firestore.FieldValue.serverTimestamp(),offlineCreatedAt:job.createdAt};tx.set(col("sales").doc(line.id),sale);if(line.costData)tx.set(col("saleCosts").doc(line.id),line.costData);}
+   });
+   await akIdbDelete("outbox",job.id);synced++;
+  }
+  if(synced){await reloadAll();status("Offline အရောင်း "+synced+" စောင် Server နှင့် Sync ပြီးပါပြီ။");}
+  return synced;
+ })().catch(e=>{console.warn("AK POS offline sales sync paused:",e);status("Offline အရောင်း Sync ခေတ္တရပ်ထားသည်: "+errText(e));return 0}).finally(()=>{akOfflineSyncPromise=null});
+ return akOfflineSyncPromise;
+}
+window.addEventListener("online",()=>{if(user&&shopId)setTimeout(()=>void syncOfflineSales(),800)});
+window.addEventListener("offline",()=>status("Internet မရှိပါ။ အရင် Sync လုပ်ထားသော ပစ္စည်းစာရင်းဖြင့် အရောင်းကို ဖုန်းထဲသိမ်းနိုင်သည်။"));
+async function getPendingOfflineSalePayload(){
+ const totals=saleCartTotals(),payType=$("salePay").value,enteredPaid=Math.max(0,Number($("salePaid").value)||0),paid=payType==="cash"?totals.total:payType==="credit"?0:Math.min(totals.total,enteredPaid);
+ const groupId=col("sales").doc().id,lines=[],movements=[],deltas=new Map();let allocatedPaid=0,allocatedDiscount=0;
+ for(let i=0;i<saleCart.length;i++){
+  const line=saleCart[i],raw=line.qty*line.price,discount=i===saleCart.length-1?totals.discount-allocatedDiscount:Math.round(totals.discount*raw/totals.subtotal);allocatedDiscount+=discount;
+  const lineTotal=Math.max(0,raw-discount),linePaid=i===saleCart.length-1?paid-allocatedPaid:Math.min(lineTotal,Math.round(paid*lineTotal/totals.total));allocatedPaid+=linePaid;
+  const saleId=i===0?groupId:col("sales").doc().id,p=products.find(x=>x.id===line.id),cost=Number(p?.cost||0);
+  const data={receiptGroupId:groupId,productId:line.id,productName:line.name,qty:line.qty,price:line.price,subtotal:raw,discount,total:lineTotal,paid:linePaid,due:lineTotal-linePaid,customer:$("saleCustomer").value.trim(),payment:payType,offlinePending:true,offlineCreatedAt:new Date().toISOString()};
+  lines.push({id:saleId,data,costData:(staffRole==="owner"||staffRole==="manager")?{cost:cost*line.qty,profit:lineTotal-cost*line.qty}:null});
+  deltas.set(line.id,(deltas.get(line.id)||0)+line.qty);
+ }
+ for(const [productId,qty] of deltas){const p=products.find(x=>x.id===productId);if(!p||Number(p.stock)<qty)throw Error("Offline အရောင်းအတွက် လက်ကျန်မလုံလောက်ပါ: "+(p?.name||productId));movements.push({id:col("stockMovements").doc().id,productId,productName:p.name,type:"sale",reason:"sale",referenceId:groupId,before:Number(p.stock),delta:-qty,after:Number(p.stock)-qty,actorUid:user.uid});}
+ return {id:groupId,type:"sale",shopId,createdAt:new Date().toISOString(),productDeltas:[...deltas].map(([productId,qty])=>({productId,qty})),lines,movements};
+}
 async function loadShop(){
  try{applyTheme(localStorage.getItem("ak_pos_theme_"+shopId)||"navy-silver")}catch(_){}
  const platformOwner=isPlatformOwner();
@@ -487,7 +547,16 @@ async function loadShop(){
  if(staffRole==="owner"&&!platformOwner)await loadMerchantStaff();
  await reloadAll();
 }
-async function reloadAll(){const manager=staffRole==="owner"||staffRole==="manager",cashier=staffRole==="cashier"||staffRole==="employee";products=await getRows("products");sales=(manager||cashier)?await getRows("sales"):[];purchases=manager?await getRows("purchases"):[];people=(manager||cashier)?await getRows("people"):[];expenses=manager?await getRows("expenses"):[];payments=manager?await getRows("payments"):[];stockMovements=manager?await getRows("stockMovements"):[];if(manager){const [costs,saleCostRows]=await Promise.all([getRows("productCosts"),getRows("saleCosts")]);const costMap=new Map(costs.map(x=>[x.id,x.cost||0])),saleCostMap=new Map(saleCostRows.map(x=>[x.id,x]));products=products.map(p=>({...p,cost:costMap.get(p.id)||0}));sales=sales.map(x=>({...x,cost:saleCostMap.get(x.id)?.cost||0,profit:saleCostMap.get(x.id)?.profit||0}))}else{products=products.map(p=>({...p,cost:0}));sales=sales.map(x=>({...x,cost:0,profit:0}))}renderAll()}
+async function reloadAll(){
+ const manager=staffRole==="owner"||staffRole==="manager",cashier=manager||staffRole==="cashier"||staffRole==="employee";
+ products=await getRows("products");sales=cashier?await getRows("sales"):[];
+ purchases=manager?await getRows("purchases"):[];people=cashier?await getRows("people"):[];expenses=manager?await getRows("expenses"):[];payments=manager?await getRows("payments"):[];stockMovements=manager?await getRows("stockMovements"):[];
+ if(manager){const [costs,saleCostRows]=await Promise.all([getRows("productCosts"),getRows("saleCosts")]);const costMap=new Map(costs.map(x=>[x.id,x.cost||0])),saleCostMap=new Map(saleCostRows.map(x=>[x.id,x]));products=products.map(p=>({...p,cost:costMap.get(p.id)||0}));sales=sales.map(x=>({...x,cost:saleCostMap.get(x.id)?.cost||0,profit:saleCostMap.get(x.id)?.profit||0}))}else{products=products.map(p=>({...p,cost:0}));sales=sales.map(x=>({...x,cost:0,profit:0}))}
+ const pending=await akPendingSales();
+ for(const job of pending){for(const d of job.productDeltas){const p=products.find(x=>x.id===d.productId);if(p)p.stock=Math.max(0,Number(p.stock||0)-Number(d.qty||0));}sales.push(...job.lines.map(line=>({...line.data,id:line.id,offlinePending:true,cost:line.costData?.cost||0,profit:line.costData?.profit||0})));stockMovements.push(...job.movements.map(x=>({...x,createdAt:job.createdAt,offlinePending:true})));}
+ renderAll();
+ if(navigator.onLine!==false&&pending.length)void syncOfflineSales();
+}
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 let productPage=1;
 function filteredProducts(){const q=String($("productSearch")?.value||"").trim().toLowerCase();return products.filter(p=>!q||[p.name,p.sku,p.category].some(v=>String(v||"").toLowerCase().includes(q)))}
@@ -545,38 +614,30 @@ $("saleCartRows").onclick=e=>{const b=e.target.closest("[data-cart-remove]");if(
 $("clearSaleCart").onclick=()=>{saleCart=[];renderSaleCart()};
 ["saleDiscount","salePaid","salePay"].forEach(id=>$(id).addEventListener("input",renderSaleCart));
 $("saveSale").onclick=async()=>{
- let receiptWindow=null;try{
+ let receiptWindow=null;
+ try{
   if(!saleCart.length)throw Error("ဘောင်ချာထဲသို့ ပစ္စည်းအရင်ထည့်ပါ။");
   if(saleCart.length>100)throw Error("ဘောင်ချာတစ်စောင်တွင် ပစ္စည်းအမျိုးအစား ၁၀၀ ထက်မပိုရပါ။");
-  const totals=saleCartTotals(),payType=$("salePay").value,enteredPaid=Math.max(0,Number($("salePaid").value)||0);
-  if(!Number.isFinite(totals.total)||totals.total<=0)throw Error("စုစုပေါင်းငွေ မမှန်ပါ။");
-  const paid=payType==="cash"?totals.total:payType==="credit"?0:Math.min(totals.total,enteredPaid);
-  const selectedPrinter=printerRead().find(x=>x.default)||printerRead()[0];
-  if(!(selectedPrinter&&["bluetooth","wifi"].includes(selectedPrinter.type)&&window.Capacitor?.isNativePlatform?.())){receiptWindow=window.open("about:blank","_blank");if(receiptWindow)receiptWindow.document.write("<p style='font-family:Arial;padding:24px'>ဘောင်ချာ ပြင်ဆင်နေသည်...</p>")}
-  const receiptRef=col("sales").doc(),receiptGroupId=receiptRef.id;
-  const productRefs=saleCart.map(x=>col("products").doc(x.id)),costRefs=saleCart.map(x=>col("productCosts").doc(x.id)),movementRefs=saleCart.map(()=>col("stockMovements").doc());
+  const totals=saleCartTotals();if(!Number.isFinite(totals.total)||totals.total<=0)throw Error("စုစုပေါင်းငွေ မမှန်ပါ။");
+  const job=await getPendingOfflineSalePayload();
+  if(navigator.onLine===false){
+   await akIdbPut("outbox",job);saleCart=[];$("saleDiscount").value=0;$("salePaid").value=0;renderSaleCart();await reloadAll();status("အရောင်းကို ဖုန်းထဲ Offline သိမ်းပြီးပါပြီ။ Internet ပြန်ရလျှင် အလိုအလျောက် Sync လုပ်မည်။");return;
+  }
+  const receiptRef=col("sales").doc(job.id),productRefs=job.productDeltas.map(x=>col("products").doc(x.productId)),costRefs=job.lines.map(x=>col("productCosts").doc(x.data.productId));
   await db.runTransaction(async tx=>{
-   const productSnaps=[];
-   for(const ref of productRefs)productSnaps.push(await tx.get(ref));
-   const costSnaps=[];
-   if(staffRole==="owner"||staffRole==="manager")for(const ref of costRefs)costSnaps.push(await tx.get(ref));
-   const merged=new Map();
-   saleCart.forEach(x=>merged.set(x.id,(merged.get(x.id)||0)+x.qty));
-   for(const [id,qty] of merged){const i=saleCart.findIndex(x=>x.id===id),snap=productSnaps[i];if(!snap.exists)throw Error("ပစ္စည်းမတွေ့ပါ: "+saleCart[i].name);const stock=Number(snap.data().stock||0);if(qty>stock)throw Error("လက်ကျန်မလုံလောက်ပါ: "+saleCart[i].name+" · လက်ကျန် "+stock);}
-   for(const [id,qty] of merged){const i=saleCart.findIndex(x=>x.id===id),before=Number(productSnaps[i].data().stock||0),after=before-qty;tx.update(productRefs[i],{stock:after});tx.set(movementRefs[i],{productId:id,productName:productSnaps[i].data().name||saleCart[i].name,type:"sale",reason:"sale",referenceId:receiptGroupId,before,delta:-qty,after,actorUid:user.uid,createdAt:firebase.firestore.FieldValue.serverTimestamp()});}
-   let allocatedPaid=0,allocatedDiscount=0;
-   saleCart.forEach((line,i)=>{
-    const raw=line.qty*line.price,discount=i===saleCart.length-1?totals.discount-allocatedDiscount:Math.round(totals.discount*raw/totals.subtotal);
-    allocatedDiscount+=discount;
-    const lineTotal=Math.max(0,raw-discount),linePaid=i===saleCart.length-1?paid-allocatedPaid:Math.min(lineTotal,Math.round(paid*lineTotal/totals.total));
-    allocatedPaid+=linePaid;
-    const saleRef=i===0?receiptRef:col("sales").doc(),cost=costSnaps[i]?.data()?.cost||0;
-    tx.set(saleRef,{receiptGroupId,productId:line.id,productName:line.name,qty:line.qty,price:line.price,subtotal:raw,discount,total:lineTotal,paid:linePaid,due:lineTotal-linePaid,customer:$("saleCustomer").value.trim(),payment:payType,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
-    if(staffRole==="owner"||staffRole==="manager")tx.set(col("saleCosts").doc(saleRef.id),{cost:Number(cost)*line.qty,profit:lineTotal-Number(cost)*line.qty});
-   });
+   const already=await tx.get(receiptRef);if(already.exists)return;
+   const productSnaps=[];for(const ref of productRefs)productSnaps.push(await tx.get(ref));
+   const costSnaps=[];if(staffRole==="owner"||staffRole==="manager")for(const ref of costRefs)costSnaps.push(await tx.get(ref));
+   for(let i=0;i<productSnaps.length;i++){if(!productSnaps[i].exists)throw Error("ပစ္စည်းမတွေ့ပါ: "+job.productDeltas[i].productId);const stock=Number(productSnaps[i].data().stock||0);if(job.productDeltas[i].qty>stock)throw Error("လက်ကျန်မလုံလောက်ပါ။ Server လက်ကျန် "+stock);}
+   for(let i=0;i<productSnaps.length;i++){const d=job.productDeltas[i],before=Number(productSnaps[i].data().stock||0),after=before-d.qty;tx.update(productRefs[i],{stock:after});const m=job.movements.find(x=>x.productId===d.productId);if(m)tx.set(col("stockMovements").doc(m.id),{...m,createdAt:firebase.firestore.FieldValue.serverTimestamp()});}
+   for(let i=0;i<job.lines.length;i++){const line=job.lines[i],data={...line.data};delete data.offlinePending;delete data.offlineCreatedAt;data.createdAt=firebase.firestore.FieldValue.serverTimestamp();tx.set(col("sales").doc(line.id),data);if(line.costData){const cost=Number(costSnaps[i]?.data()?.cost||0);tx.set(col("saleCosts").doc(line.id),{cost:cost*Number(data.qty),profit:Number(data.total)-cost*Number(data.qty)});}}
   });
-  saleCart=[];$("saleDiscount").value=0;$("salePaid").value=0;renderSaleCart();await reloadAll();status("အရောင်းသိမ်းပြီးပါပြီ။ ဘောင်ချာကို Printer ထုတ်ပြီး Viber / Telegram / Share အတွက် ဖွင့်နေသည်။");try{await window.printSaleReceipt(receiptGroupId,receiptWindow)}catch(printErr){console.error("Receipt print failed after sale was saved",printErr);status("အရောင်းသိမ်းပြီးပါပြီ။ Printer မထုတ်နိုင်ပါ: "+errText(printErr),"printerStatus")}try{await window.shareSaleReceipt(receiptGroupId)}catch(shareErr){console.error("Receipt share failed after sale was saved",shareErr);status("အရောင်းသိမ်းပြီးပါပြီ။ ဘောင်ချာ Share မအောင်မြင်ပါ: "+errText(shareErr),"printerStatus")}
- }catch(e){if(receiptWindow&&!receiptWindow.closed)receiptWindow.close();alert(errText(e))}
+  saleCart=[];$("saleDiscount").value=0;$("salePaid").value=0;renderSaleCart();await reloadAll();status("အရောင်းသိမ်းပြီးပါပြီ။ ဘောင်ချာ ပြင်ဆင်နေသည်။");try{await window.printSaleReceipt(job.id)}catch(printErr){console.error("Receipt print failed after sale was saved",printErr);status("အရောင်းသိမ်းပြီးပါပြီ။ Printer မထုတ်နိုင်ပါ: "+errText(printErr),"printerStatus")}try{await window.shareSaleReceipt(job.id)}catch(shareErr){console.error("Receipt share failed after sale was saved",shareErr);status("အရောင်းသိမ်းပြီးပါပြီ။ ဘောင်ချာ Share မအောင်မြင်ပါ: "+errText(shareErr),"printerStatus")}
+ }catch(e){
+  const networkFailure=navigator.onLine===false||["unavailable","deadline-exceeded","network-request-failed"].includes(String(e?.code||"").replace(/^firestore\//,""))||/network|offline|unavailable|failed to fetch/i.test(String(e?.message||""));
+  if(networkFailure){try{const job=await getPendingOfflineSalePayload();await akIdbPut("outbox",job);saleCart=[];$("saleDiscount").value=0;$("salePaid").value=0;renderSaleCart();await reloadAll();status("Internet ပြတ်သွားသောကြောင့် အရောင်းကို ဖုန်းထဲသိမ်းထားသည်။ ပြန်ရလျှင် Sync လုပ်မည်။");return}catch(queueError){alert("Offline အရောင်းသိမ်းမရပါ: "+errText(queueError));return}}
+  alert(errText(e));
+ }
 };
 $("savePurchase").onclick=async()=>{
  try{

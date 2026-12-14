@@ -4,6 +4,8 @@ on:
     branches: [ak-sale-pos-v2-main, ak-pos-professional-audit-2026-12]
     paths:
       - "v2/**"
+      - "docs/v2/**"
+      - "tests/firestore/**"
       - "scripts/**"
       - "native/android/**"
       - "package.json"
@@ -52,12 +54,21 @@ jobs:
           node - <<'NODE'
           const fs = require('fs');
           const vm = require('vm');
-          const html = fs.readFileSync('v2/index.html', 'utf8');
-          const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
-            .filter(([, attrs]) => !/\bsrc\s*=/.test(attrs));
-          if (!scripts.length) throw new Error('No inline JavaScript found');
-          scripts.forEach(([, , code], i) => new vm.Script(code, { filename: 'v2:inline-' + (i + 1) }));
-          console.log('Validated', scripts.length, 'inline JavaScript block(s).');
+          let total = 0;
+          for (const file of ['v2/index.html','v2/receipt.html']) {
+            const html = fs.readFileSync(file, 'utf8');
+            const scripts = [...html.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script>/gi)]
+              .filter(([, attrs]) => !/\\bsrc\\s*=/.test(attrs));
+            if (!scripts.length) throw new Error('No inline JavaScript found in ' + file);
+            scripts.forEach(([, , code], i) => new vm.Script(code, { filename: file + ':inline-' + (i + 1) }));
+            total += scripts.length;
+          }
+          for (const name of ['index.html','manifest.webmanifest','icon.svg','sw.js','receipt.html']) {
+            const source = fs.readFileSync('v2/' + name, 'utf8');
+            const published = fs.readFileSync('docs/v2/' + name, 'utf8');
+            if (source !== published) throw new Error('Published POS file is out of sync: ' + name);
+          }
+          console.log('Validated', total, 'inline JavaScript block(s) and synchronized published POS assets.');
           NODE
       - name: Validate PWA manifest and required app sections
         run: |

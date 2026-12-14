@@ -260,28 +260,39 @@ auth.onAuthStateChanged(async u=>{
    const hasGoogleProvider=(u.providerData||[]).some(p=>p.providerId==="google.com");
    if(!u.emailVerified && email!==OWNER && !hasGoogleProvider && !email.endsWith("@akstaff.app")){const provisionedLicense=await db.collection("licenses").doc(u.uid).get().catch(()=>null);if(!provisionedLicense?.exists){await auth.signOut();show("loginPanel");status("Gmail အတည်ပြုမှု မပြီးသေးပါ။ ဆိုင်လိုင်စင်မရှိသေးသောအကောင့်ဖြစ်ပါက Platform Owner ထံ ပြန်စစ်ခိုင်းပါ။");return}}
    if(email===OWNER){
-    await u.reload();
+    if(navigator.onLine!==false)await u.reload();
     staffRole="owner";shopId=u.uid;
     $("userBadge").textContent="Platform Owner";
     $("ownerControlBtn").classList.remove("hidden");
     await loadShop();
     $("ownerStatus").textContent="Platform Owner အကောင့်ဝင်ပြီးပါပြီ။ မိမိ၏ POS ဒေတာကို သီးခြားအသုံးပြုနိုင်သည်။";
-    await loadLicenses();
+    if(navigator.onLine!==false)await loadLicenses();else status("Offline Mode · Owner POS ကို ဖွင့်ထားသည်။ Owner Control Center အချက်အလက်များကို Online ပြန်ရမှ ပြန်ဖတ်နိုင်မည်။");
    }
    else if(email.endsWith("@akstaff.app")){
-    const memberSnap=await db.collection("shopMembers").doc(u.uid).get(),member=memberSnap.data()||{};
-    if(!memberSnap.exists||member.merchantStaff!==true||member.status!=="active"||!member.shopId){await auth.signOut();show("loginPanel");status("ဝန်ထမ်းအကောင့် ပိတ်ထားခြင်း သို့မဟုတ် မမှန်ကန်ပါ။");return}
+    let memberSnap,member;
+    try{
+     memberSnap=await db.collection("shopMembers").doc(u.uid).get();member=memberSnap.data()||{};
+     if(memberSnap.exists)try{await akIdbPut("snapshots",{key:"member:"+u.uid,row:member,updatedAt:new Date().toISOString()})}catch(cacheError){console.warn("Staff membership cache skipped:",cacheError)}
+    }catch(e){
+     if(navigator.onLine!==false&&!/network|offline|unavailable|failed to fetch/i.test(String(e?.message||"")))throw e;
+     const cached=await akIdbGet("snapshots","member:"+u.uid);member=cached?.row||{};memberSnap={exists:!!cached,data:()=>member};
+    }
+    if(!memberSnap?.exists||member.merchantStaff!==true||member.status!=="active"||!member.shopId){await auth.signOut();show("loginPanel");status("ဝန်ထမ်းအကောင့် ပိတ်ထားခြင်း သို့မဟုတ် မမှန်ကန်ပါ။");return}
     shopId=member.shopId;staffRole=member.role||"employee";await loadShop()
    }else{
     shopId=u.uid;staffRole="owner";
     const linkedGoogle=(u.providerData||[]).some(p=>p.providerId==="google.com");
-    let licenseCheck=await db.collection("licenses").doc(shopId).get();
-    if(linkedGoogle&&!licenseCheck.exists){await claimShopOwnerInvite(u);licenseCheck=await db.collection("licenses").doc(shopId).get()}
-    if(linkedGoogle&&!licenseCheck.exists){
-     await auth.signOut();show("loginPanel");
-     status("ဤ Google Gmail အတွက် AK POS ဖိတ်ကြားချက် မရှိသေးပါ။ Platform Owner ထံ Gmail ဖိတ်ကြားချက် တောင်းပါ။");
-     return;
+    let licenseCheck;
+    try{
+     licenseCheck=await db.collection("licenses").doc(shopId).get();
+     if(licenseCheck.exists){const d=licenseCheck.data(),expiry=d.expiresAt?.toDate?.();try{await akIdbPut("snapshots",{key:"license:"+shopId,row:{status:d.status,shopName:d.shopName||"ဆိုင် Dashboard",expiresAtMs:expiry?.getTime?.()||0},updatedAt:new Date().toISOString()})}catch(cacheError){console.warn("Shop license cache skipped:",cacheError)}}
+    }catch(e){
+     if(navigator.onLine!==false&&!/network|offline|unavailable|failed to fetch/i.test(String(e?.message||"")))throw e;
+     const cached=await akIdbGet("snapshots","license:"+shopId);if(!cached?.row)throw e;
+     licenseCheck={exists:true,data:()=>({...cached.row,expiresAt:{toDate:()=>new Date(cached.row.expiresAtMs)}})};
     }
+    if(linkedGoogle&&!licenseCheck.exists&&navigator.onLine!==false){await claimShopOwnerInvite(u);licenseCheck=await db.collection("licenses").doc(shopId).get()}
+    if(linkedGoogle&&!licenseCheck.exists){await auth.signOut();show("loginPanel");status("ဤ Google Gmail အတွက် AK POS ဖိတ်ကြားချက် မရှိသေးပါ။ Platform Owner ထံ Gmail ဖိတ်ကြားချက် တောင်းပါ။");return}
     await loadShop();
    }
   }catch(e){

@@ -40,7 +40,7 @@ for (const gradleFile of [
   if (!fs.existsSync(gradleFile)) continue;
   let source = fs.readFileSync(gradleFile, 'utf8');
   if (!source.includes('maven-central.storage-download.googleapis.com')) {
-    source = source.replace(/mavenCentral\\(\\)/g, mirror + '\\n            mavenCentral()');
+    source = source.replace(/mavenCentral\(\)/g, mirror + '\n            mavenCentral()');
     fs.writeFileSync(gradleFile, source, 'utf8');
   }
 }

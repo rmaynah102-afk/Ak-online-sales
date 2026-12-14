@@ -192,3 +192,48 @@ test("refuses Merchant Code staff creation when the shop license is inactive", a
     assert.equal(calls.length,2);
   }finally{globalThis.fetch=originalFetch}
 });
+
+
+test("forwards authenticated owner-claim callable through the allowlisted gateway", async () => {
+  const originalFetch=globalThis.fetch;
+  let seen;
+  globalThis.fetch=async(url,options={})=>{
+    seen={url:String(url),options};
+    return new Response(JSON.stringify({result:{ok:true,status:"active"}}),{
+      status:200,headers:{"Content-Type":"application/json"}
+    });
+  };
+  try{
+    const response=await worker.fetch(new Request("https://ak-sale-backend.painglin102.workers.dev/call/claimOwnerProvisioning",{
+      method:"POST",
+      headers:{
+        "Origin":"https://rmaynah102-afk.github.io",
+        "Authorization":"Bearer verified-shop-id-token",
+        "Content-Type":"application/json"
+      },
+      body:JSON.stringify({data:{}})
+    }),{});
+    const body=await response.json();
+    assert.equal(response.status,200);
+    assert.deepEqual(body,{result:{ok:true,status:"active"}});
+    assert.equal(seen.url,"https://us-central1-ak-onlin-sales.cloudfunctions.net/claimOwnerProvisioning");
+    assert.equal(seen.options.headers.get("Authorization"),"Bearer verified-shop-id-token");
+    assert.deepEqual(JSON.parse(seen.options.body),{data:{}});
+  }finally{globalThis.fetch=originalFetch}
+});
+
+test("rejects callable names that are not on the gateway allowlist", async () => {
+  const originalFetch=globalThis.fetch;
+  let calls=0;
+  globalThis.fetch=async()=>{calls++;throw new Error("Upstream must not be called");};
+  try{
+    const response=await worker.fetch(new Request("https://ak-sale-backend.painglin102.workers.dev/call/notARealFunction",{
+      method:"POST",
+      headers:{"Origin":"https://rmaynah102-afk.github.io","Authorization":"Bearer token","Content-Type":"application/json"},
+      body:JSON.stringify({data:{}})
+    }),{});
+    assert.equal(response.status,404);
+    assert.equal((await response.json()).error,"function_not_allowed");
+    assert.equal(calls,0);
+  }finally{globalThis.fetch=originalFetch}
+});

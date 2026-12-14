@@ -57,8 +57,8 @@ jobs:
           let total = 0;
           for (const file of ['v2/index.html','v2/receipt.html']) {
             const html = fs.readFileSync(file, 'utf8');
-            const scripts = [...html.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script>/gi)]
-              .filter(([, attrs]) => !/\\bsrc\\s*=/.test(attrs));
+            const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\\S]*?)<\/script>/gi)]
+              .filter(([, attrs]) => !/\bsrc\s*=/.test(attrs));
             if (!scripts.length) throw new Error('No inline JavaScript found in ' + file);
             scripts.forEach(([, , code], i) => new vm.Script(code, { filename: file + ':inline-' + (i + 1) }));
             total += scripts.length;

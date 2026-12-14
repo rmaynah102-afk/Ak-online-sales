@@ -256,9 +256,17 @@ auth.onAuthStateChanged(async u=>{
   user=u;if(!u){show("loginPanel");$("userBadge").textContent="";return}
   try{
    const email=(u.email||"").toLowerCase();
-   // Platform Owner is the fixed, password-authenticated control account; do not block Owner login on email verification.
    const hasGoogleProvider=(u.providerData||[]).some(p=>p.providerId==="google.com");
-   if(!u.emailVerified && email!==OWNER && !hasGoogleProvider && !email.endsWith("@akstaff.app")){const provisionedLicense=await db.collection("licenses").doc(u.uid).get().catch(()=>null);if(!provisionedLicense?.exists){await auth.signOut();show("loginPanel");status("Gmail အတည်ပြုမှု မပြီးသေးပါ။ ဆိုင်လိုင်စင်မရှိသေးသောအကောင့်ဖြစ်ပါက Platform Owner ထံ ပြန်စစ်ခိုင်းပါ။");return}}
+   if(email!==OWNER&&hasGoogleProvider){
+    const memberSnap=await db.collection("shopMembers").doc(u.uid).get();
+    if(memberSnap.exists){
+     const member=memberSnap.data()||{};
+     if(member.status!=="active"||!member.shopId||!["manager","cashier","employee"].includes(member.role)){await auth.signOut();show("loginPanel");status("ဝန်ထမ်းအဖွဲ့ဝင်ခွင့် ပိတ်ထားသည် သို့မဟုတ် မမှန်ကန်ပါ။");return}
+     shopId=member.shopId;staffRole=member.role;await loadShop();return;
+    }
+    if($("loginType").value==="staff"){show("loginPanel");status("Google Login အောင်မြင်ပါပြီ။ ဆိုင်ရှင်ထံမှ ဖိတ်ကြား Code ရယူပြီး ထည့်ပါ။");return}
+   }
+   if(!u.emailVerified && email!==OWNER && !hasGoogleProvider){const provisionedLicense=await db.collection("licenses").doc(u.uid).get().catch(()=>null);if(!provisionedLicense?.exists){await auth.signOut();show("loginPanel");status("Gmail အတည်ပြုမှု မပြီးသေးပါ။ ဆိုင်လိုင်စင်မရှိသေးသောအကောင့်ဖြစ်ပါက Platform Owner ထံ ပြန်စစ်ခိုင်းပါ။");return}}
    if(email===OWNER){
     if(navigator.onLine!==false)await u.reload();
     staffRole="owner";shopId=u.uid;
@@ -268,18 +276,8 @@ auth.onAuthStateChanged(async u=>{
     $("ownerStatus").textContent="Platform Owner အကောင့်ဝင်ပြီးပါပြီ။ မိမိ၏ POS ဒေတာကို သီးခြားအသုံးပြုနိုင်သည်။";
     if(navigator.onLine!==false)await loadLicenses();else status("Offline Mode · Owner POS ကို ဖွင့်ထားသည်။ Owner Control Center အချက်အလက်များကို Online ပြန်ရမှ ပြန်ဖတ်နိုင်မည်။");
    }
-   else if(email.endsWith("@akstaff.app")){
-    let memberSnap,member;
-    try{
-     memberSnap=await db.collection("shopMembers").doc(u.uid).get();member=memberSnap.data()||{};
-     if(memberSnap.exists)try{await akIdbPut("snapshots",{key:"member:"+u.uid,row:member,updatedAt:new Date().toISOString()})}catch(cacheError){console.warn("Staff membership cache skipped:",cacheError)}
-    }catch(e){
-     if(navigator.onLine!==false&&!/network|offline|unavailable|failed to fetch/i.test(String(e?.message||"")))throw e;
-     const cached=await akIdbGet("snapshots","member:"+u.uid);member=cached?.row||{};memberSnap={exists:!!cached,data:()=>member};
-    }
-    if(!memberSnap?.exists||member.merchantStaff!==true||member.status!=="active"||!member.shopId){await auth.signOut();show("loginPanel");status("ဝန်ထမ်းအကောင့် ပိတ်ထားခြင်း သို့မဟုတ် မမှန်ကန်ပါ။");return}
-    shopId=member.shopId;staffRole=member.role||"employee";await loadShop()
-   }else{
+    else if(email.endsWith("@akstaff.app")){await auth.signOut();show("loginPanel");status("Merchant Code ဝန်ထမ်း Login ကို ပိတ်ထားပါပြီ။ Google Account ဖိတ်ကြားစနစ်ကို အသုံးပြုပါ။");return
+    }else{
     shopId=u.uid;staffRole="owner";
     const linkedGoogle=(u.providerData||[]).some(p=>p.providerId==="google.com");
     let licenseCheck;

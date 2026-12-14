@@ -430,8 +430,8 @@ $("shopGoogleBtn").onclick=async()=>{try{await auth.setPersistence(firebase.auth
 $("staffGoogleBtn").onclick=async()=>{try{await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);let signed;if(window.Capacitor?.isNativePlatform?.()){signed=await auth.signInWithCredential(await nativeShopGoogleCredential())}else{const provider=new firebase.auth.GoogleAuthProvider();provider.setCustomParameters({prompt:"select_account"});signed=await auth.signInWithPopup(provider)}if(String(signed.user.email||"").toLowerCase()===OWNER){await auth.signOut();throw Error("Platform Owner Gmail ကို ဝန်ထမ်းအဖြစ် မသုံးနိုင်ပါ။")}if(!signed.user.emailVerified)throw Error("Google Gmail ကို အတည်ပြုထားရန်လိုသည်။")}catch(e){status("ဝန်ထမ်း Google Login မအောင်မြင်: "+friendlyAuthError(e))}};
 $("claimStaffInviteBtn").onclick=async()=>{
  try{
-  if(!user)throw Error("Google Account ဖြင့် အရင်ဝင်ပါ။");
-  await user.reload();const current=auth.currentUser;
+  let current=auth.currentUser;if(!current)throw Error("Google Account ဖြင့် အရင်ဝင်ပါ။");
+  await current.reload();current=auth.currentUser;
   if(!current||!current.emailVerified||!(current.providerData||[]).some(p=>p.providerId==="google.com"))throw Error("Verified Google Account လိုအပ်သည်။");
   const code=$("staffInviteCode").value.trim().toUpperCase();if(!/^[A-F0-9]{32}$/.test(code))throw Error("ဖိတ်ကြား Code အက္ခရာ/ဂဏန်း ၃၂ လုံး ဖြည့်ပါ။");
   const inviteRef=db.collection("shopInvites").doc(code),inviteSnap=await inviteRef.get();if(!inviteSnap.exists)throw Error("ဖိတ်ကြား Code မတွေ့ပါ။");

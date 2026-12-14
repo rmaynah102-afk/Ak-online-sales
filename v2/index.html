@@ -295,6 +295,27 @@ auth.onAuthStateChanged(async u=>{
   }
  });
 }
+async function ensureFirebaseAuthReady(){
+ if(auth)return auth;
+ let firstError=null;
+ try{
+  if(firebaseReadyPromise)await firebaseReadyPromise;
+  else{firebaseReadyPromise=boot();await firebaseReadyPromise}
+ }catch(e){firstError=e}
+ if(auth)return auth;
+ // Retry initialization once instead of leaving Owner Login permanently stranded
+ // behind a rejected startup promise.
+ firebaseBootError="";
+ firebaseReadyPromise=boot();
+ try{await firebaseReadyPromise}
+ catch(retryError){
+  const first=firstError?.message||firebaseBootError||"ပထမအကြိမ် စတင်မှု မအောင်မြင်ပါ";
+  const second=retryError?.message||firebaseBootError||String(retryError);
+  throw Error("Firebase စတင်မရပါ။ ပထမအကြိမ်: "+first+" | ထပ်မံစမ်းသပ်မှု: "+second);
+ }
+ if(!auth)throw Error("Firebase SDK တင်ပြီးသော်လည်း Auth service မရရှိပါ။ "+(firebaseBootError||"အသေးစိတ်အကြောင်းရင်း မရရှိပါ။"));
+ return auth;
+}
 function errText(e){return e?.message||String(e)}
 function friendlyAuthError(e){
  const code=e?.code||"",map={
@@ -333,11 +354,11 @@ $("ownerGoogleBtn").onclick=async()=>{
  const button=$("ownerGoogleBtn");
  try{
   button.disabled=true;
-  if(!auth&&firebaseReadyPromise){
-   status("Firebase စနစ် စတင်နေဆဲဖြစ်သည်။ ခဏစောင့်ပါ...");
-   await firebaseReadyPromise;
+  if(!auth){
+   status("Firebase SDK ကို စစ်ဆေးပြီး ပြန်လည်စတင်နေသည်...");
+   await ensureFirebaseAuthReady();
   }
-  if(!auth)throw Error("Firebase စတင်မရပါ။ "+(firebaseBootError||"SDK initialization မပြီးသေးပါ။"));
+  if(!auth)throw Error("Firebase Auth service မရရှိပါ။ "+(firebaseBootError||"SDK initialization မအောင်မြင်ပါ။"));
   button.textContent="Google အကောင့်အတည်ပြုနေသည်...";
   status("Platform Owner Google Login စစ်ဆေးနေသည်...");
   await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);

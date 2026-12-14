@@ -104,7 +104,7 @@ body[data-theme="dark"] th{background:#26364b}
 <div class="notice">Platform Owner သည် မိမိသတ်မှတ်ထားသော Gmail/Password သို့မဟုတ် Google Login ဖြင့်ဝင်ပါ။ ဆိုင်ရှင်သည် Owner ပေးထားသော Gmail/Password ဖြင့်ဝင်ပါ။ ဝန်ထမ်းသည် Merchant Code/Password ဖြင့်ဝင်ပါ။</div>
 <label>Login အမျိုးအစား</label><select id="loginType"><option value="shop">ဆိုင်ရှင်</option><option value="owner">Platform Owner · Google</option><option value="staff">ဝန်ထမ်း (Merchant Code)</option></select>
 <div class="grid"><div id="emailLoginFields"><label>Gmail</label><input id="email" type="email" autocomplete="username" placeholder="name@gmail.com"></div><div id="staffLoginFields" class="hidden"><label>Merchant Code</label><input id="merchantCode" autocomplete="username" placeholder="ဥပမာ A1B2C3D4E5F6"></div><div id="passwordLoginFields"><label>Password</label><input id="password" type="password" autocomplete="current-password" placeholder="Password"></div></div>
-<div class="row" style="margin-top:12px"><button id="loginBtn">Login ဝင်မည်</button><button id="shopGoogleBtn" class="secondary">Google ဖြင့် ဆိုင်ရှင်ဝင်မည်</button><button id="ownerGoogleBtn" class="secondary" disabled>Google ဖြင့် Platform Owner ဝင်မည်</button><button id="resetBtn" class="secondary">Password Reset</button></div>
+<div class="row" style="margin-top:12px"><button id="loginBtn">Login ဝင်မည်</button><button id="shopGoogleBtn" class="secondary">Google ဖြင့် ဆိုင်ရှင်ဝင်မည်</button><button id="ownerGoogleBtn" class="secondary">Google ဖြင့် Platform Owner ဝင်မည်</button><button id="resetBtn" class="secondary">Password Reset</button></div>
 <div id="status"></div>
 </section>
 <section id="ownerPanel" class="hidden">
@@ -221,7 +221,7 @@ async function ensureFirebaseRuntime(){
  finally{firebaseRuntimePromise=null}
 }
 async function boot(){
- $("loginBtn").disabled=true;$("ownerGoogleBtn").disabled=true;
+ $("loginBtn").disabled=true;
  if(!PROJECT?.apiKey||!PROJECT?.authDomain||!PROJECT?.projectId)throw Error("Firebase config မပြည့်စုံပါ။ firebase-config.js မပါခြင်း သို့မဟုတ် apiKey/authDomain/projectId ပျောက်နေခြင်း ဖြစ်နိုင်သည်။");
  await ensureFirebaseRuntime();
  if(!firebase.apps||!Array.isArray(firebase.apps))throw Error("Firebase Compat SDK တင်ပြီးသော်လည်း firebase.apps API မရပါ။");
@@ -231,7 +231,7 @@ async function boot(){
  try{await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL)}
  catch(persistenceError){console.warn("Firebase LOCAL persistence unavailable; trying SESSION.",persistenceError);try{await auth.setPersistence(firebase.auth.Auth.Persistence.SESSION)}catch(sessionError){console.warn("Firebase SESSION persistence unavailable; continuing with SDK default.",sessionError)}}
  window.AK_FIREBASE_READY=true;
- $("loginBtn").disabled=false;$("ownerGoogleBtn").disabled=false;
+ $("loginBtn").disabled=false;
  async function claimShopOwnerInvite(u){
  const email=String(u?.email||"").trim().toLowerCase();
  if(!email||u.emailVerified!==true||(u.providerData||[]).every(p=>p.providerId!=="google.com"))return false;
@@ -891,6 +891,6 @@ $("exportCsv").onclick=()=>{
 };
 
 firebaseReadyPromise=boot();
-firebaseReadyPromise.catch(e=>{ firebaseBootError=(e&&e.message)||friendlyAuthError(e);window.AK_FIREBASE_READY=false;$("loginBtn").disabled=true;$("ownerGoogleBtn").disabled=true;status("Firebase စတင်မရပါ: "+firebaseBootError);console.error("AK POS Firebase startup failed:",e); });
+firebaseReadyPromise.catch(e=>{ firebaseBootError=(e&&e.message)||friendlyAuthError(e);window.AK_FIREBASE_READY=false;$("loginBtn").disabled=true;$("ownerGoogleBtn").disabled=false;status("Firebase စတင်မရပါ: "+firebaseBootError);console.error("AK POS Firebase startup failed:",e); });
 if("serviceWorker" in navigator)navigator.serviceWorker.register("./sw.js").catch(()=>{});
 </script></body></html>

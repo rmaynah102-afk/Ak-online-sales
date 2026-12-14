@@ -42,7 +42,7 @@ jobs:
           node - <<'NODE'
           const fs = require('fs');
           const m = JSON.parse(fs.readFileSync('v2/manifest.webmanifest', 'utf8'));
-          if (m.name !== 'AK Sale POS 2.0' || m.display !== 'standalone') throw new Error('Invalid PWA manifest');
+          if (m.name !== 'AK POS' || m.display !== 'standalone') throw new Error('Invalid PWA manifest');
           const h = fs.readFileSync('v2/index.html', 'utf8');
           for (const id of ['loginPanel','ownerPanel','shopPanel','licenseRows','productRows','saleRows','purchaseRows','reportProfit','exportData']) {
             if (!h.includes('id="' + id + '"')) throw new Error('Missing required app element: ' + id);

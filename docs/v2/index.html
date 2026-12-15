@@ -577,9 +577,12 @@ async function loadMerchantStaff(){
  try{
   const snap=await db.collection("shopMembers").where("shopId","==",shopId).get();
   const members=snap.docs.map(doc=>({uid:doc.id,...doc.data()})).filter(m=>m.uid!==shopId);
-  $("staffRows").innerHTML=members.map(m=>'<tr><td>'+esc(m.name||m.email||"Merchant Code")+(m.merchantStaff?'<br><small>Merchant Code Login</small>':"")+'</td><td>'+esc(m.role||"employee")+'</td><td>'+esc(m.status||"active")+'</td><td><button class="danger" data-remove-staff="'+esc(m.uid)+'">ဖယ်ရှား</button></td></tr>').join("")||'<tr><td colspan="4">ဝန်ထမ်း မရှိသေးပါ</td></tr>';
+  $("staffRows").innerHTML=members.map(m=>{
+   const login=m.merchantStaff?String(m.email||"").match(/^staff\.([a-f0-9]{12})@akstaff\.app$/i)?.[1]?.toUpperCase():"Google Account";
+   return '<tr><td>'+esc(m.name||m.email||"ဝန်ထမ်း")+'<br><small>'+esc(login||"Merchant Code")+'</small></td><td>'+esc(m.role||"employee")+'</td><td>'+esc(m.status||"active")+'</td><td>'+(m.status==="active"?'<button class="danger" data-remove-staff="'+esc(m.uid)+'">ဖယ်ရှား</button>':'—')+'</td></tr>';
+  }).join("")||'<tr><td colspan="4">ဝန်ထမ်း မရှိသေးပါ</td></tr>';
   $("staffRows").querySelectorAll("[data-remove-staff]").forEach(button=>button.onclick=()=>removeMerchantStaff(button.dataset.removeStaff));
-  $("staffStatus").textContent="ချိတ်ဆက်ထားသော ဝန်ထမ်း "+members.filter(m=>m.status==="active").length+" / 3 ဦး";
+  $("staffStatus").textContent="ချိတ်ဆက်ထားသော ဝန်ထမ်း "+members.filter(m=>m.status==="active").length+" / 3 ဦး · ရပ်ဆိုင်းထားသူ "+members.filter(m=>m.status!=="active").length+" ဦး";
  }catch(e){$("staffStatus").textContent="ဝန်ထမ်းစာရင်း ဖတ်မရပါ: "+errText(e)}
 }
 $("createStaffInviteBtn").onclick=async()=>{
@@ -602,7 +605,22 @@ $("createStaffInviteBtn").onclick=async()=>{
 };
 $("refreshStaffBtn").onclick=loadMerchantStaff;
 $("saveShopProfile").onclick=async()=>{try{if(staffRole!=="owner")throw Error("ဆိုင်ရှင်သာ ပြင်ဆင်နိုင်သည်။");const shopName=$("profileShopName").value.trim(),address=$("profileAddress").value.trim(),phone=$("profilePhone").value.trim();if(!shopName)throw Error("ဆိုင်အမည် ဖြည့်ပါ။");$("saveShopProfile").disabled=true;$("profileStatus").textContent="သိမ်းဆည်းနေသည်...";await db.collection("shops").doc(shopId).collection("settings").doc("profile").set({shopName,address,phone,updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});shopProfile={shopName,address,phone};shopDisplayName=shopName;$("shopTitle").textContent=shopName;$("profileStatus").textContent="ဆိုင်အချက်အလက် သိမ်းပြီးပါပြီ။"}catch(e){$("profileStatus").textContent="သိမ်းမရပါ: "+errText(e)}finally{$("saveShopProfile").disabled=false}};
-window.removeMerchantStaff=async uid=>{if(!confirm("ဤဝန်ထမ်းအကောင့်ကို ဤဆိုင်မှ ဖယ်ရှားမလား။"))return;try{const ref=db.collection("shopMembers").doc(uid),snap=await ref.get();if(!snap.exists||snap.data().shopId!==shopId)throw Error("ဤဆိုင်၏ ဝန်ထမ်းမဟုတ်ပါ။");const batch=db.batch();batch.delete(ref);if(snap.data().slotId)batch.delete(db.collection("shopStaffSlots").doc(snap.data().slotId));await batch.commit();await loadMerchantStaff();$("staffStatus").textContent="ဝန်ထမ်းကို ဆိုင်မှ ဖယ်ရှားပြီးပါပြီ။"}catch(e){$("staffStatus").textContent="ဖယ်ရှားမရပါ: "+errText(e)}};
+window.removeMerchantStaff=async uid=>{
+ if(!confirm("ဤဝန်ထမ်းအကောင့်ကို ဤဆိုင်မှ ဖယ်ရှားမလား။"))return;
+ try{
+  const memberRef=db.collection("shopMembers").doc(uid),snap=await memberRef.get();
+  if(!snap.exists||snap.data().shopId!==shopId)throw Error("ဤဆိုင်၏ ဝန်ထမ်းမဟုတ်ပါ။");
+  const member=snap.data()||{};
+  if(member.merchantStaff===true){
+   await gatewayPost("/staff/revoke",{memberUid:uid},await user.getIdToken(true));
+  }else{
+   const batch=db.batch();batch.delete(memberRef);
+   if(member.slotId)batch.delete(db.collection("shopStaffSlots").doc(member.slotId));
+   await batch.commit();
+  }
+  await loadMerchantStaff();$("staffStatus").textContent="ဝန်ထမ်းအကောင့်ကို ရပ်ဆိုင်းပြီး နေရာလွတ် ပြန်ဖွင့်ပေးပြီးပါပြီ။";
+ }catch(e){$("staffStatus").textContent="ဖယ်ရှားမရပါ: "+errText(e)}
+};
 
 const col=name=>db.collection("shops").doc(shopId).collection("pos").doc(name).collection("records");
 // Local IndexedDB is a per-shop cache plus a durable outbox for sales not yet accepted by Firestore.

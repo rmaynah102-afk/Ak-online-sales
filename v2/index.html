@@ -1225,7 +1225,7 @@ $("exportExcel").onclick=async()=>{try{
  const active=sales.filter(x=>x.returnStatus!=="returned"),returned=sales.filter(x=>x.returnStatus==="returned");
  const n=v=>Number(v||0),dt=x=>dateText(x.createdAt),sum=(a,fn)=>a.reduce((t,x)=>t+n(fn(x)),0);
  add("ShopInfo",[["ဆိုင်အချက်အလက်","တန်ဖိုး"],["ဆိုင်အမည်",shopProfile.shopName||shopDisplayName],["လိပ်စာ",shopProfile.address||""],["ဖုန်း",shopProfile.phone||""],["ထုတ်ယူသည့်ရက်",new Date().toLocaleString()]],[24,38]);
- add("Products",[["Product ID","ပစ္စည်းအမည်","အမျိုးအစား","SKU / Barcode","လက်ကျန်","အနည်းဆုံးသတိပေး","လက်လီဈေး","လက်ကားဈေး","တစ်ခုဝယ်ဈေး","လက်ကျန်တန်ဖိုး"],...products.map(x=>[x.id,x.name,x.category,x.sku||"",n(x.stock),n(x.alert),n(x.retail),n(x.wholesale),n(x.cost),n(x.stock)*n(x.cost)])],[24,30,20,20,12,16,15,15,15,18]);
+ add("Products",[["Product ID","ပစ္စည်းအမည်","အမျိုးအစား","ယူနစ်","SKU / Barcode","လက်ကျန်","အနည်းဆုံးသတိပေး","လက်လီဈေး","လက်ကားဈေး","တစ်ခုဝယ်ဈေး","လက်ကျန်တန်ဖိုး"],...products.map(x=>[x.id,x.name,x.category,x.unit||"ခု",x.sku||"",n(x.stock),n(x.alert),n(x.retail),n(x.wholesale),n(x.cost),n(x.stock)*n(x.cost)])],[24,30,20,14,20,12,16,15,15,15,18]);
  add("Sales",[["Sale ID","ဘောင်ချာအုပ်စု","ရက်စွဲ","ပစ္စည်း","အမျိုးအစား","SKU","အရေအတွက်","ရောင်းဈေး","လျှော့ဈေး","စုစုပေါင်း","ပေးငွေ","ကျန်ငွေ","ဖောက်သည်","ပေးချေမှုနည်း","ပြန်အမ်းအခြေအနေ","ကုန်ရင်း","အမြတ်ခန့်မှန်း"],...sales.map(x=>[x.id,x.receiptGroupId||x.id,dt(x),x.productName,x.category||"",x.sku||"",n(x.qty),n(x.price),n(x.discount),n(x.total),n(x.paid),n(x.due),x.customer||"",x.pay||"",x.returnStatus||"ပုံမှန်",n(x.cost),n(x.profit)])],[24,24,14,28,18,18,12,14,14,16,16,16,24,18,18,14,18]);
  const receiptMap=new Map();sales.forEach(x=>{const k=x.receiptGroupId||x.id;if(!receiptMap.has(k))receiptMap.set(k,[]);receiptMap.get(k).push(x)});
  add("SalesReceipts",[["ဘောင်ချာအုပ်စု","ရက်စွဲ","ပစ္စည်းအရေအတွက်","စုစုပေါင်း","ပေးငွေ","ကျန်ငွေ","ဖောက်သည်","အခြေအနေ"],...Array.from(receiptMap.entries()).map(([id,a])=>[id,dt(a[0]),sum(a,x=>x.qty),sum(a,x=>x.total),sum(a,x=>x.paid),sum(a,x=>x.due),a[0].customer||"",a.some(x=>x.returnStatus==="returned")?"ပြန်အမ်းပါဝင်":"ပုံမှန်"])],[24,14,16,18,18,18,24,18]);
@@ -1264,8 +1264,8 @@ $("importExcelProducts").onclick=async()=>{
   if(!workbook.Sheets.Products)throw Error("Products အမည်ရှိ Sheet မတွေ့ပါ။ AK POS Excel Workbook ကို အသုံးပြုပါ။");
   const rows=XLSX.utils.sheet_to_json(workbook.Sheets.Products,{header:1,defval:"",raw:false});
   if(rows.length<2)throw Error("Products Sheet တွင် ပစ္စည်းစာရင်းမရှိပါ။");
-  const headers=rows[0].map(x=>String(x||"").trim()),required=["Product ID","ပစ္စည်းအမည်","အမျိုးအစား","SKU / Barcode","လက်ကျန်","အနည်းဆုံးသတိပေး","လက်လီဈေး","လက်ကားဈေး","တစ်ခုဝယ်ဈေး"];
-  const index=Object.fromEntries(required.map(h=>[h,headers.indexOf(h)]));
+  const headers=rows[0].map(x=>String(x||"").trim()),required=["Product ID","ပစ္စည်းအမည်","အမျိုးအစား","ယူနစ်","SKU / Barcode","လက်ကျန်","အနည်းဆုံးသတိပေး","လက်လီဈေး","လက်ကားဈေး","တစ်ခုဝယ်ဈေး"];
+  const index=Object.fromEntries(required.map(h=>[h,headers.indexOf(h)]));const unitIndex=headers.indexOf("ယူနစ်");
   if(required.some(h=>index[h]<0))throw Error("Products Sheet ခေါင်းစဉ်များ မကိုက်ညီပါ။ AK POS မှ ထုတ်ထားသော Workbook ကို အသုံးပြုပါ။");
   if(rows.length-1>10000)throw Error("တစ်ကြိမ်လျှင် ပစ္စည်း ၁၀,၀၀၀ မျိုးထက် မပိုရပါ။");
   const existingById=new Map(products.map(p=>[String(p.id),p])),existingBySku=new Map();
@@ -1281,7 +1281,7 @@ $("importExcelProducts").onclick=async()=>{
    const skuKey=sku.toLowerCase();if(skuKey&&seenSkus.has(skuKey))throw Error("Excel ထဲတွင် SKU/Barcode ထပ်နေသည်: "+sku);if(skuKey)seenSkus.add(skuKey);
    if(rawId&&existingById.has(rawId)&&skuKey&&existingBySku.has(skuKey)&&existingBySku.get(skuKey).id!==rawId)throw Error("Excel Row "+(i+1)+" တွင် SKU/Barcode သည် အခြားပစ္စည်းတစ်ခုနှင့် ထပ်နေသည်: "+sku);
    let productId=rawId&&existingById.has(rawId)?rawId:(skuKey&&existingBySku.has(skuKey)?existingBySku.get(skuKey).id:(rawId||col("products").doc().id));
-   const data={name,category,sku,stock:number(cell("လက်ကျန်"),"လက်ကျန်",i+1),alert:number(cell("အနည်းဆုံးသတိပေး"),"သတိပေးအဆင့်",i+1),retail:number(cell("လက်လီဈေး"),"လက်လီဈေး",i+1),wholesale:number(cell("လက်ကားဈေး"),"လက်ကားဈေး",i+1)};
+   const data={name,category,unit:unitIndex>=0?String(row[unitIndex]||"ခု").trim()||"ခု":"ခု",sku,stock:number(cell("လက်ကျန်"),"လက်ကျန်",i+1),alert:number(cell("အနည်းဆုံးသတိပေး"),"သတိပေးအဆင့်",i+1),retail:number(cell("လက်လီဈေး"),"လက်လီဈေး",i+1),wholesale:number(cell("လက်ကားဈေး"),"လက်ကားဈေး",i+1)};
    const cost=number(cell("တစ်ခုဝယ်ဈေး"),"ဝယ်ဈေး",i+1);
    writes.push({ref:col("products").doc(productId),data},{ref:col("productCosts").doc(productId),data:{cost}});
    count++;

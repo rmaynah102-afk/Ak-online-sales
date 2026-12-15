@@ -44,17 +44,17 @@ exports.startTrial = functions.auth.user().onCreate(async (user) => {
 });
 
 
-async function enforceCustomerShopCapacity(tx, uid, currentLicenseSnap) {
-  // A shared lock document serializes every new activation/renewal across shops.
-  // The active license query is re-counted inside the same transaction so expired
-  // and suspended shops release capacity automatically.
-  // Single canonical counter shared with the POS Owner Dashboard and Firestore rules.
+async function enforceCustomerShopCapacity(tx, uid, currentLicenseSnap, targetActive = true) {
+  // The platformMeta counter is the single capacity source shared by POS and
+  // server-side subscription operations. Reading it serializes concurrent changes.
   const capacityRef = db.collection("platformMeta").doc("shopCapacity");
   const activeQuery = db.collection("licenses").where("status", "==", "active");
   const [capacitySnap, activeSnap] = await Promise.all([
     tx.get(capacityRef),
     tx.get(activeQuery)
   ]);
+  void capacitySnap;
+  void currentLicenseSnap;
   const now = Date.now();
   const activeOwners = activeSnap.docs.filter(doc => {
     const item = doc.data() || {};
@@ -64,14 +64,17 @@ async function enforceCustomerShopCapacity(tx, uid, currentLicenseSnap) {
     return email !== OWNER_EMAIL && expiry > now;
   });
   const targetAlreadyActive = activeOwners.some(doc => doc.id === uid);
-  if (!targetAlreadyActive && activeOwners.length >= 100) {
+  const nextCount = activeOwners.length + (targetActive
+    ? (targetAlreadyActive ? 0 : 1)
+    : (targetAlreadyActive ? -1 : 0));
+  if (targetActive && nextCount > 100) {
     throw new functions.https.HttpsError("resource-exhausted",
       "Platform Owner က ခွင့်ပြုထားသော ဆိုင် ၁၀၀ ပြည့်နေပါပြီ။ ဆိုင်ဟောင်းတစ်ဆိုင်ကို Suspend လုပ်ခြင်း သို့မဟုတ် သက်တမ်းကုန်ပြီးမှ အသစ်ဖွင့်နိုင်ပါမည်။");
   }
   tx.set(capacityRef, {
-    activeShopCount: activeOwners.length + (targetAlreadyActive ? 0 : 1),
+    activeShopCount: nextCount,
     updatedAt: admin.firestore.FieldValue.serverTimestamp(),
-    lastIssuedUid: uid
+    ...(targetActive ? { lastIssuedUid: uid } : { lastReleasedUid: uid })
   }, { merge: true });
 }
 
@@ -558,6 +561,7 @@ exports.setPlatformUserAccess = functions.https.onCall(async (data, context) => 
   await db.runTransaction(async tx => {
     const snap = await tx.get(licenseRef);
     if (action === "suspend") {
+      await enforceCustomerShopCapacity(tx, uid, snap, false);
       tx.set(licenseRef, {
         uid, email: target.email || "", status: "suspended",
         suspendedAt: admin.firestore.FieldValue.serverTimestamp(),

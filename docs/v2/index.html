@@ -469,11 +469,16 @@ $("migrateLegacyBtn").onclick=async()=>{
   if(String(license.email||"").trim().toLowerCase()!==email)throw Error("License Gmail နှင့် Firebase အကောင့် Gmail မကိုက်ညီပါ။");
   if(!["active","pending_payment","suspended"].includes(license.status))throw Error("License အခြေအနေ မမှန်ပါ။ Platform Owner ထံ စစ်ဆေးပါ။");
   const googleCredential=await akLegacyGoogleCredential(email);
-  const linked=await legacyUser.linkWithCredential(googleCredential);
-  await linked.user.reload();
-  if(!(linked.user.providerData||[]).some(p=>p.providerId==="google.com"))throw Error("Google ချိတ်ဆက်မှုကို Firebase မှ အတည်မပြုနိုင်ပါ။");
-  let passwordRemoved=false;
-  try{await linked.user.unlink(firebase.auth.EmailAuthProvider.PROVIDER_ID);passwordRemoved=true}catch(unlinkError){console.warn("Legacy password provider could not be removed:",unlinkError)}
+  const alreadyGoogleLinked=(legacyUser.providerData||[]).some(p=>p.providerId==="google.com");
+  const linkedUser=alreadyGoogleLinked?legacyUser:(await legacyUser.linkWithCredential(googleCredential)).user;
+  await linkedUser.reload();
+  const linkedProviders=linkedUser.providerData||[];
+  if(!linkedProviders.some(p=>p.providerId==="google.com"))throw Error("Google ချိတ်ဆက်မှုကို Firebase မှ အတည်မပြုနိုင်ပါ။");
+  let passwordRemoved=!linkedProviders.some(p=>p.providerId==="password");
+  if(!passwordRemoved){
+   try{await linkedUser.unlink(firebase.auth.EmailAuthProvider.PROVIDER_ID);passwordRemoved=true}
+   catch(unlinkError){console.warn("Legacy password provider could not be removed:",unlinkError)}
+  }
   await auth.signOut();$("legacyPassword").value="";$("legacyMigrationPanel").classList.add("hidden");
   show("loginPanel");
   status(passwordRemoved?"အကောင့်ဟောင်းကို Google နှင့် အောင်မြင်စွာ ချိတ်ဆက်ပြီးပါပြီ။ UID နှင့် ဆိုင်ဒေတာ မပြောင်းပါ။ ယခု Google ဖြင့် ဆိုင်ရှင်ဝင်ပါ။":"Google ချိတ်ဆက်ပြီးပါပြီ။ Password Provider ကို အလိုအလျောက် မဖြုတ်နိုင်ခဲ့ပါ။ ယခု Google ဖြင့် ဝင်နိုင်ပြီး Platform Owner ထံ Password Provider အခြေအနေ စစ်ဆေးခိုင်းပါ။");

@@ -774,10 +774,11 @@ $("restoreData").onclick=async()=>{
   const writes=[];let totalRows=0;
   for(const [key,arr] of Object.entries(collections)){
    if(!Array.isArray(arr)||arr.length>100000)throw Error(key+" စာရင်းပုံစံ မမှန်ပါ သို့မဟုတ် အလွန်များနေသည်။");
+   const seenIds=new Set();
    totalRows+=arr.length;
    for(let i=0;i<arr.length;i++){
     const raw=arr[i];if(!raw||typeof raw!=="object"||Array.isArray(raw))throw Error(key+" အမှတ် "+(i+1)+" ပုံစံမမှန်ပါ။");
-    const id=String(raw.id||"");if(!id||id.includes("/")||id.length>150)throw Error(key+" အမှတ် "+(i+1)+" တွင် ID မမှန်ပါ။");
+    const id=String(raw.id||"");if(!id||id.includes("/")||id.length>150)throw Error(key+" အမှတ် "+(i+1)+" တွင် ID မမှန်ပါ။");if(seenIds.has(id))throw Error(key+" စာရင်းတွင် ID ထပ်နေသည်: "+id);seenIds.add(id);
     const x=akRestoreNormalize(raw);delete x.id;
     if(key==="products"){
      const cost=Number(x.cost||0);if(!Number.isFinite(cost)||cost<0)throw Error("Product cost မမှန်ပါ: "+id);delete x.cost;
@@ -789,7 +790,7 @@ $("restoreData").onclick=async()=>{
    }
   }
   if(totalRows>100000)throw Error("Backup စုစုပေါင်းမှတ်တမ်း ၁၀၀,၀၀၀ ကျော်နေသည်။");
-  if(d.profile&&typeof d.profile!=="object")throw Error("ဆိုင်အချက်အလက် ပုံစံမမှန်ပါ။");
+  if(d.profile&&(typeof d.profile!=="object"||Array.isArray(d.profile)))throw Error("ဆိုင်အချက်အလက် ပုံစံမမှန်ပါ။");
   if(!confirm("Backup မှတ်တမ်း "+totalRows+" ခုကို လက်ရှိဆိုင်ထဲသို့ ပေါင်းထည့်/အပ်ဒိတ်လုပ်မည်။ ID တူမှတ်တမ်းများကို အပ်ဒိတ်လုပ်မည်။ Backup ထဲမပါသော လက်ရှိမှတ်တမ်းများကို မဖျက်ပါ။ ဆက်လုပ်မလား?"))return;
   button.disabled=true;out.textContent="Backup စစ်ဆေးပြီးပါပြီ။ "+writes.length+" ခု သိမ်းဆည်းရန် ပြင်ဆင်နေသည်...";
   for(let start=0;start<writes.length;start+=400){

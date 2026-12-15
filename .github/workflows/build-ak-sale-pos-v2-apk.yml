@@ -2,7 +2,7 @@ name: Build AK POS Android APK
 
 on:
   push:
-    branches: [ak-sale-pos-v2-main, main]
+    branches: [ak-sale-pos-v2-main, main, ak-pos-professional-audit-2026-12]
     paths:
       - "v2/**"
       - "scripts/**"

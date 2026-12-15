@@ -299,7 +299,7 @@ auth.onAuthStateChanged(async u=>{
      const cached=await akIdbGet("snapshots","license:"+shopId);if(!cached?.row)throw e;
      licenseCheck={exists:true,data:()=>({...cached.row,expiresAt:{toDate:()=>new Date(cached.row.expiresAtMs)}})};
     }
-    if(linkedGoogle&&!licenseCheck.exists&&navigator.onLine!==false){await claimShopOwnerInvite(u);licenseCheck=await db.collection("licenses").doc(shopId).get()}
+    if(linkedGoogle&&navigator.onLine!==false){await claimShopOwnerInvite(u);licenseCheck=await db.collection("licenses").doc(shopId).get()}
     if(linkedGoogle&&!licenseCheck.exists){await auth.signOut();show("loginPanel");status("ဤ Google Gmail အတွက် AK POS ဖိတ်ကြားချက် မရှိသေးပါ။ Platform Owner ထံ Gmail ဖိတ်ကြားချက် တောင်းပါ။");return}
     await loadShop();
    }

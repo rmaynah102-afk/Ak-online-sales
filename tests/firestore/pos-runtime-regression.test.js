@@ -66,6 +66,29 @@ function makeSandbox({ role = "owner", stockA = 10, stockB = 5 } = {}) {
     /Offline အရောင်းအတွက် လက်ကျန်မလုံလောက်ပါ/
   );
 
+  const auditStart = html.indexOf("function auditStockLedger(");
+  const auditEnd = html.indexOf("function renderStockAudit()", auditStart);
+  assert.ok(auditStart >= 0 && auditEnd > auditStart, "automatic stock audit calculator must exist");
+  const auditSandbox = {};
+  vm.runInNewContext(html.slice(auditStart, auditEnd) + "\\nthis.auditStockLedger = auditStockLedger;", auditSandbox);
+  const cleanLedger = [
+    { productId: "A", before: 10, delta: -2, after: 8, createdAt: "2026-01-01T00:00:00Z" },
+    { productId: "A", before: 8, delta: 5, after: 13, createdAt: "2026-01-02T00:00:00Z" }
+  ];
+  assert.equal(auditSandbox.auditStockLedger([{ id: "A", name: "Hammer", stock: 13 }], cleanLedger).length, 0,
+    "consistent stock ledger must pass");
+  const currentMismatch = auditSandbox.auditStockLedger([{ id: "A", name: "Hammer", stock: 12 }], cleanLedger);
+  assert.ok(currentMismatch.some(x => x.kind === "current"), "current stock drift must be detected");
+  const brokenLedger = [
+    { productId: "A", before: 10, delta: -2, after: 9, createdAt: "2026-01-01T00:00:00Z" },
+    { productId: "A", before: 7, delta: 1, after: 8, createdAt: "2026-01-02T00:00:00Z" }
+  ];
+  const broken = auditSandbox.auditStockLedger([{ id: "A", name: "Hammer", stock: 8 }], brokenLedger);
+  assert.ok(broken.some(x => x.kind === "invalid"), "incorrect movement arithmetic must be detected");
+  assert.ok(broken.some(x => x.kind === "chain"), "disconnected movement history must be detected");
+  assert.ok(html.includes('id="stockAuditPanel"') && html.includes('id="runStockAudit"'),
+    "stock audit screen and manual recheck control must exist");
+  assert.ok(html.includes("renderStockAudit();"), "stock audit must refresh with POS data");
   const source = html;
   assert.ok(source.includes("const alreadyGoogleLinked=(legacyUser.providerData||[]).some(p=>p.providerId===\"google.com\")"));
   assert.ok(source.includes("alreadyGoogleLinked?legacyUser:(await legacyUser.linkWithCredential(googleCredential)).user"));
@@ -86,7 +109,7 @@ function makeSandbox({ role = "owner", stockA = 10, stockB = 5 } = {}) {
   assert.ok(source.includes("skuKey&&products.some"), "product saves must reject duplicate SKU/barcodes");
   assert.ok(source.includes('reason:snap.exists?"product_edit":"opening_stock"'), "manual stock changes during product edits must be audited");
 
-  console.log("POS runtime regression checks passed: offline totals, duplicate product aggregation, stock deltas, cashier cost isolation, stock guard, legacy migration, Merchant Code login, product SKU/stock audit, and backup guards.");
+  console.log("POS runtime regression checks passed: offline totals, duplicate product aggregation, stock deltas, cashier cost isolation, stock guard, legacy migration, Merchant Code login, product SKU/automatic stock ledger audit, and backup guards.");
 })().catch(error => {
   console.error(error);
   process.exitCode = 1;

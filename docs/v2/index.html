@@ -681,7 +681,10 @@ $("saleCartRows").onchange=e=>{
 $("saleCartRows").onclick=e=>{const b=e.target.closest("[data-cart-remove]");if(!b)return;saleCart.splice(Number(b.dataset.cartRemove),1);renderSaleCart()};
 $("clearSaleCart").onclick=()=>{saleCart=[];renderSaleCart()};
 ["saleDiscount","salePaid","salePay"].forEach(id=>$(id).addEventListener("input",renderSaleCart));
+let akSaleSaveBusy=false;
 $("saveSale").onclick=async()=>{
+ if(akSaleSaveBusy)return;
+ akSaleSaveBusy=true;const saveButton=$("saveSale");saveButton.disabled=true;
  let receiptWindow=null,offlineJob=null;
  try{
   if(!saleCart.length)throw Error("ဘောင်ချာထဲသို့ ပစ္စည်းအရင်ထည့်ပါ။");
@@ -707,9 +710,12 @@ $("saveSale").onclick=async()=>{
   if(networkFailure){try{const job=offlineJob||await getPendingOfflineSalePayload();await akIdbPut("outbox",job);saleCart=[];$("saleDiscount").value=0;$("salePaid").value=0;renderSaleCart();await reloadAll();status("Internet ပြတ်သွားသောကြောင့် အရောင်းကို ဖုန်းထဲသိမ်းထားသည်။ ပြန်ရလျှင် Sync လုပ်မည်။");try{await window.printSaleReceipt(job.id,receiptWindow)}catch(printErr){status("Offline အရောင်း သိမ်းပြီးပါပြီ။ ဘောင်ချာ Print မရပါ: "+errText(printErr),"printerStatus")}finally{receiptWindow=null}try{await window.shareSaleReceipt(job.id)}catch(shareErr){status("Offline အရောင်း သိမ်းပြီးပါပြီ။ ဘောင်ချာ Share မရပါ: "+errText(shareErr),"printerStatus")}return}catch(queueError){if(receiptWindow)try{receiptWindow.close()}catch(_){}alert("Offline အရောင်းသိမ်းမရပါ: "+errText(queueError));return}}
   if(receiptWindow)try{receiptWindow.close()}catch(_){}
   alert(errText(e));
- }
+ }finally{akSaleSaveBusy=false;saveButton.disabled=false}
 };
+let akPurchaseSaveBusy=false;
 $("savePurchase").onclick=async()=>{
+ if(akPurchaseSaveBusy)return;
+ akPurchaseSaveBusy=true;const saveButton=$("savePurchase");saveButton.disabled=true;
  try{
   const selectedId=$("buyProduct").value,qty=Number($("buyQty").value),cost=Number($("buyCost").value),supplier=$("buySupplier").value.trim(),paid=Number($("buyPaid").value||0),total=qty*cost;
   if(!selectedId||!Number.isInteger(qty)||qty<1||!Number.isFinite(cost)||cost<0||!Number.isFinite(paid)||paid<0||paid>total)throw Error("အဝယ်အချက်အလက် သို့မဟုတ် ပေးငွေ မမှန်ပါ");
@@ -726,6 +732,7 @@ $("savePurchase").onclick=async()=>{
   });
   $("buyPaid").value="0";await reloadAll();
  }catch(e){alert(errText(e))}
+ finally{akPurchaseSaveBusy=false;saveButton.disabled=false}
 };
 window.paySupplierPurchase=async id=>{try{const p=purchases.find(x=>x.id===id);if(!p||p.paymentTracked!==true)throw Error("ဤအဝယ်မှတ်တမ်းတွင် ပေးချေမှုကို မခြေရာခံထားပါ");const outstanding=Number(p.due||0);if(outstanding<=0)throw Error("ကျန်ငွေ မရှိပါ");const raw=prompt("ကျန်ငွေ "+money(outstanding)+" ထဲမှ ယခုပေးမည့်ငွေကို ရိုက်ပါ");if(raw===null)return;const amount=Number(raw);if(!Number.isFinite(amount)||amount<=0||amount>outstanding)throw Error("ပေးငွေသည် ကျန်ငွေထက် မကျော်ရပါ");const purchaseRef=col("purchases").doc(id),paymentRef=col("payments").doc();await db.runTransaction(async tx=>{const snap=await tx.get(purchaseRef);if(!snap.exists)throw Error("အဝယ်မှတ်တမ်း မတွေ့ပါ");const d=snap.data(),due=Number(d.due||0),paid=Number(d.paid||0);if(amount>due)throw Error("ကျန်ငွေ ပြောင်းလဲသွားပါပြီ။ စာရင်းပြန်ဖတ်ပါ");tx.update(purchaseRef,{paid:paid+amount,due:due-amount});tx.set(paymentRef,{type:"supplier",purchaseId:id,supplier:d.supplier||"",amount,method:"cash",createdAt:firebase.firestore.FieldValue.serverTimestamp()});});await reloadAll()}catch(e){alert(errText(e))}};
 window.collectSaleDebt=async id=>{try{if(staffRole!=="owner"&&staffRole!=="manager")throw Error("ဆိုင်ရှင် သို့မဟုတ် မန်နေဂျာသာ အကြွေးကောက်ခံနိုင်သည်");const lines=sales.filter(x=>(x.receiptGroupId||x.id)===id&&x.returnStatus!=="returned");if(!lines.length)throw Error("ဘောင်ချာ မတွေ့ပါ");const totalDue=lines.reduce((a,x)=>a+Number(x.due||0),0);if(totalDue<=0)throw Error("ရရန်အကြွေး မရှိပါ");const raw=prompt("ကျန်အကြွေး "+money(totalDue)+" ထဲမှ ယခုပေးချေသည့်ငွေကို ရိုက်ပါ");if(raw===null)return;const amount=Number(raw);if(!Number.isFinite(amount)||amount<=0||amount>totalDue)throw Error("ရရှိငွေသည် ကျန်အကြွေးထက် မကျော်ရပါ");const refs=lines.map(x=>col("sales").doc(x.id)),paymentRef=col("payments").doc();await db.runTransaction(async tx=>{const snaps=[];for(const ref of refs)snaps.push(await tx.get(ref));let remaining=amount;for(let i=0;i<snaps.length;i++){if(!snaps[i].exists)throw Error("အရောင်းမှတ်တမ်း မတွေ့ပါ");const d=snaps[i].data(),due=Number(d.due||0),take=Math.min(due,remaining);if(take>0){tx.update(refs[i],{paid:Number(d.paid||0)+take,due:due-take});remaining-=take;}}if(remaining>0.000001)throw Error("အကြွေးပမာဏ ပြောင်းလဲသွားပါပြီ။ စာရင်းပြန်ဖတ်ပါ");tx.set(paymentRef,{type:"customer",receiptGroupId:id,customer:lines[0].customer||"",amount,method:"cash",createdAt:firebase.firestore.FieldValue.serverTimestamp()});});await reloadAll()}catch(e){alert(errText(e))}};

@@ -70,7 +70,7 @@ function makeSandbox({ role = "owner", stockA = 10, stockB = 5 } = {}) {
   const auditEnd = html.indexOf("function renderStockAudit()", auditStart);
   assert.ok(auditStart >= 0 && auditEnd > auditStart, "automatic stock audit calculator must exist");
   const auditSandbox = {};
-  vm.runInNewContext(html.slice(auditStart, auditEnd) + "\\nthis.auditStockLedger = auditStockLedger;", auditSandbox);
+  vm.runInNewContext(html.slice(auditStart, auditEnd) + String.fromCharCode(10) + "this.auditStockLedger = auditStockLedger;", auditSandbox);
   const cleanLedger = [
     { productId: "A", before: 10, delta: -2, after: 8, createdAt: "2026-01-01T00:00:00Z" },
     { productId: "A", before: 8, delta: 5, after: 13, createdAt: "2026-01-02T00:00:00Z" }

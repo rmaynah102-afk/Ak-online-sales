@@ -592,10 +592,10 @@ $("createStaffInviteBtn").onclick=async()=>{
   button.disabled=true;$("staffStatus").textContent="Merchant Code အကောင့် ဖန်တီးနေသည်...";
   const result=await gatewayPost("/staff/provision",{name,password,role},await user.getIdToken(true));
   if(!result.code||!result.uid)throw Error("Backend မှ Merchant Code အတည်မပြုနိုင်ပါ။");
-  const credentials="Merchant Code: "+result.code+"\nPassword: "+password;
-  try{await navigator.clipboard.writeText(credentials)}catch(_){}
-  $("staffPassword").value="";$("staffName").value="";
-  $("staffStatus").textContent="ဝန်ထမ်းအကောင့် ဖန်တီးပြီးပါပြီ။ အမည်: "+name+" · Merchant Code: "+result.code+" · Password ကို Clipboard ထဲသို့ ကူးထားသည်။ ဝန်ထမ်း ၃ ဦးအထိသာ ဖန်တီးနိုင်သည်။";
+  const credentials="Merchant Code: "+result.code+"\nPassword: "+password;let copied=false;
+  try{if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(credentials);copied=true}}catch(_){}
+  if(copied){$("staffPassword").value="";$("staffName").value=""}
+  $("staffStatus").textContent="ဝန်ထမ်းအကောင့် ဖန်တီးပြီးပါပြီ။ အမည်: "+name+" · Merchant Code: "+result.code+" · "+(copied?"Merchant Code နှင့် Password ကို Clipboard ထဲသို့ ကူးထားသည်။":"Clipboard မရပါ။ Code ကို မှတ်သားပြီး အပေါ်က Password ကို ဝန်ထမ်းထံ သီးခြားပေးပါ။")+" ဝန်ထမ်း ၃ ဦးအထိသာ ဖန်တီးနိုင်သည်။";
   await loadMerchantStaff();
  }catch(e){$("staffStatus").textContent="ဝန်ထမ်းအကောင့် ဖန်တီးမရပါ: "+errText(e)}
  finally{button.disabled=false}

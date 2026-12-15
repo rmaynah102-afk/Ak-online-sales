@@ -33,9 +33,9 @@ button{width:100%;min-height:44px;border:0;border-radius:9px;background:#102c55;
   <table><thead><tr><th>ပစ္စည်း</th><th>အရေ</th><th>ဈေး</th><th>စုစုပေါင်း</th></tr></thead><tbody id="items"></tbody></table>
   <div class="sum"><span>ပစ္စည်းစုစုပေါင်း</span><b id="subtotal"></b></div>
   <div class="sum"><span>လျှော့ဈေး</span><b id="discount"></b></div>
-  <div class="sum grand"><b>ကျသင့်ငွေ</b><b id="total"></b></div>
-  <div class="sum"><span>ပေးချေပြီး</span><b id="paid"></b></div>
-  <div class="sum"><span>ကျန်ငွေ</span><b id="due"></b></div>
+  <div class="sum grand"><b id="totalLabel">ကျသင့်ငွေ</b><b id="total"></b></div>
+  <div class="sum"><span id="paidLabel">ပေးချေပြီး</span><b id="paid"></b></div>
+  <div class="sum"><span id="dueLabel">ကျန်ငွေ</span><b id="due"></b></div>
   <p class="muted">ဤ Online ဘောင်ချာကို AK POS ဖြင့် ဖန်တီးထားသည်။</p>
   <button onclick="window.print()">ဘောင်ချာ Print / PDF သိမ်းရန်</button>
  </section>
@@ -55,7 +55,11 @@ button{width:100%;min-height:44px;border:0;border-radius:9px;background:#102c55;
    const d=snap.data()||{},expiry=d.expiresAt?.toDate?d.expiresAt.toDate():new Date(d.expiresAt||0);
    if(!expiry||expiry<=new Date()){$("error").textContent="ဤဘောင်ချာ Link သက်တမ်းကုန်သွားပါပြီ။";return}
    $("shopName").textContent=d.shopName||"ဆိုင်";
-   $("shopMeta").textContent=[d.address,d.phone?"ဖုန်း: "+d.phone:"","AK POS · ONLINE RECEIPT"].filter(Boolean).join(" · ");
+   const isReturn=String(d.receiptNumber||"").startsWith("RET-");
+   $("shopMeta").textContent=[d.address,d.phone?"ဖုန်း: "+d.phone:"",isReturn?"AK POS · ONLINE RETURN RECEIPT":"AK POS · ONLINE RECEIPT"].filter(Boolean).join(" · ");
+   $("totalLabel").textContent=isReturn?"ပြန်အမ်းတန်ဖိုး":"ကျသင့်ငွေ";
+   $("paidLabel").textContent=isReturn?"မူလလက်ခံငွေ":"ပေးချေပြီး";
+   $("dueLabel").textContent=isReturn?"မူလကျန်ငွေ":"ကျန်ငွေ";
    $("receiptNumber").textContent=d.receiptNumber||"-";
    const date=d.createdAt?.toDate?d.createdAt.toDate():new Date(d.createdAt||0);
    $("receiptDate").textContent=Number.isNaN(date.getTime())?"-":date.toLocaleString();

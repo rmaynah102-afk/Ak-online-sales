@@ -81,8 +81,10 @@ function makeSandbox({ role = "owner", stockA = 10, stockB = 5 } = {}) {
   assert.ok(source.includes('if(key==="products")'));
   assert.ok(source.includes("seenIds.has(id)"), "backup restore must reject duplicate IDs");
   assert.ok(source.includes("Array.isArray(d.profile)"), "backup restore must reject array-shaped profile data");
+  assert.ok(source.includes("skuKey&&products.some"), "product saves must reject duplicate SKU/barcodes");
+  assert.ok(source.includes('reason:snap.exists?"product_edit":"opening_stock"'), "manual stock changes during product edits must be audited");
 
-  console.log("POS runtime regression checks passed: offline totals, duplicate product aggregation, stock deltas, cashier cost isolation, stock guard, legacy migration and backup guards.");
+  console.log("POS runtime regression checks passed: offline totals, duplicate product aggregation, stock deltas, cashier cost isolation, stock guard, legacy migration, Merchant Code login, product SKU/stock audit, and backup guards.");
 })().catch(error => {
   console.error(error);
   process.exitCode = 1;

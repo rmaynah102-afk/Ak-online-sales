@@ -70,6 +70,12 @@ jobs:
             const published = fs.readFileSync('docs/v2/' + name, 'utf8');
             if (source !== published) throw new Error('Published POS file is out of sync: ' + name);
           }
+          const appSource = fs.readFileSync('v2/index.html', 'utf8');
+          const collectionHelper = appSource.indexOf('const col=name=>');
+          const authStartup = appSource.lastIndexOf('firebaseReadyPromise=boot();');
+          if (collectionHelper < 0 || authStartup < 0 || collectionHelper > authStartup) {
+            throw new Error('POS collection helper must initialize before Firebase auth startup to prevent col temporal-dead-zone errors.');
+          }
           console.log('Validated', total, 'inline JavaScript block(s) and synchronized published POS assets.');
           NODE
       - name: Validate PWA manifest and required app sections

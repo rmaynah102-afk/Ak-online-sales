@@ -451,7 +451,9 @@ service cloud.firestore {
         && request.resource.data.activeShopCount == resource.data.activeShopCount + 1
         && request.resource.data.activeShopCount <= 100
         && request.resource.data.lastIssuedUid is string
-        && !exists(/databases/$(database)/documents/licenses/$(request.resource.data.lastIssuedUid))
+        && (!exists(/databases/$(database)/documents/licenses/$(request.resource.data.lastIssuedUid))
+          || (exists(/databases/$(database)/documents/licenses/$(request.resource.data.lastIssuedUid))
+            && get(/databases/$(database)/documents/licenses/$(request.resource.data.lastIssuedUid)).data.status == 'pending_payment'))
         && existsAfter(/databases/$(database)/documents/licenses/$(request.resource.data.lastIssuedUid))
         && getAfter(/databases/$(database)/documents/licenses/$(request.resource.data.lastIssuedUid)).data.uid == request.resource.data.lastIssuedUid
         && getAfter(/databases/$(database)/documents/licenses/$(request.resource.data.lastIssuedUid)).data.status == 'active'
@@ -484,11 +486,31 @@ service cloud.firestore {
           == get(/databases/$(database)/documents/platformMeta/shopCapacity).data.activeShopCount + 1
         && getAfter(/databases/$(database)/documents/platformMeta/shopCapacity).data.lastIssuedUid == userId
         && (isVerifiedOwner() || pendingShopOwnerInvite(userId));
-      allow update: if isVerifiedOwner()
-        && request.resource.data.uid == userId
-        && request.resource.data.status in ['active','suspended']
-        && request.resource.data.expiresAt is timestamp
-        && request.resource.data.plan in ['30-days','90-days','180-days','365-days'];
+      allow update: if (isVerifiedOwner()
+          && request.resource.data.uid == userId
+          && request.resource.data.status in ['active','suspended']
+          && request.resource.data.expiresAt is timestamp
+          && request.resource.data.plan in ['30-days','90-days','180-days','365-days'])
+        || (request.auth != null
+          && request.auth.uid == userId
+          && resource.data.status == 'pending_payment'
+          && request.resource.data.uid == userId
+          && request.resource.data.email == request.auth.token.email
+          && request.resource.data.status == 'active'
+          && request.resource.data.expiresAt is timestamp
+          && request.resource.data.expiresAt > request.time
+          && request.resource.data.plan in ['30-days','90-days','180-days','365-days']
+          && exists(/databases/$(database)/documents/platformMeta/shopCapacity)
+          && get(/databases/$(database)/documents/platformMeta/shopCapacity).data.activeShopCount is int
+          && get(/databases/$(database)/documents/platformMeta/shopCapacity).data.activeShopCount < 100
+          && existsAfter(/databases/$(database)/documents/platformMeta/shopCapacity)
+          && getAfter(/databases/$(database)/documents/platformMeta/shopCapacity).data.activeShopCount
+            == get(/databases/$(database)/documents/platformMeta/shopCapacity).data.activeShopCount + 1
+          && getAfter(/databases/$(database)/documents/platformMeta/shopCapacity).data.lastIssuedUid == userId
+          && pendingShopOwnerInvite(userId)
+          && request.resource.data.shopName == get(/databases/$(database)/documents/shopOwnerInvites/$(request.auth.token.email)).data.shopName
+          && request.resource.data.plan == get(/databases/$(database)/documents/shopOwnerInvites/$(request.auth.token.email)).data.plan
+          && request.resource.data.expiresAt == get(/databases/$(database)/documents/shopOwnerInvites/$(request.auth.token.email)).data.expiresAt);
       allow delete: if false;
     }
 

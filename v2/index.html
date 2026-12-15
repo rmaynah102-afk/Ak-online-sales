@@ -457,7 +457,7 @@ $("migrateLegacyBtn").onclick=async()=>{
  if(button.disabled)return;
  akLegacyMigrationInProgress=true;button.disabled=true;
  try{
-  if(!/^\\S+@\\S+\\.\\S+$/.test(email)||!password)throw Error("အကောင့်ဟောင်း Gmail နှင့် Password ဖြည့်ပါ။");
+  if(!/^\S+@\S+\.\S+$/.test(email)||!password)throw Error("အကောင့်ဟောင်း Gmail နှင့် Password ဖြည့်ပါ။");
   if(email===OWNER)throw Error("Platform Owner အကောင့်ကို ဤနည်းဖြင့် မပြောင်းရွှေ့ပါနှင့်။");
   await ensureFirebaseAuthReady();await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
   if(auth.currentUser)await auth.signOut();

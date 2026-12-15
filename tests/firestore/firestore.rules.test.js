@@ -178,7 +178,7 @@ describe('AK Sale Firestore security baseline', function () {
 
   it('enforces the 100-shop capacity limit and rejects a counter-only increment', async () => {
     const db = testEnv.authenticatedContext('platform-owner-uid', {
-      email: 'painglin102@gmail.com', email_verified: false,
+      email: 'painglin102@gmail.com', email_verified: true,
     }).firestore();
     const counter = doc(db, 'platformMeta', 'shopCapacity');
     await assertSucceeds(setDoc(counter, { activeShopCount: 100, updatedAt: serverTimestamp() }));
@@ -264,6 +264,25 @@ describe('AK Sale Firestore security baseline', function () {
       status: 'claimed', claimedBy: uid, claimedAt: serverTimestamp(),
     });
     await assertFails(batch.commit());
+  });
+
+  it('denies platform administration to an unverified account using the owner email', async () => {
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore(), 'platformMeta', 'shopCapacity'), {
+        activeShopCount: 0, updatedAt: Timestamp.now(),
+      });
+    });
+    const db = testEnv.authenticatedContext('unverified-owner-uid', {
+      email: 'painglin102@gmail.com', email_verified: false,
+    }).firestore();
+    await assertFails(getDoc(doc(db, 'platformMeta', 'shopCapacity')));
+    await assertFails(setDoc(doc(db, 'platformMeta', 'shopCapacity'), {
+      activeShopCount: 0, updatedAt: serverTimestamp(),
+    }));
+    await assertFails(setDoc(doc(db, 'shopOwnerInvites', 'customer@example.com'), {
+      email: 'customer@example.com', shopName: 'Test Shop', plan: '30-days',
+      status: 'pending', expiresAt: futureTimestamp(30),
+    }));
   });
 
   it('allows shop owner to read workspace metadata but denies direct workspace writes', async () => {

@@ -48,7 +48,8 @@ async function enforceCustomerShopCapacity(tx, uid, currentLicenseSnap) {
   // A shared lock document serializes every new activation/renewal across shops.
   // The active license query is re-counted inside the same transaction so expired
   // and suspended shops release capacity automatically.
-  const capacityRef = db.collection("platformControls").doc("shopCapacity");
+  // Single canonical counter shared with the POS Owner Dashboard and Firestore rules.
+  const capacityRef = db.collection("platformMeta").doc("shopCapacity");
   const activeQuery = db.collection("licenses").where("status", "==", "active");
   const [capacitySnap, activeSnap] = await Promise.all([
     tx.get(capacityRef),
@@ -68,10 +69,9 @@ async function enforceCustomerShopCapacity(tx, uid, currentLicenseSnap) {
       "Platform Owner က ခွင့်ပြုထားသော ဆိုင် ၁၀၀ ပြည့်နေပါပြီ။ ဆိုင်ဟောင်းတစ်ဆိုင်ကို Suspend လုပ်ခြင်း သို့မဟုတ် သက်တမ်းကုန်ပြီးမှ အသစ်ဖွင့်နိုင်ပါမည်။");
   }
   tx.set(capacityRef, {
-    activeCount: activeOwners.length + (targetAlreadyActive ? 0 : 1),
-    limit: 100,
+    activeShopCount: activeOwners.length + (targetAlreadyActive ? 0 : 1),
     updatedAt: admin.firestore.FieldValue.serverTimestamp(),
-    lastActivatedUid: uid
+    lastIssuedUid: uid
   }, { merge: true });
 }
 
@@ -147,6 +147,10 @@ exports.claimOwnerProvisioning = functions.https.onCall(async (data, context) =>
           String(existingLicense.email).toLowerCase() !== email) {
         throw new functions.https.HttpsError("permission-denied", "ဤ Firebase အကောင့်သည် အခြား Gmail ဆိုင်အကောင့်နှင့် ချိတ်ထားပြီးဖြစ်သည်။");
       }
+      if (existingLicense.status === "suspended") {
+        throw new functions.https.HttpsError("permission-denied", "ဤဆိုင်အကောင့်ကို Platform Owner က ရပ်ဆိုင်းထားသည်။ Owner ထံ ဆက်သွယ်ပါ။");
+      }
+      await enforceCustomerShopCapacity(tx, context.auth.uid, existingLicenseSnap);
       tx.set(licenseRef, {
         uid: context.auth.uid, email, shopName: currentInvite.shopName, industryType: currentInvite.industryType,
         status: "active", plan: "owner-managed", expiresAt: currentInvite.expiresAt,

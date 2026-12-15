@@ -76,6 +76,7 @@ jobs:
           if (collectionHelper < 0 || authStartup < 0 || collectionHelper > authStartup) {
             throw new Error('POS collection helper must initialize before Firebase auth startup to prevent col temporal-dead-zone errors.');
           }
+          console.log('Verified collection helper initialization order before auth boot.');
           console.log('Validated', total, 'inline JavaScript block(s) and synchronized published POS assets.');
           NODE
       - name: Validate PWA manifest and required app sections

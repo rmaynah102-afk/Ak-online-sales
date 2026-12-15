@@ -195,6 +195,77 @@ describe('AK Sale Firestore security baseline', function () {
     await assertFails(batch.commit());
   });
 
+  it('allows an invited Google user to activate an existing pending-payment license atomically', async () => {
+    const email = 'invited-shop@example.com';
+    const uid = 'invited-shop-uid';
+    const expiresAt = futureTimestamp(30);
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      const adminDb = context.firestore();
+      await setDoc(doc(adminDb, 'licenses', uid), {
+        uid, email, status: 'pending_payment', plan: 'awaiting-owner-approval',
+        createdAt: Timestamp.now(),
+      });
+      await setDoc(doc(adminDb, 'shopOwnerInvites', email), {
+        email, shopName: 'Invited Hardware', plan: '30-days', status: 'pending',
+        expiresAt, createdAt: Timestamp.now(),
+      });
+      await setDoc(doc(adminDb, 'platformMeta', 'shopCapacity'), {
+        activeShopCount: 0, updatedAt: Timestamp.now(),
+      });
+    });
+
+    const db = testEnv.authenticatedContext(uid, {
+      email, email_verified: true,
+    }).firestore();
+    const batch = writeBatch(db);
+    batch.update(doc(db, 'licenses', uid), {
+      uid, email, shopName: 'Invited Hardware', status: 'active',
+      plan: '30-days', expiresAt,
+    });
+    batch.update(doc(db, 'platformMeta', 'shopCapacity'), {
+      activeShopCount: 1, lastIssuedUid: uid, updatedAt: serverTimestamp(),
+    });
+    batch.update(doc(db, 'shopOwnerInvites', email), {
+      status: 'claimed', claimedBy: uid, claimedAt: serverTimestamp(),
+    });
+    await assertSucceeds(batch.commit());
+    const result = await getDoc(doc(db, 'licenses', uid));
+    if (result.data().status !== 'active') throw new Error('Invited license was not activated');
+  });
+
+  it('denies an invited account from claiming a license using a different Gmail', async () => {
+    const email = 'invited-shop@example.com';
+    const uid = 'invited-shop-uid';
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      const adminDb = context.firestore();
+      await setDoc(doc(adminDb, 'licenses', uid), {
+        uid, email, status: 'pending_payment', plan: 'awaiting-owner-approval',
+      });
+      await setDoc(doc(adminDb, 'shopOwnerInvites', email), {
+        email, shopName: 'Invited Hardware', plan: '30-days', status: 'pending',
+        expiresAt: futureTimestamp(30),
+      });
+      await setDoc(doc(adminDb, 'platformMeta', 'shopCapacity'), {
+        activeShopCount: 0, updatedAt: Timestamp.now(),
+      });
+    });
+    const db = testEnv.authenticatedContext(uid, {
+      email: 'attacker@example.com', email_verified: true,
+    }).firestore();
+    const batch = writeBatch(db);
+    batch.update(doc(db, 'licenses', uid), {
+      uid, email: 'attacker@example.com', shopName: 'Invited Hardware',
+      status: 'active', plan: '30-days', expiresAt: futureTimestamp(30),
+    });
+    batch.update(doc(db, 'platformMeta', 'shopCapacity'), {
+      activeShopCount: 1, lastIssuedUid: uid, updatedAt: serverTimestamp(),
+    });
+    batch.update(doc(db, 'shopOwnerInvites', email), {
+      status: 'claimed', claimedBy: uid, claimedAt: serverTimestamp(),
+    });
+    await assertFails(batch.commit());
+  });
+
   it('allows shop owner to read workspace metadata but denies direct workspace writes', async () => {
     await seedLicense('shop-a');
     await testEnv.withSecurityRulesDisabled(async (context) => {

@@ -171,6 +171,7 @@ body[data-theme="dark"] th{background:#26364b}
 <script>
 const OWNER="painglin102@gmail.com", GATEWAY="https://ak-sale-backend.painglin102.workers.dev", PROJECT=window.AK_FIREBASE_PUBLIC_CONFIG;
 let auth,db,user,firebaseBootError="",firebaseReadyPromise=null,shopId="",shopDisplayName="AK POS",shopProfile={shopName:"",address:"",phone:""},staffRole="owner",products=[],sales=[],purchases=[],people=[],expenses=[],payments=[],stockMovements=[],editingProduct=null,licenses=[],akLegacyMigrationInProgress=false;
+const col=name=>db.collection("shops").doc(shopId).collection("pos").doc(name).collection("records");
 
 const $=id=>document.getElementById(id), money=n=>(Number(n)||0).toLocaleString("en-US")+" ကျပ်", dateText=d=>{const x=d?.toDate?d.toDate():new Date(d||Date.now());return isNaN(x)? "-":x.toLocaleDateString("en-GB")};
 // Theme initialization is handled by applyPosTheme below.
@@ -622,7 +623,6 @@ window.removeMerchantStaff=async uid=>{
  }catch(e){$("staffStatus").textContent="ဖယ်ရှားမရပါ: "+errText(e)}
 };
 
-const col=name=>db.collection("shops").doc(shopId).collection("pos").doc(name).collection("records");
 // Local IndexedDB is a per-shop cache plus a durable outbox for sales not yet accepted by Firestore.
 let akOfflineDbPromise=null,akOfflineSyncPromise=null;
 function akOfflineDb(){

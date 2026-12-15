@@ -11,13 +11,31 @@ const db = admin.firestore();
 
 exports.startTrial = functions.auth.user().onCreate(async (user) => {
   const ref = db.collection("licenses").doc(user.uid);
+  const email = String(user.email || "").trim().toLowerCase();
   const snap = await ref.get();
   if (snap.exists) return null;
 
-  // New accounts stay locked until the owner verifies payment and approves.
+  // Owner-issued invitations must be claimed before a generic pending license is
+  // created. Otherwise the client cannot atomically activate the invited account.
+  if (email) {
+    const emailKey = crypto.createHash("sha256").update(email).digest("hex");
+    const [directInvite, legacyInvite] = await Promise.all([
+      db.collection("shopOwnerInvites").doc(email).get(),
+      db.collection("pendingOwnerInvites").doc(emailKey).get()
+    ]);
+    const now = Date.now();
+    const isUsableInvite = invite => {
+      const value = invite && invite.exists ? invite.data() || {} : {};
+      return value.status === "pending" && value.expiresAt &&
+        typeof value.expiresAt.toMillis === "function" && value.expiresAt.toMillis() > now;
+    };
+    if (isUsableInvite(directInvite) || isUsableInvite(legacyInvite)) return null;
+  }
+
+  // Uninvited accounts remain locked until the owner approves access.
   await ref.create({
     uid: user.uid,
-    email: user.email || "",
+    email,
     status: "pending_payment",
     plan: "awaiting-owner-approval",
     createdAt: admin.firestore.FieldValue.serverTimestamp()

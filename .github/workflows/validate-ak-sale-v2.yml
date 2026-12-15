@@ -1,4 +1,5 @@
 name: Validate AK Sale POS 2.0
+# Regression guard: source and published web assets must remain byte-identical.
 on:
   push:
     branches: [ak-sale-pos-v2-main, ak-pos-professional-audit-2026-12]

@@ -619,7 +619,7 @@ async function reloadAll(){
   // do not double-subtract stock or show duplicate rows while the outbox cleanup retries.
   if(sales.some(x=>x.id===job.id))continue;
   for(const d of job.productDeltas){const p=products.find(x=>x.id===d.productId);if(p)p.stock=Math.max(0,Number(p.stock||0)-Number(d.qty||0));}
-  sales.push(...job.lines.map(line=>({...line.data,id:line.id,offlinePending:true,cost:line.costData?.cost||0,profit:line.costData?.profit||0})));
+  sales.push(...job.lines.map(line=>({...line.data,id:line.id,createdAt:new Date(job.createdAt),offlinePending:true,cost:line.costData?.cost||0,profit:line.costData?.profit||0})));
   if(manager)stockMovements.push(...job.movements.map(x=>({...x,createdAt:job.createdAt,offlinePending:true})));
  }
  renderAll();

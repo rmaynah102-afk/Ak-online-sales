@@ -241,12 +241,22 @@ async function boot(){
  if(!expiry||expiry<=new Date())throw Error("ဤ Gmail အတွက် ဆိုင်ဖိတ်ကြားချက် သက်တမ်းကုန်နေပါပြီ။ Platform Owner ထံ အသစ်တောင်းပါ။");
  const licenseRef=db.collection("licenses").doc(u.uid),capacityRef=db.collection("platformMeta").doc("shopCapacity");
  const [licenseSnap,capacitySnap]=await Promise.all([licenseRef.get(),capacityRef.get()]);
- if(licenseSnap.exists)return true;
+ if(licenseSnap.exists){
+  const existing=licenseSnap.data()||{},existingEmail=String(existing.email||"").trim().toLowerCase();
+  const existingExpiry=existing.expiresAt?.toDate?.()?.getTime?.()||0;
+  if(existingEmail&&existingEmail!==email)throw Error("ဤ Firebase အကောင့်သည် အခြား Gmail နှင့် ချိတ်ထားပြီးဖြစ်သည်။");
+  if(existing.status==="active"&&existingExpiry>Date.now()){
+   if(invite.status==="claimed"&&invite.claimedBy===u.uid)return true;
+   throw Error("ဤ Gmail အတွက် Active License ရှိပြီးဖြစ်သော်လည်း Invitation အခြေအနေ မကိုက်ညီပါ။ Owner ထံ စစ်ဆေးပါ။");
+  }
+  if(existing.status!=="pending_payment")throw Error("ဤအကောင့်၏ License အခြေအနေကို အလိုအလျောက် မပြောင်းနိုင်ပါ။ Platform Owner ထံ ဆက်သွယ်ပါ။");
+ }
  if(!capacitySnap.exists)throw Error("ဆိုင်အကောင့် Capacity မပြင်ဆင်ရသေးပါ။ Platform Owner ကို ဆက်သွယ်ပါ။");
  const count=Number(capacitySnap.data().activeShopCount||0);
  if(!Number.isInteger(count)||count<0||count>=100)throw Error("AK POS ဆိုင်အကောင့် ၁၀၀ ပြည့်နေပါပြီ။");
  const batch=db.batch();
- batch.set(licenseRef,{uid:u.uid,email,shopName:invite.shopName,status:"active",plan:invite.plan,expiresAt:invite.expiresAt,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+ const licenseData={uid:u.uid,email,shopName:invite.shopName,status:"active",plan:invite.plan,expiresAt:invite.expiresAt,createdAt:licenseSnap.exists?(licenseSnap.data().createdAt||firebase.firestore.FieldValue.serverTimestamp()):firebase.firestore.FieldValue.serverTimestamp()};
+ if(licenseSnap.exists)batch.update(licenseRef,licenseData);else batch.set(licenseRef,licenseData);
  batch.update(capacityRef,{activeShopCount:count+1,lastIssuedUid:u.uid,updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
  batch.update(inviteRef,{status:"claimed",claimedBy:u.uid,claimedAt:firebase.firestore.FieldValue.serverTimestamp()});
  await batch.commit();

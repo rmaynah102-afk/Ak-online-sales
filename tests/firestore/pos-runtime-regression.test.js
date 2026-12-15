@@ -75,6 +75,8 @@ function makeSandbox({ role = "owner", stockA = 10, stockB = 5 } = {}) {
   assert.ok(source.includes('if(!/^\\S+@\\S+\\.\\S+$/.test(email)'));
   assert.ok(source.includes('id="merchantCode"') && source.includes('id="merchantPassword"'));
   assert.ok(source.includes('gatewayPost("/staff/provision"'), "owner must create Merchant Code staff through the secured Worker");
+  assert.ok(source.includes('gatewayPost("/staff/revoke"'), "Merchant Code revocation must go through the secured Worker");
+  assert.ok(source.includes('members.filter(m=>m.status==="active").length'), "staff list must count only active members");
   assert.ok(source.includes('auth.signInWithEmailAndPassword(email,password)'), "staff must be able to log in without Gmail");
   assert.ok(source.includes('member.merchantStaff!==true'), "synthetic staff login must be gated by an active Merchant Code membership");
   assert.ok(source.includes('email.endsWith("@akstaff.app")'), "Merchant Code accounts must route through membership validation");

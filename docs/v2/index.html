@@ -104,7 +104,7 @@ body[data-theme="dark"] th{background:#26364b}
 <div class="notice">Platform Owner၊ ဆိုင်ရှင်နှင့် ဝန်ထမ်းအားလုံးသည် မိမိတို့၏ Google Account ဖြင့်သာ ဝင်ရမည်။ ဝန်ထမ်းသည် ဆိုင်ရှင်ပေးသော တစ်ကြိမ်သုံး ဖိတ်ကြား Code ကို ပထမဆုံးအကြိမ်သာ ထည့်ရမည်။</div>
 <label>Login အမျိုးအစား</label><select id="loginType"><option value="shop">ဆိုင်ရှင်</option><option value="owner">Platform Owner</option><option value="staff">ဝန်ထမ်း</option></select>
 <div class="grid"><div id="emailLoginFields"><label>Platform Owner Gmail</label><input id="email" type="email" autocomplete="username" placeholder="Owner Gmail" readonly></div><div id="staffInviteFields" class="hidden"><label>ဆိုင်ရှင်ပေးထားသော ဝန်ထမ်းဖိတ်ကြား Code</label><input id="staffInviteCode" autocomplete="one-time-code" maxlength="32" placeholder="အက္ခရာ/ဂဏန်း ၃၂ လုံး"></div></div>
-<div class="row" style="margin-top:12px"><button id="shopGoogleBtn" class="secondary">Google ဖြင့် ဆိုင်ရှင်ဝင်မည်</button><button id="ownerGoogleBtn" class="secondary">Google ဖြင့် Platform Owner ဝင်မည်</button><button id="staffGoogleBtn" class="secondary">Google ဖြင့် ဝန်ထမ်းဝင်မည်</button><button id="claimStaffInviteBtn" class="secondary">ဖိတ်ကြား Code ဖြင့် ချိတ်ဆက်မည်</button></div><button id="loginBtn" class="hidden" type="button">Disabled</button><button id="resetBtn" class="hidden" type="button">Disabled</button>
+<div class="row" style="margin-top:12px"><button id="shopGoogleBtn" class="secondary">Google ဖြင့် ဆိုင်ရှင်ဝင်မည်</button><button id="ownerGoogleBtn" class="secondary">Google ဖြင့် Platform Owner ဝင်မည်</button><button id="staffGoogleBtn" class="secondary">Google ဖြင့် ဝန်ထမ်းဝင်မည်</button><button id="claimStaffInviteBtn" class="secondary">ဖိတ်ကြား Code ဖြင့် ချိတ်ဆက်မည်</button></div><div class="row"><button id="showLegacyMigrationBtn" class="secondary">အကောင့်ဟောင်းကို Google သို့ ပြောင်းရွှေ့ရန်</button></div><section id="legacyMigrationPanel" class="card hidden"><h3>အကောင့်ဟောင်း တစ်ကြိမ်ပြောင်းရွှေ့ခြင်း</h3><p class="muted">ယခင် AK POS Email/Password အကောင့်ကို မူလ Gmail နှင့် ကိုက်ညီသော Google Account သို့ ချိတ်ဆက်မည်။ Firebase UID နှင့် ဆိုင်ဒေတာ မပြောင်းပါ။ ပြောင်းရွှေ့ပြီးနောက် Google ဖြင့်သာ ဝင်နိုင်ရန် Password Provider ကို ဖြုတ်ရန် ကြိုးစားမည်။</p><label>အကောင့်ဟောင်း Gmail</label><input id="legacyEmail" type="email" autocomplete="username" placeholder="မူလ Gmail"><label>အကောင့်ဟောင်း Password</label><input id="legacyPassword" type="password" autocomplete="current-password" placeholder="အကောင့်ဟောင်း Password"><div class="row"><button id="migrateLegacyBtn">Google သို့ ပြောင်းရွှေ့မည်</button><button id="cancelLegacyMigrationBtn" class="secondary">မလုပ်တော့ပါ</button></div></section><button id="loginBtn" class="hidden" type="button">Disabled</button><button id="resetBtn" class="hidden" type="button">Disabled</button>
 <div id="status"></div>
 </section>
 <section id="ownerPanel" class="hidden">
@@ -170,7 +170,7 @@ body[data-theme="dark"] th{background:#26364b}
 </main><footer>AK POS · MMK</footer>
 <script>
 const OWNER="painglin102@gmail.com", GATEWAY="https://ak-sale-backend.painglin102.workers.dev", PROJECT=window.AK_FIREBASE_PUBLIC_CONFIG;
-let auth,db,user,firebaseBootError="",firebaseReadyPromise=null,shopId="",shopDisplayName="AK POS",shopProfile={shopName:"",address:"",phone:""},staffRole="owner",products=[],sales=[],purchases=[],people=[],expenses=[],payments=[],stockMovements=[],editingProduct=null,licenses=[];
+let auth,db,user,firebaseBootError="",firebaseReadyPromise=null,shopId="",shopDisplayName="AK POS",shopProfile={shopName:"",address:"",phone:""},staffRole="owner",products=[],sales=[],purchases=[],people=[],expenses=[],payments=[],stockMovements=[],editingProduct=null,licenses=[],akLegacyMigrationInProgress=false;
 
 const $=id=>document.getElementById(id), money=n=>(Number(n)||0).toLocaleString("en-US")+" ကျပ်", dateText=d=>{const x=d?.toDate?d.toDate():new Date(d||Date.now());return isNaN(x)? "-":x.toLocaleDateString("en-GB")};
 // Theme initialization is handled by applyPosTheme below.
@@ -263,7 +263,7 @@ async function boot(){
  return true;
 }
 auth.onAuthStateChanged(async u=>{
-  user=u;if(!u){show("loginPanel");$("userBadge").textContent="";return}
+  user=u;if(akLegacyMigrationInProgress)return;if(!u){show("loginPanel");$("userBadge").textContent="";return}
   try{
    const email=(u.email||"").toLowerCase();
    const hasGoogleProvider=(u.providerData||[]).some(p=>p.providerId==="google.com");
@@ -356,6 +356,7 @@ function friendlyAuthError(e){
 function isPlatformOwner(u=user){return !!u&&String(u.email||"").trim().toLowerCase()===OWNER}
 $("loginType").onchange=()=>{
  const mode=$("loginType").value,staff=mode==="staff",owner=mode==="owner",shop=mode==="shop";
+ $("showLegacyMigrationBtn").classList.toggle("hidden",!shop);$("legacyMigrationPanel").classList.add("hidden");
  $("emailLoginFields").classList.toggle("hidden",!owner);
  $("staffInviteFields").classList.toggle("hidden",!staff);
  $("shopGoogleBtn").classList.toggle("hidden",!shop);
@@ -417,6 +418,70 @@ $("resetBtn").onclick=()=>status("Password Reset ကို ပိတ်ထား
 $("verifyOwnerBtn").onclick=async()=>{try{const current=auth.currentUser;if(!current||current.email.toLowerCase()!==OWNER)throw Error("Owner အကောင့်ဖြင့် အရင်ဝင်ပါ");await current.reload();if(current.emailVerified){$("ownerStatus").textContent="Owner Gmail အတည်ပြုပြီးပါပြီ။";$("verifyOwnerBtn").classList.add("hidden");return}await current.sendEmailVerification();$("ownerStatus").textContent="Verification Link ပို့ပြီးပါပြီ။ "+OWNER+" Gmail Inbox/Spam ထဲက Link ကိုဖွင့်ပြီး ပြန် Login ဝင်ပါ။"}catch(e){$("ownerStatus").textContent="Verification မပို့နိုင်ပါ: "+friendlyAuthError(e)}};
 $("logoutOwner").onclick=$("logoutShop").onclick=()=>auth.signOut();
 async function nativeShopGoogleCredential(){const cap=window.Capacitor,nativeAuth=cap&&cap.Plugins&&cap.Plugins.FirebaseAuthentication;if(!cap||!cap.isNativePlatform||!cap.isNativePlatform()||!nativeAuth||typeof nativeAuth.signInWithGoogle!=="function")throw Error("ဒီလုပ်ဆောင်ချက်အတွက် APK ၏ Google Login Plugin လိုအပ်သည်။");const result=await nativeAuth.signInWithGoogle({skipNativeAuth:true}),token=result&&result.credential&&result.credential.idToken;if(!token)throw Error("Google ID Token မရပါ။ Firebase SHA-1 / Google Provider ကိုစစ်ပါ။");return firebase.auth.GoogleAuthProvider.credential(token)}
+function akGoogleClaims(credential){
+ try{const token=String(credential?.idToken||"");const part=token.split(".")[1];if(!part)return {};const normalized=part.replace(/-/g,"+").replace(/_/g,"/");return JSON.parse(atob(normalized.padEnd(Math.ceil(normalized.length/4)*4,"=")))}catch(_){return {}}
+}
+async function akLegacyGoogleCredential(expectedEmail){
+ const cap=window.Capacitor,nativeAuth=cap&&cap.Plugins&&cap.Plugins.FirebaseAuthentication;
+ let credential=null,googleEmail="";
+ if(cap&&typeof cap.isNativePlatform==="function"&&cap.isNativePlatform()){
+  if(!nativeAuth||typeof nativeAuth.signInWithGoogle!=="function")throw Error("Google ပြောင်းရွှေ့ရန် Native Google Login Plugin ပါသော APK လိုအပ်သည်။");
+  credential=await nativeShopGoogleCredential();
+ }else{
+  let app=firebase.apps.find(x=>x.name==="AKLegacyMigrationAuth");
+  if(!app)app=firebase.initializeApp(PROJECT,"AKLegacyMigrationAuth");
+  const secondary=app.auth();await secondary.setPersistence(firebase.auth.Auth.Persistence.NONE);
+  const provider=new firebase.auth.GoogleAuthProvider();provider.setCustomParameters({prompt:"select_account"});
+  try{
+   const result=await secondary.signInWithPopup(provider);googleEmail=String(result.user?.email||"").trim().toLowerCase();
+   if(googleEmail!==expectedEmail)throw Error("ရွေးချယ်ထားသော Google Gmail သည် အကောင့်ဟောင်း Gmail နှင့် မတူပါ။");
+   if(result.user?.emailVerified!==true)throw Error("Google Gmail ကို အတည်ပြုထားရန်လိုသည်။");
+   credential=firebase.auth.GoogleAuthProvider.credentialFromResult(result);
+  }catch(e){
+   if(e?.message==="ရွေးချယ်ထားသော Google Gmail သည် အကောင့်ဟောင်း Gmail နှင့် မတူပါ။"||e?.message==="Google Gmail ကို အတည်ပြုထားရန်လိုသည်။")throw e;
+   credential=firebase.auth.GoogleAuthProvider.credentialFromError(e);
+   googleEmail=String(e?.customData?.email||"").trim().toLowerCase();
+   if(!credential)throw e;
+  }finally{await secondary.signOut().catch(()=>{})}
+ }
+ if(!credential)throw Error("Google အတည်ပြု Credential မရရှိပါ။");
+ const claims=akGoogleClaims(credential);googleEmail=String(claims.email||googleEmail).trim().toLowerCase();
+ if(googleEmail!==expectedEmail)throw Error("Google Gmail သည် အကောင့်ဟောင်း Gmail နှင့် မတူပါ။");
+ if(claims.email_verified===false)throw Error("Google Gmail ကို အတည်ပြုထားရန်လိုသည်။");
+ return credential;
+}
+$("showLegacyMigrationBtn").onclick=()=>{$("legacyMigrationPanel").classList.remove("hidden");$("legacyEmail").focus();status("အကောင့်ဟောင်း၏ Gmail နှင့် Password ကိုသာ အသုံးပြုပါ။")};
+$("cancelLegacyMigrationBtn").onclick=()=>{$("legacyMigrationPanel").classList.add("hidden");$("legacyPassword").value=""};
+$("migrateLegacyBtn").onclick=async()=>{
+ const button=$("migrateLegacyBtn"),email=$("legacyEmail").value.trim().toLowerCase(),password=$("legacyPassword").value;
+ if(button.disabled)return;
+ akLegacyMigrationInProgress=true;button.disabled=true;
+ try{
+  if(!/^\\S+@\\S+\\.\\S+$/.test(email)||!password)throw Error("အကောင့်ဟောင်း Gmail နှင့် Password ဖြည့်ပါ။");
+  if(email===OWNER)throw Error("Platform Owner အကောင့်ကို ဤနည်းဖြင့် မပြောင်းရွှေ့ပါနှင့်။");
+  await ensureFirebaseAuthReady();await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
+  if(auth.currentUser)await auth.signOut();
+  const signed=await auth.signInWithEmailAndPassword(email,password),legacyUser=signed.user;
+  if(String(legacyUser.email||"").trim().toLowerCase()!==email)throw Error("Firebase အကောင့် Gmail မကိုက်ညီပါ။");
+  const licenseSnap=await db.collection("licenses").doc(legacyUser.uid).get();
+  if(!licenseSnap.exists)throw Error("ဤ Firebase အကောင့် UID အတွက် AK POS License မတွေ့ပါ။ ဆိုင်ဒေတာကို မထိပါ။ Platform Owner ထံ စစ်ဆေးပါ။");
+  const license=licenseSnap.data()||{};
+  if(String(license.email||"").trim().toLowerCase()!==email)throw Error("License Gmail နှင့် Firebase အကောင့် Gmail မကိုက်ညီပါ။");
+  if(!["active","pending_payment","suspended"].includes(license.status))throw Error("License အခြေအနေ မမှန်ပါ။ Platform Owner ထံ စစ်ဆေးပါ။");
+  const googleCredential=await akLegacyGoogleCredential(email);
+  const linked=await legacyUser.linkWithCredential(googleCredential);
+  await linked.user.reload();
+  if(!(linked.user.providerData||[]).some(p=>p.providerId==="google.com"))throw Error("Google ချိတ်ဆက်မှုကို Firebase မှ အတည်မပြုနိုင်ပါ။");
+  let passwordRemoved=false;
+  try{await linked.user.unlink(firebase.auth.EmailAuthProvider.PROVIDER_ID);passwordRemoved=true}catch(unlinkError){console.warn("Legacy password provider could not be removed:",unlinkError)}
+  await auth.signOut();$("legacyPassword").value="";$("legacyMigrationPanel").classList.add("hidden");
+  show("loginPanel");
+  status(passwordRemoved?"အကောင့်ဟောင်းကို Google နှင့် အောင်မြင်စွာ ချိတ်ဆက်ပြီးပါပြီ။ UID နှင့် ဆိုင်ဒေတာ မပြောင်းပါ။ ယခု Google ဖြင့် ဆိုင်ရှင်ဝင်ပါ။":"Google ချိတ်ဆက်ပြီးပါပြီ။ Password Provider ကို အလိုအလျောက် မဖြုတ်နိုင်ခဲ့ပါ။ ယခု Google ဖြင့် ဝင်နိုင်ပြီး Platform Owner ထံ Password Provider အခြေအနေ စစ်ဆေးခိုင်းပါ။");
+ }catch(e){
+  if(auth?.currentUser)await auth.signOut().catch(()=>{});
+  show("loginPanel");status("အကောင့်ဟောင်း ပြောင်းရွှေ့မအောင်မြင်ပါ: "+friendlyAuthError(e));
+ }finally{akLegacyMigrationInProgress=false;button.disabled=false}
+};
 $("shopGoogleBtn").onclick=async()=>{try{await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);let signed;if(window.Capacitor?.isNativePlatform?.()){signed=await auth.signInWithCredential(await nativeShopGoogleCredential())}else{const provider=new firebase.auth.GoogleAuthProvider();provider.setCustomParameters({prompt:"select_account"});signed=await auth.signInWithPopup(provider)}if(String(signed.user.email||"").toLowerCase()===OWNER){await auth.signOut();throw Error("ဒီ Gmail သည် Platform Owner Gmail ဖြစ်သည်။")}}catch(e){const code=e&&e.code||"";status(code==="auth/account-exists-with-different-credential"?"ဤ Gmail သည် အခြား Firebase Login နည်းလမ်းဖြင့် ရှိပြီးသားဖြစ်သည်။ အကောင့်ဟောင်းကို Google နှင့် ချိတ်ဆက်ပြောင်းရွှေ့ရန် လိုအပ်သည်။":friendlyAuthError(e))}};
 $("staffGoogleBtn").onclick=async()=>{try{await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);let signed;if(window.Capacitor?.isNativePlatform?.()){signed=await auth.signInWithCredential(await nativeShopGoogleCredential())}else{const provider=new firebase.auth.GoogleAuthProvider();provider.setCustomParameters({prompt:"select_account"});signed=await auth.signInWithPopup(provider)}if(String(signed.user.email||"").toLowerCase()===OWNER){await auth.signOut();throw Error("Platform Owner Gmail ကို ဝန်ထမ်းအဖြစ် မသုံးနိုင်ပါ။")}if(!signed.user.emailVerified)throw Error("Google Gmail ကို အတည်ပြုထားရန်လိုသည်။")}catch(e){status("ဝန်ထမ်း Google Login မအောင်မြင်: "+friendlyAuthError(e))}};
 $("claimStaffInviteBtn").onclick=async()=>{

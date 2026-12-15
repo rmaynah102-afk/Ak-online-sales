@@ -49,6 +49,8 @@ jobs:
           }
           console.log('Android POS entry point and local runtime assets verified.');
           NODE
+      - name: Run POS runtime regression tests
+        run: node tests/firestore/pos-runtime-regression.test.js
       - name: Validate inline JavaScript
         run: |
           node - <<'NODE'

@@ -120,7 +120,7 @@ th{background:linear-gradient(180deg,#e8edf2,#cbd5df);color:#183451}
 </main><footer>AK Sale POS 2.0 · Hardware & Electrical · MMK</footer>
 <script>
 const OWNER="painglin102@gmail.com", GATEWAY="https://ak-sale-backend.painglin102.workers.dev", PROJECT=window.AK_FIREBASE_PUBLIC_CONFIG;
-let auth,db,callableFunctions=null,user,shopId="",staffRole="owner",products=[],sales=[],purchases=[],people=[],expenses=[],editingProduct=null,licenses=[];
+let auth,db,callableFunctions=null,offlinePersistenceEnabled=false,user,shopId="",staffRole="owner",products=[],sales=[],purchases=[],people=[],expenses=[],editingProduct=null,licenses=[];
 const $=id=>document.getElementById(id), money=n=>(Number(n)||0).toLocaleString("en-US")+" ကျပ်", dateText=d=>{const x=d?.toDate?d.toDate():new Date(d||Date.now());return isNaN(x)? "-":x.toLocaleDateString("en-GB")};
 function status(msg,where="status"){ $(where).textContent=msg; }
 function show(id){$("loginPanel").classList.toggle("hidden",id!=="loginPanel");$("ownerPanel").classList.toggle("hidden",id!=="ownerPanel");$("shopPanel").classList.toggle("hidden",id!=="shopPanel");}
@@ -139,6 +139,7 @@ async function boot(){
  await Promise.all(["firebase-auth-compat.js","firebase-firestore-compat.js","firebase-functions-compat.js"].map(name=>new Promise((resolve,reject)=>{const x=document.createElement("script");x.src="https://www.gstatic.com/firebasejs/10.12.2/"+name;x.onload=resolve;x.onerror=reject;document.head.appendChild(x)})));
  if(!firebase.apps.length)firebase.initializeApp(PROJECT);
  auth=firebase.auth();db=firebase.firestore();callableFunctions=firebase.functions();auth.languageCode="my";
+ try{await db.enablePersistence({synchronizeTabs:true});offlinePersistenceEnabled=true}catch(e){console.warn("Firestore offline persistence unavailable:",e?.code||e?.message||e)}
  await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
  $("loginBtn").disabled=false;$("ownerGoogleBtn").disabled=false;
  auth.onAuthStateChanged(async u=>{
@@ -248,7 +249,7 @@ $("refreshStaffBtn").onclick=loadMerchantStaff;
 window.removeMerchantStaff=async uid=>{if(!confirm("ဤဝန်ထမ်းအကောင့်ကို ပိတ်မလား။"))return;try{await staffGateway("/staff/revoke",{memberUid:uid});await loadMerchantStaff();$("staffStatus").textContent="ဝန်ထမ်းအကောင့် ပိတ်ပြီးပါပြီ။"}catch(e){$("staffStatus").textContent="ပိတ်မရပါ: "+errText(e)}};
 
 const col=name=>db.collection("shops").doc(shopId).collection("pos").doc(name).collection("records");
-async function getRows(name){const s=await col(name).get();return s.docs.map(d=>({id:d.id,...d.data()}))}
+async function getRows(name){const ref=col(name),rows=[];let query=ref.limit(500),last=null;while(true){const snap=await (last?query.startAfter(last).get():query.get());rows.push(...snap.docs.map(d=>({id:d.id,...d.data()})));if(snap.size<500)break;last=snap.docs[snap.docs.length-1]}return rows}
 let shopLicenseExpiryInterval=null;
 function watchShopLicenseExpiry(expiresAt){
  if(shopLicenseExpiryInterval)clearInterval(shopLicenseExpiryInterval);

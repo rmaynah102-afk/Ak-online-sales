@@ -429,7 +429,10 @@ service cloud.firestore {
 
     match /pendingOwnerInvites/{email} {
       allow read: if isVerifiedOwner()
-        || (request.auth != null && request.auth.token.email == email
+        || (request.auth != null
+          && request.auth.token.email_verified == true
+          && request.auth.token.firebase.sign_in_provider == 'google.com'
+          && request.auth.token.email == email
           && resource.data.email == email);
       allow create: if isVerifiedOwner()
         && request.resource.data.keys().hasOnly(['email','shopName','industryType','status','expiresAt','invitedBy','updatedAt'])

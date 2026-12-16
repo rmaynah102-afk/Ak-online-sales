@@ -181,8 +181,8 @@ async function boot(){
     if(!memberSnap.exists||member.merchantStaff!==true||member.status!=="active"||!member.shopId){await auth.signOut();show("loginPanel");status("ဝန်ထမ်းအကောင့် ပိတ်ထားခြင်း သို့မဟုတ် မမှန်ကန်ပါ။");return}
     shopId=member.shopId;staffRole=member.role||"employee";await loadShop()
    }else{
-    const passwordProvider=(u.providerData||[]).some(p=>p.providerId==="password");
-    if(passwordProvider)throw Error("ဆိုင်ရှင် Login သည် Google Account ဖြင့်သာ ခွင့်ပြုထားသည်။");
+    const authInfo=await u.getIdTokenResult();
+    if(authInfo?.claims?.firebase?.sign_in_provider!=="google.com")throw Error("ဆိုင်ရှင် Login သည် Google Account ဖြင့်သာ ခွင့်ပြုထားသည်။");
     if(navigator.onLine===false){
      const cachedLicense=await db.collection("licenses").doc(u.uid).get(),license=cachedLicense.data()||{};
      if(!cachedLicense.exists||license.status!=="active"||!license.expiresAt||license.expiresAt.toDate()<=new Date())throw Error("Offline ဝင်ရောက်ရန် ယခင်အတည်ပြုထားသော ဆိုင် License Cache မရှိပါ။ အင်တာနက်ရှိစဉ် တစ်ကြိမ်ဝင်ပါ။");

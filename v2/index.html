@@ -166,13 +166,15 @@ async function boot(){
   try{
    const email=(u.email||"").toLowerCase();
    if(email===OWNER){
-    if(navigator.onLine!==false)await u.reload();
     staffRole="owner";shopId=u.uid;
     $("userBadge").textContent="Platform Owner";
     $("ownerControlBtn").classList.remove("hidden");
-    await loadShop();
-    $("ownerStatus").textContent=navigator.onLine===false?"Offline Mode · ယခင်သိမ်းထားသော POS ဒေတာကို အသုံးပြုနေသည်။":"Platform Owner အကောင့်ဝင်ပြီးပါပြီ။ မိမိ၏ POS ဒေတာကို သီးခြားအသုံးပြုနိုင်သည်။";
-    if(navigator.onLine!==false)await loadLicenses();
+    show("ownerPanel");
+    $("ownerStatus").textContent="Platform Owner အကောင့်ဝင်ပြီးပါပြီ။ Control Center ကို ဖွင့်ထားသည်။";
+    if(navigator.onLine!==false){
+     try{await u.reload()}catch(reloadError){console.warn("Owner profile refresh:",reloadError)}
+     try{await loadLicenses()}catch(licenseError){$("ownerStatus").textContent="Owner Login အောင်မြင်ပါသည်။ ဆိုင်စာရင်းဖတ်မရပါ: "+friendlyAuthError(licenseError)}
+    }else $("ownerStatus").textContent="Offline Mode · Control Center ကို ဖွင့်ထားသည်။ Online ပြန်ရချိန် ဆိုင်စာရင်း ပြန်ဖတ်ပါ။";
    }
    else if(email.endsWith("@akstaff.app")){
     const memberSnap=await db.collection("shopMembers").doc(u.uid).get(),member=memberSnap.data()||{};

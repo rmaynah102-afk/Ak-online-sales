@@ -39,8 +39,7 @@ const ALLOWED_FUNCTIONS = new Set([
 ]);
 
 
-// CORS is not an authorization boundary: every write route still verifies the Firebase ID token and shop role.
-const ALLOWED_ORIGINS = new Set(["https://rmaynah102-afk.github.io","capacitor://localhost","ionic://localhost","https://localhost","http://localhost","http://localhost:8100"]);
+const ALLOWED_ORIGINS = new Set(["https://rmaynah102-afk.github.io","capacitor://localhost","https://localhost","http://localhost","http://localhost:8100"]);
 async function provisionShopOwner(request, env, origin) {
   const auth = (request.headers.get("Authorization") || "").match(/^Bearer\s+(\S+)$/i);
   if (!auth) return json({ ok: false, error: "unauthenticated" }, 401, origin);
@@ -208,14 +207,14 @@ async function staffProvision(request,origin) {
   if(!["manager","cashier","employee"].includes(role))return json({ok:false,error:"invalid_staff_role"},400,origin);
   if(password.length<8||password.length>128)return json({ok:false,error:"password_must_be_8_to_128_characters"},400,origin);
   if(!await verifyActiveShopLicense(owner.shopId,owner.idToken))return json({ok:false,error:"active_shop_license_required"},403,origin);
-  const slots=await Promise.all([1,2,3].map(async slot=>{
+  const slots=await Promise.all(Array.from({length:100},(_,i)=>i+1).map(async slot=>{
     const result=await firestoreGet("shopStaffSlots/"+encodeURIComponent(owner.shopId+"_"+slot),owner.idToken);
     if(result.response.status===404)return slot;
     if(!result.response.ok)throw new Error("staff_slot_read_failed");
     return null;
   }));
   const slot=slots.find(x=>x!==null);
-  if(!slot)return json({ok:false,error:"staff_limit_3_reached"},409,origin);
+  if(!slot)return json({ok:false,error:"staff_limit_100_reached"},409,origin);
   let created;
   try {
     let lastError;
@@ -272,7 +271,7 @@ async function staffList(request,origin) {
     return {uid:d.name.split("/").pop(),name:fields.name?.stringValue||"",role:fields.role?.stringValue||"",
       status:fields.status?.stringValue||"",merchantStaff:fields.merchantStaff?.booleanValue===true};
   }).filter(x=>x.merchantStaff);
-  return json({ok:true,maxStaff:3,members},200,origin);
+  return json({ok:true,maxStaff:100,members},200,origin);
 }
 async function staffRevoke(request,origin) {
   let body;try{body=await request.json()}catch{return json({ok:false,error:"invalid_json"},400,origin)}
@@ -298,24 +297,15 @@ async function staffRevoke(request,origin) {
   return json({ok:true},200,origin);
 }
 
-function isAllowedOrigin(origin){
-  if(!origin)return true;
-  if(ALLOWED_ORIGINS.has(origin))return true;
-  return /^https:\/\/[a-z0-9-]+\.(?:web\.app|firebaseapp\.com|pages\.dev|github\.io)$/i.test(origin)
-    || /^https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?$/i.test(origin)
-    || /^(?:capacitor|ionic):\/\/localhost$/i.test(origin);
-}
-
-function corsHeaders(origin, request) {
-  // Requests are bearer-token authenticated; no cookies or ambient credentials are used.
-  // A wildcard avoids WebView/Capacitor origin variations causing opaque Failed to fetch errors.
-  const requestedHeaders = request?.headers?.get("Access-Control-Request-Headers");
+function corsHeaders(origin) {
+  // The native Android app and GitHub Pages site both call this gateway.
+  // Authentication and authorization remain enforced by Firebase upstream.
   return {
-    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Origin": origin && ALLOWED_ORIGINS.has(origin) ? origin : "null",
     "Access-Control-Allow-Methods": "POST, OPTIONS, GET",
-    "Access-Control-Allow-Headers": requestedHeaders || "Authorization, Content-Type, X-Firebase-AppCheck, X-Firebase-GMPID",
+    "Access-Control-Allow-Headers": "Authorization, Content-Type, X-Firebase-AppCheck, X-Firebase-GMPID",
     "Access-Control-Max-Age": "86400",
-    "Access-Control-Allow-Private-Network": "true"
+    "Vary": "Origin"
   };
 }
 
@@ -335,9 +325,9 @@ export default {
     const url = new URL(request.url);
     const origin = request.headers.get("Origin");
 
-    // CORS permits WebView variants; Firebase bearer-token authorization remains mandatory.
+    if (origin && !ALLOWED_ORIGINS.has(origin)) return json({ ok: false, error: "origin_not_allowed" }, 403, null);
     if (request.method === "OPTIONS") {
-      return new Response(null, { status: 204, headers: corsHeaders(origin, request) });
+      return new Response(null, { status: 204, headers: corsHeaders(origin) });
     }
 
     if (url.pathname === "/owner/provision" && request.method === "POST") return provisionShopOwner(request, env, origin);

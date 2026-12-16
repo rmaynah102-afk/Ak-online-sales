@@ -48,6 +48,9 @@ jobs:
       - name: Install Firebase CLI
         if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/ak-pos-2.1.317-professional-base')
         run: npm install --global firebase-tools
-      - name: Deploy tested Firestore rules, indexes, and Storage rules
+      - name: Deploy tested Firestore rules and indexes
         if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/ak-pos-2.1.317-professional-base')
-        run: firebase deploy --only firestore:rules,firestore:indexes,storage --project ak-onlin-sales --non-interactive
+        run: firebase deploy --only firestore:rules,firestore:indexes --project ak-onlin-sales --non-interactive
+      - name: Deploy Storage rules after the Firebase Storage bucket is initialized
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/ak-pos-2.1.317-professional-base') && vars.AK_ENABLE_STORAGE_DEPLOY == 'true'
+        run: firebase deploy --only storage --project ak-onlin-sales --non-interactive

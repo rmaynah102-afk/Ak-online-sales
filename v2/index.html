@@ -63,7 +63,7 @@ th{background:linear-gradient(180deg,#e8edf2,#cbd5df);color:#183451}
 </section>
 <section id="ownerPanel" class="hidden">
 <div class="card"><div class="row"><h2 style="flex:2">Platform Owner Control Center</h2><button id="ownerPOSBtn" class="secondary">Owner POS သို့</button><button id="logoutOwner" class="secondary">Logout</button></div>
-<div class="stats"><div class="stat">အသုံးပြုနေသော ဆိုင်<b id="shopCount">0</b></div><div class="stat">ဆိုင်အများဆုံး<b>100</b></div></div>
+<div class="stats"><div class="stat">အသုံးပြုနေသော ဆိုင်<b id="shopCount">0</b></div><div class="stat">ဆိုင်အများဆုံး<b>5,000</b></div></div>
 </div>
 <div class="card"><h2>ဆိုင်ရှင်အကောင့်အသစ် ဖန်တီးရန်</h2>
 <div class="grid"><div><label>ဆိုင်အမည်</label><input id="shopName" placeholder="AK Hardware"></div><div><label>ဆိုင်ရှင် Google Gmail</label><input id="newEmail" type="email" placeholder="owner@gmail.com"></div><div><label>သက်တမ်းကုန်မည့်ရက်</label><input id="expiresOn" type="date"></div></div>
@@ -120,7 +120,7 @@ th{background:linear-gradient(180deg,#e8edf2,#cbd5df);color:#183451}
 </main><footer>AK Sale POS 2.0 · Hardware & Electrical · MMK</footer>
 <script>
 const OWNER="painglin102@gmail.com", GATEWAY="https://ak-sale-backend.painglin102.workers.dev", PROJECT=window.AK_FIREBASE_PUBLIC_CONFIG;
-let auth,db,callableFunctions=null,offlinePersistenceEnabled=false,user,shopId="",staffRole="owner",products=[],sales=[],purchases=[],people=[],expenses=[],editingProduct=null,licenses=[];
+let auth,db,offlinePersistenceEnabled=false,user,shopId="",staffRole="owner",products=[],sales=[],purchases=[],people=[],expenses=[],editingProduct=null,licenses=[];
 const $=id=>document.getElementById(id), money=n=>(Number(n)||0).toLocaleString("en-US")+" ကျပ်", dateText=d=>{const x=d?.toDate?d.toDate():new Date(d||Date.now());return isNaN(x)? "-":x.toLocaleDateString("en-GB")};
 function status(msg,where="status"){ $(where).textContent=msg; }
 function show(id){$("loginPanel").classList.toggle("hidden",id!=="loginPanel");$("ownerPanel").classList.toggle("hidden",id!=="ownerPanel");$("shopPanel").classList.toggle("hidden",id!=="shopPanel");}
@@ -128,9 +128,28 @@ async function claimOwnerInvite(u){
  const email=String(u?.email||"").trim().toLowerCase();
  const googleProvider=(u?.providerData||[]).some(p=>p.providerId==="google.com");
  if(!u||!u.emailVerified||!googleProvider||!email||email===OWNER)throw Error("Platform Owner အတည်ပြုထားသော Google Gmail မဟုတ်ပါ");
- if(!callableFunctions)throw Error("Firebase Cloud Functions မစတင်ရသေးပါ။ အင်တာနက်ချိတ်ဆက်ပြီး ပြန်ဝင်ပါ။");
- const result=await callableFunctions.httpsCallable("claimOwnerProvisioning")({});
- if(result?.data?.ok!==true||result?.data?.status!=="active")throw Error("ဆိုင်အကောင့်အတည်ပြုမှု မအောင်မြင်ပါ။ Owner ထံ ဆက်သွယ်ပါ။");
+ const inviteRef=db.collection("pendingOwnerInvites").doc(email),licenseRef=db.collection("licenses").doc(u.uid),capacityRef=db.collection("platformMeta").doc("shopCapacity");
+ await db.runTransaction(async tx=>{
+  const [inviteSnap,licenseSnap,capacitySnap]=await Promise.all([tx.get(inviteRef),tx.get(licenseRef),tx.get(capacityRef)]);
+  const existing=licenseSnap.data()||{};
+  if(!inviteSnap.exists){
+   if(licenseSnap.exists&&String(existing.email||"").toLowerCase()===email&&existing.status==="active"&&existing.expiresAt?.toDate?.()>new Date())return;
+   throw Error("ဤ Gmail ကို Platform Owner က ခွင့်ပြုမထားသေးပါ");
+  }
+  const invite=inviteSnap.data()||{};
+  if(invite.email!==email)throw Error("Google Gmail Invitation မကိုက်ညီပါ");
+  if(invite.status==="claimed"&&invite.claimedUid===u.uid&&licenseSnap.exists&&existing.status==="active"&&existing.expiresAt?.toDate?.()>new Date())return;
+  if(invite.status!=="pending")throw Error("ဤ Invitation ကို အသုံးပြုပြီး သို့မဟုတ် ပိတ်ထားသည်");
+  if(!invite.expiresAt||invite.expiresAt.toDate()<=new Date())throw Error("ဆိုင်အကောင့် သက်တမ်းကုန်နေပါသည်။ Owner ထံ ဆက်သွယ်ပါ");
+  if(licenseSnap.exists)throw Error("ဤ Google Account တွင် License ရှိပြီးသားဖြစ်သည်။ Owner ထံ ဆက်သွယ်ပါ");
+  if(!capacitySnap.exists)throw Error("Owner Control Center ကို အရင်ဖွင့်ပြီး ဆိုင်အကောင့်အရေအတွက် စစ်ဆေးပါ");
+  const count=Number(capacitySnap.data().activeShopCount);
+  if(!Number.isInteger(count)||count<0||count>=5000)throw Error("ဆိုင်အကောင့် ၅,၀၀၀ ပြည့်နေပါပြီ");
+  const now=firebase.firestore.FieldValue.serverTimestamp();
+  tx.set(licenseRef,{uid:u.uid,email,shopName:invite.shopName,industryType:invite.industryType||"general",status:"active",plan:"owner-managed",expiresAt:invite.expiresAt,provisionedBy:invite.invitedBy||OWNER,provisionedAt:now,updatedAt:now});
+  tx.update(inviteRef,{status:"claimed",claimedUid:u.uid,claimedAt:now});
+  tx.update(capacityRef,{activeShopCount:count+1,lastIssuedUid:u.uid,updatedAt:now});
+ });
 }
 async function boot(){
  $("loginBtn").disabled=true;
@@ -138,7 +157,7 @@ async function boot(){
  await new Promise((resolve,reject)=>{const x=document.createElement("script");x.src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js";x.onload=resolve;x.onerror=reject;document.head.appendChild(x)});
  await Promise.all(["firebase-auth-compat.js","firebase-firestore-compat.js","firebase-functions-compat.js"].map(name=>new Promise((resolve,reject)=>{const x=document.createElement("script");x.src="https://www.gstatic.com/firebasejs/10.12.2/"+name;x.onload=resolve;x.onerror=reject;document.head.appendChild(x)})));
  if(!firebase.apps.length)firebase.initializeApp(PROJECT);
- auth=firebase.auth();db=firebase.firestore();callableFunctions=firebase.functions();auth.languageCode="my";
+ auth=firebase.auth();db=firebase.firestore();auth.languageCode="my";
  try{await db.enablePersistence({synchronizeTabs:true});offlinePersistenceEnabled=true}catch(e){console.warn("Firestore offline persistence unavailable:",e?.code||e?.message||e)}
  await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
  $("loginBtn").disabled=false;$("ownerGoogleBtn").disabled=false;

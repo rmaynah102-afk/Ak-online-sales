@@ -124,6 +124,29 @@ let auth,db,user,shopId="",staffRole="owner",products=[],sales=[],purchases=[],p
 const $=id=>document.getElementById(id), money=n=>(Number(n)||0).toLocaleString("en-US")+" ကျပ်", dateText=d=>{const x=d?.toDate?d.toDate():new Date(d||Date.now());return isNaN(x)? "-":x.toLocaleDateString("en-GB")};
 function status(msg,where="status"){ $(where).textContent=msg; }
 function show(id){$("loginPanel").classList.toggle("hidden",id!=="loginPanel");$("ownerPanel").classList.toggle("hidden",id!=="ownerPanel");$("shopPanel").classList.toggle("hidden",id!=="shopPanel");}
+async function claimOwnerInvite(u){
+ const email=String(u?.email||"").trim().toLowerCase();
+ const googleProvider=(u?.providerData||[]).some(p=>p.providerId==="google.com");
+ if(!u||!u.emailVerified||!googleProvider||!email||email===OWNER)throw Error("Platform Owner အတည်ပြုထားသော Google Gmail မဟုတ်ပါ");
+ const inviteRef=db.collection("pendingOwnerInvites").doc(email),licenseRef=db.collection("licenses").doc(u.uid),capacityRef=db.collection("platformMeta").doc("shopCapacity");
+ await db.runTransaction(async tx=>{
+  const [inviteSnap,licenseSnap,capacitySnap]=await Promise.all([tx.get(inviteRef),tx.get(licenseRef),tx.get(capacityRef)]);
+  if(!inviteSnap.exists)throw Error("ဤ Gmail ကို Platform Owner က ခွင့်ပြုမထားသေးပါ");
+  const invite=inviteSnap.data()||{},existing=licenseSnap.data()||{};
+  if(invite.email!==email)throw Error("Google Gmail Invitation မကိုက်ညီပါ");
+  if(invite.status==="claimed"&&invite.claimedUid===u.uid&&licenseSnap.exists&&existing.status==="active"&&existing.expiresAt?.toDate?.()>new Date())return;
+  if(invite.status!=="pending")throw Error("ဤ Invitation ကို အသုံးပြုပြီး သို့မဟုတ် ပိတ်ထားသည်");
+  if(!invite.expiresAt||invite.expiresAt.toDate()<=new Date())throw Error("ဆိုင်အကောင့် သက်တမ်းကုန်နေပါသည်။ Owner ထံ ဆက်သွယ်ပါ");
+  if(licenseSnap.exists)throw Error("ဤ Google Account တွင် License ရှိပြီးသားဖြစ်သည်။ Owner ထံ ဆက်သွယ်ပါ");
+  if(!capacitySnap.exists)throw Error("Owner Control Center ကို အရင်ဖွင့်ပြီး ဆိုင်အကောင့်အရေအတွက် စစ်ဆေးပါ");
+  const count=Number(capacitySnap.data().activeShopCount);
+  if(!Number.isInteger(count)||count<0||count>=100)throw Error("ဆိုင်အကောင့် ၁၀၀ ပြည့်နေပါပြီ");
+  const now=firebase.firestore.FieldValue.serverTimestamp();
+  tx.set(licenseRef,{uid:u.uid,email,shopName:invite.shopName,industryType:invite.industryType||"general",status:"active",plan:"owner-managed",expiresAt:invite.expiresAt,provisionedBy:invite.invitedBy||OWNER,provisionedAt:now,updatedAt:now});
+  tx.update(inviteRef,{status:"claimed",claimedUid:u.uid,claimedAt:now});
+  tx.update(capacityRef,{activeShopCount:count+1,lastIssuedUid:u.uid,updatedAt:now});
+ });
+}
 async function boot(){
  $("loginBtn").disabled=true;
  if(!PROJECT?.apiKey)throw Error("Firebase config မတွေ့ပါ");
@@ -150,7 +173,7 @@ async function boot(){
     const memberSnap=await db.collection("shopMembers").doc(u.uid).get(),member=memberSnap.data()||{};
     if(!memberSnap.exists||member.merchantStaff!==true||member.status!=="active"||!member.shopId){await auth.signOut();show("loginPanel");status("ဝန်ထမ်းအကောင့် ပိတ်ထားခြင်း သို့မဟုတ် မမှန်ကန်ပါ။");return}
     shopId=member.shopId;staffRole=member.role||"employee";await loadShop()
-   }else{const claim=firebase.app().functions("us-central1").httpsCallable("claimOwnerProvisioning");await claim({});shopId=u.uid;staffRole="owner";await loadShop()}
+   }else{await claimOwnerInvite(u);shopId=u.uid;staffRole="owner";await loadShop()}
   }catch(e){
    const email=(u.email||"").toLowerCase();
    if(email===OWNER){
@@ -206,7 +229,7 @@ $("logoutOwner").onclick=$("logoutShop").onclick=()=>auth.signOut();
 function planDays(p){return Number(p.split("-")[0])}
 async function ownerToken(){const t=await user.getIdToken(true);return t}
 async function ensureCapacity(){const ref=db.collection("platformMeta").doc("shopCapacity"),[snap,allLicenses]=await Promise.all([ref.get(),db.collection("licenses").get()]);const actualCount=allLicenses.size;if(!snap.exists||Number(snap.data()?.activeShopCount)!==actualCount)await ref.set({activeShopCount:actualCount,updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});}
-$("createShopBtn").onclick=async()=>{const out=$("ownerStatus");try{const email=$("newEmail").value.trim().toLowerCase(),shopName=$("shopName").value.trim(),expiresOn=$("expiresOn").value;if(!shopName||!email||!expiresOn)throw Error("ဆိုင်အမည်၊ Google Gmail နှင့် သက်တမ်းကုန်ရက် ဖြည့်ပါ");if(email===OWNER)throw Error("Owner Gmail ကို ဆိုင်ရှင်အဖြစ် မသုံးနိုင်ပါ");$("createShopBtn").disabled=true;const fn=firebase.app().functions("us-central1").httpsCallable("createShopOwnerAccount"),res=await fn({email,shopName,expiresOn,industryType:"hardware"}),d=res.data||{};if(!d.ok||!d.invitationPending)throw Error("Invitation မအောင်မြင်ပါ");out.textContent="Owner အတည်ပြုစာရင်းထဲ ထည့်ပြီးပါပြီ။ "+email+" ဖြင့် Google Sign-in လုပ်နိုင်သည်။ သက်တမ်းကုန်ရက်: "+dateText(new Date(d.expiresAt));await loadLicenses()}catch(e){out.textContent="မအောင်မြင်: "+errText(e)}finally{$("createShopBtn").disabled=false}};
+$("createShopBtn").onclick=async()=>{const out=$("ownerStatus");try{const email=$("newEmail").value.trim().toLowerCase(),shopName=$("shopName").value.trim(),expiresOn=$("expiresOn").value,parts=email.split("@");if(!shopName||!email||!expiresOn||parts.length!==2||!parts[1].includes(".")||/\s/.test(email))throw Error("ဆိုင်အမည်၊ မှန်ကန်သော Google Gmail နှင့် သက်တမ်းကုန်ရက် ဖြည့်ပါ");if(email===OWNER)throw Error("Owner Gmail ကို ဆိုင်ရှင်အဖြစ် မသုံးနိုင်ပါ");if(licenses.some(x=>String(x.email||"").toLowerCase()===email))throw Error("ဤ Gmail သည် ဆိုင်အကောင့်တစ်ခုနှင့် ချိတ်ထားပြီးဖြစ်သည်");const expiresAt=new Date(expiresOn+"T23:59:59.999+06:30");if(!Number.isFinite(expiresAt.getTime())||expiresAt<=new Date())throw Error("သက်တမ်းကုန်ရက်သည် ယနေ့ထက် နောက်ကျရမည်");$("createShopBtn").disabled=true;await ensureCapacity();const ref=db.collection("pendingOwnerInvites").doc(email),old=await ref.get();if(old.exists)throw Error("ဤ Gmail အတွက် Invitation ရှိပြီး သို့မဟုတ် အသုံးပြုပြီးဖြစ်သည်");await ref.set({email,shopName,industryType:"hardware",status:"pending",expiresAt:firebase.firestore.Timestamp.fromDate(expiresAt),invitedBy:OWNER,updatedAt:firebase.firestore.FieldValue.serverTimestamp()});out.textContent="Google Gmail အတည်ပြုစာရင်းထဲ ထည့်ပြီးပါပြီ။ "+email+" ဖြင့် Google Sign-in လုပ်နိုင်သည်။ သက်တမ်းကုန်ရက်: "+dateText(expiresAt);$("newEmail").value="";await loadLicenses()}catch(e){out.textContent="မအောင်မြင်: "+errText(e)}finally{$("createShopBtn").disabled=false}};
 async function loadLicenses(){const snap=await db.collection("licenses").get();licenses=snap.docs.map(d=>({id:d.id,...d.data()}));$("shopCount").textContent=licenses.length;$("licenseRows").innerHTML=licenses.map(x=>'<tr><td><b>'+esc(x.shopName||"ဆိုင်")+'</b><br>'+esc(x.email||x.id)+'</td><td>'+esc(x.plan||"-")+'</td><td>'+dateText(x.expiresAt)+'</td><td>'+esc(x.status||"-")+'</td><td><button class="secondary" onclick="renewLicense(\''+x.id+'\')">သက်တမ်းတိုး</button> <button class="danger" onclick="toggleLicense(\''+x.id+'\')">'+(x.status==="suspended"?"ပြန်ဖွင့်":"ပိတ်")+'</button></td></tr>').join("")||'<tr><td colspan="5">ဆိုင်အကောင့် မရှိသေးပါ</td></tr>'}
 window.renewLicense=async id=>{try{const p=prompt("သက်တမ်းတိုးမည့်ရက် (30 / 90 / 180 / 365)");if(!["30","90","180","365"].includes(p))return;const d=licenses.find(x=>x.id===id);const base=d.expiresAt?.toDate&&d.expiresAt.toDate()>new Date()?d.expiresAt.toDate():new Date();const expires=new Date(base.getTime()+Number(p)*86400000),plan=p+"-days";await db.collection("licenses").doc(id).update({status:"active",plan,expiresAt:firebase.firestore.Timestamp.fromDate(expires)});await loadLicenses()}catch(e){alert(errText(e))}};
 window.toggleLicense=async id=>{try{const x=licenses.find(a=>a.id===id),statusNext=x.status==="suspended"?"active":"suspended";await db.collection("licenses").doc(id).update({status:statusNext});await loadLicenses()}catch(e){alert(errText(e))}};

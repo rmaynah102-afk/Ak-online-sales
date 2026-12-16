@@ -176,14 +176,14 @@ describe('AK Sale Firestore security baseline', function () {
     await assertSucceeds(batch.commit());
   });
 
-  it('enforces the 100-shop capacity limit and rejects a counter-only increment', async () => {
+  it('enforces the 5,000-shop rollout capacity limit and rejects a counter-only increment', async () => {
     const db = testEnv.authenticatedContext('platform-owner-uid', {
       email: 'painglin102@gmail.com', email_verified: false,
     }).firestore();
     const counter = doc(db, 'platformMeta', 'shopCapacity');
-    await assertSucceeds(setDoc(counter, { activeShopCount: 100, updatedAt: serverTimestamp() }));
+    await assertSucceeds(setDoc(counter, { activeShopCount: 5000, updatedAt: serverTimestamp() }));
     await assertFails(setDoc(counter, {
-      activeShopCount: 101, lastIssuedUid: 'shop-101', updatedAt: serverTimestamp(),
+      activeShopCount: 5001, lastIssuedUid: 'shop-5001', updatedAt: serverTimestamp(),
     }));
     const batch = writeBatch(db);
     batch.set(doc(db, 'licenses', 'shop-101'), {

@@ -154,7 +154,7 @@ async function claimOwnerInvite(u){
 async function boot(){
  $("loginBtn").disabled=true;
  if(!PROJECT?.apiKey)throw Error("Firebase config မတွေ့ပါ");
- await new Promise((resolve,reject)=>{const x=document.createElement("script");x.src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js";x.onload=resolve;x.onerror=reject;document.head.appendChild(x)});
+ await new Promise((resolve,reject)=>{const x=document.createElement("script");x.src="./vendor/firebase-app-compat.js";x.onload=resolve;x.onerror=reject;document.head.appendChild(x)});
  await Promise.all(["firebase-auth-compat.js","firebase-firestore-compat.js","firebase-functions-compat.js"].map(name=>new Promise((resolve,reject)=>{const x=document.createElement("script");x.src="./vendor/"+name;x.onload=resolve;x.onerror=reject;document.head.appendChild(x)})));
  if(!firebase.apps.length)firebase.initializeApp(PROJECT);
  auth=firebase.auth();db=firebase.firestore();auth.languageCode="my";
@@ -460,7 +460,7 @@ async function akLoadZxing(){
  akZxingPromise=new Promise((resolve,reject)=>{
   const script=document.createElement("script");script.async=true;script.src="./vendor/zxing.min.js";
   script.onload=()=>window.ZXing?.BrowserMultiFormatReader?resolve(window.ZXing):reject(Error("ZXing local scanner မရပါ"));
-  script.onerror=()=>{const fallback=document.createElement("script");fallback.async=true;fallback.src="https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js";fallback.onload=()=>window.ZXing?.BrowserMultiFormatReader?resolve(window.ZXing):reject(Error("Barcode library မရပါ"));fallback.onerror=()=>reject(Error("Barcode library မရပါ"));document.head.appendChild(fallback)};
+  script.onerror=()=>reject(Error("APK ထဲရှိ Barcode library မရပါ"));
   document.head.appendChild(script);
  }).catch(e=>{akZxingPromise=null;throw e});
  return akZxingPromise;

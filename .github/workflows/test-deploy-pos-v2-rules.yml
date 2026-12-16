@@ -1,15 +1,21 @@
-name: Test AK Sale POS 2.0 Firestore rules
+name: Test and Deploy AK Sale Firebase Rules and Indexes
 on:
   push:
     branches: [ak-sale-pos-v2-main, main, ak-pos-2.1.317-professional-base]
     paths:
       - "firestore.rules"
+      - "firestore.indexes.json"
+      - "storage.rules"
+      - "firebase.json"
       - "tests/firestore/**"
       - ".github/workflows/test-deploy-pos-v2-rules.yml"
   pull_request:
     branches: [main]
     paths:
       - "firestore.rules"
+      - "firestore.indexes.json"
+      - "storage.rules"
+      - "firebase.json"
       - "tests/firestore/**"
       - ".github/workflows/test-deploy-pos-v2-rules.yml"
   workflow_dispatch:
@@ -42,6 +48,6 @@ jobs:
       - name: Install Firebase CLI
         if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/ak-pos-2.1.317-professional-base')
         run: npm install --global firebase-tools
-      - name: Deploy tested Firestore rules only
+      - name: Deploy tested Firestore rules, indexes, and Storage rules
         if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/ak-pos-2.1.317-professional-base')
-        run: firebase deploy --only firestore:rules --project ak-onlin-sales --non-interactive
+        run: firebase deploy --only firestore:rules,firestore:indexes,storage --project ak-onlin-sales --non-interactive

@@ -180,7 +180,7 @@ exports.provisionShopOwnerAccount = functions.https.onCall(async (data, context)
   const plan = String(data.plan || "30-days");
   const durations = { "trial-5-days": 5, "30-days": 30, "90-days": 90, "180-days": 180, "365-days": 365 };
   const days = durations[plan];
-  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || email === OWNER_EMAIL) {
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email === OWNER_EMAIL) {
     throw new functions.https.HttpsError("invalid-argument", "ဆိုင်ရှင် Gmail လိပ်စာ မမှန်ပါ။");
   }
   if (shopName.length < 2) throw new functions.https.HttpsError("invalid-argument", "ဆိုင်အမည် အနည်းဆုံး ၂ လုံးထည့်ပါ။");
@@ -205,7 +205,7 @@ exports.provisionShopOwnerAccount = functions.https.onCall(async (data, context)
       throw new functions.https.HttpsError("failed-precondition", "ဤအကောင့်တွင် အခြား Gmail နှင့် ချိတ်ထားသော License ရှိနေသည်။");
     }
   } else {
-    target = await admin.auth().createUser({ email, password, emailVerified: false, disabled: false });
+    target = await admin.auth().createUser({ email, password, emailVerified: true, disabled: false });
     created = true;
   }
 
@@ -245,7 +245,7 @@ exports.provisionShopOwnerAccount = functions.https.onCall(async (data, context)
         grantedBy: actor, credentialManagedBy: "platform-owner"
       }, { merge: true });
     });
-    if (!created) await admin.auth().updateUser(target.uid, { password, disabled: false });
+    if (!created) await admin.auth().updateUser(target.uid, { password, emailVerified: true, disabled: false });
   } catch (err) {
     if (created) await admin.auth().deleteUser(target.uid).catch(() => {});
     if (previousData) await licenseRef.set(previousData);

@@ -45,13 +45,13 @@ async function enforceCustomerShopCapacity(tx, uid, currentLicenseSnap) {
     return email !== OWNER_EMAIL && expiry > now;
   });
   const targetAlreadyActive = activeOwners.some(doc => doc.id === uid);
-  if (!targetAlreadyActive && activeOwners.length >= 30) {
+  if (!targetAlreadyActive && activeOwners.length >= 100) {
     throw new functions.https.HttpsError("resource-exhausted",
-      "Platform Owner က ခွင့်ပြုထားသော ဆိုင် ၃၀ ဆိုင် ပြည့်နေပါပြီ။ ဆိုင်ဟောင်းတစ်ဆိုင်ကို Suspend လုပ်ခြင်း သို့မဟုတ် သက်တမ်းကုန်ပြီးမှ အသစ်ဖွင့်နိုင်ပါမည်။");
+      "Platform Owner က ခွင့်ပြုထားသော ဆိုင် ၁၀၀ ဆိုင် ပြည့်နေပါပြီ။ ဆိုင်ဟောင်းတစ်ဆိုင်ကို Suspend လုပ်ခြင်း သို့မဟုတ် သက်တမ်းကုန်ပြီးမှ အသစ်ဖွင့်နိုင်ပါမည်။");
   }
   tx.set(capacityRef, {
     activeCount: activeOwners.length + (targetAlreadyActive ? 0 : 1),
-    limit: 30,
+    limit: 100,
     updatedAt: admin.firestore.FieldValue.serverTimestamp(),
     lastActivatedUid: uid
   }, { merge: true });
@@ -81,6 +81,10 @@ exports.createShopOwnerAccount = functions.https.onCall(async (data, context) =>
   }
   const emailKey = crypto.createHash("sha256").update(email).digest("hex");
   const inviteRef = db.collection("pendingOwnerInvites").doc(emailKey);
+  const priorInviteSnap = await inviteRef.get();
+  if (priorInviteSnap.exists && ["pending", "claimed"].includes(String(priorInviteSnap.data()?.status || ""))) {
+    throw new functions.https.HttpsError("already-exists", "ဤ Google Account ကို ဆိုင်တစ်ဆိုင်နှင့် ချိတ်ထားပြီးဖြစ်သည်။ ဆိုင်အသစ်မဖွင့်နိုင်ပါ။");
+  }
   const invite = {
     email, shopName, industryType, status: "pending",
     expiresAt: admin.firestore.Timestamp.fromDate(expiryDate),
@@ -125,6 +129,7 @@ exports.claimOwnerProvisioning = functions.https.onCall(async (data, context) =>
       }
       const existingLicenseSnap = await tx.get(licenseRef);
       const existingLicense = existingLicenseSnap.exists ? existingLicenseSnap.data() || {} : {};
+      await enforceCustomerShopCapacity(tx, context.auth.uid, existingLicenseSnap);
       if (existingLicenseSnap.exists && existingLicense.email &&
           String(existingLicense.email).toLowerCase() !== email) {
         throw new functions.https.HttpsError("permission-denied", "ဤ Firebase အကောင့်သည် အခြား Gmail ဆိုင်အကောင့်နှင့် ချိတ်ထားပြီးဖြစ်သည်။");
@@ -166,6 +171,101 @@ function requireAdmin(context) {
   }
   return callerEmail;
 }
+
+exports.provisionShopOwnerAccount = functions.https.onCall(async (data, context) => {
+  const actor = requireAdmin(context);
+  const email = String(data.email || "").trim().toLowerCase();
+  const shopName = String(data.shopName || "").trim().slice(0, 100);
+  const password = String(data.password || "");
+  const plan = String(data.plan || "30-days");
+  const durations = { "trial-5-days": 5, "30-days": 30, "90-days": 90, "180-days": 180, "365-days": 365 };
+  const days = durations[plan];
+  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || email === OWNER_EMAIL) {
+    throw new functions.https.HttpsError("invalid-argument", "ဆိုင်ရှင် Gmail လိပ်စာ မမှန်ပါ။");
+  }
+  if (shopName.length < 2) throw new functions.https.HttpsError("invalid-argument", "ဆိုင်အမည် အနည်းဆုံး ၂ လုံးထည့်ပါ။");
+  if (password.length < 8 || password.length > 128) throw new functions.https.HttpsError("invalid-argument", "Password သည် ၈ လုံးမှ ၁၂၈ လုံးအတွင်း ဖြစ်ရမည်။");
+  if (!days) throw new functions.https.HttpsError("invalid-argument", "Package မမှန်ပါ။");
+
+  let target = null, created = false;
+  try {
+    target = await admin.auth().getUserByEmail(email);
+  } catch (err) {
+    if (err.code !== "auth/user-not-found") throw err;
+  }
+  if (target && (target.uid === context.auth.uid || target.customClaims?.platformAdmin === true ||
+      target.customClaims?.shopId || target.disabled)) {
+    throw new functions.https.HttpsError("permission-denied", "ဤ Gmail ကို ဆိုင်ရှင်အကောင့်အဖြစ် မသတ်မှတ်နိုင်ပါ။");
+  }
+  if (target) {
+    const member = await db.collection("shopMembers").doc(target.uid).get();
+    if (member.exists) throw new functions.https.HttpsError("failed-precondition", "ဤ Gmail သည် ဝန်ထမ်းအကောင့်ဖြစ်နေသည်။");
+    const oldLicense = await db.collection("licenses").doc(target.uid).get();
+    if (oldLicense.exists && String(oldLicense.data()?.email || "").toLowerCase() !== email) {
+      throw new functions.https.HttpsError("failed-precondition", "ဤအကောင့်တွင် အခြား Gmail နှင့် ချိတ်ထားသော License ရှိနေသည်။");
+    }
+  } else {
+    target = await admin.auth().createUser({ email, password, emailVerified: false, disabled: false });
+    created = true;
+  }
+
+  const licenseRef = db.collection("licenses").doc(target.uid);
+  const capacityRef = db.collection("platformControls").doc("shopCapacity");
+  const previousLicense = await licenseRef.get();
+  const previousData = previousLicense.exists ? previousLicense.data() : null;
+  const expiresAt = admin.firestore.Timestamp.fromMillis(Date.now() + days * 86400000);
+  try {
+    await db.runTransaction(async tx => {
+      const [capSnap, activeSnap, currentSnap] = await Promise.all([
+        tx.get(capacityRef),
+        tx.get(db.collection("licenses").where("status", "==", "active")),
+        tx.get(licenseRef)
+      ]);
+      const active = activeSnap.docs.filter(doc => {
+        const item = doc.data() || {};
+        return doc.id !== context.auth.uid && item.expiresAt &&
+          typeof item.expiresAt.toMillis === "function" && item.expiresAt.toMillis() > Date.now();
+      });
+      const alreadyActive = active.some(doc => doc.id === target.uid);
+      if (!alreadyActive && active.length >= 100) {
+        throw new functions.https.HttpsError("resource-exhausted", "ဆိုင်အကောင့် ၁၀၀ ပြည့်နေပါပြီ။");
+      }
+      tx.set(capacityRef, {
+        activeCount: active.length + (alreadyActive ? 0 : 1),
+        limit: 100,
+        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+        lastActivatedUid: target.uid
+      }, { merge: true });
+      const old = currentSnap.data() || {};
+      tx.set(licenseRef, {
+        uid: target.uid, email, shopName, status: "active", plan,
+        expiresAt, trial: plan === "trial-5-days",
+        createdAt: old.createdAt || admin.firestore.FieldValue.serverTimestamp(),
+        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+        grantedBy: actor, credentialManagedBy: "platform-owner"
+      }, { merge: true });
+    });
+    if (!created) await admin.auth().updateUser(target.uid, { password, disabled: false });
+  } catch (err) {
+    if (created) await admin.auth().deleteUser(target.uid).catch(() => {});
+    if (previousData) await licenseRef.set(previousData);
+    else await licenseRef.delete().catch(() => {});
+    throw err;
+  }
+
+  await db.collection("platformAuditLogs").add({
+    action: created ? "shop_owner_account_created" : "shop_owner_password_reset_by_platform_owner",
+    targetUid: target.uid, targetEmail: email, shopName, plan, days,
+    actor, createdAt: admin.firestore.FieldValue.serverTimestamp()
+  });
+  return {
+    ok: true, uid: target.uid, email, shopName, plan, days,
+    expiresAt: expiresAt.toDate().toISOString(),
+    emailVerified: target.emailVerified === true,
+    created,
+    passwordSetByPlatformOwner: true
+  };
+});
 
 async function requireActiveShop(context) {
   if (!context.auth) throw new functions.https.HttpsError("unauthenticated", "Login လိုအပ်သည်။");

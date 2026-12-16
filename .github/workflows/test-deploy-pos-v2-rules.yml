@@ -37,13 +37,13 @@ jobs:
             --project demo-ak-sale-rules --only firestore \
             "./tests/firestore/node_modules/.bin/mocha tests/firestore/firestore.rules.test.js"
       - name: Authenticate Firebase deployment
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/ak-pos-2.1.317-professional-base')
         uses: google-github-actions/auth@v2
         with:
           credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_AK_ONLIN_SALES }}
       - name: Install Firebase CLI
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/ak-pos-2.1.317-professional-base')
         run: npm install --global firebase-tools
-      - name: Deploy tested Firestore rules
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+      - name: Deploy tested Firestore rules only
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/ak-pos-2.1.317-professional-base')
         run: firebase deploy --only firestore:rules --project ak-onlin-sales --non-interactive

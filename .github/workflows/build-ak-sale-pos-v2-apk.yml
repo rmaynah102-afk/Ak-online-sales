@@ -55,9 +55,9 @@ jobs:
           mkdir -p www
           cp v2/index.html www/index.html
           cp firebase-config.js www/firebase-config.js
-          cp v2/manifest.webmanifest www/manifest.webmanifest
-          cp v2/sw.js www/sw.js
+          mkdir -p www/vendor
           cp v2/icon.svg www/icon.svg
+          for name in firebase-app-compat.js firebase-auth-compat.js firebase-firestore-compat.js firebase-functions-compat.js; do curl -fsSL "https://www.gstatic.com/firebasejs/10.12.2/$name" -o "www/vendor/$name"; done
           sed -i 's#../firebase-config.js#./firebase-config.js#g' www/index.html
           cat > capacitor.config.json <<'JSON'
           {

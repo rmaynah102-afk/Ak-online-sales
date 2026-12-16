@@ -185,6 +185,7 @@ describe('AK Sale Firestore security baseline', function () {
     await assertFails(setDoc(counter, {
       activeShopCount: 10001, lastIssuedUid: 'shop-10001', updatedAt: serverTimestamp(),
     }));
+    await assertSucceeds(setDoc(counter, { activeShopCount: 9999, updatedAt: serverTimestamp() }));
     const batch = writeBatch(db);
     batch.set(doc(db, 'licenses', 'shop-101'), {
       uid: 'shop-101', status: 'active', expiresAt: futureTimestamp(30), plan: '30-days',

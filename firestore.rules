@@ -85,7 +85,7 @@ service cloud.firestore {
         || (collection == 'sales' && hasShopMemberRole(shopId, ['manager','cashier']))
         || (collection == 'purchases' && hasShopMemberRole(shopId, ['manager']))
         || (collection == 'people' && hasShopMemberRole(shopId, ['manager','cashier']))
-        || (collection == 'payments' && hasShopMemberRole(shopId, ['manager','cashier']))
+        || (collection == 'payments' && hasShopMemberRole(shopId, ['manager']))
         || (collection == 'expenses' && hasShopMemberRole(shopId, ['manager']))
         || (collection in ['productCosts','saleCosts','stocktakes','stockMovements','refunds','cashClosings','auditLogs'] && hasShopMemberRole(shopId, ['manager']));
     }

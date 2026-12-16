@@ -482,6 +482,8 @@ describe('AK Sale Firestore security baseline', function () {
     await assertFails(setDoc(path(cashier, 'payments', 'pay2'), { saleId: 's1', amount: 200 }));
     await assertSucceeds(getDoc(path(cashier, 'payments', 'pay1')));
     await assertSucceeds(setDoc(path(cashier, 'auditLogs', 'audit1'), { action: 'sale.create' }));
+    await assertSucceeds(setDoc(path(cashier, 'stockMovements', 'sale-out-1'), { type: 'SALE_OUT', quantity: -2, productId: 'p1' }));
+    await assertFails(setDoc(path(cashier, 'stockMovements', 'fake-adjustment'), { type: 'STOCKTAKE', quantity: 2, productId: 'p1' }));
     await assertFails(getDoc(path(cashier, 'stocktakes', 'st1')));
     await assertFails(setDoc(path(cashier, 'stocktakes', 'st2'), { productId: 'p1' }));
     await assertFails(setDoc(path(cashier, 'refunds', 'sale2'), { saleId: 'sale2' }));

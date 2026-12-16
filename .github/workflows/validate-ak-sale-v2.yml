@@ -51,6 +51,7 @@ jobs:
           if (/src=["']https?:\\/\\/(www\\.gstatic\\.com|unpkg\\.com|cdnjs\\.cloudflare)/i.test(h)) throw new Error('Runtime external script dependency breaks offline APK');
           if (!h.includes('x.src="./vendor/firebase-app-compat.js"')) throw new Error('Firebase App SDK must load from local APK assets');
           if (!h.includes('db.enablePersistence({synchronizeTabs:true})')) throw new Error('Firestore local persistence is missing');
+          if (!h.includes('batch.commit()') || !h.includes('Offline အရောင်းအတွက်') || !h.includes('Offline အဝယ်အတွက်')) throw new Error('Offline sale/purchase queue fallback is missing');
           for (const token of ['id="receiptSettings"','id="receiptPaper"','id="receiptWidth"','id="receiptHeight"','id="receiptCopies"','function receiptMarkup','window.printSaleReceipt','window.shareSaleReceipt','data-share-receipt','makeReceiptShareCanvas']) {
             if (!h.includes(token)) throw new Error('Missing receipt feature: ' + token);
           }

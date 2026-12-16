@@ -131,8 +131,12 @@ async function claimOwnerInvite(u){
  const inviteRef=db.collection("pendingOwnerInvites").doc(email),licenseRef=db.collection("licenses").doc(u.uid),capacityRef=db.collection("platformMeta").doc("shopCapacity");
  await db.runTransaction(async tx=>{
   const [inviteSnap,licenseSnap,capacitySnap]=await Promise.all([tx.get(inviteRef),tx.get(licenseRef),tx.get(capacityRef)]);
-  if(!inviteSnap.exists)throw Error("ဤ Gmail ကို Platform Owner က ခွင့်ပြုမထားသေးပါ");
-  const invite=inviteSnap.data()||{},existing=licenseSnap.data()||{};
+  const existing=licenseSnap.data()||{};
+  if(!inviteSnap.exists){
+   if(licenseSnap.exists&&String(existing.email||"").toLowerCase()===email&&existing.status==="active"&&existing.expiresAt?.toDate?.()>new Date())return;
+   throw Error("ဤ Gmail ကို Platform Owner က ခွင့်ပြုမထားသေးပါ");
+  }
+  const invite=inviteSnap.data()||{};
   if(invite.email!==email)throw Error("Google Gmail Invitation မကိုက်ညီပါ");
   if(invite.status==="claimed"&&invite.claimedUid===u.uid&&licenseSnap.exists&&existing.status==="active"&&existing.expiresAt?.toDate?.()>new Date())return;
   if(invite.status!=="pending")throw Error("ဤ Invitation ကို အသုံးပြုပြီး သို့မဟုတ် ပိတ်ထားသည်");

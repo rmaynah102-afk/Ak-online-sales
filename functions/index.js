@@ -81,6 +81,10 @@ exports.createShopOwnerAccount = functions.https.onCall(async (data, context) =>
   }
   const emailKey = crypto.createHash("sha256").update(email).digest("hex");
   const inviteRef = db.collection("pendingOwnerInvites").doc(emailKey);
+  const priorInviteSnap = await inviteRef.get();
+  if (priorInviteSnap.exists && ["pending", "claimed"].includes(String(priorInviteSnap.data()?.status || ""))) {
+    throw new functions.https.HttpsError("already-exists", "ဤ Google Account ကို ဆိုင်တစ်ဆိုင်နှင့် ချိတ်ထားပြီးဖြစ်သည်။ ဆိုင်အသစ်မဖွင့်နိုင်ပါ။");
+  }
   const invite = {
     email, shopName, industryType, status: "pending",
     expiresAt: admin.firestore.Timestamp.fromDate(expiryDate),

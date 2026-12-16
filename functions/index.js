@@ -5,6 +5,7 @@ const { defineSecret } = require("firebase-functions/params");
 const OPENAI_API_KEY = defineSecret("OPENAI_API_KEY");
 // Sole platform owner; fixed allowlist, never client-configurable.
 const OWNER_EMAIL = "painglin102@gmail.com";
+const MAX_ACTIVE_SHOPS = 5000;
 
 admin.initializeApp();
 const db = admin.firestore();
@@ -45,13 +46,13 @@ async function enforceCustomerShopCapacity(tx, uid, currentLicenseSnap) {
     return email !== OWNER_EMAIL && expiry > now;
   });
   const targetAlreadyActive = activeOwners.some(doc => doc.id === uid);
-  if (!targetAlreadyActive && activeOwners.length >= 100) {
+  if (!targetAlreadyActive && activeOwners.length >= MAX_ACTIVE_SHOPS) {
     throw new functions.https.HttpsError("resource-exhausted",
-      "Platform Owner က ခွင့်ပြုထားသော ဆိုင် ၁၀၀ ဆိုင် ပြည့်နေပါပြီ။ ဆိုင်ဟောင်းတစ်ဆိုင်ကို Suspend လုပ်ခြင်း သို့မဟုတ် သက်တမ်းကုန်ပြီးမှ အသစ်ဖွင့်နိုင်ပါမည်။");
+      "Platform Owner က ခွင့်ပြုထားသော ခွင့်ပြုထားသော ဆိုင်အရေအတွက် ပြည့်နေပါပြီ။ ဆိုင်ဟောင်းတစ်ဆိုင်ကို Suspend လုပ်ခြင်း သို့မဟုတ် သက်တမ်းကုန်ပြီးမှ အသစ်ဖွင့်နိုင်ပါမည်။");
   }
   tx.set(capacityRef, {
     activeCount: activeOwners.length + (targetAlreadyActive ? 0 : 1),
-    limit: 100,
+    limit: MAX_ACTIVE_SHOPS,
     updatedAt: admin.firestore.FieldValue.serverTimestamp(),
     lastActivatedUid: uid
   }, { merge: true });
@@ -227,8 +228,8 @@ exports.provisionShopOwnerAccount = functions.https.onCall(async (data, context)
           typeof item.expiresAt.toMillis === "function" && item.expiresAt.toMillis() > Date.now();
       });
       const alreadyActive = active.some(doc => doc.id === target.uid);
-      if (!alreadyActive && active.length >= 100) {
-        throw new functions.https.HttpsError("resource-exhausted", "ဆိုင်အကောင့် ၁၀၀ ပြည့်နေပါပြီ။");
+      if (!alreadyActive && active.length >= MAX_ACTIVE_SHOPS) {
+        throw new functions.https.HttpsError("resource-exhausted", "ခွင့်ပြုထားသော ဆိုင်အကောင့်အရေအတွက် ပြည့်နေပါပြီ။");
       }
       tx.set(capacityRef, {
         activeCount: active.length + (alreadyActive ? 0 : 1),

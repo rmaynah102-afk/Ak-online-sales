@@ -1,7 +1,7 @@
-name: Validate AK Sale POS 2.0
+name: Validate AK Sale POS 2.1.317
 on:
   push:
-    branches: [ak-sale-pos-v2-main, ak-pos-2.1.317-professional-base]
+    branches: [ak-pos-2.1.317-professional-base]
     paths:
       - "v2/**"
       - "firebase-config.js"

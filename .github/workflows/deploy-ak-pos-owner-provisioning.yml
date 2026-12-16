@@ -21,4 +21,4 @@ jobs:
       - name: Install Firebase CLI
         run: npm install --global firebase-tools
       - name: Deploy only owner account provisioning function
-        run: firebase deploy --only functions:provisionShopOwnerAccount --project ak-onlin-sales --non-interactive
+        run: firebase deploy --only functions:createShopOwnerAccount,functions:claimOwnerProvisioning --project ak-onlin-sales --non-interactive

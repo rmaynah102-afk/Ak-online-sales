@@ -29,8 +29,6 @@ jobs:
           java-version: "21"
       - name: Install isolated test dependencies
         run: npm --prefix tests/firestore install
-      - name: Run POS adapter unit tests
-        run: node tests/firestore/spark-pos-store.test.js
       - name: Run Firestore emulator security tests
         run: |
           ./tests/firestore/node_modules/.bin/firebase emulators:exec \

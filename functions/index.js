@@ -32,7 +32,7 @@ async function enforceCustomerShopCapacity(tx, uid, currentLicenseSnap) {
   // A shared lock document serializes every new activation/renewal across shops.
   // The active license query is re-counted inside the same transaction so expired
   // and suspended shops release capacity automatically.
-  const capacityRef = db.collection("platformControls").doc("shopCapacity");
+  const capacityRef = db.collection("platformMeta").doc("shopCapacity");
   const activeQuery = db.collection("licenses").where("status", "==", "active");
   const [capacitySnap, activeSnap] = await Promise.all([
     tx.get(capacityRef),
@@ -49,10 +49,10 @@ async function enforceCustomerShopCapacity(tx, uid, currentLicenseSnap) {
   const targetAlreadyActive = activeOwners.some(doc => doc.id === uid);
   if (!targetAlreadyActive && activeOwners.length >= MAX_ACTIVE_SHOPS) {
     throw new functions.https.HttpsError("resource-exhausted",
-      "Platform Owner က ခွင့်ပြုထားသော ခွင့်ပြုထားသော ဆိုင်အရေအတွက် ပြည့်နေပါပြီ။ ဆိုင်ဟောင်းတစ်ဆိုင်ကို Suspend လုပ်ခြင်း သို့မဟုတ် သက်တမ်းကုန်ပြီးမှ အသစ်ဖွင့်နိုင်ပါမည်။");
+      "Platform Owner က ခွင့်ပြုထားသော ဆိုင်အရေအတွက် ပြည့်နေပါပြီ။ ဆိုင်ဟောင်းတစ်ဆိုင်ကို Suspend လုပ်ခြင်း သို့မဟုတ် သက်တမ်းကုန်ပြီးမှ အသစ်ဖွင့်နိုင်ပါမည်။");
   }
   tx.set(capacityRef, {
-    activeCount: activeOwners.length + (targetAlreadyActive ? 0 : 1),
+    activeShopCount: activeOwners.length + (targetAlreadyActive ? 0 : 1),
     limit: MAX_ACTIVE_SHOPS,
     updatedAt: admin.firestore.FieldValue.serverTimestamp(),
     lastActivatedUid: uid
@@ -81,8 +81,7 @@ exports.createShopOwnerAccount = functions.https.onCall(async (data, context) =>
     const member = await db.collection("shopMembers").doc(existing.uid).get();
     if (member.exists) throw new functions.https.HttpsError("failed-precondition", "ဤ Gmail သည် ဝန်ထမ်းအကောင့်ဖြစ်နေသည်။");
   }
-  const emailKey = crypto.createHash("sha256").update(email).digest("hex");
-  const inviteRef = db.collection("pendingOwnerInvites").doc(emailKey);
+  const inviteRef = db.collection("pendingOwnerInvites").doc(email);
   const priorInviteSnap = await inviteRef.get();
   if (priorInviteSnap.exists && ["pending", "claimed"].includes(String(priorInviteSnap.data()?.status || ""))) {
     throw new functions.https.HttpsError("already-exists", "ဤ Google Account ကို ဆိုင်တစ်ဆိုင်နှင့် ချိတ်ထားပြီးဖြစ်သည်။ ဆိုင်အသစ်မဖွင့်နိုင်ပါ။");
@@ -105,8 +104,7 @@ exports.claimOwnerProvisioning = functions.https.onCall(async (data, context) =>
   if (!context.auth || context.auth.token.email_verified !== true || context.auth.token.firebase?.sign_in_provider !== "google.com") throw new functions.https.HttpsError("unauthenticated", "Google Gmail ဖြင့် အတည်ပြုပြီး Login ဝင်ပါ။");
   const email = String(context.auth.token.email || "").trim().toLowerCase();
   if (!email || email === OWNER_EMAIL) throw new functions.https.HttpsError("permission-denied", "Customer Gmail မမှန်ပါ။");
-  const emailKey = crypto.createHash("sha256").update(email).digest("hex");
-  const inviteRef = db.collection("pendingOwnerInvites").doc(emailKey);
+  const inviteRef = db.collection("pendingOwnerInvites").doc(email);
   const inviteSnap = await inviteRef.get();
   if (inviteSnap.exists) {
     const invite = inviteSnap.data() || {};
@@ -212,7 +210,7 @@ exports.provisionShopOwnerAccount = functions.https.onCall(async (data, context)
   }
 
   const licenseRef = db.collection("licenses").doc(target.uid);
-  const capacityRef = db.collection("platformControls").doc("shopCapacity");
+  const capacityRef = db.collection("platformMeta").doc("shopCapacity");
   const previousLicense = await licenseRef.get();
   const previousData = previousLicense.exists ? previousLicense.data() : null;
   const expiresAt = admin.firestore.Timestamp.fromMillis(Date.now() + days * 86400000);
@@ -233,8 +231,8 @@ exports.provisionShopOwnerAccount = functions.https.onCall(async (data, context)
         throw new functions.https.HttpsError("resource-exhausted", "ခွင့်ပြုထားသော ဆိုင်အကောင့်အရေအတွက် ပြည့်နေပါပြီ။");
       }
       tx.set(capacityRef, {
-        activeCount: active.length + (alreadyActive ? 0 : 1),
-        limit: 100,
+        activeShopCount: active.length + (alreadyActive ? 0 : 1),
+        limit: MAX_ACTIVE_SHOPS,
         updatedAt: admin.firestore.FieldValue.serverTimestamp(),
         lastActivatedUid: target.uid
       }, { merge: true });

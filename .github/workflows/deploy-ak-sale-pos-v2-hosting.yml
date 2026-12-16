@@ -1,5 +1,4 @@
 name: Deploy AK Sale POS 2.1.317 Web and PWA
-
 on:
   push:
     branches: [ak-pos-2.1.317-professional-base]
@@ -8,15 +7,23 @@ on:
       - "firebase.json"
       - ".github/workflows/deploy-ak-sale-pos-v2-hosting.yml"
   workflow_dispatch:
-
+    inputs:
+      rollback_ref:
+        description: "Optional previous Git commit SHA to redeploy (leave empty for current branch)"
+        required: false
+        type: string
 permissions:
   contents: read
-
+concurrency:
+  group: ak-sale-hosting-deploy
+  cancel-in-progress: false
 jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.rollback_ref || github.ref }}
       - uses: actions/setup-node@v4
         with:
           node-version: 20

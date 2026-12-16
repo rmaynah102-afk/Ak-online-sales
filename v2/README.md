@@ -6,9 +6,9 @@ Myanmar-first shop management system for AK Hardware & Electrical.
 
 - Platform Owner signs in with Google using the configured Owner Gmail (`painglin102@gmail.com`); Android uses the Firebase Authentication native Google plugin and the registered Android package/signing identity.
 - Only Platform Owner can create shop-owner accounts.
-- Platform Owner enters each shop owner's Gmail and initial password.
-- Firebase sends the shop owner an email-verification link.
-- Shop owners sign in with verified Gmail and password. If an earlier build already created the Firebase account, the Owner can reuse it with the matching password; otherwise the app sends password-recovery instructions instead of silently failing.
+- Platform Owner creates a pending invitation using the shop name, Google Gmail, package and expiry date; no shop-owner password is created by the Platform Owner.
+- Shop owners sign in with the invited, verified Google Account. The first successful Google login claims the pending invitation.
+- A shop-owner Google Account must match the invited Gmail; an uninvited Google Account is rejected.
 - Each shop owner can create up to 3 staff accounts.
 - Staff sign in using a 12-character Merchant Code and password; personal Gmail is not required.
 - Staff roles: manager, cashier and employee.
@@ -52,7 +52,7 @@ GitHub Actions builds a debug APK artifact from this directory. Debug APK is for
 
 ## Release checks
 
-The repository CI validates JavaScript, runs POS adapter unit tests and Firestore Emulator security tests, builds the Android debug APK, and deploys tested Firestore rules from `main`. The first on-device end-to-end test is still required before treating the build as production-ready.
+The repository CI validates JavaScript, POS adapter behavior and Firestore security rules, then builds the Android APK. The first on-device Google login, printer and scanner end-to-end tests are still required before treating the build as production-ready.
 
 
 Owner sign-in is available directly on the login screen through the always-visible Google Owner button; selecting the login type is not required for Platform Owner access.

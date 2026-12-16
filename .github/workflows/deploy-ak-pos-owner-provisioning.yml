@@ -1,9 +1,7 @@
 name: Deploy AK Sale owner account provisioning function only
 
 on:
-  push:
-    branches:
-      - ak-pos-2.1.317-professional-base
+  workflow_dispatch:
 
 permissions:
   contents: read

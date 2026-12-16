@@ -65,11 +65,6 @@ jobs:
             "appName": "AK Sale POS 2.1.317",
             "webDir": "www",
             "bundledWebRuntime": false,
-            "server": {
-              "url": "https://ak-onlin-sales.web.app",
-              "androidScheme": "https",
-              "allowNavigation": ["ak-onlin-sales.web.app", "*.web.app"]
-            },
             "plugins": {
               "FirebaseAuthentication": {
                 "skipNativeAuth": true,
@@ -258,4 +253,4 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-# Rebuild requested for remote-hosted live update shell.
+# Keep Android WebView bundled locally so POS can start offline; web/PWA remains separately hosted.

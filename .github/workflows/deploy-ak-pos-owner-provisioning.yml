@@ -1,14 +1,16 @@
 name: Deploy AK Sale owner account provisioning function only
 
 on:
-  workflow_dispatch:
+  push:
+    branches:
+      - ak-pos-2.1.317-professional-base
 
 permissions:
   contents: read
 
 jobs:
   deploy-owner-provisioning:
-    if: github.ref == 'refs/heads/repair/2.1.317-account-provisioning'
+    if: github.ref == 'refs/heads/ak-pos-2.1.317-professional-base'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

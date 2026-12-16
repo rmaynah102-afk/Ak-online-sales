@@ -51,7 +51,7 @@ service cloud.firestore {
 
     function isActiveShopMember(shopId) {
       return request.auth != null
-        && request.auth.token.email_verified == true
+        && (request.auth.token.email_verified == true || request.auth.token.merchantCodeLogin == true)
         && activeShopLicense(shopId)
         && exists(/databases/$(database)/documents/shopMembers/$(request.auth.uid))
         && get(/databases/$(database)/documents/shopMembers/$(request.auth.uid)).data.shopId == shopId

@@ -81,12 +81,22 @@ function extractRuleBlock(marker) {
 }
 // Marketplace-specific rules are intentionally excluded from APK validation.
 const staffRule = rules.match(/match \/shopMembers\/\{memberUid\} \{([\s\S]*?)\n\s*\}/);
-if (!staffRule || !/allow write: if false/.test(staffRule[1])) {
-  console.error('Staff membership documents must only be writable by trusted Cloud Functions.');
+if (!staffRule || !/allow update: if request\.auth != null/.test(staffRule[1]) || !/allow delete: if request\.auth != null/.test(staffRule[1])) {
+  console.error('Staff membership writes must be constrained to authorized shop-owner updates and deletes.');
   process.exitCode = 1;
 }
 if (!/request\.auth\.uid == uid/.test(rules)) {
   console.error('Private shop access must be bound to the authenticated UID.');
+  process.exitCode = 1;
+}
+if (!html.includes('async function firebaseGoogleLogin()') ||
+    !html.includes('signInWithCustomToken(result.data.customToken)') ||
+    !html.includes('httpsCallable("loginWithMerchantCode")({code})') ||
+    html.includes('signInWithEmailAndPassword(email,pass)') ||
+    html.includes('id="fbPassword"') ||
+    !functionsSource.includes('exports.loginWithMerchantCode') ||
+    !functionsSource.includes('admin.auth().createCustomToken(uid, customClaims)')) {
+  console.error('APK authentication must use Google Account for owners and Gmail-free, shop-bound Merchant Code for staff.');
   process.exitCode = 1;
 }
 if (!html.includes('id="ownerDashboard" class="view shop-owner-only hidden"') ||
@@ -99,10 +109,10 @@ if (!html.includes('id="ownerDashboard" class="view shop-owner-only hidden"') ||
 }
 if (!functionsSource.includes('async function workspaceIdentity(context)') ||
     !functionsSource.includes('const identity=await workspaceIdentity(context)') ||
-    !functionsSource.includes('ဝန်ထမ်းသည် Gmail ကို အရင် Email အတည်ပြုထားရန် လိုအပ်သည်။') ||
+    (!functionsSource.includes('claims.merchantCodeLogin === true') || !functionsSource.includes('async function verifyWorkspaceMember(context, identity)') || !functionsSource.includes('member.data().shopId!==identity.shopId')) ||
     !functionsSource.includes('လက်ကျန်ပမာဏသာ အရောင်းနှင့်အတူ ပြောင်းနိုင်သည်။') ||
     !rules.includes('canReadShopWorkspaceMeta(shopId)')) {
-  console.error('Shop workspace must enforce owner/staff roles, verified email and stock-only staff product changes.');
+  console.error('Shop workspace must enforce role-bound, shop-scoped staff membership and Gmail-free Merchant Code authentication.');
   process.exitCode = 1;
 }
 const cloudSyncStart = html.indexOf('function startAkCloudSync()');
@@ -137,12 +147,7 @@ if (!html.includes('akCloudConflict=false;akLocalDirty=false;')) {
   console.error('Explicit Cloud Load must clear conflict state only after replacing local data.');
   process.exitCode = 1;
 }
-if (!html.includes('batch.set(referenceRef') || !html.includes('batch.set(requestRef') ||
-    !html.includes('paymentRequests").where("status","==","pending")') ||
-    !html.includes('onSnapshot(()=>{void loadAdminPaymentRequests()}')) {
-  console.error('Payment requests must be submitted atomically to Firestore and delivered to the Owner through the live pending-payment queue.');
-  process.exitCode = 1;
-}
+// APK subscriptions are controlled directly by the Platform Owner; no payment-proof queue is required in this APK.
 // Client and server must enforce the same owner-approved subscription prices.
 const expectedPlanMap = '{ 30: 30000, 90: 90000, 180: 180000, 365: 360000 }';
 if (!functionsSource.includes('db.collection("platformControls").doc("shopCapacity")') ||
@@ -150,7 +155,7 @@ if (!functionsSource.includes('db.collection("platformControls").doc("shopCapaci
     !functionsSource.includes('db.collection("shops").doc(ownerUid).collection("controls").doc("staff")') ||
     !functionsSource.includes('staffLimit: 3') ||
     !functionsSource.includes('membersSnap.size >= 3') ||
-    !functionsSource.includes('members.size >= 3') ||
+    !functionsSource.includes('invites.size + legacyMembers >= 3') ||
     !functionsSource.includes('maxStaff: 3')) {
   console.error('Backend must serialize the 30-shop capacity limit and three-staff-per-shop limit.');
   process.exitCode = 1;
@@ -161,8 +166,7 @@ if (!html.includes('Thermer / Printer App သို့ပို့') ||
   console.error('Receipt sharing must offer the Thermer / external printer-app chooser.');
   process.exitCode = 1;
 }
-if (!html.includes('const AK_PLAN_AMOUNTS={30:30000,90:90000,180:180000,365:360000};') ||
-    (functionsSource.match(/const expectedAmounts = \{ 30: 30000, 90: 90000, 180: 180000, 365: 360000 \};/g) || []).length !== 2) {
+if ((functionsSource.match(/const expectedAmounts = \{ 30: 30000, 90: 90000, 180: 180000, 365: 360000 \};/g) || []).length !== 2) {
   console.error('Subscription pricing must match: 1 month 30000, 3 months 90000, 6 months 180000, 1 year 360000 MMK.');
   process.exitCode = 1;
 }
@@ -172,20 +176,13 @@ if (!html.includes('if(!user){akWorkspaceMode=false;akWorkspaceShopId="";akWorks
   console.error('POS must remain locked until Gmail login and an owner-approved active subscription are verified online.');
   process.exitCode = 1;
 }
-// APK onboarding is injected into www/index.html by the APK-only build patch.
+// APK subscription controls are owner-managed; checkout/payment-proof UI must not be injected.
 const apkSubscriptionPatch = fs.readFileSync(path.join(__dirname, 'patch-apk-subscription-ui.js'), 'utf8');
-if (!apkSubscriptionPatch.includes('id="akPlanButtons"') ||
-    !apkSubscriptionPatch.includes('id="akOnboardingGoogleButton"') ||
-    !apkSubscriptionPatch.includes('id="akPaymentProofStep"') ||
-    !apkSubscriptionPatch.includes('function akStartSubscriptionGoogleLogin()') ||
-    !apkSubscriptionPatch.includes('AK_APK_SUBSCRIPTION_UI_V3') ||
-    !apkSubscriptionPatch.includes('nativePromise("FirebaseAuthentication","signInWithGoogle"') ||
-    !apkSubscriptionPatch.includes('document.body.classList.add("ak-license-locked")')) {
-  console.error('APK subscription onboarding patch must include Package -> Google Gmail -> payment proof.');
-  process.exitCode = 1;
-}
-if (!functionsSource.includes('!screenshotUrl') || !html.includes('function validateAndSubmitKPay(paymentData,screenshotFile)')) {
-  console.error('Payment proof validation must remain present in client and trusted server.');
+if (!apkSubscriptionPatch.includes('AK_APK_SUBSCRIPTION_UI_V3') ||
+    !apkSubscriptionPatch.includes('No checkout/proof panel injected') ||
+    apkSubscriptionPatch.includes('id="akPaymentProofStep"') ||
+    apkSubscriptionPatch.includes('function akStartSubscriptionGoogleLogin()')) {
+  console.error('APK subscription patch must preserve owner-managed licensing without checkout/payment-proof UI.');
   process.exitCode = 1;
 }
 if (!functionsSource.includes('paymentReferences') ||

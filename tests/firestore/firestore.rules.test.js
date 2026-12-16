@@ -551,4 +551,83 @@ describe('AK Sale Firestore security baseline', function () {
   });
 
 
+
+  it('allows only the invited Google account to claim one shop license atomically on Spark', async () => {
+    const ownerDb = testEnv.authenticatedContext('platform-owner', {
+      email: 'painglin102@gmail.com', email_verified: true,
+    }).firestore();
+    const email = 'new-shop@example.com';
+    const invite = doc(ownerDb, 'pendingOwnerInvites', email);
+    const counter = doc(ownerDb, 'platformMeta', 'shopCapacity');
+    const expiresAt = futureTimestamp(30);
+    await assertSucceeds(setDoc(counter, {
+      activeShopCount: 0, updatedAt: serverTimestamp(),
+    }));
+    await assertSucceeds(setDoc(invite, {
+      email, shopName: 'New Hardware', industryType: 'hardware',
+      status: 'pending', expiresAt, invitedBy: 'painglin102@gmail.com',
+      updatedAt: serverTimestamp(),
+    }));
+
+    const wrongDb = testEnv.authenticatedContext('wrong-user', {
+      email: 'wrong@example.com', email_verified: true,
+      firebase: { sign_in_provider: 'google.com' },
+    }).firestore();
+    await assertFails(getDoc(doc(wrongDb, 'pendingOwnerInvites', email)));
+
+    const shopUid = 'google-shop-uid';
+    const shopDb = testEnv.authenticatedContext(shopUid, {
+      email, email_verified: true,
+      firebase: { sign_in_provider: 'google.com' },
+    }).firestore();
+    await assertSucceeds(getDoc(doc(shopDb, 'pendingOwnerInvites', email)));
+    await assertSucceeds(getDoc(doc(shopDb, 'platformMeta', 'shopCapacity')));
+
+    const batch = writeBatch(shopDb);
+    batch.set(doc(shopDb, 'licenses', shopUid), {
+      uid: shopUid, email, shopName: 'New Hardware', industryType: 'hardware',
+      status: 'active', plan: 'owner-managed', expiresAt,
+      provisionedBy: 'painglin102@gmail.com',
+      provisionedAt: serverTimestamp(), updatedAt: serverTimestamp(),
+    });
+    batch.update(doc(shopDb, 'pendingOwnerInvites', email), {
+      status: 'claimed', claimedUid: shopUid, claimedAt: serverTimestamp(),
+    });
+    batch.update(doc(shopDb, 'platformMeta', 'shopCapacity'), {
+      activeShopCount: 1, lastIssuedUid: shopUid, updatedAt: serverTimestamp(),
+    });
+    await assertSucceeds(batch.commit());
+    const license = await assertSucceeds(getDoc(doc(shopDb, 'licenses', shopUid)));
+    assert.equal(license.data().shopName, 'New Hardware');
+    const capacity = await assertSucceeds(getDoc(doc(ownerDb, 'platformMeta', 'shopCapacity')));
+    assert.equal(capacity.data().activeShopCount, 1);
+  });
+
+  it('rejects non-Google accounts and claims without a matching owner invitation', async () => {
+    const email = 'approved-shop@example.com';
+    const ownerDb = testEnv.authenticatedContext('platform-owner', {
+      email: 'painglin102@gmail.com', email_verified: true,
+    }).firestore();
+    await assertSucceeds(setDoc(doc(ownerDb, 'platformMeta', 'shopCapacity'), {
+      activeShopCount: 0, updatedAt: serverTimestamp(),
+    }));
+    await assertSucceeds(setDoc(doc(ownerDb, 'pendingOwnerInvites', email), {
+      email, shopName: 'Approved Shop', industryType: 'hardware',
+      status: 'pending', expiresAt: futureTimestamp(30),
+      invitedBy: 'painglin102@gmail.com', updatedAt: serverTimestamp(),
+    }));
+
+    const passwordDb = testEnv.authenticatedContext('password-user', {
+      email, email_verified: true,
+      firebase: { sign_in_provider: 'password' },
+    }).firestore();
+    await assertFails(getDoc(doc(passwordDb, 'pendingOwnerInvites', email)));
+
+    const otherDb = testEnv.authenticatedContext('other-google-user', {
+      email: 'other@example.com', email_verified: true,
+      firebase: { sign_in_provider: 'google.com' },
+    }).firestore();
+    await assertFails(getDoc(doc(otherDb, 'pendingOwnerInvites', email)));
+  });
+
 });

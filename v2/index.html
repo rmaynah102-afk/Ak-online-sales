@@ -107,7 +107,7 @@ th{background:linear-gradient(180deg,#e8edf2,#cbd5df);color:#183451}
 </section>
 <section id="tab-cashclosing" class="card hidden">
 <h2>နေ့စဉ် ငွေစာရင်းပိတ်သိမ်းခြင်း</h2>
-<p class="muted">ယနေ့အရောင်းမှ လက်ခံရရှိငွေမှ ယနေ့အသုံးစရိတ်ကို နုတ်ပြီး မျှော်မှန်းငွေကိုတွက်မည်။ အဝယ်ပေးချေမှုနှင့် အခြားငွေဝင်/ငွေထွက်များ မပါသေးပါ။</p>
+<p class="muted">ယနေ့အရောင်းနှင့် အကြွေးဆပ်ငွေမှ ယနေ့ပြန်အမ်းငွေနှင့် အသုံးစရိတ်ကို နုတ်ပြီး မျှော်မှန်းငွေကိုတွက်မည်။ အဝယ်ပေးချေမှုနှင့် အခြားငွေဝင်/ငွေထွက်များ မပါသေးပါ။</p>
 <div class="grid"><div><label>အဖွင့်ငွေ (MMK)</label><input id="cashOpening" type="number" min="0" value="0"></div><div><label>လက်တွေ့ရေတွက်ငွေ (MMK)</label><input id="cashCounted" type="number" min="0" value="0"></div><div><label>မှတ်ချက်</label><input id="cashCloseNote" placeholder="နေ့စဉ်ငွေစာရင်းပိတ်"></div></div>
 <div class="stats"><div class="stat">ယနေ့ရရှိငွေ<b id="cashReceived">0 ကျပ်</b></div><div class="stat">ယနေ့အသုံးစရိတ်<b id="cashExpenses">0 ကျပ်</b></div><div class="stat">မျှော်မှန်းငွေ<b id="cashExpected">0 ကျပ်</b></div><div class="stat">ကွာဟချက်<b id="cashDifference">0 ကျပ်</b></div></div>
 <button id="saveCashClosing" style="margin-top:10px">ယနေ့စာရင်းပိတ်သိမ်းမည်</button><div id="cashClosingStatus" class="muted"></div>
@@ -392,7 +392,7 @@ $("saveSale").onclick=async()=>{
     const price=priceType==="wholesale"?Number(p.wholesale||0):Number(p.retail||0),total=price*qty;
     const paid=payType==="cash"?total:payType==="credit"?0:Math.min(total,Math.max(0,Number($("salePaid").value)||0));
     tx.update(productRef,{stock:stock-qty});
-    tx.set(saleRef,{productId:selectedId,productName:p.name,qty,price,total,paid,due:total-paid,customer:$("saleCustomer").value.trim(),payment:payType,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+    tx.set(saleRef,{productId:selectedId,productName:p.name,qty,price,total,paid,initialPaid:paid,due:total-paid,customer:$("saleCustomer").value.trim(),payment:payType,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
     if(staffRole==="owner"||staffRole==="manager")tx.set(saleCostRef,{cost:cost*qty,profit:(price-cost)*qty});
    });
   }catch(txError){
@@ -404,7 +404,7 @@ $("saveSale").onclick=async()=>{
    const paid=payType==="cash"?total:payType==="credit"?0:Math.min(total,Math.max(0,Number($("salePaid").value)||0));
    const batch=db.batch();
    batch.update(productRef,{stock:stock-qty});
-   batch.set(saleRef,{productId:selectedId,productName:p.name,qty,price,total,paid,due:total-paid,customer:$("saleCustomer").value.trim(),payment:payType,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+   batch.set(saleRef,{productId:selectedId,productName:p.name,qty,price,total,paid,initialPaid:paid,due:total-paid,customer:$("saleCustomer").value.trim(),payment:payType,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
    if(staffRole==="owner"||staffRole==="manager")batch.set(saleCostRef,{cost:cost*qty,profit:(price-cost)*qty,offlineQueued:true});
    await batch.commit();
   }
@@ -485,7 +485,7 @@ $("saveRefund").onclick=async()=>{
    if(!Number.isInteger(qty)||qty<1)throw Error("ဘောင်ချာအရေအတွက် မမှန်ပါ။");
    tx.update(productRef,{stock:Number(p.stock||0)+qty});
    tx.update(saleRef,{refunded:true,refundedAt:firebase.firestore.FieldValue.serverTimestamp(),refundReason:reason});
-   tx.set(refundRef,{saleId,productId:sale.productId,productName:sale.productName||p.name||"",qty,amount:Number(sale.total||0),reason,createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid});
+   tx.set(refundRef,{saleId,productId:sale.productId,productName:sale.productName||p.name||"",qty,amount:Number(sale.paid||0),reason,createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid});
    tx.set(col("stockMovements").doc(saleId),{productId:sale.productId,productName:sale.productName||p.name||"",type:"REFUND_IN",quantity:qty,reason:reason||"Full sale refund",createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid,referenceId:saleId});
    tx.set(auditRef,{action:"sale.refund.full",actorUid:user.uid,actorEmail:user.email||"",details:{saleId,productName:sale.productName,qty,amount:sale.total,reason},createdAt:firebase.firestore.FieldValue.serverTimestamp()});
   });
@@ -494,9 +494,9 @@ $("saveRefund").onclick=async()=>{
  finally{button.disabled=false}
 };
 function updateCashPreview(){
- const now=new Date(),today=now.toDateString(),received=sales.filter(x=>!x.refunded&&new Date(x.createdAt?.toDate?.()||x.createdAt||0).toDateString()===today).reduce((a,x)=>a+Number(x.paid||0),0),spent=expenses.filter(x=>new Date(x.createdAt?.toDate?.()||x.createdAt||0).toDateString()===today).reduce((a,x)=>a+Number(x.amount||0),0),opening=Number($("cashOpening")?.value||0),counted=Number($("cashCounted")?.value||0),expected=opening+received-spent;
+ const now=new Date(),today=now.toDateString(),receivedFromSales=sales.filter(x=>new Date(x.createdAt?.toDate?.()||x.createdAt||0).toDateString()===today).reduce((a,x)=>a+Number(x.initialPaid??x.paid??0),0),receivedFromDebt=payments.filter(x=>new Date(x.createdAt?.toDate?.()||x.createdAt||0).toDateString()===today).reduce((a,x)=>a+Number(x.amount||0),0),refundPayouts=refunds.filter(x=>new Date(x.createdAt?.toDate?.()||x.createdAt||0).toDateString()===today).reduce((a,x)=>a+Number(x.amount||0),0),received=receivedFromSales+receivedFromDebt,spent=expenses.filter(x=>new Date(x.createdAt?.toDate?.()||x.createdAt||0).toDateString()===today).reduce((a,x)=>a+Number(x.amount||0),0),opening=Number($("cashOpening")?.value||0),counted=Number($("cashCounted")?.value||0),expected=opening+received-spent-refundPayouts;
  $("cashReceived").textContent=money(received);$("cashExpenses").textContent=money(spent);$("cashExpected").textContent=money(expected);$("cashDifference").textContent=money(counted-expected);
- return {received,spent,opening,counted,expected,difference:counted-expected};
+ return {received,spent,refundPayouts,opening,counted,expected,difference:counted-expected};
 }
 ["cashOpening","cashCounted"].forEach(id=>$(id).addEventListener("input",updateCashPreview));
 $("saveDebtPayment").onclick=async()=>{

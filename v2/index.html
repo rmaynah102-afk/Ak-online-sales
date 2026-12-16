@@ -658,5 +658,24 @@ $("exportCsv").onclick=()=>{
 };
 
 boot().catch(e=>{ $("loginBtn").disabled=true;$("ownerGoogleBtn").disabled=true; status("စနစ်စတင်မရပါ: "+friendlyAuthError(e)); });
-if("serviceWorker" in navigator)navigator.serviceWorker.register("./sw.js").catch(()=>{});
+(function(){
+ if(!("serviceWorker" in navigator))return;
+ let waitingWorker=null,updateToast=null,reloadAfterUpdate=false;
+ function showUpdate(worker){
+  waitingWorker=worker;if(updateToast)return;
+  updateToast=document.createElement("div");updateToast.id="akLiveUpdateNotice";
+  updateToast.style.cssText="position:fixed;z-index:99999;left:12px;right:12px;bottom:14px;background:#102b4d;color:#fff;border:1px solid #c5d0dc;border-radius:12px;padding:12px;box-shadow:0 6px 22px #0007;display:flex;gap:10px;align-items:center;justify-content:space-between;font:14px system-ui";
+  const message=document.createElement("span");message.textContent="AK Sale ပြင်ဆင်ချက်အသစ် ရောက်ပါပြီ။ အပ်ဒိတ်တင်ရန် နှိပ်ပါ။";
+  const button=document.createElement("button");button.type="button";button.textContent="အပ်ဒိတ်တင်";button.style.cssText="background:#dce5ee;color:#102b4d;border:0;border-radius:8px;padding:9px 12px;font-weight:700;white-space:nowrap";
+  button.onclick=()=>{if(waitingWorker){reloadAfterUpdate=true;button.disabled=true;button.textContent="ပြင်ဆင်နေသည်…";waitingWorker.postMessage({type:"AK_SKIP_WAITING"});}};
+  updateToast.append(message,button);document.body.appendChild(updateToast);
+ }
+ navigator.serviceWorker.addEventListener("controllerchange",()=>{if(reloadAfterUpdate){reloadAfterUpdate=false;location.reload();}});
+ navigator.serviceWorker.register("./sw.js").then(reg=>{
+  if(reg.waiting&&navigator.serviceWorker.controller)showUpdate(reg.waiting);
+  reg.addEventListener("updatefound",()=>{const worker=reg.installing;if(!worker)return;worker.addEventListener("statechange",()=>{if(worker.state==="installed"&&navigator.serviceWorker.controller)showUpdate(worker);});});
+  document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")reg.update().catch(()=>{});});
+  setInterval(()=>reg.update().catch(()=>{}),6*60*60*1000);
+ }).catch(error=>console.warn("AK Sale live update check failed",error));
+})();
 </script></body></html>

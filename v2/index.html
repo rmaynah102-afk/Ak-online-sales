@@ -166,19 +166,25 @@ async function boot(){
   try{
    const email=(u.email||"").toLowerCase();
    if(email===OWNER){
-    await u.reload();
+    if(navigator.onLine!==false)await u.reload();
     staffRole="owner";shopId=u.uid;
     $("userBadge").textContent="Platform Owner";
     $("ownerControlBtn").classList.remove("hidden");
     await loadShop();
-    $("ownerStatus").textContent="Platform Owner အကောင့်ဝင်ပြီးပါပြီ။ မိမိ၏ POS ဒေတာကို သီးခြားအသုံးပြုနိုင်သည်။";
-    await loadLicenses();
+    $("ownerStatus").textContent=navigator.onLine===false?"Offline Mode · ယခင်သိမ်းထားသော POS ဒေတာကို အသုံးပြုနေသည်။":"Platform Owner အကောင့်ဝင်ပြီးပါပြီ။ မိမိ၏ POS ဒေတာကို သီးခြားအသုံးပြုနိုင်သည်။";
+    if(navigator.onLine!==false)await loadLicenses();
    }
    else if(email.endsWith("@akstaff.app")){
     const memberSnap=await db.collection("shopMembers").doc(u.uid).get(),member=memberSnap.data()||{};
     if(!memberSnap.exists||member.merchantStaff!==true||member.status!=="active"||!member.shopId){await auth.signOut();show("loginPanel");status("ဝန်ထမ်းအကောင့် ပိတ်ထားခြင်း သို့မဟုတ် မမှန်ကန်ပါ။");return}
     shopId=member.shopId;staffRole=member.role||"employee";await loadShop()
-   }else{await claimOwnerInvite(u);shopId=u.uid;staffRole="owner";await loadShop()}
+   }else{
+    if(navigator.onLine===false){
+     const cachedLicense=await db.collection("licenses").doc(u.uid).get(),license=cachedLicense.data()||{};
+     if(!cachedLicense.exists||license.status!=="active"||!license.expiresAt||license.expiresAt.toDate()<=new Date())throw Error("Offline ဝင်ရောက်ရန် ယခင်အတည်ပြုထားသော ဆိုင် License Cache မရှိပါ။ အင်တာနက်ရှိစဉ် တစ်ကြိမ်ဝင်ပါ။");
+    }else await claimOwnerInvite(u);
+    shopId=u.uid;staffRole="owner";await loadShop()
+   }
   }catch(e){
    const email=(u.email||"").toLowerCase();
    if(email===OWNER){

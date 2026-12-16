@@ -5,6 +5,7 @@ on:
     branches: [ak-sale-pos-v2-main, main, ak-pos-2.1.317-professional-base, repair/2.1.317-quotation-print-backup, repair/2.1.317-account-provisioning]
     paths:
       - "v2/**"
+      - "functions/index.js"
       - "scripts/patch-ak-apk-quotation.js"
       - "firebase-config.js"
       - "google-services.json"

@@ -71,6 +71,8 @@ jobs:
             }
           }
           JSON
+      - name: Apply APK-only quotation and tab navigation patch
+        run: node scripts/patch-ak-apk-quotation.js
       - name: Bundle local ZXing barcode scanner before Capacitor sync
         run: node scripts/copy-zxing.js
       - name: Validate app JavaScript

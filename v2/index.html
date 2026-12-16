@@ -159,8 +159,8 @@ async function boot(){
  if(!firebase.apps.length)firebase.initializeApp(PROJECT);
  auth=firebase.auth();db=firebase.firestore();auth.languageCode="my";
  try{await db.enablePersistence({synchronizeTabs:true});offlinePersistenceEnabled=true}catch(e){console.warn("Firestore offline persistence unavailable:",e?.code||e?.message||e)}
- await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
- $("loginBtn").disabled=false;$("ownerGoogleBtn").disabled=false;
+ try{await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL)}catch(persistenceError){console.warn("Auth persistence unavailable:",persistenceError?.code||persistenceError?.message||persistenceError)}
+ $("loginBtn").disabled=false;$("ownerGoogleBtn").disabled=false;$("shopGoogleBtn").disabled=false;
  auth.onAuthStateChanged(async u=>{
   user=u;if(!u){show("loginPanel");$("userBadge").textContent="";return}
   try{
@@ -691,6 +691,6 @@ $("exportCsv").onclick=()=>{
  const csv="\uFEFF"+rows.map(row=>row.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\r\n"),blob=new Blob([csv],{type:"text/csv;charset=utf-8"}),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="AK-Sale-"+new Date().toISOString().slice(0,10)+".csv";a.click();URL.revokeObjectURL(a.href);
 };
 
-boot().catch(e=>{ $("loginBtn").disabled=true;$("ownerGoogleBtn").disabled=true; status("စနစ်စတင်မရပါ: "+friendlyAuthError(e)); });
+boot().catch(e=>{ $("loginBtn").disabled=false;$("ownerGoogleBtn").disabled=false;$("shopGoogleBtn").disabled=false; status("စနစ်စတင်မရပါ: "+friendlyAuthError(e)); });
 // Android APK uses bundled local assets; no PWA/service-worker runtime.
 </script></body></html>

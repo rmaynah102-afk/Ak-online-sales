@@ -151,7 +151,7 @@ async function claimOwnerInvite(u){
   tx.update(capacityRef,{activeShopCount:count+1,lastIssuedUid:u.uid,updatedAt:now});
  });
 }
-async function loadLocalFirebaseScript(path){await new Promise((resolve,reject)=>{const x=document.createElement("script");x.src=new URL(path,document.baseURI).href;x.onload=resolve;x.onerror=()=>reject(Error("Firebase SDK ဖိုင်ဖွင့်မရပါ: "+path));document.head.appendChild(x)});}
+async function loadLocalFirebaseScript(path){await new Promise((resolve,reject)=>{const x=document.createElement("script");if(path==="./vendor/firebase-app-compat.js")x.src="./vendor/firebase-app-compat.js";else x.src=path;x.onload=resolve;x.onerror=()=>reject(Error("Firebase SDK ဖိုင်ဖွင့်မရပါ: "+path));document.head.appendChild(x)});}
 async function boot(){
  $("loginBtn").disabled=true;$("ownerGoogleBtn").disabled=true;$("shopGoogleBtn").disabled=true;
  if(!PROJECT||!PROJECT.apiKey||!PROJECT.authDomain||!PROJECT.projectId)throw Error("Firebase Config မပြည့်စုံပါ။ firebase-config.js ကို APK ထဲထည့်ထားမှု စစ်ပါ။");

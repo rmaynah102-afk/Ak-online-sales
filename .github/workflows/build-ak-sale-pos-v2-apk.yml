@@ -9,6 +9,7 @@ on:
       - "scripts/patch-ak-apk-quotation.js"
       - "firebase-config.js"
       - "google-services.json"
+      - "ak-logo.svg"
       - "firestore.rules"
       - "tests/firestore/**"
       - "capacitor.config.json"

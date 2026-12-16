@@ -174,7 +174,7 @@ body[data-theme="dark"] th{background:#26364b}
 </main><footer>AK POS · MMK</footer>
 <script>
 const OWNER="painglin102@gmail.com", GATEWAY="https://ak-sale-backend.painglin102.workers.dev", PROJECT=window.AK_FIREBASE_PUBLIC_CONFIG;
-let auth,db,user,firebaseBootError="",firebaseReadyPromise=null,shopId="",shopDisplayName="AK POS",shopProfile={shopName:"",address:"",phone:""},staffRole="owner",products=[],sales=[],purchases=[],people=[],expenses=[],payments=[],stockMovements=[],editingProduct=null,licenses=[],akLegacyMigrationInProgress=false;
+let auth,db,user,firebaseBootError="",firebaseReadyPromise=null,shopId="",shopDisplayName="AK POS",shopProfile={shopName:"",address:"",phone:""},staffRole="owner",products=[],sales=[],purchases=[],people=[],expenses=[],payments=[],stockMovements=[],editingProduct=null,licenses=[],akLegacyMigrationInProgress=false,productPage=1;
 const col=name=>db.collection("shops").doc(shopId).collection("pos").doc(name).collection("records");
 
 const $=id=>document.getElementById(id), money=n=>(Number(n)||0).toLocaleString("en-US")+" ကျပ်", dateText=d=>{const x=d?.toDate?d.toDate():new Date(d||Date.now());return isNaN(x)? "-":x.toLocaleDateString("en-GB")};
@@ -786,7 +786,7 @@ function renderStockAudit(){
  body.innerHTML=issues.length?issues.map(x=>'<tr><td>'+esc(x.productName)+'<br><small>'+esc(x.detail)+'</small></td><td>'+x.current+'</td><td>'+((x.ledger??"—"))+'</td><td>'+(x.delta>0?"+":"")+Number(x.delta||0)+'</td><td>'+(x.kind==="current"?"လက်ရှိလက်ကျန် မကိုက်":x.kind==="chain"?"မှတ်တမ်းဆက်စပ်မှု မညီ":"မှတ်တမ်းတွက်ချက်မှု မှား")+'</td></tr>').join(""):'<tr><td colspan="5">မှတ်တမ်းရှိသည့် ပစ္စည်းများတွင် ကွာဟချက် မတွေ့ပါ။ မှတ်တမ်းမရှိသေးသော ပစ္စည်းများကို အတည်ပြုနိုင်ခြင်းမရှိပါ။</td></tr>';
 }
 $("runStockAudit").onclick=()=>{try{if(staffRole!=="owner"&&staffRole!=="manager")throw Error("ဆိုင်ရှင်/မန်နေဂျာသာ စာရင်းစစ်ဆေးနိုင်သည်။");renderStockAudit()}catch(e){$("stockAuditSummary").textContent=errText(e)}};
-let productPage=1;
+
 function filteredProducts(){const q=String($("productSearch")?.value||"").trim().toLowerCase();return products.filter(p=>!q||[p.name,p.sku,p.category].some(v=>String(v||"").toLowerCase().includes(q)))}
 function renderProductTable(){
  const rows=filteredProducts(),size=Number($("productPageSize")?.value||50),pages=Math.max(1,Math.ceil(rows.length/size));

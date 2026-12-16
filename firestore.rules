@@ -131,9 +131,16 @@ service cloud.firestore {
     // APK migration must split the legacy appData blob before using these paths.
     match /shops/{shopId}/pos/{collection}/records/{documentId} {
       allow read: if canReadPosCollection(shopId, collection);
-      allow create: if canCreatePosCollection(shopId, collection)
+      allow create: if (canCreatePosCollection(shopId, collection)
+          || (collection == 'stockMovements'
+            && hasShopMemberRole(shopId, ['cashier'])
+            && request.resource.data.type == 'SALE_OUT'
+            && request.resource.data.quantity is number
+            && request.resource.data.quantity < 0))
         && ((collection != 'products' && collection != 'sales')
-          || posRecordHasNoCostFields(request.resource.data));
+          || posRecordHasNoCostFields(request.resource.data))
+        && (collection != 'stockMovements'
+          || request.resource.data.keys().hasOnly(['productId','productName','type','quantity','reason','offlineQueued','createdAt','createdBy','referenceId']));
       allow update: if canUpdatePosCollection(shopId, collection)
         && ((collection != 'products' && collection != 'sales')
           || posRecordHasNoCostFields(request.resource.data))

@@ -1,0 +1,24 @@
+name: Deploy AK Sale owner account provisioning function only
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy-owner-provisioning:
+    if: github.ref == 'refs/heads/repair/2.1.317-account-provisioning'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_AK_ONLIN_SALES }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install Firebase CLI
+        run: npm install --global firebase-tools
+      - name: Deploy only owner account provisioning function
+        run: firebase deploy --only functions:provisionShopOwnerAccount --project ak-onlin-sales --non-interactive

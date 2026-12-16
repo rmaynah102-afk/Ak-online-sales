@@ -461,6 +461,32 @@ describe('AK Sale Firestore security baseline', function () {
     await assertFails(setDoc(doc(db, 'shops', 'shop-a', 'pos', 'settings', 'records', 'main'), { currency: 'MMK' }));
   });
 
+
+  it('restricts stocktake, refund and cash closing records to managers while recording cashier audit events', async () => {
+    await seedLicense('shop-a');
+    await seedMember('cashier-a', 'shop-a', 'cashier');
+    await seedMember('manager-a', 'shop-a', 'manager');
+    const cashier = testEnv.authenticatedContext('cashier-a', {
+      email: 'cashier-a@example.com', email_verified: true,
+    }).firestore();
+    const manager = testEnv.authenticatedContext('manager-a', {
+      email: 'manager-a@example.com', email_verified: true,
+    }).firestore();
+    const path = (db, name, id) => doc(db, 'shops', 'shop-a', 'pos', name, 'records', id);
+    await assertSucceeds(setDoc(path(manager, 'stocktakes', 'st1'), { productId: 'p1', actualStock: 4 }));
+    await assertSucceeds(getDoc(path(manager, 'stocktakes', 'st1')));
+    await assertSucceeds(setDoc(path(manager, 'stockMovements', 'mv1'), { productId: 'p1', quantity: -1 }));
+    await assertSucceeds(setDoc(path(manager, 'refunds', 'sale1'), { saleId: 'sale1', amount: 500 }));
+    await assertSucceeds(setDoc(path(manager, 'cashClosings', '2026-12-17'), { expectedCash: 1000 }));
+    await assertSucceeds(setDoc(path(cashier, 'auditLogs', 'audit1'), { action: 'sale.create' }));
+    await assertFails(getDoc(path(cashier, 'stocktakes', 'st1')));
+    await assertFails(setDoc(path(cashier, 'stocktakes', 'st2'), { productId: 'p1' }));
+    await assertFails(setDoc(path(cashier, 'refunds', 'sale2'), { saleId: 'sale2' }));
+    await assertFails(setDoc(path(cashier, 'cashClosings', '2026-12-18'), { expectedCash: 1000 }));
+    await assertFails(getDoc(path(cashier, 'auditLogs', 'audit1')));
+    await assertSucceeds(getDoc(path(manager, 'auditLogs', 'audit1')));
+  });
+
   it('denies POS collection access to staff after shop license expiry', async () => {
     await testEnv.withSecurityRulesDisabled(async (context) => {
       await setDoc(doc(context.firestore(), 'licenses', 'shop-a'), {

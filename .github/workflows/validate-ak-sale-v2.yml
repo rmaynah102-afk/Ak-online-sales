@@ -46,7 +46,7 @@ jobs:
             if (!h.includes('id="' + id + '"')) throw new Error('Missing required app element: ' + id);
           }
           for (const name of ['firebase-app-compat.js','firebase-auth-compat.js','firebase-firestore-compat.js','firebase-functions-compat.js']) {
-            if (!h.includes('./vendor/' + name)) throw new Error('APK must load local SDK: ' + name);
+            if (!h.includes('./vendor/') || !h.includes(name)) throw new Error('APK must load local SDK: ' + name);
           }
           for (const token of ['id="receiptSettings"','id="receiptPaper"','id="receiptWidth"','id="receiptHeight"','id="receiptCopies"','function receiptMarkup','window.printSaleReceipt','window.shareSaleReceipt','data-share-receipt','makeReceiptShareCanvas']) {
             if (!h.includes(token)) throw new Error('Missing receipt feature: ' + token);

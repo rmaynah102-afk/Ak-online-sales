@@ -402,7 +402,7 @@ $("saveSale").onclick=async()=>{
    if(staffRole==="owner"||staffRole==="manager")batch.set(saleCostRef,{cost:cost*qty,profit:(price-cost)*qty,offlineQueued:true});
    await batch.commit();
   }
-  await writeAudit("sale.create",{productId:selectedId,quantity:qty,priceType,total:price*qty,customer:$("saleCustomer").value.trim()});
+  await writeAudit("sale.create",{productId:selectedId,quantity:qty,priceType,customer:$("saleCustomer").value.trim()});
   await reloadAll();
  }catch(e){alert(errText(e))}
 };

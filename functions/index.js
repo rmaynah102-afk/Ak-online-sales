@@ -11,13 +11,31 @@ const db = admin.firestore();
 
 exports.startTrial = functions.auth.user().onCreate(async (user) => {
   const ref = db.collection("licenses").doc(user.uid);
+  const email = String(user.email || "").trim().toLowerCase();
   const snap = await ref.get();
   if (snap.exists) return null;
 
-  // New accounts stay locked until the owner verifies payment and approves.
+  // Owner-issued invitations must be claimed before a generic pending license is
+  // created. Otherwise the client cannot atomically activate the invited account.
+  if (email) {
+    const emailKey = crypto.createHash("sha256").update(email).digest("hex");
+    const [directInvite, legacyInvite] = await Promise.all([
+      db.collection("shopOwnerInvites").doc(email).get(),
+      db.collection("pendingOwnerInvites").doc(emailKey).get()
+    ]);
+    const now = Date.now();
+    const isUsableInvite = invite => {
+      const value = invite && invite.exists ? invite.data() || {} : {};
+      return value.status === "pending" && value.expiresAt &&
+        typeof value.expiresAt.toMillis === "function" && value.expiresAt.toMillis() > now;
+    };
+    if (isUsableInvite(directInvite) || isUsableInvite(legacyInvite)) return null;
+  }
+
+  // Uninvited accounts remain locked until the owner approves access.
   await ref.create({
     uid: user.uid,
-    email: user.email || "",
+    email,
     status: "pending_payment",
     plan: "awaiting-owner-approval",
     createdAt: admin.firestore.FieldValue.serverTimestamp()
@@ -26,16 +44,17 @@ exports.startTrial = functions.auth.user().onCreate(async (user) => {
 });
 
 
-async function enforceCustomerShopCapacity(tx, uid, currentLicenseSnap) {
-  // A shared lock document serializes every new activation/renewal across shops.
-  // The active license query is re-counted inside the same transaction so expired
-  // and suspended shops release capacity automatically.
-  const capacityRef = db.collection("platformControls").doc("shopCapacity");
+async function enforceCustomerShopCapacity(tx, uid, currentLicenseSnap, targetActive = true) {
+  // The platformMeta counter is the single capacity source shared by POS and
+  // server-side subscription operations. Reading it serializes concurrent changes.
+  const capacityRef = db.collection("platformMeta").doc("shopCapacity");
   const activeQuery = db.collection("licenses").where("status", "==", "active");
   const [capacitySnap, activeSnap] = await Promise.all([
     tx.get(capacityRef),
     tx.get(activeQuery)
   ]);
+  void capacitySnap;
+  void currentLicenseSnap;
   const now = Date.now();
   const activeOwners = activeSnap.docs.filter(doc => {
     const item = doc.data() || {};
@@ -45,15 +64,17 @@ async function enforceCustomerShopCapacity(tx, uid, currentLicenseSnap) {
     return email !== OWNER_EMAIL && expiry > now;
   });
   const targetAlreadyActive = activeOwners.some(doc => doc.id === uid);
-  if (!targetAlreadyActive && activeOwners.length >= 30) {
+  const nextCount = activeOwners.length + (targetActive
+    ? (targetAlreadyActive ? 0 : 1)
+    : (targetAlreadyActive ? -1 : 0));
+  if (targetActive && nextCount > 100) {
     throw new functions.https.HttpsError("resource-exhausted",
-      "Platform Owner က ခွင့်ပြုထားသော ဆိုင် ၃၀ ဆိုင် ပြည့်နေပါပြီ။ ဆိုင်ဟောင်းတစ်ဆိုင်ကို Suspend လုပ်ခြင်း သို့မဟုတ် သက်တမ်းကုန်ပြီးမှ အသစ်ဖွင့်နိုင်ပါမည်။");
+      "Platform Owner က ခွင့်ပြုထားသော ဆိုင် ၁၀၀ ပြည့်နေပါပြီ။ ဆိုင်ဟောင်းတစ်ဆိုင်ကို Suspend လုပ်ခြင်း သို့မဟုတ် သက်တမ်းကုန်ပြီးမှ အသစ်ဖွင့်နိုင်ပါမည်။");
   }
   tx.set(capacityRef, {
-    activeCount: activeOwners.length + (targetAlreadyActive ? 0 : 1),
-    limit: 30,
+    activeShopCount: nextCount,
     updatedAt: admin.firestore.FieldValue.serverTimestamp(),
-    lastActivatedUid: uid
+    ...(targetActive ? { lastIssuedUid: uid } : { lastReleasedUid: uid })
   }, { merge: true });
 }
 
@@ -129,6 +150,10 @@ exports.claimOwnerProvisioning = functions.https.onCall(async (data, context) =>
           String(existingLicense.email).toLowerCase() !== email) {
         throw new functions.https.HttpsError("permission-denied", "ဤ Firebase အကောင့်သည် အခြား Gmail ဆိုင်အကောင့်နှင့် ချိတ်ထားပြီးဖြစ်သည်။");
       }
+      if (existingLicense.status === "suspended") {
+        throw new functions.https.HttpsError("permission-denied", "ဤဆိုင်အကောင့်ကို Platform Owner က ရပ်ဆိုင်းထားသည်။ Owner ထံ ဆက်သွယ်ပါ။");
+      }
+      await enforceCustomerShopCapacity(tx, context.auth.uid, existingLicenseSnap);
       tx.set(licenseRef, {
         uid: context.auth.uid, email, shopName: currentInvite.shopName, industryType: currentInvite.industryType,
         status: "active", plan: "owner-managed", expiresAt: currentInvite.expiresAt,
@@ -536,6 +561,7 @@ exports.setPlatformUserAccess = functions.https.onCall(async (data, context) => 
   await db.runTransaction(async tx => {
     const snap = await tx.get(licenseRef);
     if (action === "suspend") {
+      await enforceCustomerShopCapacity(tx, uid, snap, false);
       tx.set(licenseRef, {
         uid, email: target.email || "", status: "suspended",
         suspendedAt: admin.firestore.FieldValue.serverTimestamp(),

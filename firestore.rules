@@ -3,7 +3,8 @@ service cloud.firestore {
   match /databases/{database}/documents {
     function isVerifiedOwner() {
       return request.auth != null
-        && request.auth.token.email == 'painglin102@gmail.com';
+        && request.auth.token.email == 'painglin102@gmail.com'
+        && request.auth.token.email_verified == true;
     }
 
     // Marketplace is a separate public web service: verified Gmail users do not need a POS license or APK device slot.
@@ -437,7 +438,8 @@ service cloud.firestore {
     // A transactionally maintained counter enforces the 100 customer-shop limit.
     // A new license and the counter increment must be committed atomically.
     match /platformMeta/{documentId} {
-      allow read: if isVerifiedOwner() || (request.auth != null && documentId == 'shopCapacity');
+      allow read: if isVerifiedOwner()
+        || (documentId == 'shopCapacity' && pendingShopOwnerInvite(request.auth.uid));
       allow create: if isVerifiedOwner()
         && documentId == 'shopCapacity'
         && request.resource.data.keys().hasOnly(['activeShopCount','updatedAt'])
@@ -451,7 +453,9 @@ service cloud.firestore {
         && request.resource.data.activeShopCount == resource.data.activeShopCount + 1
         && request.resource.data.activeShopCount <= 100
         && request.resource.data.lastIssuedUid is string
-        && !exists(/databases/$(database)/documents/licenses/$(request.resource.data.lastIssuedUid))
+        && (!exists(/databases/$(database)/documents/licenses/$(request.resource.data.lastIssuedUid))
+          || (exists(/databases/$(database)/documents/licenses/$(request.resource.data.lastIssuedUid))
+            && get(/databases/$(database)/documents/licenses/$(request.resource.data.lastIssuedUid)).data.status == 'pending_payment'))
         && existsAfter(/databases/$(database)/documents/licenses/$(request.resource.data.lastIssuedUid))
         && getAfter(/databases/$(database)/documents/licenses/$(request.resource.data.lastIssuedUid)).data.uid == request.resource.data.lastIssuedUid
         && getAfter(/databases/$(database)/documents/licenses/$(request.resource.data.lastIssuedUid)).data.status == 'active'
@@ -484,11 +488,31 @@ service cloud.firestore {
           == get(/databases/$(database)/documents/platformMeta/shopCapacity).data.activeShopCount + 1
         && getAfter(/databases/$(database)/documents/platformMeta/shopCapacity).data.lastIssuedUid == userId
         && (isVerifiedOwner() || pendingShopOwnerInvite(userId));
-      allow update: if isVerifiedOwner()
-        && request.resource.data.uid == userId
-        && request.resource.data.status in ['active','suspended']
-        && request.resource.data.expiresAt is timestamp
-        && request.resource.data.plan in ['30-days','90-days','180-days','365-days'];
+      allow update: if (isVerifiedOwner()
+          && request.resource.data.uid == userId
+          && request.resource.data.status in ['active','suspended']
+          && request.resource.data.expiresAt is timestamp
+          && request.resource.data.plan in ['30-days','90-days','180-days','365-days'])
+        || (request.auth != null
+          && request.auth.uid == userId
+          && resource.data.status == 'pending_payment'
+          && request.resource.data.uid == userId
+          && request.resource.data.email == request.auth.token.email
+          && request.resource.data.status == 'active'
+          && request.resource.data.expiresAt is timestamp
+          && request.resource.data.expiresAt > request.time
+          && request.resource.data.plan in ['30-days','90-days','180-days','365-days']
+          && exists(/databases/$(database)/documents/platformMeta/shopCapacity)
+          && get(/databases/$(database)/documents/platformMeta/shopCapacity).data.activeShopCount is int
+          && get(/databases/$(database)/documents/platformMeta/shopCapacity).data.activeShopCount < 100
+          && existsAfter(/databases/$(database)/documents/platformMeta/shopCapacity)
+          && getAfter(/databases/$(database)/documents/platformMeta/shopCapacity).data.activeShopCount
+            == get(/databases/$(database)/documents/platformMeta/shopCapacity).data.activeShopCount + 1
+          && getAfter(/databases/$(database)/documents/platformMeta/shopCapacity).data.lastIssuedUid == userId
+          && pendingShopOwnerInvite(userId)
+          && request.resource.data.shopName == get(/databases/$(database)/documents/shopOwnerInvites/$(request.auth.token.email)).data.shopName
+          && request.resource.data.plan == get(/databases/$(database)/documents/shopOwnerInvites/$(request.auth.token.email)).data.plan
+          && request.resource.data.expiresAt == get(/databases/$(database)/documents/shopOwnerInvites/$(request.auth.token.email)).data.expiresAt);
       allow delete: if false;
     }
 
@@ -1006,6 +1030,50 @@ service cloud.firestore {
         && request.resource.data.phone.size() <= 40
         && request.resource.data.updatedAt == request.time;
       allow delete: if false;
+    }
+
+    // Public, unguessable, time-limited online receipts. Only minimal sale data is exposed.
+    match /publicReceipts/{token} {
+      allow get: if resource.data.expiresAt is timestamp
+        && resource.data.expiresAt > request.time;
+      allow list: if false;
+      allow create: if request.auth != null
+        && token.size() == 64
+        && !token.matches('.*[^A-F0-9].*')
+        && request.resource.data.keys().hasOnly([
+          'shopId','shopName','address','phone','receiptNumber','createdAt',
+          'expiresAt','customer','items','subtotal','discount','total','paid','due'
+        ])
+        && request.resource.data.shopId is string
+        && (isPosShopOwner(request.resource.data.shopId)
+          || hasShopMemberRole(request.resource.data.shopId, ['manager','cashier']))
+        && request.resource.data.shopName is string
+        && request.resource.data.shopName.size() <= 100
+        && request.resource.data.address is string
+        && request.resource.data.address.size() <= 200
+        && request.resource.data.phone is string
+        && request.resource.data.phone.size() <= 40
+        && request.resource.data.receiptNumber is string
+        && request.resource.data.receiptNumber.size() <= 40
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.expiresAt is timestamp
+        && request.resource.data.expiresAt > request.time
+        && request.resource.data.expiresAt <= request.time + duration.value(30, 'd')
+        && request.resource.data.customer is string
+        && request.resource.data.customer.size() <= 100
+        && request.resource.data.items is list
+        && request.resource.data.items.size() > 0
+        && request.resource.data.items.size() <= 100
+        && request.resource.data.subtotal is number
+        && request.resource.data.discount is number
+        && request.resource.data.total is number
+        && request.resource.data.paid is number
+        && request.resource.data.due is number
+        && request.resource.data.total >= 0
+        && request.resource.data.paid >= 0
+        && request.resource.data.due >= 0;
+      allow update: if false;
+      allow delete: if isPosShopOwner(resource.data.shopId);
     }
 
     match /{document=**} {

@@ -240,6 +240,20 @@ window.removeMerchantStaff=async uid=>{if(!confirm("ဤဝန်ထမ်းအ�
 
 const col=name=>db.collection("shops").doc(shopId).collection("pos").doc(name).collection("records");
 async function getRows(name){const s=await col(name).get();return s.docs.map(d=>({id:d.id,...d.data()}))}
+let shopLicenseExpiryInterval=null;
+function watchShopLicenseExpiry(expiresAt){
+ if(shopLicenseExpiryInterval)clearInterval(shopLicenseExpiryInterval);
+ const expiry=expiresAt instanceof Date?expiresAt.getTime():new Date(expiresAt).getTime();
+ if(!Number.isFinite(expiry))return;
+ const check=async()=>{
+  if(Date.now()<expiry)return;
+  clearInterval(shopLicenseExpiryInterval);shopLicenseExpiryInterval=null;
+  try{await auth.signOut()}catch(_){}
+  show("loginPanel");status("ဆိုင်သက်တမ်းကုန်သွားပါပြီ။ စာရင်းများကို မဖျက်ထားပါ။ Owner ထံ သက်တမ်းတိုးရန် ဆက်သွယ်ပါ။");
+ };
+ shopLicenseExpiryInterval=setInterval(check,10000);
+ check();
+}
 async function loadShop(){
  const platformOwner=isPlatformOwner();
  if(platformOwner){
@@ -251,6 +265,7 @@ async function loadShop(){
   if(!lic.exists||lic.data().status!=="active"||!lic.data().expiresAt||lic.data().expiresAt.toDate()<=new Date())throw Error("ဆိုင်သက်တမ်းကုန်နေပါသည်။ Platform Owner ထံ သက်တမ်းတိုးရန် ဆက်သွယ်ပါ။");
   $("shopTitle").textContent=lic.data().shopName||"ဆိုင် Dashboard";
   $("licenseBadge").textContent="သက်တမ်းကုန်ရက် "+dateText(lic.data().expiresAt);
+  watchShopLicenseExpiry(lic.data().expiresAt.toDate());
   $("ownerControlBtn").classList.add("hidden");
  }
  show("shopPanel");$("userBadge").textContent=platformOwner?"Platform Owner · POS":staffRole==="owner"?"ဆိုင်ရှင်":("ဝန်ထမ်း · "+staffRole);

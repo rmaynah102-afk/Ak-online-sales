@@ -253,8 +253,14 @@ $("reportIssueBtn").onclick=async()=>{
  const payload=akDiagnosticPayload(description),queue=akPendingDiagnostics();queue.push(payload);akSavePendingDiagnostics(queue);
  let sent=false;try{sent=(await akFlushDiagnosticQueue())>0}catch(_){}
  const reportText=["AK Sale Diagnostic Report","Report ID: "+payload.reportId,"App: "+payload.appVersion,"Description: "+payload.description,"Last action: "+payload.lastAction,"Online: "+payload.online,"Role: "+payload.role,"Device: "+payload.device,"Recent errors:",...payload.recentErrors.map(x=>x.at+" ["+x.source+"] "+x.message+" "+x.stack)].join("\\n");
- const copied=await akCopyDiagnostic(reportText);
- alert((sent?"ပြဿနာမှတ်တမ်းကို Cloud ထဲပို့ပြီးပါပြီ။ ":"Report ကို စက်ထဲတွင် သိမ်းထားပါပြီ။ ")+(copied?"Diagnostic Report ကို Copy လုပ်ထားသည်။ ဒီ ChatGPT ထဲ Paste လုပ်ပါ။":"Report ID: "+payload.reportId));
+ let shared=false;
+ try{
+  const nativeShare=window.Capacitor?.isNativePlatform?.()&&window.Capacitor?.Plugins?.AkPrinter;
+  if(nativeShare?.shareText){await nativeShare.shareText({title:"AK Sale ပြဿနာမှတ်တမ်း",text:reportText});shared=true}
+  else if(navigator.share){await navigator.share({title:"AK Sale ပြဿနာမှတ်တမ်း",text:reportText});shared=true}
+ }catch(e){if(e?.name!=="AbortError")akRememberError(e,"diagnostic-share")}
+ const copied=shared?false:await akCopyDiagnostic(reportText);
+ alert((sent?"ပြဿနာမှတ်တမ်းကို Cloud ထဲပို့ပြီးပါပြီ။ ":"Report ကို စက်ထဲတွင် သိမ်းထားပါပြီ။ ")+(shared?"မျှဝေရန်စာရင်း ပွင့်လာပါပြီ။ ChatGPT ကိုရွေးပြီး ပို့နိုင်သည်။":copied?"Diagnostic Report ကို Copy လုပ်ထားသည်။ ဒီ ChatGPT ထဲ Paste လုပ်ပါ။":"Report ID: "+payload.reportId));
 };
 window.addEventListener("online",()=>{setTimeout(()=>akFlushDiagnosticQueue().catch(()=>{}),1200)});
 $("checkUpdateBtn").onclick=async()=>{

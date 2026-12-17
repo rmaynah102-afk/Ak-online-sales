@@ -724,34 +724,52 @@ $("scanProductBtn").onclick=()=>akStartBarcodeScanner("product");
 $("scanSaleBtn").onclick=()=>akStartBarcodeScanner("sale");
 
 // Printer profiles are isolated per shop on this device.
+// Bluetooth addresses and local Wi-Fi routes belong to the physical device, so keep
+// connection profiles locally per shop/device rather than sharing them across phones.
 const printerKey=()=> "ak_pos_printer_profiles_"+(shopId||user?.uid||"local");
-function printerRead(){try{const x=JSON.parse(localStorage.getItem(printerKey())||"[]");return Array.isArray(x)?x:[]}catch(_){return[]}}
-function printerWrite(rows){localStorage.setItem(printerKey(),JSON.stringify(rows));printerRender()}
+function printerRead(){try{const x=JSON.parse(localStorage.getItem(printerKey())||"[]");return Array.isArray(x)?x.filter(p=>p&&typeof p==="object"):[]}catch(_){return[]}}
+function printerWrite(rows){
+ const clean=(Array.isArray(rows)?rows:[]).map((p,i)=>({...p,default:!!p.default}));
+ if(clean.length&&!clean.some(p=>p.default))clean[0].default=true;
+ localStorage.setItem(printerKey(),JSON.stringify(clean));printerRender();
+}
 function printerRender(){
- const rows=printerRead();$("printerRows").innerHTML=rows.length?'<div class="tablewrap"><table><thead><tr><th>အမည်</th><th>အမျိုးအစား</th><th>Default</th><th></th></tr></thead><tbody>'+rows.map((p,i)=>'<tr><td>'+esc(p.name)+'</td><td>'+esc(p.type)+'</td><td>'+(p.default?"Default":"-")+'</td><td><button class="danger" data-printer-remove="'+i+'">ဖျက်</button></td></tr>').join("")+'</tbody></table></div>':"Printer Profile မရှိသေးပါ။";
- $("printerRows").querySelectorAll("[data-printer-remove]").forEach(b=>b.onclick=()=>{const r=printerRead();r.splice(Number(b.dataset.printerRemove),1);if(r.length&&!r.some(x=>x.default))r[0].default=true;printerWrite(r)});
+ const rows=printerRead();
+ $("printerRows").innerHTML=rows.length?'<div class="tablewrap"><table><thead><tr><th>အမည်</th><th>အမျိုးအစား</th><th>Default</th><th>လုပ်ဆောင်ချက်</th></tr></thead><tbody>'+rows.map((p,i)=>'<tr><td>'+esc(p.name)+'</td><td>'+esc(p.type==="bluetooth"?"Bluetooth ESC/POS":p.type==="wifi"?"Wi-Fi TCP":"Android/System")+'</td><td>'+(p.default?"Default":"-")+'</td><td><button class="secondary" data-printer-load="'+i+'">ပြင်ရန်</button> <button class="secondary" data-printer-default="'+i+'">Default ထားရန်</button> <button class="danger" data-printer-remove="'+i+'">ဖျက်</button></td></tr>').join("")+'</tbody></table></div>':"Printer Profile မရှိသေးပါ။";
+ $("printerRows").querySelectorAll("[data-printer-load]").forEach(b=>b.onclick=()=>printerLoadProfile(Number(b.dataset.printerLoad)));
+ $("printerRows").querySelectorAll("[data-printer-default]").forEach(b=>b.onclick=()=>{const r=printerRead(),i=Number(b.dataset.printerDefault);if(!r[i])return;r.forEach((p,n)=>p.default=n===i);printerWrite(r);status("Default Printer ပြောင်းပြီးပါပြီ။","printerStatus")});
+ $("printerRows").querySelectorAll("[data-printer-remove]").forEach(b=>b.onclick=()=>{const r=printerRead();r.splice(Number(b.dataset.printerRemove),1);if(r.length&&!r.some(x=>x.default))r[0].default=true;printerWrite(r);status("Printer Profile ဖျက်ပြီးပါပြီ။","printerStatus")});
+}
+function printerLoadProfile(index){
+ const p=printerRead()[index];if(!p)return;
+ $("printerName").value=p.name||"";$("printerType").value=p.type||"system";$("printerHost").value=p.host||"";$("printerPort").value=p.port||9100;
+ printerTypeChanged();
+ if(p.type==="bluetooth"){
+  const option=Array.from($("printerBluetoothDevice").options).find(o=>o.value===p.address);
+  if(!option){const o=document.createElement("option");o.value=p.address||"";o.textContent=(p.name||"Paired Printer")+" · "+(p.address||"");$("printerBluetoothDevice").appendChild(o)}
+  $("printerBluetoothDevice").value=p.address||"";
+ }
+ status("Printer Profile ကို ပြင်ရန် ဖောင်ထဲသို့ ထည့်ပြီးပါပြီ။","printerStatus");
 }
 function printerTypeChanged(){const t=$("printerType").value;$("printerBluetoothBox").classList.toggle("hidden",t!=="bluetooth");$("printerWifiBox").classList.toggle("hidden",t!=="wifi")}
 $("printerType").onchange=printerTypeChanged;
 $("findBluetoothPrinters").onclick=async()=>{
- try{const api=window.Capacitor?.Plugins?.AkPrinter;if(!api?.listPairedDevices)throw Error("Bluetooth Direct Plugin သည် APK အသစ်တွင်သာ ရနိုင်သည်။");$("printerStatus").textContent="Pair လုပ်ထားသော Bluetooth စက်များ ရှာနေသည်...";const r=await api.listPairedDevices(),devices=r.devices||[];$("printerBluetoothDevice").innerHTML='<option value="">Printer ရွေးပါ</option>'+devices.map(d=>'<option value="'+esc(d.address)+'">'+esc(d.name)+" · "+esc(d.address)+'</option>').join("");$("printerStatus").textContent=devices.length+" လုံး တွေ့သည်။ မတွေ့ပါက Android Settings မှာ Pair လုပ်ပါ။"}catch(e){$("printerStatus").textContent=errText(e)}
+ try{const api=window.Capacitor?.Plugins?.AkPrinter;if(!api?.listPairedDevices)throw Error("Bluetooth Direct Plugin မရနိုင်ပါ။ APK အသစ်တွင် စမ်းပါ။");$("printerStatus").textContent="Pair လုပ်ထားသော Bluetooth စက်များ ရှာနေသည်...";const r=await api.listPairedDevices(),devices=r.devices||[];$("printerBluetoothDevice").innerHTML='<option value="">Printer ရွေးပါ</option>'+devices.map(d=>'<option value="'+esc(d.address)+'">'+esc(d.name)+" · "+esc(d.address)+'</option>').join("");$("printerStatus").textContent=devices.length+" လုံး တွေ့သည်။ မတွေ့ပါက Android Settings မှာ Pair လုပ်ပါ။"}catch(e){$("printerStatus").textContent=errText(e)}
 };
 $("savePrinter").onclick=()=>{
- const type=$("printerType").value,name=$("printerName").value.trim(),address=$("printerBluetoothDevice").value,host=$("printerHost").value.trim(),port=Number($("printerPort").value||9100);
- if(!name) return status("Printer အမည်ထည့်ပါ။","printerStatus");
- if(type==="bluetooth"&&!address)return status("Bluetooth Printer ကို ရွေးပါ။","printerStatus");
- if(type==="wifi"&&(!host||!Number.isInteger(port)||port<1||port>65535))return status("Wi-Fi IP နှင့် Port မှန်ကန်စွာ ဖြည့်ပါ။","printerStatus");
- printerWrite([{name,type,address,host,port,default:true}]);$("printerName").value="";status("Printer Profile သိမ်းပြီးပါပြီ။","printerStatus");
-};
-window.akPrintRawToDefault=async bytes=>{
- const p=printerRead().find(x=>x.default)||printerRead()[0],api=window.Capacitor?.Plugins?.AkPrinter;
- if(!p)throw Error("Printer Profile မရွေးရသေးပါ။");
- if(!api)throw Error("Native Printer Plugin မပါပါ။ AK Sale APK ကို update လုပ်ပါ။");
- let binary="";for(let i=0;i<bytes.length;i+=0x6000)binary+=String.fromCharCode(...bytes.subarray(i,Math.min(i+0x6000,bytes.length)));
- const data=btoa(binary);
- if(p.type==="bluetooth")return api.printBluetooth({address:p.address,data});
- if(p.type==="wifi")return api.printWifi({host:p.host,port:Number(p.port||9100),data});
- throw Error("Direct Print အတွက် Bluetooth သို့မဟုတ် Wi-Fi Printer ရွေးပါ။");
+ try{
+  const type=$("printerType").value,name=$("printerName").value.trim(),address=$("printerBluetoothDevice").value,host=$("printerHost").value.trim(),port=Number($("printerPort").value||9100);
+  if(!name)throw Error("Printer အမည်ထည့်ပါ။");
+  if(!["system","bluetooth","wifi"].includes(type))throw Error("Printer အမျိုးအစား မမှန်ပါ။");
+  if(type==="bluetooth"&&!/^([0-9A-F]{2}:){5}[0-9A-F]{2}$/i.test(address))throw Error("Bluetooth Printer ကို ပြန်ရွေးပါ။");
+  if(type==="wifi"&&(!host||/[\\s<>]/.test(host)||!Number.isInteger(port)||port<1||port>65535))throw Error("Wi-Fi IP/Host နှင့် Port မှန်ကန်စွာ ဖြည့်ပါ။");
+  const rows=printerRead(),same=p=>p.type===type&&(type==="bluetooth"?p.address===address:type==="wifi"?(p.host===host&&Number(p.port||9100)===port):p.name.toLowerCase()===name.toLowerCase());
+  const index=rows.findIndex(same),wasDefault=index>=0&&rows[index].default;
+  const profile={name,type,address:type==="bluetooth"?address:"",host:type==="wifi"?host:"",port:type==="wifi"?port:9100,default:rows.length===0||wasDefault,updatedAt:new Date().toISOString()};
+  if(index>=0)rows[index]=profile;else{if(!rows.some(p=>p.default))profile.default=true;rows.push(profile)}
+  if(profile.default)rows.forEach((p,i)=>p.default=i===(index>=0?index:rows.length-1));
+  printerWrite(rows);status("Printer Profile သိမ်းပြီးပါပြီ။ စမ်းသပ် Print လုပ်ပါ။","printerStatus");
+ }catch(e){status(errText(e),"printerStatus")}
 };
 function buildReceiptEscPos(s,paper="80mm"){
  const cfg=receiptConfig(),width=paper==="58mm"?384:576,pad=Math.max(8,Math.round((Number(cfg.margin)||3)*4)),contentWidth=width-pad*2,canvas=document.createElement("canvas");canvas.width=width;canvas.height=100;

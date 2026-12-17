@@ -289,15 +289,34 @@ async function boot(){
       effectiveShopId=String(tokenInfo.claims.shopId);
       effectiveRole=tokenInfo.claims.shopRole==="owner"?"owner":"employee";
      }else{
+      // First claim the primary shop-owner invitation (pendingOwnerInvites).
+      // Only try the secondary-owner path when no primary invitation/function exists.
       try{
-       await firebase.functions().httpsCallable("claimSecondaryShopOwnerInvite")({});
+       await firebase.functions().httpsCallable("claimOwnerProvisioning")({});
        await u.getIdToken(true);
        tokenInfo=await u.getIdTokenResult(true);
        effectiveShopId=String(tokenInfo.claims.shopId||u.uid);
        effectiveRole=tokenInfo.claims.shopRole==="owner"?"owner":"employee";
-      }catch(coOwnerError){
-       if(coOwnerError?.code!=="functions/not-found")throw coOwnerError;
-       await claimOwnerInvite(u);
+      }catch(primaryOwnerError){
+       if(primaryOwnerError?.code==="functions/not-found"){
+        // Older deployments may not have the callable; use the guarded Firestore claim.
+        await claimOwnerInvite(u);
+       }else if(primaryOwnerError?.code==="functions/permission-denied"||
+                primaryOwnerError?.code==="functions/failed-precondition"){
+        // A secondary owner has no primary license/invite; preserve the separate co-owner flow.
+        try{
+         await firebase.functions().httpsCallable("claimSecondaryShopOwnerInvite")({});
+         await u.getIdToken(true);
+         tokenInfo=await u.getIdTokenResult(true);
+         effectiveShopId=String(tokenInfo.claims.shopId||u.uid);
+         effectiveRole=tokenInfo.claims.shopRole==="owner"?"owner":"employee";
+        }catch(secondaryOwnerError){
+         if(secondaryOwnerError?.code==="functions/not-found")throw primaryOwnerError;
+         throw secondaryOwnerError;
+        }
+       }else{
+        throw primaryOwnerError;
+       }
       }
      }
     }

@@ -2,7 +2,7 @@ name: Build AK Sale POS 2.1.317 Professional Android APK
 
 on:
   push:
-    branches: [ak-pos-2.1.317-professional-base, work/2.1.317-all-requested-updates]
+    branches: [ak-pos-2.1.317-professional-base, work/2.1.317-all-requested-updates, fix/2.1.317-google-login-internal]
     paths:
       - "v2/**"
       - "functions/index.js"
@@ -106,7 +106,7 @@ jobs:
           const scripts=[...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)].filter(([,a])=>!/\bsrc\s*=/.test(a));
           if(!scripts.length)throw new Error('No inline JavaScript found');
           scripts.forEach(([, , code],i)=>new vm.Script(code,{filename:'v2-inline-'+(i+1)}));
-          if(!html.includes('id="ownerGoogleBtn"')||!html.includes('nativeAuth.signInWithGoogle({skipNativeAuth:true,useCredentialManager:false})')||!html.includes('GoogleAuthProvider.credential(idToken)')) throw new Error('Native Google Platform Owner login bridge is missing');
+          if(!html.includes('id="ownerGoogleBtn"')||!html.includes('nativeAuth.signInWithGoogle({skipNativeAuth:true,useCredentialManager:true})')||!html.includes('GoogleAuthProvider.credential(idToken)')) throw new Error('Native Google Platform Owner login bridge is missing');
           if(!html.includes('function isPlatformOwner')||!html.includes('AK Hardware & Electrical · Owner POS')||!html.includes('ownerControlBtn')) throw new Error('Separate Owner POS and Control Center routing is missing');
           if(!html.includes('id="tab-quotation"')||!html.includes('window.akQuoteRead')||!html.includes('window.akQuoteKey')||!html.includes('data-tab="quotation"')) throw new Error('APK quotation module or backup integration is missing');
           if(!html.includes('data-tab="printer"')||!html.includes('data-tab="ads"')) throw new Error('Printer or Ads navigation controls are missing');

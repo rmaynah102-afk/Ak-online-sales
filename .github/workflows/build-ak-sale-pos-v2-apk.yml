@@ -64,11 +64,11 @@ jobs:
           const fs=require('fs');
           const html=fs.readFileSync('www/index.html','utf8');
           const config=fs.readFileSync('www/firebase-config.js','utf8');
-          if(!/<script\\s+src=["']\\.\\/firebase-config\\.js["']\\s*><\\/script>/.test(html)) {
+          if(!/<script\s+src=["']\.\/firebase-config\.js["']\s*><\/script>/.test(html)) {
             throw new Error('Firebase config script tag must remain quoted and point to ./firebase-config.js');
           }
           for(const key of ['apiKey','authDomain','projectId','appId']) {
-            if(!new RegExp('\\\\b'+key+'\\\\s*:').test(config)) throw new Error('Firebase config missing '+key);
+            if(!config.includes(key+':')) throw new Error('Firebase config missing '+key);
           }
           console.log('Firebase config script path and required config fields verified');
           NODE

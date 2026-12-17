@@ -271,16 +271,92 @@ async function requireActiveShop(context) {
   if (!context.auth) throw new functions.https.HttpsError("unauthenticated", "Login လိုအပ်သည်။");
   const uid = context.auth.uid;
   const email = String(context.auth.token.email || "").trim().toLowerCase();
-  // The sole verified Platform Owner may administer their own shop without a paid license.
+  // Platform Owner has a separate, license-exempt workspace.
   if (email === OWNER_EMAIL && context.auth.token.email_verified === true) return uid;
-  const snap = await db.collection("licenses").doc(uid).get();
+  const shopId = String(context.auth.token.shopId || uid).trim();
+  if (shopId !== uid) {
+    const member = await db.collection("shopMembers").doc(uid).get();
+    if (!member.exists || member.data().shopId !== shopId || member.data().role !== "owner" || member.data().status !== "active") {
+      throw new functions.https.HttpsError("permission-denied", "ဆိုင်ပူးတွဲရှင်အခွင့်အရေး မရှိပါ။");
+    }
+  }
+  const snap = await db.collection("licenses").doc(shopId).get();
   const license = snap.data() || {};
   if (!snap.exists || license.status !== "active" || !license.expiresAt ||
       license.expiresAt.toMillis() <= Date.now()) {
-    throw new functions.https.HttpsError("permission-denied", "ငွေပေးချေမှုအတည်ပြုထားသော Subscription လိုအပ်သည်။");
+    throw new functions.https.HttpsError("permission-denied", "ဆိုင်သက်တမ်းကုန်နေပါသည်။ Platform Owner ထံ သက်တမ်းတိုးရန် ဆက်သွယ်ပါ။");
   }
-  return uid;
+  return shopId;
 }
+
+exports.inviteSecondaryShopOwner = functions.https.onCall(async (data, context) => {
+  const shopId = await requireActiveShop(context);
+  if (context.auth.uid !== shopId) {
+    throw new functions.https.HttpsError("permission-denied", "အဓိကဆိုင်ရှင်သာ ဒုတိယဆိုင်ရှင် ဖိတ်ခေါ်နိုင်သည်။");
+  }
+  const email = String(data.email || "").trim().toLowerCase();
+  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || email === OWNER_EMAIL ||
+      email === String(context.auth.token.email || "").trim().toLowerCase()) {
+    throw new functions.https.HttpsError("invalid-argument", "ဒုတိယဆိုင်ရှင် Gmail မမှန်ပါ။");
+  }
+  const licenseSnap = await db.collection("licenses").doc(shopId).get();
+  if (!licenseSnap.exists || licenseSnap.data().status !== "active" ||
+      !licenseSnap.data().expiresAt || licenseSnap.data().expiresAt.toMillis() <= Date.now()) {
+    throw new functions.https.HttpsError("permission-denied", "ဆိုင်သက်တမ်း မမှန်ကန်ပါ။");
+  }
+  const existing = await db.collection("pendingCoOwnerInvites").doc(email).get();
+  if (existing.exists && existing.data().shopId !== shopId && existing.data().status === "pending" &&
+      existing.data().expiresAt?.toMillis() > Date.now()) {
+    throw new functions.https.HttpsError("already-exists", "ဤ Gmail ကို အခြားဆိုင်က ဖိတ်ထားပြီးဖြစ်သည်။");
+  }
+  await db.collection("pendingCoOwnerInvites").doc(email).set({
+    email, shopId, status: "pending",
+    expiresAt: admin.firestore.Timestamp.fromMillis(Date.now() + 7 * 24 * 60 * 60 * 1000),
+    createdBy: context.auth.uid,
+    createdAt: admin.firestore.FieldValue.serverTimestamp()
+  });
+  return {ok:true,email,expiresInDays:7};
+});
+
+exports.claimSecondaryShopOwnerInvite = functions.https.onCall(async (data, context) => {
+  if (!context.auth || context.auth.token.email_verified !== true ||
+      context.auth.token.firebase?.sign_in_provider !== "google.com") {
+    throw new functions.https.HttpsError("unauthenticated", "ဒုတိယဆိုင်ရှင်သည် အတည်ပြုပြီးသော Google Gmail ဖြင့် Login ဝင်ပါ။");
+  }
+  const email = String(context.auth.token.email || "").trim().toLowerCase();
+  const inviteRef = db.collection("pendingCoOwnerInvites").doc(email);
+  const inviteSnap = await inviteRef.get();
+  if (!inviteSnap.exists) throw new functions.https.HttpsError("not-found", "ဤ Gmail အတွက် ဆိုင်ရှင်ဖိတ်စာ မတွေ့ပါ။");
+  const invite = inviteSnap.data();
+  if (invite.status !== "pending" || !invite.expiresAt || invite.expiresAt.toMillis() <= Date.now()) {
+    throw new functions.https.HttpsError("failed-precondition", "ဆိုင်ရှင်ဖိတ်စာ သက်တမ်းကုန်နေသည် သို့မဟုတ် အသုံးပြုပြီးဖြစ်သည်။");
+  }
+  const shopId = String(invite.shopId || "");
+  const licenseSnap = await db.collection("licenses").doc(shopId).get();
+  if (!licenseSnap.exists || licenseSnap.data().status !== "active" ||
+      !licenseSnap.data().expiresAt || licenseSnap.data().expiresAt.toMillis() <= Date.now()) {
+    throw new functions.https.HttpsError("permission-denied", "ဆိုင်သက်တမ်းကုန်နေပါသည်။");
+  }
+  const uid = context.auth.uid;
+  if (uid === shopId || context.auth.token.platformAdmin === true ||
+      (context.auth.token.shopId && context.auth.token.shopId !== shopId)) {
+    throw new functions.https.HttpsError("permission-denied", "ဤ Google အကောင့်ကို ဒုတိယဆိုင်ရှင်အဖြစ် ချိတ်မရပါ။");
+  }
+  const memberRef = db.collection("shopMembers").doc(uid);
+  const memberSnap = await memberRef.get();
+  if (memberSnap.exists && memberSnap.data().shopId !== shopId) {
+    throw new functions.https.HttpsError("already-exists", "ဤအကောင့်သည် အခြားဆိုင်နှင့် ချိတ်ထားပြီးဖြစ်သည်။");
+  }
+  const user = await admin.auth().getUser(uid);
+  await admin.auth().setCustomUserClaims(uid, {...(user.customClaims || {}), shopId, shopRole:"owner"});
+  await memberRef.set({
+    shopId, role:"owner", status:"active", merchantStaff:false,
+    email, displayName:user.displayName || "",
+    createdBy:shopId, createdAt:admin.firestore.FieldValue.serverTimestamp()
+  }, {merge:true});
+  await inviteRef.update({status:"claimed",claimedUid:uid,claimedAt:admin.firestore.FieldValue.serverTimestamp()});
+  return {ok:true,shopId,role:"owner",refreshToken:true};
+});
 
 exports.claimShopDevice = functions.https.onCall(async (data, context) => {
   const uid = await requireActiveShop(context);

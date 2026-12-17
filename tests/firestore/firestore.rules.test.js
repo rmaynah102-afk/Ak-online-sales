@@ -155,6 +155,43 @@ describe('AK Sale Firestore security baseline', function () {
     }));
   });
 
+  it('allows the Platform Owner to suspend and reactivate owner-managed licenses with an atomic capacity update', async () => {
+    const ownerDb = testEnv.authenticatedContext('platform-owner-uid', {
+      email: 'painglin102@gmail.com', email_verified: true,
+    }).firestore();
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore(), 'licenses', 'google-shop-a'), {
+        uid: 'google-shop-a', email: 'shop-a@example.com',
+        status: 'active', plan: 'owner-managed', expiresAt: futureTimestamp(30),
+      });
+      await setDoc(doc(context.firestore(), 'platformMeta', 'shopCapacity'), {
+        activeShopCount: 1, updatedAt: Timestamp.now(),
+      });
+    });
+
+    const suspend = writeBatch(ownerDb);
+    suspend.update(doc(ownerDb, 'licenses', 'google-shop-a'), { status: 'suspended' });
+    suspend.update(doc(ownerDb, 'platformMeta', 'shopCapacity'), {
+      activeShopCount: 0, updatedAt: serverTimestamp(),
+    });
+    await assertSucceeds(suspend.commit());
+
+    const reactivate = writeBatch(ownerDb);
+    reactivate.update(doc(ownerDb, 'licenses', 'google-shop-a'), { status: 'active' });
+    reactivate.update(doc(ownerDb, 'platformMeta', 'shopCapacity'), {
+      activeShopCount: 1, updatedAt: serverTimestamp(),
+    });
+    await assertSucceeds(reactivate.commit());
+
+    const shopDb = testEnv.authenticatedContext('google-shop-a', {
+      email: 'shop-a@example.com', email_verified: true,
+      firebase: { sign_in_provider: 'google.com' },
+    }).firestore();
+    const unauthorized = writeBatch(shopDb);
+    unauthorized.update(doc(shopDb, 'licenses', 'google-shop-a'), { status: 'suspended' });
+    await assertFails(unauthorized.commit());
+  });
+
   it('allows the Platform Owner to issue a license with an atomic capacity increment', async () => {
     const db = testEnv.authenticatedContext('platform-owner-uid', {
       email: 'painglin102@gmail.com',

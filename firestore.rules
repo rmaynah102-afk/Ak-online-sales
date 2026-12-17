@@ -98,6 +98,7 @@ service cloud.firestore {
         || (collection == 'purchases' && hasShopMemberRole(shopId, ['manager']))
         || (collection == 'people' && hasShopMemberRole(shopId, ['manager','cashier']))
         || (collection == 'payments' && hasShopMemberRole(shopId, ['manager']))
+        || (collection == 'settings' && hasShopMemberRole(shopId, ['manager']))
         || (collection == 'expenses' && hasShopMemberRole(shopId, ['manager']))
         || (collection in ['productCosts','saleCosts','stocktakes','stockMovements','refunds','cashClosings'] && hasShopMemberRole(shopId, ['manager']))
         || (collection == 'auditLogs' && hasShopMemberRole(shopId, ['manager','cashier']));

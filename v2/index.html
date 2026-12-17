@@ -431,7 +431,7 @@ $("saveSale").onclick=async()=>{
    const cost=Number(p.cost||0),price=priceType==="wholesale"?Number(p.wholesale||0):Number(p.retail||0),total=price*qty;
    const paid=payType==="cash"?total:payType==="credit"?0:Math.min(total,Math.max(0,Number($("salePaid").value)||0));
    const batch=db.batch();
-   batch.update(productRef,{stock:stock-qty});
+   batch.update(productRef,{stock:firebase.firestore.FieldValue.increment(-qty)});
    batch.set(saleRef,{productId:selectedId,productName:p.name,qty,price,total,paid,initialPaid:paid,due:total-paid,customer:$("saleCustomer").value.trim(),payment:payType,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
    batch.set(col("stockMovements").doc(saleRef.id),{productId:selectedId,productName:p.name,type:"SALE_OUT",quantity:-qty,reason:"Sale (offline queued)",offlineQueued:true,createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid,referenceId:saleRef.id});
    if(staffRole==="owner"||staffRole==="manager")batch.set(saleCostRef,{cost:cost*qty,profit:(price-cost)*qty,offlineQueued:true});
@@ -464,7 +464,7 @@ $("savePurchase").onclick=async()=>{
    const p=products.find(x=>x.id===selectedId);
    if(!p)throw Error("Offline အဝယ်အတွက် ဒီပစ္စည်း၏ Cache မရှိပါ။ အင်တာနက်ရှိစဉ် ပစ္စည်းစာရင်းကို အရင်ဖွင့်ပါ။");
    const batch=db.batch();
-   batch.update(productRef,{stock:Number(p.stock||0)+qty});
+   batch.update(productRef,{stock:firebase.firestore.FieldValue.increment(qty)});
    batch.set(costRef,{cost,offlineQueued:true});
    batch.set(purchaseRef,{productId:selectedId,productName:p.name,qty,cost,total,paid,due:total-paid,supplier,offlineQueued:true,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
    batch.set(col("stockMovements").doc(purchaseRef.id),{productId:selectedId,productName:p.name,type:"PURCHASE_IN",quantity:qty,reason:"Purchase (offline queued)",offlineQueued:true,createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid,referenceId:purchaseRef.id});

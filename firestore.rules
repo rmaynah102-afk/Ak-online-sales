@@ -287,22 +287,20 @@ service cloud.firestore {
         && getAfter(/databases/$(database)/documents/shopMembers/$(request.auth.uid)).data.shopId == resource.data.shopId
         && getAfter(/databases/$(database)/documents/shopMembers/$(request.auth.uid)).data.inviteCode == code;
       allow delete: if request.auth != null
-        && request.auth.uid == resource.data.shopId
-        && activeShopLicense(resource.data.shopId);
+        && isPosShopOwner(resource.data.shopId);
     }
 
     match /shopStaffSlots/{slotId} {
       allow read: if request.auth != null
         && ((resource.data != null && resource.data.uid == request.auth.uid)
-          || (slotId in [request.auth.uid + '_1', request.auth.uid + '_2', request.auth.uid + '_3']
-            && activeShopLicense(request.auth.uid)));
+          || (resource.data != null && isPosShopOwner(resource.data.shopId)));
       allow create: if (
         request.auth != null
         && request.auth.token.email_verified == true
         && request.resource.data.keys().hasOnly(['shopId','uid','slot','createdAt','inviteCode'])
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.shopId is string
-        && request.resource.data.slot in [1,2,3]
+        && request.resource.data.slot in [1,2]
         && ((request.resource.data.slot == 1 && slotId == request.resource.data.shopId + '_1')
           || (request.resource.data.slot == 2 && slotId == request.resource.data.shopId + '_2')
           || (request.resource.data.slot == 3 && slotId == request.resource.data.shopId + '_3'))

@@ -202,7 +202,7 @@ function status(msg,where="status"){ $(where).textContent=msg; }
 function refreshNetworkStatus(){
  const el=$("networkStatus");if(!el)return;
  el.textContent=navigator.onLine===false
-  ?"Offline · အရောင်း/အဝယ်၊ ပစ္စည်း၊ ဖောက်သည်၊ အသုံးစရိတ်နှင့် Stocktake သိမ်းနိုင်သည်။ အကြွေးဆပ်ငွေ၊ ပေးသွင်းသူငွေပေးချေမှု၊ Refund၊ ငွေစာရင်းပိတ်ရန် Online လိုသည်။"
+  ?"Offline · အရောင်း/အဝယ်၊ ပစ္စည်း၊ ဖောက်သည်၊ အသုံးစရိတ်၊ Stocktake၊ Refund၊ အကြွေးဆပ်ငွေ၊ ပေးသွင်းသူငွေပေးချေမှုနှင့် ငွေစာရင်းပိတ်သိမ်းမှုကို Cache ရှိပါက သိမ်းနိုင်သည်။ Sync သည် Internet ပြန်ရချိန် အလိုအလျောက်လုပ်မည်။"
   :"Online · Cloud ချိတ်ဆက်ထားသည်။";
 }
 window.addEventListener("online",refreshNetworkStatus);
@@ -608,8 +608,8 @@ $("saveSale").onclick=async()=>{
 $("savePurchase").onclick=async()=>{
  const button=$("savePurchase");if(button.disabled)return;button.disabled=true;
  try{
-  const selectedId=$("buyProduct").value,qty=Number($("buyQty").value),costRaw=$("buyCost").value.trim(),cost=costRaw===""?null:Number(costRaw),supplier=$("buySupplier").value.trim(),supplierPhone=$("buySupplierPhone").value.trim(),paid=Number($("buyPaid").value||0),total=qty*(cost??0);
-  if(!selectedId||!Number.isInteger(qty)||qty<1||(cost!==null&&(!Number.isFinite(cost)||cost<0))||!Number.isFinite(paid)||paid<0||paid>total)throw Error("အဝယ်အချက်အလက် သို့မဟုတ် ပေးချေငွေ မမှန်ပါ");
+  const selectedId=$("buyProduct").value,qty=Number($("buyQty").value),costRaw=$("buyCost").value.trim(),cost=costRaw===""?null:Number(costRaw),supplier=$("buySupplier").value.trim(),supplierPhone=$("buySupplierPhone").value.trim(),paid=Number($("buyPaid").value||0),total=cost===null?null:qty*cost;
+  if(!selectedId||!Number.isInteger(qty)||qty<1||(cost!==null&&(!Number.isFinite(cost)||cost<0))||!Number.isFinite(paid)||paid<0||(cost===null&&paid>0)||(cost!==null&&paid>total))throw Error("အဝယ်အချက်အလက် သို့မဟုတ် ပေးချေငွေ မမှန်ပါ");
   const purchaseRef=col("purchases").doc(),productRef=col("products").doc(selectedId),costRef=col("productCosts").doc(selectedId),auditRef=col("auditLogs").doc(purchaseRef.id);
   try{
    await db.runTransaction(async tx=>{
@@ -618,7 +618,7 @@ $("savePurchase").onclick=async()=>{
     const p=productSnap.data();
     tx.update(productRef,{stock:Number(p.stock||0)+qty});
     if(cost!==null)tx.set(costRef,{cost});
-    tx.set(purchaseRef,{productId:selectedId,productName:p.name,qty,...(cost===null?{}:{cost}),total,paid,due:total-paid,supplier,supplierPhone,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+    tx.set(purchaseRef,{productId:selectedId,productName:p.name,qty,...(cost===null?{}:{cost}),total,paid,due:total===null?null:total-paid,costKnown:cost!==null,supplier,supplierPhone,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
     tx.set(col("stockMovements").doc(purchaseRef.id),{productId:selectedId,productName:p.name,type:"PURCHASE_IN",quantity:qty,reason:"Purchase",createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid,referenceId:purchaseRef.id});
     tx.set(auditRef,{action:"purchase.create",details:{productId:selectedId,quantity:qty,unitCost:cost,total,paid,due:total-paid,supplier},actorUid:user.uid,actorEmail:user.email||"",createdAt:firebase.firestore.FieldValue.serverTimestamp()});
    });
@@ -629,7 +629,7 @@ $("savePurchase").onclick=async()=>{
    const batch=db.batch();
    batch.update(productRef,{stock:firebase.firestore.FieldValue.increment(qty)});
    if(cost!==null)batch.set(costRef,{cost,offlineQueued:true});
-   batch.set(purchaseRef,{productId:selectedId,productName:p.name,qty,...(cost===null?{}:{cost}),total,paid,due:total-paid,supplier,supplierPhone,offlineQueued:true,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+   batch.set(purchaseRef,{productId:selectedId,productName:p.name,qty,...(cost===null?{}:{cost}),total,paid,due:total===null?null:total-paid,costKnown:cost!==null,supplier,supplierPhone,offlineQueued:true,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
    batch.set(col("stockMovements").doc(purchaseRef.id),{productId:selectedId,productName:p.name,type:"PURCHASE_IN",quantity:qty,reason:"Purchase (offline queued)",offlineQueued:true,createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid,referenceId:purchaseRef.id});
    batch.set(auditRef,{action:"purchase.create",details:{productId:selectedId,quantity:qty,unitCost:cost,total,paid,due:total-paid,supplier},actorUid:user.uid,actorEmail:user.email||"",offlineQueued:true,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
    await batch.commit();

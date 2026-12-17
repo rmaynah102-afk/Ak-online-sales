@@ -341,8 +341,7 @@ service cloud.firestore {
       );
       allow update: if false;
       allow delete: if request.auth != null
-        && request.auth.uid == resource.data.shopId
-        && activeShopLicense(resource.data.shopId);
+        && isPosShopOwner(resource.data.shopId);
     }
 
     // A Gmail address can claim one five-day trial only once. The server timestamp

@@ -202,12 +202,19 @@ function status(msg,where="status"){ $(where).textContent=msg; }
 function refreshNetworkStatus(){
  const el=$("networkStatus");if(!el)return;
  el.textContent=navigator.onLine===false
-  ?"Offline · အရောင်း/အဝယ်၊ ပစ္စည်း၊ ဖောက်သည်၊ အသုံးစရိတ်၊ Stocktake၊ Refund၊ အကြွေးဆပ်ငွေ၊ ပေးသွင်းသူငွေပေးချေမှုနှင့် ငွေစာရင်းပိတ်သိမ်းမှုကို Cache ရှိပါက သိမ်းနိုင်သည်။ Sync သည် Internet ပြန်ရချိန် အလိုအလျောက်လုပ်မည်။"
+  ?"Offline · Cache ရှိသော စာရင်းများကို သိမ်းနိုင်သည်။ Internet ပြန်ရလျှင် Firestore အလိုအလျောက် Sync လုပ်မည်။"
   :"Online · Cloud ချိတ်ဆက်ထားသည်။";
+}
+async function waitForOfflineWrites(){
+ if(!db||!user||navigator.onLine===false)return;
+ try{
+  await db.waitForPendingWrites();
+  const el=$("networkStatus");if(el)el.textContent="Online · Pending Offline စာရင်းများ Cloud Sync ပြီးပါပြီ။";
+ }catch(e){const el=$("networkStatus");if(el)el.textContent="Online · Sync စစ်ဆေးရန်လိုသည်: "+errText(e);console.warn("Pending offline writes:",e)}
 }
 window.addEventListener("online",refreshNetworkStatus);
 window.addEventListener("offline",refreshNetworkStatus);
-window.addEventListener("online",()=>{refreshNetworkStatus();if(db&&user)status("အင်တာနက်ပြန်ရပါပြီ။ Cloud Sync ဆက်လက်လုပ်ဆောင်နေသည်။");});
+window.addEventListener("online",()=>{refreshNetworkStatus();if(db&&user){status("အင်တာနက်ပြန်ရပါပြီ။ Cloud Sync ဆက်လက်လုပ်ဆောင်နေသည်။");waitForOfflineWrites();}});
 if("serviceWorker" in navigator && location.protocol==="https:" && !window.Capacitor?.isNativePlatform?.()){
  window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").then(()=>status("Offline အသုံးပြုရန် App ကို သိမ်းဆည်းပြီးပါပြီ။")).catch(e=>console.warn("AK offline shell cache:",e)));
 }

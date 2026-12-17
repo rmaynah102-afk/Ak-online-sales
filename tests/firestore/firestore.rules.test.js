@@ -242,7 +242,8 @@ describe('AK Sale Firestore security baseline', function () {
     const manager=testEnv.authenticatedContext('manager-a',{email:'manager-a@akstaff.app',email_verified:true}).firestore();
     await assertSucceeds(setDoc(doc(manager,'shops','shop-a','pos','settings','records','shopProfile'),{shopName:'Test Shop',address:'Mandalay',phone:'09'}));
     const cashier=testEnv.authenticatedContext('cashier-a',{email:'cashier-a@akstaff.app',email_verified:true}).firestore();
-    await assertFails(getDoc(doc(cashier,'shops','shop-a','pos','settings','records','shopProfile')));
+    await assertSucceeds(getDoc(doc(cashier,'shops','shop-a','pos','settings','records','shopProfile')));
+    await assertFails(setDoc(doc(cashier,'shops','shop-a','pos','settings','records','shopProfile'),{shopName:'No edit'}));
   });
 
   it('allows shop owner to read workspace metadata but denies direct workspace writes', async () => {

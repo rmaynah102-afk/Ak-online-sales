@@ -176,7 +176,7 @@ const AK_I18N={
   if(prev===undefined||raw!==prev)original.set(node,raw);
   const base=original.get(node)||"",trim=base.trim(),dict=AK_I18N[lang]||{};
   const translated=dict[trim];if(!translated)return;
-  const leading=base.match(/^\\s*/)?.[0]||"",trailing=base.match(/\\s*$/)?.[0]||"";
+  const leading=base.match(/^\s*/)?.[0]||"",trailing=base.match(/\s*$/)?.[0]||"";
   node.nodeValue=leading+translated+trailing;lastRendered.set(node,node.nodeValue);
  }
  function apply(lang){

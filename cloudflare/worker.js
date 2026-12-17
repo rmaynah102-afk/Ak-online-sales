@@ -207,14 +207,16 @@ async function staffProvision(request,origin) {
   if(!["manager","cashier","employee"].includes(role))return json({ok:false,error:"invalid_staff_role"},400,origin);
   if(password.length<8||password.length>128)return json({ok:false,error:"password_must_be_8_to_128_characters"},400,origin);
   if(!await verifyActiveShopLicense(owner.shopId,owner.idToken))return json({ok:false,error:"active_shop_license_required"},403,origin);
-  const slots=await Promise.all(Array.from({length:100},(_,i)=>i+1).map(async slot=>{
+  const roleSlots=await Promise.all([1,2].map(async slot=>{const r=await firestoreGet("shopStaffSlots/"+encodeURIComponent(owner.shopId+"_"+slot),owner.idToken);if(r.response.status===404)return null;if(!r.response.ok)throw new Error("staff_slot_read_failed");const fields=r.data?.fields||{};return {slot,role:fields.role?.stringValue||""}}));
+  if(roleSlots.some(x=>x&&x.role===role))return json({ok:false,error:"role_already_filled_"+role},409,origin);
+  const slots=await Promise.all(Array.from({length:2},(_,i)=>i+1).map(async slot=>{
     const result=await firestoreGet("shopStaffSlots/"+encodeURIComponent(owner.shopId+"_"+slot),owner.idToken);
     if(result.response.status===404)return slot;
     if(!result.response.ok)throw new Error("staff_slot_read_failed");
     return null;
   }));
   const slot=slots.find(x=>x!==null);
-  if(!slot)return json({ok:false,error:"staff_limit_100_reached"},409,origin);
+  if(!slot)return json({ok:false,error:"staff_limit_2_reached"},409,origin);
   let created;
   try {
     let lastError;
@@ -240,7 +242,7 @@ async function staffProvision(request,origin) {
         }},currentDocument:{exists:false}},
         {update:{name:slotPath,fields:{
           shopId:{stringValue:owner.shopId},uid:{stringValue:created.uid},slot:{integerValue:String(slot)},
-          createdAt:{timestampValue:now},merchantStaff:{booleanValue:true}
+          createdAt:{timestampValue:now},merchantStaff:{booleanValue:true},role:{stringValue:role}
         }},currentDocument:{exists:false}}
       ]})
     });
@@ -271,7 +273,7 @@ async function staffList(request,origin) {
     return {uid:d.name.split("/").pop(),name:fields.name?.stringValue||"",role:fields.role?.stringValue||"",
       status:fields.status?.stringValue||"",merchantStaff:fields.merchantStaff?.booleanValue===true};
   }).filter(x=>x.merchantStaff);
-  return json({ok:true,maxStaff:100,members},200,origin);
+  return json({ok:true,maxStaff:2,members},200,origin);
 }
 async function staffRevoke(request,origin) {
   let body;try{body=await request.json()}catch{return json({ok:false,error:"invalid_json"},400,origin)}

@@ -63,6 +63,7 @@ th{background:linear-gradient(180deg,#e8edf2,#cbd5df);color:#183451}
 #shopPanel{display:grid;grid-template-columns:190px minmax(0,1fr);column-gap:12px;align-items:start}#shopPanel>.card:first-child{grid-column:1/-1}#shopPanel>#tabs{grid-column:1;grid-row:2 / span 30;display:flex;flex-direction:column;align-items:stretch;position:sticky;top:84px;max-height:calc(100vh - 100px);overflow:auto;padding:8px;background:#d7e0ea;border:1px solid #aebdce;border-radius:12px}#shopPanel>#tabs button{text-align:left;white-space:normal;min-height:38px;padding:8px 10px}#shopPanel>section{grid-column:2;min-width:0}#shopPanel>#staffManagement{grid-column:2}.tablewrap{overflow:auto}.tablewrap table{min-width:640px;border-collapse:collapse;width:100%}.tablewrap th,.tablewrap td{padding:9px 10px;border-bottom:1px solid #b9c7d6;white-space:nowrap}#saleCartRows td{white-space:normal}#languageSelect{max-width:112px;min-width:82px;padding:7px 5px;border-radius:8px;background:#fff;color:#17314c;border:1px solid #8ea2b7;font-size:13px}header{gap:10px}.menu-toggle{display:none;flex:0 0 auto;min-width:42px;padding:8px 11px;font-size:20px}.menu-backdrop{display:none}
 @media(max-width:760px){#shopPanel{display:block}#shopPanel>#tabs{position:fixed;z-index:30;left:0;top:0;bottom:0;width:min(82vw,300px);height:100dvh;max-height:none;overflow-y:auto;transform:translateX(-105%);transition:transform .22s ease;display:flex;flex-direction:column;align-items:stretch;border-radius:0 14px 14px 0;padding:76px 10px 18px;box-shadow:8px 0 24px #020b1870}#shopPanel.menu-open>#tabs{transform:translateX(0)}#shopPanel>#tabs button{font-size:14px;padding:10px;min-height:42px;flex:0 0 auto}#shopPanel>section{padding:10px}#shopPanel>.card:first-child{padding:10px}.menu-backdrop{position:fixed;inset:0;z-index:25;background:#020b1880}header .menu-toggle{display:block}#shopPanel.menu-open #menuBackdrop{display:block}}
 @media(min-width:761px){#shopPanel>#tabs{transform:none!important}.menu-toggle{display:none!important}}
+@media(max-width:760px){header{flex-wrap:wrap}#networkStatus{order:10;flex:1 1 100%;max-width:none!important}#checkUpdateBtn,#reportIssueBtn{font-size:11px!important;padding:5px 7px!important;min-height:32px!important}}
 </style>
 </head>
 <body>
@@ -419,7 +420,7 @@ async function boot(){
   }
  });
 }
-function errText(e){return e?.message||String(e)}
+function errText(e){akRememberError(e,"handled-error");return e?.message||String(e)}
 function friendlyAuthError(e){
  const code=e?.code||"",map={
   "auth/invalid-credential":"Gmail သို့မဟုတ် Password မမှန်ပါ။",

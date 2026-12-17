@@ -233,6 +233,18 @@ describe('AK Sale Firestore security baseline', function () {
     await assertFails(batch.commit());
   });
 
+  it('allows shop managers to access shop profile settings but denies cashiers', async () => {
+    await seedLicense('shop-a');
+    await testEnv.withSecurityRulesDisabled(async context => {
+      await setDoc(doc(context.firestore(),'shopMembers','manager-a'),{shopId:'shop-a',role:'manager',status:'active',merchantStaff:true});
+      await setDoc(doc(context.firestore(),'shopMembers','cashier-a'),{shopId:'shop-a',role:'cashier',status:'active',merchantStaff:true});
+    });
+    const manager=testEnv.authenticatedContext('manager-a',{email:'manager-a@akstaff.app',email_verified:true}).firestore();
+    await assertSucceeds(setDoc(doc(manager,'shops','shop-a','pos','settings','records','shopProfile'),{shopName:'Test Shop',address:'Mandalay',phone:'09'}));
+    const cashier=testEnv.authenticatedContext('cashier-a',{email:'cashier-a@akstaff.app',email_verified:true}).firestore();
+    await assertFails(getDoc(doc(cashier,'shops','shop-a','pos','settings','records','shopProfile')));
+  });
+
   it('allows shop owner to read workspace metadata but denies direct workspace writes', async () => {
     await seedLicense('shop-a');
     await testEnv.withSecurityRulesDisabled(async (context) => {

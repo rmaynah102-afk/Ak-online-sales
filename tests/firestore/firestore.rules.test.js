@@ -566,6 +566,38 @@ describe('AK Sale Firestore security baseline', function () {
     await assertSucceeds(getDoc(path(manager, 'auditLogs', 'audit1')));
   });
 
+  it('allows shop staff to submit private diagnostic reports and limits report reading to managers', async () => {
+    await seedLicense('shop-a');
+    await seedLicense('shop-b');
+    await seedMember('cashier-a', 'shop-a', 'cashier');
+    await seedMember('manager-a', 'shop-a', 'manager');
+    const cashier = testEnv.authenticatedContext('cashier-a', {
+      email: 'cashier-a@example.com', email_verified: true,
+    }).firestore();
+    const manager = testEnv.authenticatedContext('manager-a', {
+      email: 'manager-a@example.com', email_verified: true,
+    }).firestore();
+    const report = {
+      reportId: 'diag-001', shopId: 'shop-a', userId: 'cashier-a',
+      role: 'cashier', appVersion: 'v2.1.317-professional-808',
+      timestampClient: new Date().toISOString(), description: 'Sale button did not respond',
+      recentErrors: [{ source: 'javascript', message: 'test error' }],
+      device: 'Android WebView', online: true, persistenceEnabled: true,
+      lastAction: 'အရောင်းသိမ်းမည်', createdAt: Timestamp.now(), status: 'new',
+    };
+    const path = doc(cashier, 'shops', 'shop-a', 'pos', 'supportReports', 'records', 'diag-001');
+    await assertSucceeds(setDoc(path, report));
+    await assertFails(getDoc(path));
+    await assertFails(setDoc(doc(cashier, 'shops', 'shop-b', 'pos', 'supportReports', 'records', 'diag-002'), {
+      ...report, reportId: 'diag-002', shopId: 'shop-b',
+    }));
+    const managerPath = doc(manager, 'shops', 'shop-a', 'pos', 'supportReports', 'records', 'diag-001');
+    await assertSucceeds(getDoc(managerPath));
+    await assertFails(setDoc(doc(cashier, 'shops', 'shop-a', 'pos', 'supportReports', 'records', 'bad-id'), {
+      ...report, reportId: 'not-the-document-id',
+    }));
+  });
+
   it('denies POS collection access to staff after shop license expiry', async () => {
     await testEnv.withSecurityRulesDisabled(async (context) => {
       await setDoc(doc(context.firestore(), 'licenses', 'shop-a'), {

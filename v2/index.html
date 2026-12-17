@@ -1176,20 +1176,40 @@ $("reportPrint").onclick=async()=>{const html='<!doctype html><html lang="my"><m
 $("exportExcel").onclick=()=>{try{exportExcelWorkbook()}catch(e){alert("Excel စာရင်းထုတ်မရပါ: "+errText(e))}};
 $("shareReport").onclick=()=>shareTextPayload("AK Sale အစီရင်ခံစာ",["AK Sale အစီရင်ခံစာ","အရောင်း: "+money(sales.reduce((a,x)=>a+Number(x.total||0),0)),"အဝယ်: "+money(purchases.reduce((a,x)=>a+Number(x.total||0),0)),"အသုံးစရိတ်: "+money(expenses.reduce((a,x)=>a+Number(x.amount||0),0)),"ရရန်အကြွေး: "+money(sales.reduce((a,x)=>a+Number(x.due||0),0))].join("\n"));
 
-$("exportCsv").onclick=()=>{
- const rows=[["Type","Name","Category","SKU","Qty","Price","Cost","Total","Paid","Due","Date","Contact"]];
- products.forEach(x=>rows.push(["Product",x.name||"",x.category||"",x.sku||"",Number(x.stock||0),Number(x.retail||0),x.costKnown===false?"":(x.cost??""),"","","","",""]));
- sales.forEach(x=>rows.push(["Sale",x.productName||"","","",Number(x.qty||0),Number(x.price||0),"",Number(x.total||0),Number(x.paid||0),Number(x.due||0),dateText(x.createdAt),[x.customer||"",x.customerPhone||""].filter(Boolean).join(" / ")]));
- purchases.forEach(x=>rows.push(["Purchase",x.productName||"","","",Number(x.qty||0),"",x.costKnown===false?"":(x.cost??""),x.total??"",x.paid??"",x.due??"",dateText(x.createdAt),[x.supplier||"",x.supplierPhone||""].filter(Boolean).join(" / ")]));
- expenses.forEach(x=>rows.push(["Expense",x.name||"","","","","","",Number(x.amount||0),"","",dateText(x.createdAt),""]));
- people.forEach(x=>rows.push(["Person",x.name||"",x.type||"","","","","","","","", "",x.phone||""]));
- payments.forEach(x=>rows.push(["Payment",x.customer||x.supplier||"",x.type||"",x.saleId||x.purchaseId||"","","","",Number(x.amount||0),"","",dateText(x.createdAt),x.note||""]));
- refunds.forEach(x=>rows.push(["Refund",x.saleId||x.id||"","","","","","",Number(x.amount||0),"","",dateText(x.createdAt),x.reason||""]));
- stocktakes.forEach(x=>rows.push(["Stocktake",x.productName||x.productId||"","",x.productId||"",Number(x.difference||0),"","","","","",dateText(x.createdAt),x.note||""]));
- cashClosings.forEach(x=>rows.push(["CashClosing",x.dateKey||"","","","","","",Number(x.countedCash||0),"",Number(x.difference||0),x.dateKey||dateText(x.createdAt),x.note||""]));
- auditLogs.forEach(x=>rows.push(["Audit",x.action||"","","","","","","","","",dateText(x.createdAt),[x.actorEmail||x.actorUid||"",JSON.stringify(x.details||{})].filter(Boolean).join(" / ")]));
- const csv="\uFEFF"+rows.map(row=>row.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\r\n"),blob=new Blob([csv],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="AK-Sale-"+new Date().toISOString().slice(0,10)+".csv";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);
-};
+async function exportCsvFile(){
+ const headers=["Type","Date","Document ID","Name","Category","SKU / Barcode","Qty","Unit Price","Purchase Cost","Total","Paid","Due","Phone","Notes"];
+ const rows=[headers];
+ const push=(type,date,id,name,category,sku,qty,price,cost,total,paid,due,phone,notes)=>rows.push([type,date||"",id||"",name||"",category||"",sku||"",qty??"",price??"",cost??"",total??"",paid??"",due??"",phone||"",notes||""]);
+ products.forEach(x=>push("Product","",x.id,x.name,x.category,x.sku,x.stock,x.retail,x.costKnown===false?"":x.cost,"","","","", "Wholesale: "+(x.wholesale??"")+"; Low stock alert: "+(x.alert??"")));
+ sales.forEach(x=>{const items=receiptItems(x);if(items.length){items.forEach((it,i)=>push("Sale",dateText(x.createdAt),x.id,it.name||it.productName||x.productName,"",it.sku||"",Number(it.qty||0),Number(it.price||0),"",Number(it.total??(Number(it.qty||0)*Number(it.price||0))),i===0?Number(x.paid||0):"",i===0?Number(x.due||0):"",i===0?[x.customer||"",x.customerPhone||""].filter(Boolean).join(" / "):"",i===0?(x.note||""):""))}else push("Sale",dateText(x.createdAt),x.id,x.productName,"","",x.qty,x.price,"",x.total,x.paid,x.due,[x.customer||"",x.customerPhone||""].filter(Boolean).join(" / "),x.note||"")});
+ purchases.forEach(x=>push("Purchase",dateText(x.createdAt),x.id,x.productName||x.name,"",x.sku||"",x.qty,"",x.costKnown===false?"":x.cost,x.total,x.paid,x.due,[x.supplier||"",x.supplierPhone||""].filter(Boolean).join(" / "),x.note||""));
+ expenses.forEach(x=>push("Expense",dateText(x.createdAt),x.id,x.name,"","","","","",Number(x.amount||0),"","","",x.note||""));
+ people.forEach(x=>push(x.type||"Customer / Supplier","",x.id,x.name,x.category||"","","","","","","","",x.phone||"",x.note||""));
+ payments.forEach(x=>push("Payment",dateText(x.createdAt),x.saleId||x.purchaseId||x.id,x.customer||x.supplier||"",x.type||"","","","","",Number(x.amount||0),"","","",x.note||""));
+ refunds.forEach(x=>push("Refund",dateText(x.createdAt),x.saleId||x.id,"","","","","","",Number(x.amount||0),"","","",x.reason||""));
+ stocktakes.forEach(x=>push("Stocktake",dateText(x.createdAt),x.productId,x.productName||x.productId,"",x.productId,Number(x.actualStock||0),"","","","","","", "Previous: "+(x.previousStock??"")+"; Difference: "+(x.difference??"")+"; "+(x.note||"")));
+ cashClosings.forEach(x=>push("Cash Closing",x.dateKey||dateText(x.createdAt),x.id,"","","","","","",Number(x.countedCash||0),"",Number(x.difference||0),"", "Opening: "+(x.openingCash??"")+"; Expected: "+(x.expectedCash??"")+"; "+(x.note||"")));
+ auditLogs.forEach(x=>push("Audit",dateText(x.createdAt),x.id,x.actorEmail||x.actorUid||"",x.action||"","","","","","","","","",JSON.stringify(x.details||{})));
+ const csv="\uFEFF"+rows.map(row=>row.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\r\n");
+ const blob=new Blob([csv],{type:"text/csv;charset=utf-8"}),fileName="AK-Sale-"+new Date().toISOString().slice(0,10)+".csv",file=new File([blob],fileName,{type:"text/csv;charset=utf-8"}),api=window.Capacitor?.isNativePlatform?.()&&window.Capacitor?.Plugins?.AkPrinter;
+ if(api?.shareFile){
+  const reader=new FileReader();
+  const data=await new Promise((resolve,reject)=>{reader.onload=()=>resolve(String(reader.result).split(",")[1]);reader.onerror=()=>reject(reader.error||Error("CSV ဖိုင်ဖတ်မရပါ"));reader.readAsDataURL(blob)});
+  await api.shareFile({data,fileName,mimeType:"text/csv",title:"AK Sale CSV စာရင်း"});
+  status("CSV ဖိုင်ကို Share လုပ်ရန် ဖွင့်ထားပါသည်။ Viber၊ Gmail သို့မဟုတ် Files ကိုရွေးနိုင်သည်။");
+  return;
+ }
+ if(navigator.canShare?.({files:[file]})&&navigator.share){
+  await navigator.share({files:[file],title:"AK Sale CSV စာရင်း"});
+  status("CSV ဖိုင်မျှဝေမှု ပြီးဆုံးပါပြီ။");
+  return;
+ }
+ const url=URL.createObjectURL(blob),a=document.createElement("a");
+ a.href=url;a.download=fileName;a.style.display="none";document.body.appendChild(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),30000);
+ status("CSV ဖိုင်ဒေါင်းလုဒ်စတင်ပါပြီ။ ဖုန်း၏ Downloads ထဲတွင် စစ်ဆေးပါ။");
+}
+$("exportCsv").onclick=async()=>{const button=$("exportCsv");try{button.disabled=true;await exportCsvFile()}catch(e){if(e?.name!=="AbortError")status("CSV Export မအောင်မြင်: "+errText(e))}finally{button.disabled=false}};
 
 boot().catch(e=>{firebaseInitError=String(e?.message||e||"Unknown Firebase startup error");auth=null;db=null;$("loginBtn").disabled=false;$("ownerGoogleBtn").disabled=false;$("shopGoogleBtn").disabled=false;status("Firebase စတင်မရပါ: "+friendlyAuthError(e));console.error("AK Sale Firebase startup failed:",e);});
 // Android APK uses bundled local assets; no PWA/service-worker runtime.

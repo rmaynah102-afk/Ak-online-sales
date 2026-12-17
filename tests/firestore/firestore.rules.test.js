@@ -192,6 +192,29 @@ describe('AK Sale Firestore security baseline', function () {
     await assertFails(unauthorized.commit());
   });
 
+  it('allows the Platform Owner to renew a suspended license and atomically restore active capacity', async () => {
+    const ownerDb = testEnv.authenticatedContext('platform-owner-uid', {
+      email: 'painglin102@gmail.com', email_verified: true,
+    }).firestore();
+    await testEnv.withSecurityRulesDisabled(async context => {
+      await setDoc(doc(context.firestore(),'licenses','suspended-shop'),{
+        uid:'suspended-shop',status:'suspended',plan:'owner-managed',
+        expiresAt:Timestamp.fromMillis(Date.now()-86400000),
+      });
+      await setDoc(doc(context.firestore(),'platformMeta','shopCapacity'),{
+        activeShopCount:0,updatedAt:Timestamp.now(),
+      });
+    });
+    const batch=writeBatch(ownerDb);
+    batch.update(doc(ownerDb,'licenses','suspended-shop'),{
+      status:'active',plan:'30-days',expiresAt:futureTimestamp(30),updatedAt:serverTimestamp(),
+    });
+    batch.update(doc(ownerDb,'platformMeta','shopCapacity'),{
+      activeShopCount:1,updatedAt:serverTimestamp(),
+    });
+    await assertSucceeds(batch.commit());
+  });
+
   it('allows the Platform Owner to issue a license with an atomic capacity increment', async () => {
     const db = testEnv.authenticatedContext('platform-owner-uid', {
       email: 'painglin102@gmail.com',

@@ -10,6 +10,10 @@ import android.content.ClipData;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
+import android.print.PrintAttributes;
+import android.print.PrintManager;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
 import android.util.Base64;
 
 import androidx.core.content.FileProvider;
@@ -41,6 +45,7 @@ import java.util.UUID;
     }
 )
 public class AkPrinterPlugin extends Plugin {
+    private WebView reportPrintWebView;
     private static final UUID SPP_UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB");
     private static final int MAX_PRINT_BYTES = 1024 * 1024;
 
@@ -318,5 +323,95 @@ public class AkPrinterPlugin extends Plugin {
             call.reject("Print data Base64 မမှန်ပါ။");
             return null;
         }
+    }
+
+    @PluginMethod
+    public void shareFile(PluginCall call) {
+        String encoded = call.getString("data", "");
+        String requestedName = call.getString("fileName", "AK-Sale-Export.xls");
+        String mimeType = call.getString("mimeType", "application/octet-stream");
+        String title = call.getString("title", "AK Sale ဖိုင်မျှဝေရန်");
+        final byte[] bytes;
+        try {
+            bytes = Base64.decode(encoded, Base64.DEFAULT);
+            if (bytes.length == 0 || bytes.length > 10 * 1024 * 1024) {
+                call.reject("ဖိုင်အရွယ်အစား မမှန်ပါ။ 10MB အောက်ထားပါ။");
+                return;
+            }
+        } catch (IllegalArgumentException e) {
+            call.reject("ဖိုင် Data မမှန်ပါ။");
+            return;
+        }
+        String safeName = requestedName.replaceAll("[^A-Za-z0-9._-]", "_");
+        if (safeName.isEmpty()) safeName = "AK-Sale-Export.xls";
+        try {
+            File directory = new File(getContext().getCacheDir(), "ak-file-share");
+            if (!directory.exists() && !directory.mkdirs()) throw new IOException("ဖိုင်သိမ်းရန် Folder မဖန်တီးနိုင်ပါ။");
+            File file = new File(directory, safeName);
+            try (FileOutputStream output = new FileOutputStream(file)) {
+                output.write(bytes);
+                output.flush();
+            }
+            Uri uri = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", file);
+            Intent send = new Intent(Intent.ACTION_SEND);
+            send.setType(mimeType == null || mimeType.isEmpty() ? "application/octet-stream" : mimeType);
+            send.putExtra(Intent.EXTRA_STREAM, uri);
+            send.setClipData(ClipData.newUri(getContext().getContentResolver(), safeName, uri));
+            send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            getActivity().runOnUiThread(() -> {
+                try {
+                    Intent chooser = Intent.createChooser(send, title == null ? "AK Sale ဖိုင်မျှဝေရန်" : title);
+                    chooser.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    getActivity().startActivity(chooser);
+                    JSObject result = new JSObject();
+                    result.put("ok", true);
+                    result.put("fileName", safeName);
+                    call.resolve(result);
+                } catch (Exception e) {
+                    call.reject("ဖိုင်မျှဝေမရပါ: " + e.getMessage());
+                }
+            });
+        } catch (Exception e) {
+            call.reject("ဖိုင်ပြင်ဆင်မရပါ: " + e.getMessage());
+        }
+    }
+
+    @PluginMethod
+    public void printHtml(PluginCall call) {
+        String html = call.getString("html", "");
+        String title = call.getString("title", "AK Sale စာရင်း");
+        if (html == null || html.trim().isEmpty()) {
+            call.reject("ပုံနှိပ်ရန် စာရင်းမရှိပါ။");
+            return;
+        }
+        getActivity().runOnUiThread(() -> {
+            try {
+                PrintManager manager = (PrintManager) getContext().getSystemService(Context.PRINT_SERVICE);
+                if (manager == null) throw new IOException("Android Print Service မရရှိပါ။");
+                WebView webView = new WebView(getContext());
+                reportPrintWebView = webView;
+                webView.getSettings().setJavaScriptEnabled(true);
+                webView.setWebViewClient(new WebViewClient() {
+                    @Override
+                    public void onPageFinished(WebView view, String url) {
+                        try {
+                            String jobName = title == null || title.trim().isEmpty() ? "AK Sale Report" : title;
+                            PrintAttributes attributes = new PrintAttributes.Builder()
+                                .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
+                                .setResolution(new PrintAttributes.Resolution("ak_sale", "AK Sale", 300, 300))
+                                .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
+                                .build();
+                            manager.print(jobName, view.createPrintDocumentAdapter(jobName), attributes);
+                            call.resolve();
+                        } catch (Exception e) {
+                            call.reject("Print စတင်မရပါ: " + e.getMessage());
+                        }
+                    }
+                });
+                webView.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null);
+            } catch (Exception e) {
+                call.reject("Android Print ဖွင့်မရပါ: " + e.getMessage());
+            }
+        });
     }
 }

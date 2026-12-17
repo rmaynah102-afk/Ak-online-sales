@@ -333,6 +333,7 @@ service cloud.firestore {
         && ((request.resource.data.slot == 1 && slotId == request.resource.data.shopId + '_1')
           || (request.resource.data.slot == 2 && slotId == request.resource.data.shopId + '_2'))
         && request.resource.data.merchantStaff == true
+        && 'role' in request.resource.data.keys()
         && request.resource.data.role in ['manager','cashier']
         && request.resource.data.createdAt is timestamp
         && request.resource.data.createdAt <= request.time

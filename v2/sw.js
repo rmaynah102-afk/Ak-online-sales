@@ -13,7 +13,14 @@ const APP_SHELL = [
   "./vendor/qrcode.min.js"
 ];
 self.addEventListener("install", event => {
-  event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_SHELL)).then(() => self.skipWaiting()));
+  event.waitUntil(caches.open(CACHE_NAME).then(async cache => {
+    // Cache each available shell asset independently. One optional/missing vendor
+    // file must not abort installation of the whole offline app shell.
+    await Promise.all(APP_SHELL.map(async path => {
+      try { await cache.add(path); }
+      catch (error) { console.warn("AK shell asset not cached:", path, error); }
+    }));
+  }).then(() => self.skipWaiting()));
 });
 self.addEventListener("activate", event => {
   event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k.startsWith("ak-sale-shell-") && k !== CACHE_NAME).map(k => caches.delete(k)))).then(() => self.clients.claim()));

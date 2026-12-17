@@ -494,7 +494,7 @@ async function loadShop(){
  show("shopPanel");await loadShopProfile();$("userBadge").textContent=platformOwner?"Platform Owner · POS":staffRole==="owner"?"ဆိုင်ရှင်":("ဝန်ထမ်း · "+staffRole);
  printerRender();receiptLoadForm();applyRoleUI();
  if(staffRole==="owner"&&!platformOwner)await loadMerchantStaff();
- await reloadAll();
+ await reloadAll();await syncPendingOfflineStocktakes();
 }
 async function getRecentRows(name,limit=500){const snap=await col(name).orderBy("createdAt","desc").limit(limit).get();return snap.docs.map(d=>({id:d.id,...d.data()}))}
 async function reloadAll(){const manager=staffRole==="owner"||staffRole==="manager",cashier=staffRole==="cashier";products=await getRows("products");sales=(manager||cashier)?await getRows("sales"):[];purchases=manager?await getRows("purchases"):[];people=(manager||cashier)?await getRows("people"):[];expenses=manager?await getRows("expenses"):[];if(manager){const [costs,saleCostRows,st,sm,rf,pm,cc,al]=await Promise.all([getRows("productCosts"),getRows("saleCosts"),getRecentRows("stocktakes"),getRecentRows("stockMovements"),getRecentRows("refunds"),getRecentRows("payments"),getRecentRows("cashClosings"),getRecentRows("auditLogs")]);stocktakes=st;stockMovements=sm;refunds=rf;payments=pm;cashClosings=cc;auditLogs=al;const costMap=new Map(costs.map(x=>[x.id,x.cost||0])),saleCostMap=new Map(saleCostRows.map(x=>[x.id,x]));products=products.map(p=>({...p,cost:costMap.get(p.id)||0}));sales=sales.map(x=>({...x,cost:saleCostMap.get(x.id)?.cost||0,profit:saleCostMap.get(x.id)?.profit||0}))}else{stocktakes=[];stockMovements=[];refunds=[];payments=[];cashClosings=[];auditLogs=[];products=products.map(p=>({...p,cost:0}));sales=sales.map(x=>({...x,cost:0,profit:0}))}renderAll()}
@@ -610,25 +610,40 @@ $("saveExpense").onclick=async()=>{try{if(!$("expenseName").value.trim()||+$("ex
 
 // Manager-only inventory control, full-sale refunds, daily cash closing and immutable audit entries.
 async function writeAudit(action,details={}){try{await col("auditLogs").add({action,details,actorUid:user?.uid||"",actorEmail:user?.email||"",createdAt:firebase.firestore.FieldValue.serverTimestamp()})}catch(e){console.warn("Audit log write failed",e)}}
+async function syncPendingOfflineStocktakes(){
+ if(navigator.onLine===false||!user||!(staffRole==="owner"||staffRole==="manager"))return;
+ try{
+  const pending=await col("stocktakes").where("syncStatus","==","pending").limit(50).get();
+  for(const doc of pending.docs){
+   const ref=doc.ref,queued=doc.data(),productRef=col("products").doc(queued.productId);
+   await db.runTransaction(async tx=>{
+    const [qSnap,pSnap]=await Promise.all([tx.get(ref),tx.get(productRef)]);
+    if(!qSnap.exists||qSnap.data().syncStatus!=="pending")return;
+    if(!pSnap.exists)throw Error("Stocktake ပစ္စည်းမတွေ့ပါ: "+queued.productId);
+    const delta=Number(qSnap.data().difference||0);
+    tx.update(productRef,{stock:firebase.firestore.FieldValue.increment(delta)});
+    tx.update(ref,{syncStatus:"synced",syncedAt:firebase.firestore.FieldValue.serverTimestamp()});
+   });
+  }
+ }catch(e){console.warn("Offline stocktake sync pending:",e?.message||e)}
+}
+window.addEventListener("online",()=>{syncPendingOfflineStocktakes().then(()=>reloadAll()).catch(e=>console.warn(e))});
 $("saveStocktake").onclick=async()=>{
  const button=$("saveStocktake");button.disabled=true;
  try{
-  if(navigator.onLine===false)throw Error("Stocktake သည် အင်တာနက်ချိတ်ဆက်ထားချိန်တွင်သာ လုပ်ဆောင်နိုင်သည်။");
   const productId=$("stocktakeProduct").value,actual=Number($("stocktakeActual").value),note=$("stocktakeNote").value.trim();
   if(!productId||!Number.isInteger(actual)||actual<0)throw Error("ပစ္စည်းနှင့် အမှန်တကယ်အရေအတွက်ကို မှန်ကန်စွာဖြည့်ပါ။");
-  const productRef=col("products").doc(productId),operationId=db.collection("_ids").doc().id,stocktakeRef=col("stocktakes").doc(operationId),movementRef=col("stockMovements").doc(operationId),auditRef=col("auditLogs").doc();
-  await db.runTransaction(async tx=>{
-   const [pSnap,opSnap]=await Promise.all([tx.get(productRef),tx.get(stocktakeRef)]);
-   if(opSnap.exists)throw Error("ဤ Stocktake မှတ်တမ်းကို သိမ်းပြီးဖြစ်သည်။");
-   if(!pSnap.exists)throw Error("ပစ္စည်းမတွေ့ပါ။");
-   const p=pSnap.data(),previous=Number(p.stock||0),difference=actual-previous;
-   tx.update(productRef,{stock:actual});
-   const record={productId,productName:p.name||"",previousStock:previous,actualStock:actual,difference,note,createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid};
-   tx.set(stocktakeRef,record);
-   tx.set(movementRef,{productId,productName:p.name||"",type:"STOCKTAKE",quantity:difference,reason:note||"Stocktake adjustment",createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid,referenceId:operationId});
-   tx.set(auditRef,{action:"stocktake.adjust",actorUid:user.uid,actorEmail:user.email||"",details:{productId,productName:p.name,previousStock:previous,actualStock:actual,difference,note},createdAt:firebase.firestore.FieldValue.serverTimestamp()});
-  });
-  $("stocktakeActual").value="0";$("stocktakeNote").value="";await reloadAll();$("stocktakeStatus").textContent="Stocktake သိမ်းပြီး လက်ကျန်ကို ပြင်ဆင်ပြီးပါပြီ။";
+  const p=products.find(x=>x.id===productId);if(!p)throw Error("ပစ္စည်း Cache မရှိပါ။ အင်တာနက်ရှိချိန် ပစ္စည်းစာရင်းကို အရင်ဖွင့်ပါ။");
+  const previous=Number(p.stock||0),difference=actual-previous,operationId=db.collection("_ids").doc().id;
+  const stocktakeRef=col("stocktakes").doc(operationId),movementRef=col("stockMovements").doc(operationId),auditRef=col("auditLogs").doc(operationId);
+  const batch=db.batch();
+  batch.set(stocktakeRef,{productId,productName:p.name||"",previousStock:previous,actualStock:actual,difference,note,syncStatus:navigator.onLine===false?"pending":"pending",createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid});
+  batch.set(movementRef,{productId,productName:p.name||"",type:"STOCKTAKE",quantity:difference,reason:note||"Stocktake adjustment",offlineQueued:navigator.onLine===false,syncStatus:"pending",createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid,referenceId:operationId});
+  batch.set(auditRef,{action:"stocktake.adjust",actorUid:user.uid,actorEmail:user.email||"",details:{productId,productName:p.name,previousStock:previous,actualStock:actual,difference,note},createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+  await batch.commit();
+  $("stocktakeActual").value="0";$("stocktakeNote").value="";
+  if(navigator.onLine!==false){await syncPendingOfflineStocktakes();await reloadAll();$("stocktakeStatus").textContent="Stocktake သိမ်းပြီး Cloud Sync လုပ်ပြီးပါပြီ။"}
+  else $("stocktakeStatus").textContent="Offline တွင် သိမ်းပြီးပါပြီ။ အင်တာနက်ပြန်ရလျှင် လက်ကျန်ကို အလိုအလျောက် Sync လုပ်မည်။";
  }catch(e){$("stocktakeStatus").textContent="Stocktake မအောင်မြင်ပါ: "+errText(e)}
  finally{button.disabled=false}
 };

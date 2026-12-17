@@ -86,6 +86,7 @@ service cloud.firestore {
         || (collection == 'purchases' && hasShopMemberRole(shopId, ['manager']))
         || (collection == 'people' && hasShopMemberRole(shopId, ['manager','cashier']))
         || (collection == 'payments' && hasShopMemberRole(shopId, ['manager','cashier']))
+        || (collection == 'settings' && hasShopMemberRole(shopId, ['manager']))
         || (collection == 'expenses' && hasShopMemberRole(shopId, ['manager']))
         || (collection in ['productCosts','saleCosts','stocktakes','stockMovements','refunds','cashClosings','auditLogs'] && hasShopMemberRole(shopId, ['manager']));
     }
@@ -109,6 +110,7 @@ service cloud.firestore {
         || (collection == 'purchases' && hasShopMemberRole(shopId, ['manager']))
         || (collection == 'people' && hasShopMemberRole(shopId, ['manager','cashier']))
         || (collection == 'payments' && hasShopMemberRole(shopId, ['manager']))
+        || (collection == 'settings' && hasShopMemberRole(shopId, ['manager']))
         || (collection == 'expenses' && hasShopMemberRole(shopId, ['manager']))
         || (collection in ['productCosts','saleCosts'] && hasShopMemberRole(shopId, ['manager']));
     }

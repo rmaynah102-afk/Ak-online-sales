@@ -292,7 +292,8 @@ service cloud.firestore {
 
     match /shopStaffSlots/{slotId} {
       allow read: if request.auth != null
-        && ((resource.data != null && resource.data.uid == request.auth.uid)
+        && ((exists(/databases/$(database)/documents/shopStaffSlots/$(slotId))
+              && get(/databases/$(database)/documents/shopStaffSlots/$(slotId)).data.uid == request.auth.uid)
           || (slotId in [request.auth.uid + '_1', request.auth.uid + '_2'] && activeShopLicense(request.auth.uid))
           || (exists(/databases/$(database)/documents/shopMembers/$(request.auth.uid))
             && slotId in [

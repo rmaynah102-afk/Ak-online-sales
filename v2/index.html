@@ -232,14 +232,14 @@ function akDiagnosticPayload(description){
 }
 async function akFlushDiagnosticQueue(){
  if(!db||!user||!shopId||navigator.onLine===false)return 0;
- const queue=akPendingDiagnostics();if(!queue.length)return 0;
- let sent=0;
- for(const item of queue){
-  try{await col("supportReports").doc(item.reportId).set({...item,createdAt:firebase.firestore.FieldValue.serverTimestamp(),status:"new"});sent++}
+ const queue=akPendingDiagnostics(),matching=queue.filter(item=>item.shopId===String(shopId)&&item.userId===String(user.uid));if(!matching.length)return 0;
+ const sentIds=new Set();
+ for(const item of matching){
+  try{await col("supportReports").doc(item.reportId).set({...item,createdAt:firebase.firestore.FieldValue.serverTimestamp(),status:"new"});sentIds.add(item.reportId)}
   catch(e){console.warn("AK support report remains queued:",e?.code||e?.message||e);break}
  }
- if(sent)akSavePendingDiagnostics(queue.slice(sent));
- return sent;
+ if(sentIds.size)akSavePendingDiagnostics(queue.filter(item=>!sentIds.has(item.reportId)));
+ return sentIds.size;
 }
 async function akCopyDiagnostic(value){
  try{await navigator.clipboard.writeText(value);return true}catch(_){

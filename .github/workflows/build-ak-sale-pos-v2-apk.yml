@@ -57,6 +57,8 @@ jobs:
         run: |
           mkdir -p www
           cp v2/index.html www/index.html
+          cp v2/manifest.webmanifest www/manifest.webmanifest
+          cp v2/sw.js www/sw.js
           cp firebase-config.js www/firebase-config.js
           mkdir -p www/vendor
           cp v2/icon.svg www/icon.svg

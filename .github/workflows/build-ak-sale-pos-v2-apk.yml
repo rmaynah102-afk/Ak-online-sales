@@ -18,7 +18,8 @@ on:
       - ".github/workflows/build-ak-sale-pos-v2-apk.yml"
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
+  actions: read
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -257,6 +258,39 @@ jobs:
           path: android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 30
+      - name: Publish public release after matching regression tests pass
+        if: steps.signing.outputs.ready == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TEST_RUN=""
+          for attempt in $(seq 1 30); do
+            RUNS=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?branch=$GITHUB_REF_NAME&per_page=100")
+            TEST_RUN=$(echo "$RUNS" | jq -c --arg sha "$GITHUB_SHA" '.workflow_runs | map(select(.head_sha == $sha and .name == "Test AK Sale Professional 2.1.317")) | sort_by(.created_at) | last // empty')
+            if [ -n "$TEST_RUN" ]; then
+              STATUS=$(echo "$TEST_RUN" | jq -r '.status')
+              CONCLUSION=$(echo "$TEST_RUN" | jq -r '.conclusion // ""')
+              if [ "$STATUS" = "completed" ]; then
+                if [ "$CONCLUSION" != "success" ]; then
+                  echo "Regression tests did not pass; public release is blocked."
+                  exit 1
+                fi
+                break
+              fi
+            fi
+            if [ "$attempt" -eq 30 ]; then
+              echo "Timed out waiting for matching regression tests."
+              exit 1
+            fi
+            sleep 20
+          done
+          APK="android/app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK"
+          TAG="v2.1.317-professional-$GITHUB_RUN_NUMBER"
+          SHA256=$(sha256sum "$APK" | awk '{print $1}')
+          gh release create "$TAG" "$APK" --title "AK Sale Professional 2.1.317" --notes "AK Sale Professional signed Android APK.\n\n- Package: com.ak.hardware.sales\n- Version: 2.1.317\n- SHA-256: $SHA256\n- Source commit: $GITHUB_SHA\n- Firestore and Worker regression tests passed."
+          echo "Public APK release: https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/app-release.apk"
       - name: Build temporary debug APK when release key is unavailable
         if: steps.signing.outputs.ready != 'true'
         working-directory: android

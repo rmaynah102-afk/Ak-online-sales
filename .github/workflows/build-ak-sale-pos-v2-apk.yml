@@ -2,7 +2,7 @@ name: Build AK Sale POS 2.1.317 Professional Android APK
 
 on:
   push:
-    branches: [ak-pos-2.1.317-professional-base, work/2.1.317-all-requested-updates]
+    branches: [ak-pos-2.1.317-professional-base, work/2.1.317-all-requested-updates, fix/2.1.317-google-login-internal]
     paths:
       - "v2/**"
       - "functions/index.js"

@@ -1139,13 +1139,13 @@ $("exportExcel").onclick=()=>{try{exportExcelWorkbook()}catch(e){alert("Excel �
 $("shareReport").onclick=()=>shareTextPayload("AK Sale အစီရင်ခံစာ",["AK Sale အစီရင်ခံစာ","အရောင်း: "+money(sales.reduce((a,x)=>a+Number(x.total||0),0)),"အဝယ်: "+money(purchases.reduce((a,x)=>a+Number(x.total||0),0)),"အသုံးစရိတ်: "+money(expenses.reduce((a,x)=>a+Number(x.amount||0),0)),"ရရန်အကြွေး: "+money(sales.reduce((a,x)=>a+Number(x.due||0),0))].join("\n"));
 
 $("exportCsv").onclick=()=>{
- const rows=[["Type","Name","Category","SKU","Qty","Price","Cost","Total","Paid","Due","Date"]];
- products.forEach(x=>rows.push(["Product",x.name,x.category,x.sku,x.stock,x.retail,x.cost,"","","",""]));
- sales.forEach(x=>rows.push(["Sale",x.productName,"","",x.qty,x.price,"",x.total,x.paid,x.due,dateText(x.createdAt)]));
- purchases.forEach(x=>rows.push(["Purchase",x.productName,"","",x.qty,"",x.cost,x.total,"","","",dateText(x.createdAt)]));
- expenses.forEach(x=>rows.push(["Expense",x.name,"","","","","",x.amount,"","","",dateText(x.createdAt)]));
- people.forEach(x=>rows.push(["Person",x.name,x.type,x.phone,"","","","","","",""]));
- const csv="\uFEFF"+rows.map(row=>row.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\r\n"),blob=new Blob([csv],{type:"text/csv;charset=utf-8"}),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="AK-Sale-"+new Date().toISOString().slice(0,10)+".csv";a.click();URL.revokeObjectURL(a.href);
+ const rows=[["Type","Name","Category","SKU","Qty","Price","Cost","Total","Paid","Due","Date","Contact"]];
+ products.forEach(x=>rows.push(["Product",x.name||"",x.category||"",x.sku||"",Number(x.stock||0),Number(x.retail||0),x.costKnown===false?"":(x.cost??""),"","","","",""]));
+ sales.forEach(x=>rows.push(["Sale",x.productName||"","","",Number(x.qty||0),Number(x.price||0),"",Number(x.total||0),Number(x.paid||0),Number(x.due||0),dateText(x.createdAt),[x.customer||"",x.customerPhone||""].filter(Boolean).join(" / ")]));
+ purchases.forEach(x=>rows.push(["Purchase",x.productName||"","","",Number(x.qty||0),"",x.costKnown===false?"":(x.cost??""),x.total??"",x.paid??"",x.due??"",dateText(x.createdAt),[x.supplier||"",x.supplierPhone||""].filter(Boolean).join(" / ")]));
+ expenses.forEach(x=>rows.push(["Expense",x.name||"","","","","","",Number(x.amount||0),"","",dateText(x.createdAt),""]));
+ people.forEach(x=>rows.push(["Person",x.name||"",x.type||"","","","","","","","", "",x.phone||""]));
+ const csv="\\uFEFF"+rows.map(row=>row.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\\r\\n"),blob=new Blob([csv],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="AK-Sale-"+new Date().toISOString().slice(0,10)+".csv";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);
 };
 
 boot().catch(e=>{firebaseInitError=String(e?.message||e||"Unknown Firebase startup error");auth=null;db=null;$("loginBtn").disabled=false;$("ownerGoogleBtn").disabled=false;$("shopGoogleBtn").disabled=false;status("Firebase စတင်မရပါ: "+friendlyAuthError(e));console.error("AK Sale Firebase startup failed:",e);});

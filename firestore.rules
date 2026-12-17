@@ -59,8 +59,10 @@ service cloud.firestore {
     }
 
     function isPosShopOwner(shopId) {
-      return request.auth != null && request.auth.uid == shopId
-        && (isVerifiedOwner() || activeShopLicense(shopId));
+      return request.auth != null && activeShopLicense(shopId)
+        && (request.auth.uid == shopId
+          || (isActiveShopMember(shopId)
+            && get(/databases/$(database)/documents/shopMembers/$(request.auth.uid)).data.role == 'owner'));
     }
 
     function hasShopMemberRole(shopId, roles) {

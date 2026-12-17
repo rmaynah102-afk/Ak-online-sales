@@ -1183,6 +1183,11 @@ $("exportCsv").onclick=()=>{
  purchases.forEach(x=>rows.push(["Purchase",x.productName||"","","",Number(x.qty||0),"",x.costKnown===false?"":(x.cost??""),x.total??"",x.paid??"",x.due??"",dateText(x.createdAt),[x.supplier||"",x.supplierPhone||""].filter(Boolean).join(" / ")]));
  expenses.forEach(x=>rows.push(["Expense",x.name||"","","","","","",Number(x.amount||0),"","",dateText(x.createdAt),""]));
  people.forEach(x=>rows.push(["Person",x.name||"",x.type||"","","","","","","","", "",x.phone||""]));
+ payments.forEach(x=>rows.push(["Payment",x.customer||x.supplier||"",x.type||"",x.saleId||x.purchaseId||"","","","",Number(x.amount||0),"","",dateText(x.createdAt),x.note||""]));
+ refunds.forEach(x=>rows.push(["Refund",x.saleId||x.id||"","","","","","",Number(x.amount||0),"","",dateText(x.createdAt),x.reason||""]));
+ stocktakes.forEach(x=>rows.push(["Stocktake",x.productName||x.productId||"","",x.productId||"",Number(x.difference||0),"","","","","",dateText(x.createdAt),x.note||""]));
+ cashClosings.forEach(x=>rows.push(["CashClosing",x.dateKey||"","","","","","",Number(x.countedCash||0),"",Number(x.difference||0),x.dateKey||dateText(x.createdAt),x.note||""]));
+ auditLogs.forEach(x=>rows.push(["Audit",x.action||"","","","","","","","","",dateText(x.createdAt),[x.actorEmail||x.actorUid||"",JSON.stringify(x.details||{})].filter(Boolean).join(" / ")]));
  const csv="\uFEFF"+rows.map(row=>row.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\r\n"),blob=new Blob([csv],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="AK-Sale-"+new Date().toISOString().slice(0,10)+".csv";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);
 };
 

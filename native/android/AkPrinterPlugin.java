@@ -212,6 +212,30 @@ public class AkPrinterPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void openExternalUrl(PluginCall call) {
+        String value = call.getString("url", "");
+        try {
+            Uri uri = Uri.parse(value == null ? "" : value);
+            if (!"https".equalsIgnoreCase(uri.getScheme()) ||
+                !"github.com".equalsIgnoreCase(uri.getHost())) {
+                call.reject("HTTPS GitHub download link သာ ဖွင့်ခွင့်ရှိသည်။");
+                return;
+            }
+            Intent intent = new Intent(Intent.ACTION_VIEW, uri);
+            getActivity().runOnUiThread(() -> {
+                try {
+                    getActivity().startActivity(intent);
+                    call.resolve();
+                } catch (Exception e) {
+                    call.reject("Download Browser ဖွင့်မရပါ: " + e.getMessage());
+                }
+            });
+        } catch (Exception e) {
+            call.reject("Download link မမှန်ပါ: " + e.getMessage());
+        }
+    }
+
+    @PluginMethod
     public void shareText(PluginCall call) {
         String body = call.getString("text", "");
         String title = call.getString("title", "AK Sale");

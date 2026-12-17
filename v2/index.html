@@ -254,7 +254,14 @@ function friendlyAuthError(e){
   "auth/too-many-requests":"အကြိမ်များစွာ မှားယွင်းနေပါသည်။ ခဏစောင့်ပြီး ပြန်ဝင်ပါ။",
   "auth/network-request-failed":"အင်တာနက်ချိတ်ဆက်မှု မကောင်းပါ။",
   "auth/operation-not-allowed":"Firebase မှ Email/Password Login ကို Enable မလုပ်ရသေးပါ။",
-  "auth/api-key-not-valid.-please-pass-a-valid-api-key.":"Firebase API Key မမှန်ပါ။"
+  "auth/api-key-not-valid.-please-pass-a-valid-api-key.":"Firebase API Key မမှန်ပါ။",
+  "permission-denied":"Firestore ခွင့်ပြုချက် မလုံလောက်ပါ။ Login အောင်မြင်ပြီးနောက် ဆိုင် License သို့မဟုတ် ဆိုင်ဒေတာ Rules ကို စစ်ဆေးရန်လိုသည်။",
+  "unavailable":"Firebase ဆာဗာကို ယာယီချိတ်ဆက်မရပါ။ အင်တာနက်ပြန်ရချိန် ထပ်စမ်းပါ။",
+  "deadline-exceeded":"Firebase တုံ့ပြန်ချိန်ကျော်သွားပါသည်။ အင်တာနက်နှင့် ဆာဗာအခြေအနေကို စစ်ပါ။",
+  "failed-precondition":"Firebase လုပ်ဆောင်ချက်အတွက် လိုအပ်သော Index သို့မဟုတ် Configuration မပြည့်စုံပါ။",
+  "auth/unauthorized-domain":"ဤ Domain ကို Firebase Authentication Authorized Domains ထဲတွင် ထည့်ရန်လိုသည်။",
+  "auth/popup-closed-by-user":"Google Login ကို အသုံးပြုသူက ပိတ်လိုက်သည်။",
+  "auth/cancelled-popup-request":"Google Login တောင်းဆိုမှု ထပ်နေသည်။ ခဏစောင့်ပြီး ပြန်စမ်းပါ။"
  };
  return map[code]||e?.message||String(e);
 }

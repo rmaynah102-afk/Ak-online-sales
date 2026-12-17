@@ -173,6 +173,7 @@ test("provisions a Merchant Code staff account through Firebase Auth REST and at
     assert.equal(writes.length,2);
     assert.equal(writes[0].update.fields.merchantStaff.booleanValue,true);
     assert.equal(writes[0].update.fields.role.stringValue,"cashier");
+    assert.equal(writes[0].update.fields.createdBy.stringValue,"shop-owner-uid-123");
     assert.equal(writes[1].update.fields.uid.stringValue,"staff-user-uid-123");
   }finally{globalThis.fetch=originalFetch}
 });

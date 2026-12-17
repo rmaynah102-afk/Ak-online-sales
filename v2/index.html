@@ -50,13 +50,13 @@ th{background:linear-gradient(180deg,#e8edf2,#cbd5df);color:#183451}
 
 
 /* Desktop POS workspace: vertical menu and spreadsheet-like wide content. */
-#shopPanel{display:grid;grid-template-columns:190px minmax(0,1fr);column-gap:12px;align-items:start}#shopPanel>.card:first-child{grid-column:1/-1}#shopPanel>#tabs{grid-column:1;grid-row:2 / span 30;display:flex;flex-direction:column;align-items:stretch;position:sticky;top:84px;max-height:calc(100vh - 100px);overflow:auto;padding:8px;background:#d7e0ea;border:1px solid #aebdce;border-radius:12px}#shopPanel>#tabs button{text-align:left;white-space:normal;min-height:38px;padding:8px 10px}#shopPanel>section{grid-column:2;min-width:0}#shopPanel>#staffManagement{grid-column:2}.tablewrap{overflow:auto}.tablewrap table{min-width:640px;border-collapse:collapse;width:100%}.tablewrap th,.tablewrap td{padding:9px 10px;border-bottom:1px solid #b9c7d6;white-space:nowrap}#saleCartRows td{white-space:normal}.menu-toggle{display:none;flex:0 0 auto;min-width:42px;padding:8px 11px;font-size:20px}.menu-backdrop{display:none}
+#shopPanel{display:grid;grid-template-columns:190px minmax(0,1fr);column-gap:12px;align-items:start}#shopPanel>.card:first-child{grid-column:1/-1}#shopPanel>#tabs{grid-column:1;grid-row:2 / span 30;display:flex;flex-direction:column;align-items:stretch;position:sticky;top:84px;max-height:calc(100vh - 100px);overflow:auto;padding:8px;background:#d7e0ea;border:1px solid #aebdce;border-radius:12px}#shopPanel>#tabs button{text-align:left;white-space:normal;min-height:38px;padding:8px 10px}#shopPanel>section{grid-column:2;min-width:0}#shopPanel>#staffManagement{grid-column:2}.tablewrap{overflow:auto}.tablewrap table{min-width:640px;border-collapse:collapse;width:100%}.tablewrap th,.tablewrap td{padding:9px 10px;border-bottom:1px solid #b9c7d6;white-space:nowrap}#saleCartRows td{white-space:normal}#languageSelect{max-width:112px;min-width:82px;padding:7px 5px;border-radius:8px;background:#fff;color:#17314c;border:1px solid #8ea2b7;font-size:13px}header{gap:10px}.menu-toggle{display:none;flex:0 0 auto;min-width:42px;padding:8px 11px;font-size:20px}.menu-backdrop{display:none}
 @media(max-width:760px){#shopPanel{display:block}#shopPanel>#tabs{position:fixed;z-index:30;left:0;top:0;bottom:0;width:min(82vw,300px);height:100dvh;max-height:none;overflow-y:auto;transform:translateX(-105%);transition:transform .22s ease;display:flex;flex-direction:column;align-items:stretch;border-radius:0 14px 14px 0;padding:76px 10px 18px;box-shadow:8px 0 24px #020b1870}#shopPanel.menu-open>#tabs{transform:translateX(0)}#shopPanel>#tabs button{font-size:14px;padding:10px;min-height:42px;flex:0 0 auto}#shopPanel>section{padding:10px}#shopPanel>.card:first-child{padding:10px}.menu-backdrop{position:fixed;inset:0;z-index:25;background:#020b1880}header .menu-toggle{display:block}#shopPanel.menu-open #menuBackdrop{display:block}}
 @media(min-width:761px){#shopPanel>#tabs{transform:none!important}.menu-toggle{display:none!important}}
 </style>
 </head>
 <body>
-<header><button id="menuToggle" type="button" class="menu-toggle" aria-label="မီနူးဖွင့်ရန်" aria-expanded="false">☰</button><div class="brand"><img src="./icon.svg" alt="AK Hardware & Electrical Logo"><div><h1>AK Sale Professional 2.1.317</h1><small>Hardware & Electrical Shop Management</small></div></div><div id="userBadge" class="muted" style="color:#fff"></div></header>
+<header><button id="menuToggle" type="button" class="menu-toggle" aria-label="မီနူးဖွင့်ရန်" aria-expanded="false">☰</button><div class="brand"><img src="./icon.svg" alt="AK Hardware & Electrical Logo"><div><h1>AK Sale Professional 2.1.317</h1><small>Hardware & Electrical Shop Management</small></div></div><select id="languageSelect" aria-label="Language" title="Language"><option value="my">မြန်မာ</option><option value="en">English</option><option value="zh">中文</option></select><div id="userBadge" class="muted" style="color:#fff"></div></header>
 <main>
 <section id="loginPanel" class="card">
 <h2>အကောင့်ဝင်ရန်</h2>
@@ -159,6 +159,41 @@ th{background:linear-gradient(180deg,#e8edf2,#cbd5df);color:#183451}
 </section>
 </main><footer>AK Sale Professional 2.1.317 · Hardware & Electrical · MMK</footer>
 <script>
+const AK_I18N={
+ en:{
+ "အကောင့်ဝင်ရန်":"Sign in","ဆိုင်ရှင်":"Shop Owner","Platform Owner · Google":"Platform Owner · Google","ဝန်ထမ်း (Merchant Code)":"Staff (Merchant Code)","ဆိုင်ရှင် Gmail":"Shop Owner Gmail","ဝန်ထမ်း Password":"Staff Password","Merchant Code":"Merchant Code","ဆိုင်ရှင် Login":"Shop Owner Login","Google ဖြင့် ဆိုင်အကောင့်ဝင်မည်":"Sign in as Shop Owner with Google","Google ဖြင့် Platform Owner ဝင်မည်":"Sign in as Platform Owner with Google","ကုန်ပစ္စည်း":"Products","အရောင်း":"Sales","အဝယ်":"Purchases","ဖောက်သည်/ပေးသွင်းသူ":"Customers / Suppliers","အသုံးစရိတ်":"Expenses","အကြွေးဆပ်ငွေ":"Debt Payments","ငွေစာရင်းပိတ်":"Cash Closing","လုပ်ဆောင်ချက်မှတ်တမ်း":"Activity Log","စာရင်းချုပ်":"Reports","ကြော်ငြာ":"Ads","ဆိုင်အချက်အလက်":"Shop Profile","ဝန်ထမ်းအကောင့် စီမံခန့်ခွဲမှု":"Staff Accounts","ဒုတိယဆိုင်ရှင် Gmail ချိတ်ဆက်ရန်":"Add Second Shop Owner Gmail","ဆိုင်ရှင်ဖိတ်ခေါ်မည်":"Invite Shop Owner","ဝန်ထမ်းအမည်":"Staff Name","ရာထူး":"Role","ငွေကိုင်":"Cashier","မန်နေဂျာ":"Manager","ပစ္စည်းကြည့်ရှုသူ":"Stock Viewer","Merchant Code ဖန်တီးမည်":"Create Merchant Code","စာရင်းပြန်ဖတ်မည်":"Refresh List","ဆိုင်အမည်":"Shop Name","ဆိုင်လိပ်စာ":"Shop Address","ဖုန်းနံပါတ်":"Phone Number","ဆိုင်အချက်အလက် သိမ်းမည်":"Save Shop Profile","စာရင်း Print":"Print Report","Excel စာရင်းထုတ်ရန်":"Export Excel","CSV Export":"Export CSV","စုစုပေါင်းအရောင်း":"Total Sales","စုစုပေါင်းအဝယ်":"Total Purchases","အသုံးစရိတ်":"Expenses","အကြမ်းအမြတ်ခန့်မှန်း":"Estimated Gross Profit","ရရန်အကြွေး":"Receivables","ပေးရန်ကျန်ငွေ":"Payables","ကုန်နည်း":"Low Stock","ယနေ့အရောင်း":"Today's Sales","လက်ကျန်တန်ဖိုး":"Stock Value","အရန်ဖိုင်မှ ဒေတာပြန်ယူရန်":"Restore Backup","အရန်ဖိုင်သိမ်းရန်":"Backup Data","သိမ်းမည်":"Save","ဖျက်မည်":"Delete","ပြင်ဆင်မည်":"Edit","ရှာဖွေ":"Search","ပိတ်ရန်":"Close","ပြန်ကြည့်":"View","ထည့်ရန်":"Add","ရက်စွဲ":"Date","အရေအတွက်":"Quantity","ဈေးနှုန်း":"Price","စုစုပေါင်း":"Total","အမည်":"Name","မှတ်ချက်":"Notes","အခြေအနေ":"Status","ပြန်အမ်းငွေ":"Refund","ဘောင်ချာ":"Receipt","ပုံနှိပ်":"Print","အကောင့်ထွက်ရန်":"Sign out","အရောင်းမှတ်တမ်း":"Sales History","ပစ္စည်းအသစ်ထည့်ရန်":"Add Product","ဝယ်ယူမှတ်တမ်း":"Purchase History","ပေးသွင်းသူ":"Supplier","ဖောက်သည်":"Customer","ပစ္စည်းအမည်":"Product Name","ဝယ်ဈေး":"Cost Price","ရောင်းဈေး":"Sale Price","လက်ကျန်":"Stock","အမျိုးအစား":"Category","Barcode":"Barcode","ကုန်ပစ္စည်းစာရင်း":"Product List","ဆိုင်သက်တမ်းကုန်နေပါသည်။ Platform Owner ထံ သက်တမ်းတိုးရန် ဆက်သွယ်ပါ။":"Shop subscription expired. Contact the Platform Owner to renew."
+ },
+ zh:{
+ "အကောင့်ဝင်ရန်":"登录","ဆိုင်ရှင်":"店主","Platform Owner · Google":"平台管理员 · Google","ဝန်ထမ်း (Merchant Code)":"员工（商户代码）","ဆိုင်ရှင် Gmail":"店主 Gmail","ဝန်ထမ်း Password":"员工密码","Merchant Code":"商户代码","ဆိုင်ရှင် Login":"店主登录","Google ဖြင့် ဆိုင်အကောင့်ဝင်မည်":"使用 Google 登录店铺","Google ဖြင့် Platform Owner ဝင်မည်":"使用 Google 登录平台管理员","ကုန်ပစ္စည်း":"商品","အရောင်း":"销售","အဝယ်":"采购","ဖောက်သည်/ပေးသွင်းသူ":"客户 / 供应商","အသုံးစရိတ်":"费用","အကြွေးဆပ်ငွေ":"还款","ငွေစာရင်းပိတ်":"现金结算","လုပ်ဆောင်ချက်မှတ်တမ်း":"操作记录","စာရင်းချုပ်":"报表","ကြော်ငြာ":"广告","ဆိုင်အချက်အလက်":"店铺资料","ဝန်ထမ်းအကောင့် စီမံခန့်ခွဲမှု":"员工账户管理","ဒုတိယဆိုင်ရှင် Gmail ချိတ်ဆက်ရန်":"添加第二位店主 Gmail","ဆိုင်ရှင်ဖိတ်ခေါ်မည်":"邀请店主","ဝန်ထမ်းအမည်":"员工姓名","ရာထူး":"职位","ငွေကိုင်":"收银员","မန်နေဂျာ":"经理","ပစ္စည်းကြည့်ရှုသူ":"库存查看员","Merchant Code ဖန်တီးမည်":"创建商户代码","စာရင်းပြန်ဖတ်မည်":"刷新列表","ဆိုင်အမည်":"店铺名称","ဆိုင်လိပ်စာ":"店铺地址","ဖုန်းနံပါတ်":"电话号码","ဆိုင်အချက်အလက် သိမ်းမည်":"保存店铺资料","စာရင်း Print":"打印报表","Excel စာရင်းထုတ်ရန်":"导出 Excel","CSV Export":"导出 CSV","စုစုပေါင်းအရောင်း":"销售总额","စုစုပေါင်းအဝယ်":"采购总额","အသုံးစရိတ်":"费用","အကြမ်းအမြတ်ခန့်မှန်း":"预计毛利","ရရန်အကြွေး":"应收账款","ပေးရန်ကျန်ငွေ":"应付账款","ကုန်နည်း":"库存不足","ယနေ့အရောင်း":"今日销售","လက်ကျန်တန်ဖိုး":"库存价值","အရန်ဖိုင်မှ ဒေတာပြန်ယူရန်":"从备份恢复数据","အရန်ဖိုင်သိမ်းရန်":"备份数据","သိမ်းမည်":"保存","ဖျက်မည်":"删除","ပြင်ဆင်မည်":"编辑","ရှာဖွေ":"搜索","ပိတ်ရန်":"关闭","ပြန်ကြည့်":"查看","ထည့်ရန်":"添加","ရက်စွဲ":"日期","အရေအတွက်":"数量","ဈေးနှုန်း":"价格","စုစုပေါင်း":"总计","အမည်":"名称","မှတ်ချက်":"备注","အခြေအနေ":"状态","ပြန်အမ်းငွေ":"退款","ဘောင်ချာ":"收据","ပုံနှိပ်":"打印","အကောင့်ထွက်ရန်":"退出登录","အရောင်းမှတ်တမ်း":"销售记录","ပစ္စည်းအသစ်ထည့်ရန်":"添加商品","ဝယ်ယူမှတ်တမ်း":"采购记录","ပေးသွင်းသူ":"供应商","ဖောက်သည်":"客户","ပစ္စည်းအမည်":"商品名称","ဝယ်ဈေး":"进货价","ရောင်းဈေး":"售价","လက်ကျန်":"库存","အမျိုးအစား":"类别","Barcode":"条码","ကုန်ပစ္စည်းစာရင်း":"商品清单","ဆိုင်သက်တမ်းကုန်နေပါသည်။ Platform Owner ထံ သက်တမ်းတိုးရန် ဆက်သွယ်ပါ။":"店铺订阅已到期，请联系平台管理员续期。"
+ }
+};
+(function initAkLanguage(){
+ const select=document.getElementById("languageSelect");if(!select)return;
+ const original=new WeakMap(),lastRendered=new WeakMap();let applying=false;
+ function translateNode(node,lang){
+  if(node.nodeType!==Node.TEXT_NODE)return;
+  const raw=node.nodeValue||"",prev=lastRendered.get(node);
+  if(prev===undefined||raw!==prev)original.set(node,raw);
+  const base=original.get(node)||"",trim=base.trim(),dict=AK_I18N[lang]||{};
+  const translated=dict[trim];if(!translated)return;
+  const leading=base.match(/^\\s*/)?.[0]||"",trailing=base.match(/\\s*$/)?.[0]||"";
+  node.nodeValue=leading+translated+trailing;lastRendered.set(node,node.nodeValue);
+ }
+ function apply(lang){
+  applying=true;document.documentElement.lang=lang;
+  const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
+  let node;while((node=walker.nextNode()))translateNode(node,lang);
+  document.querySelectorAll("[placeholder],[title],[aria-label]").forEach(el=>{
+   for(const attr of ["placeholder","title","aria-label"]){if(!el.hasAttribute(attr))continue;const key="data-ak-i18n-"+attr;let base=el.getAttribute(key);if(base===null){base=el.getAttribute(attr);el.setAttribute(key,base)}const translated=AK_I18N[lang]?.[base];if(translated)el.setAttribute(attr,translated);else el.setAttribute(attr,base)}
+  });
+  select.value=lang;applying=false;
+ }
+ const saved=["my","en","zh"].includes(localStorage.getItem("akSaleLanguage"))?localStorage.getItem("akSaleLanguage"):"my";
+ select.value=saved;apply(saved);
+ select.addEventListener("change",()=>{const lang=select.value;localStorage.setItem("akSaleLanguage",lang);apply(lang)});
+ const observer=new MutationObserver(records=>{if(applying)return;const lang=select.value;for(const rec of records){if(rec.type==="characterData")translateNode(rec.target,lang);else rec.addedNodes?.forEach(n=>{if(n.nodeType===Node.TEXT_NODE)translateNode(n,lang);else if(n.nodeType===Node.ELEMENT_NODE){const w=document.createTreeWalker(n,NodeFilter.SHOW_TEXT);let x;while((x=w.nextNode()))translateNode(x,lang)}})}});
+ observer.observe(document.body,{subtree:true,childList:true,characterData:true});
+})();
 const OWNER="painglin102@gmail.com", GATEWAY="https://ak-sale-backend.painglin102.workers.dev", PROJECT=window.AK_FIREBASE_PUBLIC_CONFIG;
 let auth,db,offlinePersistenceEnabled=false,firebaseInitError="",user,shopId="",staffRole="owner",products=[],sales=[],purchases=[],people=[],expenses=[],stocktakes=[],stockMovements=[],refunds=[],payments=[],cashClosings=[],auditLogs=[],editingProduct=null,licenses=[],licensePageIndex=0,licensePageEnds=[];
 const $=id=>document.getElementById(id), money=n=>(Number(n)||0).toLocaleString("en-US")+" ကျပ်", dateText=d=>{const x=d?.toDate?d.toDate():new Date(d||Date.now());return isNaN(x)? "-":x.toLocaleDateString("en-GB")};

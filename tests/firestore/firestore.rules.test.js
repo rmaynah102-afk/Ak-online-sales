@@ -637,7 +637,7 @@ describe('AK Sale Firestore security baseline', function () {
     });
     batch.set(doc(ownerDb, 'shopStaffSlots', 'shop-a_1'), {
       shopId: 'shop-a', uid: 'staff-uid-001', slot: 1,
-      createdAt, merchantStaff: true,
+      createdAt, merchantStaff: true, role: 'cashier',
     });
     await assertSucceeds(batch.commit());
     const staffDb = testEnv.authenticatedContext('staff-uid-001', {

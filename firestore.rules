@@ -104,14 +104,7 @@ service cloud.firestore {
         || (collection == 'expenses' && hasShopMemberRole(shopId, ['manager']))
         || (collection in ['productCosts','saleCosts','stocktakes','stockMovements','refunds','cashClosings'] && hasShopMemberRole(shopId, ['manager']))
         || (collection == 'auditLogs' && hasShopMemberRole(shopId, ['manager','cashier']))
-        || (collection == 'supportReports'
-          && (isPosShopOwner(shopId) || hasShopMemberRole(shopId, ['manager','cashier','employee']))
-          && request.resource.data.keys().hasOnly(['reportId','shopId','userId','role','appVersion','timestampClient','description','recentErrors','device','online','persistenceEnabled','lastAction','createdAt','status'])
-          && request.resource.data.reportId == documentId
-          && request.resource.data.shopId == shopId
-          && request.resource.data.userId == request.auth.uid
-          && request.resource.data.description is string
-          && request.resource.data.createdAt is timestamp);
+
     }
 
     function canUpdatePosCollection(shopId, collection) {
@@ -151,7 +144,16 @@ service cloud.firestore {
             && hasShopMemberRole(shopId, ['cashier'])
             && request.resource.data.type == 'SALE_OUT'
             && request.resource.data.quantity is number
-            && request.resource.data.quantity < 0))
+            && request.resource.data.quantity < 0)
+          || (collection == 'supportReports'
+            && (isPosShopOwner(shopId) || hasShopMemberRole(shopId, ['manager','cashier','employee']))))
+        && (collection != 'supportReports' || (
+          request.resource.data.keys().hasOnly(['reportId','shopId','userId','role','appVersion','timestampClient','description','recentErrors','device','online','persistenceEnabled','lastAction','createdAt','status'])
+          && request.resource.data.reportId == documentId
+          && request.resource.data.shopId == shopId
+          && request.resource.data.userId == request.auth.uid
+          && request.resource.data.description is string
+          && request.resource.data.createdAt is timestamp))
         && ((collection != 'products' && collection != 'sales')
           || posRecordHasNoCostFields(request.resource.data))
         && (collection != 'stockMovements'

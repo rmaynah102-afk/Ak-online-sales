@@ -530,7 +530,9 @@ service cloud.firestore {
         && request.resource.data.uid == userId
         && request.resource.data.status in ['active','suspended']
         && request.resource.data.expiresAt is timestamp
-        && request.resource.data.plan in ['30-days','90-days','180-days','365-days'];
+        && request.resource.data.plan in ['owner-managed','30-days','90-days','180-days','365-days']
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['status','plan','expiresAt','updatedAt']);
       allow delete: if false;
     }
 

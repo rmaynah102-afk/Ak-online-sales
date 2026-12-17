@@ -293,7 +293,13 @@ service cloud.firestore {
     match /shopStaffSlots/{slotId} {
       allow read: if request.auth != null
         && ((resource.data != null && resource.data.uid == request.auth.uid)
-          || (resource.data != null && isPosShopOwner(resource.data.shopId)));
+          || (slotId in [request.auth.uid + '_1', request.auth.uid + '_2'] && activeShopLicense(request.auth.uid))
+          || (exists(/databases/$(database)/documents/shopMembers/$(request.auth.uid))
+            && slotId in [
+              get(/databases/$(database)/documents/shopMembers/$(request.auth.uid)).data.shopId + '_1',
+              get(/databases/$(database)/documents/shopMembers/$(request.auth.uid)).data.shopId + '_2'
+            ]
+            && isPosShopOwner(get(/databases/$(database)/documents/shopMembers/$(request.auth.uid)).data.shopId)));
       allow create: if (
         request.auth != null
         && request.auth.token.email_verified == true

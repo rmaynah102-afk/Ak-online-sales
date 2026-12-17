@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#071a34"><meta name="description" content="AK Sale Professional 2.1.317 — Hardware & Electrical shop management">
+<link rel="manifest" href="./manifest.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>AK Sale Professional 2.1.317</title>
 <script src="./firebase-config.js"></script>
 <style>
@@ -206,6 +207,10 @@ function refreshNetworkStatus(){
 }
 window.addEventListener("online",refreshNetworkStatus);
 window.addEventListener("offline",refreshNetworkStatus);
+window.addEventListener("online",()=>{refreshNetworkStatus();if(db&&user)status("အင်တာနက်ပြန်ရပါပြီ။ Cloud Sync ဆက်လက်လုပ်ဆောင်နေသည်။");});
+if("serviceWorker" in navigator && location.protocol==="https:" && !window.Capacitor?.isNativePlatform?.()){
+ window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").then(()=>status("Offline အသုံးပြုရန် App ကို သိမ်းဆည်းပြီးပါပြီ။")).catch(e=>console.warn("AK offline shell cache:",e)));
+}
 function show(id){$("loginPanel").classList.toggle("hidden",id!=="loginPanel");$("ownerPanel").classList.toggle("hidden",id!=="ownerPanel");$("shopPanel").classList.toggle("hidden",id!=="shopPanel");}
 async function claimOwnerInvite(u){
  const email=String(u?.email||"").trim().toLowerCase();

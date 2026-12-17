@@ -620,6 +620,40 @@ describe('AK Sale Firestore security baseline', function () {
     }, { merge: true }));
   });
 
+  it('allows a secondary shop owner to manage the two staff slots', async () => {
+    await seedLicense('shop-a');
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore(), 'shopMembers', 'co-owner-uid'), {
+        shopId: 'shop-a', role: 'owner', status: 'active',
+        email: 'co-owner@example.com', createdAt: Timestamp.now(),
+      });
+    });
+    const ownerDb = testEnv.authenticatedContext('co-owner-uid', {
+      email: 'co-owner@example.com', email_verified: true,
+    }).firestore();
+    const createdAt = Timestamp.now();
+    const batch = writeBatch(ownerDb);
+    batch.set(doc(ownerDb, 'shopMembers', 'staff-co-owner-001'), {
+      shopId: 'shop-a', role: 'manager', status: 'active',
+      email: 'staff.abcdef012345@akstaff.app', createdAt,
+      createdBy: 'co-owner-uid', merchantStaff: true, name: 'Manager',
+      merchantCodeHash: 'b'.repeat(64), slotId: 'shop-a_1', canPrint: false,
+    });
+    batch.set(doc(ownerDb, 'shopStaffSlots', 'shop-a_1'), {
+      shopId: 'shop-a', uid: 'staff-co-owner-001', slot: 1,
+      createdAt, merchantStaff: true, role: 'manager',
+    });
+    await assertSucceeds(batch.commit());
+    const slot = await assertSucceeds(getDoc(doc(ownerDb, 'shopStaffSlots', 'shop-a_1')));
+    assert.equal(slot.data().uid, 'staff-co-owner-001');
+    const revoke = writeBatch(ownerDb);
+    revoke.update(doc(ownerDb, 'shopMembers', 'staff-co-owner-001'), {
+      status: 'suspended', revokedAt: Timestamp.now(),
+    });
+    revoke.delete(doc(ownerDb, 'shopStaffSlots', 'shop-a_1'));
+    await assertSucceeds(revoke.commit());
+  });
+
   it('supports Worker-created Merchant Code staff and owner slot probes without Firebase Functions', async () => {
     await seedLicense('shop-a');
     const ownerDb = testEnv.authenticatedContext('shop-a', {

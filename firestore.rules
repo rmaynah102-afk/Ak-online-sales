@@ -123,7 +123,7 @@ service cloud.firestore {
           && request.resource.data.lastAction is string
           && request.resource.data.lastAction.size() <= 200
           && request.resource.data.status == 'new'
-          && request.resource.data.createdAt == request.time);
+          && request.resource.data.createdAt is timestamp);
     }
 
     function canUpdatePosCollection(shopId, collection) {

@@ -10,6 +10,7 @@ on:
       - "firestore.rules"
       - "tests/firestore/**"
       - ".github/workflows/test-ak-sale-2.1.317.yml"
+      - ".github/workflows/build-ak-sale-pos-v2-apk.yml"
   workflow_dispatch:
 permissions:
   contents: read

@@ -96,6 +96,19 @@ jobs:
           JSON
       - name: Apply APK-only quotation and tab navigation patch
         run: node scripts/patch-ak-apk-quotation.js
+      - name: Stamp installed APK release tag for in-app update checks
+        run: |
+          node - <<'NODE'
+          const fs=require('fs');
+          const p='www/index.html';
+          let html=fs.readFileSync(p,'utf8');
+          const tag='v2.1.317-professional-'+process.env.GITHUB_RUN_NUMBER;
+          const pattern=/const AK_INSTALLED_RELEASE_TAG="[^"]+";/;
+          if(!pattern.test(html))throw new Error('In-app release tag marker missing');
+          html=html.replace(pattern,'const AK_INSTALLED_RELEASE_TAG="'+tag+'";');
+          fs.writeFileSync(p,html);
+          console.log('Stamped installed APK release tag:',tag);
+          NODE
       - name: Bundle local ZXing barcode scanner before Capacitor sync
         run: node scripts/copy-zxing.js
       - name: Validate app JavaScript
@@ -106,6 +119,7 @@ jobs:
           const scripts=[...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)].filter(([,a])=>!/\bsrc\s*=/.test(a));
           if(!scripts.length)throw new Error('No inline JavaScript found');
           scripts.forEach(([, , code],i)=>new vm.Script(code,{filename:'v2-inline-'+(i+1)}));
+          if(!html.includes('id="reportIssueBtn"')||!html.includes('id="checkUpdateBtn"')||!html.includes('AK_DIAG_KEY')||!html.includes('supportReports')) throw new Error('In-app diagnostics or update checker is missing');
           if(!html.includes('id="ownerGoogleBtn"')||!html.includes('nativeAuth.signInWithGoogle({skipNativeAuth:true,useCredentialManager:false})')||!html.includes('GoogleAuthProvider.credential(idToken)')) throw new Error('Native Google Platform Owner login bridge is missing');
           if(!html.includes('function isPlatformOwner')||!html.includes('AK Hardware & Electrical · Owner POS')||!html.includes('ownerControlBtn')) throw new Error('Separate Owner POS and Control Center routing is missing');
           if(!html.includes('id="tab-quotation"')||!html.includes('window.akQuoteRead')||!html.includes('window.akQuoteKey')||!html.includes('data-tab="quotation"')) throw new Error('APK quotation module or backup integration is missing');

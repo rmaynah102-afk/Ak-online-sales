@@ -164,7 +164,11 @@ async function claimOwnerInvite(u){
  if(!u||!u.emailVerified||!googleProvider||!email||email===OWNER)throw Error("Platform Owner အတည်ပြုထားသော Google Gmail မဟုတ်ပါ");
  const inviteRef=db.collection("pendingOwnerInvites").doc(email),licenseRef=db.collection("licenses").doc(u.uid),capacityRef=db.collection("platformMeta").doc("shopCapacity");
  await db.runTransaction(async tx=>{
-  const [inviteSnap,licenseSnap,capacitySnap]=await Promise.all([tx.get(inviteRef),tx.get(licenseRef),tx.get(capacityRef)]);
+  // Read the caller-owned invitation and license first. A previously claimed
+  // shop must be able to sign in again without reading the owner-only capacity
+  // counter (whose rules intentionally require a pending invitation).
+  const inviteSnap=await tx.get(inviteRef);
+  const licenseSnap=await tx.get(licenseRef);
   const existing=licenseSnap.data()||{};
   if(!inviteSnap.exists){
    if(licenseSnap.exists&&String(existing.email||"").toLowerCase()===email&&existing.status==="active"&&existing.expiresAt?.toDate?.()>new Date())return;
@@ -176,6 +180,8 @@ async function claimOwnerInvite(u){
   if(invite.status!=="pending")throw Error("ဤ Invitation ကို အသုံးပြုပြီး သို့မဟုတ် ပိတ်ထားသည်");
   if(!invite.expiresAt||invite.expiresAt.toDate()<=new Date())throw Error("ဆိုင်အကောင့် သက်တမ်းကုန်နေပါသည်။ Owner ထံ ဆက်သွယ်ပါ");
   if(licenseSnap.exists)throw Error("ဤ Google Account တွင် License ရှိပြီးသားဖြစ်သည်။ Owner ထံ ဆက်သွယ်ပါ");
+  // Only first-time invitation claims need the capacity counter.
+  const capacitySnap=await tx.get(capacityRef);
   if(!capacitySnap.exists)throw Error("Owner Control Center ကို အရင်ဖွင့်ပြီး ဆိုင်အကောင့်အရေအတွက် စစ်ဆေးပါ");
   const count=Number(capacitySnap.data().activeShopCount);
   if(!Number.isInteger(count)||count<0||count>=10000)throw Error("ဆိုင်အကောင့် ၁၀,၀၀၀ ပြည့်နေပါပြီ");

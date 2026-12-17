@@ -732,11 +732,22 @@ function updateCashPreview(){
 $("saveDebtPayment").onclick=async()=>{
  const button=$("saveDebtPayment");button.disabled=true;
  try{
-  if(navigator.onLine===false)throw Error("အကြွေးဆပ်ငွေကို အင်တာနက်ချိတ်ဆက်ထားချိန်တွင်သာ သိမ်းနိုင်သည်။");
+  const isOffline=navigator.onLine===false;
   const saleId=$("debtSale").value,amount=Number($("debtPaymentAmount").value),note=$("debtPaymentNote").value.trim();
   if(!saleId||!Number.isFinite(amount)||amount<=0)throw Error("ဘောင်ချာနှင့် ဆပ်ငွေပမာဏကို မှန်ကန်စွာဖြည့်ပါ။");
   const saleRef=col("sales").doc(saleId),paymentRef=col("payments").doc(),auditRef=col("auditLogs").doc();
-  await db.runTransaction(async tx=>{
+  if(isOffline){
+   const saleSnap=await saleRef.get();
+   if(!saleSnap.exists)throw Error("Offline အကြွေးဆပ်ရန် ဘောင်ချာ Cache မရှိပါ။");
+   const sale=saleSnap.data(),due=Number(sale.due||0),paid=Number(sale.paid||0);
+   if(sale.refunded)throw Error("ပြန်အမ်းပြီးသော ဘောင်ချာတွင် အကြွေးဆပ်ငွေ မလက်ခံနိုင်ပါ။");
+   if(amount>due)throw Error("ဆပ်ငွေသည် ကျန်အကြွေးထက် မများရပါ။ ကျန်အကြွေး: "+money(due));
+   const batch=db.batch();
+   batch.update(saleRef,{paid:paid+amount,due:Math.max(0,due-amount),lastPaymentAt:firebase.firestore.FieldValue.serverTimestamp(),offlineQueued:true});
+   batch.set(paymentRef,{saleId,customer:sale.customer||"",productName:sale.productName||"",amount,note,type:"customer-debt",offlineQueued:true,createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid});
+   batch.set(auditRef,{action:"customer.debt.payment",actorUid:user.uid,actorEmail:user.email||"",details:{saleId,amount,note,remainingDue:Math.max(0,due-amount)},offlineQueued:true,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+   await batch.commit();
+  }else await db.runTransaction(async tx=>{
    const saleSnap=await tx.get(saleRef),paymentSnap=await tx.get(paymentRef);
    if(!saleSnap.exists)throw Error("ဘောင်ချာမတွေ့ပါ။");
    if(paymentSnap.exists)throw Error("ဤဆပ်ငွေမှတ်တမ်းကို သိမ်းပြီးဖြစ်သည်။");
@@ -747,18 +758,28 @@ $("saveDebtPayment").onclick=async()=>{
    tx.set(paymentRef,{saleId,customer:sale.customer||"",productName:sale.productName||"",amount,note,type:"customer-debt",createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid});
    tx.set(auditRef,{action:"customer.debt.payment",actorUid:user.uid,actorEmail:user.email||"",details:{saleId,amount,note,remainingDue:Math.max(0,due-amount)},createdAt:firebase.firestore.FieldValue.serverTimestamp()});
   });
-  $("debtPaymentAmount").value="";$("debtPaymentNote").value="";await reloadAll();$("debtPaymentStatus").textContent="အကြွေးဆပ်ငွေ သိမ်းပြီး ကျန်အကြွေးကို လျှော့ပြီးပါပြီ။";
+  $("debtPaymentAmount").value="";$("debtPaymentNote").value="";await reloadAll();$("debtPaymentStatus").textContent=isOffline?"Offline တွင် အကြွေးဆပ်ငွေ သိမ်းထားပါပြီ။ Internet ပြန်ရလျှင် Cloud သို့ Sync လုပ်မည်။":"အကြွေးဆပ်ငွေ သိမ်းပြီး ကျန်အကြွေးကို လျှော့ပြီးပါပြီ။";
  }catch(e){$("debtPaymentStatus").textContent="အကြွေးဆပ်ငွေ သိမ်းမရပါ: "+errText(e)}
  finally{button.disabled=false}
 };
 $("saveSupplierPayment").onclick=async()=>{
  const button=$("saveSupplierPayment");button.disabled=true;
  try{
-  if(navigator.onLine===false)throw Error("ပေးသွင်းသူငွေပေးချေမှုကို အင်တာနက်ချိတ်ဆက်ထားချိန်တွင်သာ သိမ်းနိုင်သည်။");
+  const isOffline=navigator.onLine===false;
   const purchaseId=$("debtPurchase").value,amount=Number($("supplierPaymentAmount").value),note=$("supplierPaymentNote").value.trim();
   if(!purchaseId||!Number.isFinite(amount)||amount<=0)throw Error("အဝယ်စာရင်းနှင့် ပေးချေငွေပမာဏကို မှန်ကန်စွာဖြည့်ပါ။");
   const purchaseRef=col("purchases").doc(purchaseId),paymentRef=col("payments").doc(),auditRef=col("auditLogs").doc();
-  await db.runTransaction(async tx=>{
+  if(isOffline){
+   const purchaseSnap=await purchaseRef.get();
+   if(!purchaseSnap.exists)throw Error("Offline ပေးသွင်းသူငွေပေးချေရန် အဝယ်စာရင်း Cache မရှိပါ။");
+   const purchase=purchaseSnap.data(),due=Number(purchase.due||0),paid=Number(purchase.paid||0);
+   if(amount>due)throw Error("ပေးချေငွေသည် ကျန်ပေးရန်ငွေထက် မများရပါ။ ကျန်ငွေ: "+money(due));
+   const batch=db.batch();
+   batch.update(purchaseRef,{paid:paid+amount,due:Math.max(0,due-amount),lastPaymentAt:firebase.firestore.FieldValue.serverTimestamp(),offlineQueued:true});
+   batch.set(paymentRef,{purchaseId,supplier:purchase.supplier||"",productName:purchase.productName||"",amount,note,type:"supplier-debt",offlineQueued:true,createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid});
+   batch.set(auditRef,{action:"supplier.debt.payment",actorUid:user.uid,actorEmail:user.email||"",details:{purchaseId,amount,note,remainingDue:Math.max(0,due-amount)},offlineQueued:true,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+   await batch.commit();
+  }else await db.runTransaction(async tx=>{
    const purchaseSnap=await tx.get(purchaseRef),paymentSnap=await tx.get(paymentRef);
    if(!purchaseSnap.exists)throw Error("အဝယ်စာရင်း မတွေ့ပါ။");
    if(paymentSnap.exists)throw Error("ဤပေးချေမှုမှတ်တမ်းကို သိမ်းပြီးဖြစ်သည်။");
@@ -768,7 +789,7 @@ $("saveSupplierPayment").onclick=async()=>{
    tx.set(paymentRef,{purchaseId,supplier:purchase.supplier||"",productName:purchase.productName||"",amount,note,type:"supplier-debt",createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid});
    tx.set(auditRef,{action:"supplier.debt.payment",actorUid:user.uid,actorEmail:user.email||"",details:{purchaseId,amount,note,remainingDue:Math.max(0,due-amount)},createdAt:firebase.firestore.FieldValue.serverTimestamp()});
   });
-  $("supplierPaymentAmount").value="";$("supplierPaymentNote").value="";await reloadAll();$("supplierPaymentStatus").textContent="ပေးသွင်းသူငွေပေးချေမှု သိမ်းပြီး ကျန်ပေးရန်ငွေကို လျှော့ပြီးပါပြီ။";
+  $("supplierPaymentAmount").value="";$("supplierPaymentNote").value="";await reloadAll();$("supplierPaymentStatus").textContent=isOffline?"Offline တွင် ပေးသွင်းသူငွေ သိမ်းထားပါပြီ။ Internet ပြန်ရလျှင် Cloud သို့ Sync လုပ်မည်။":"ပေးသွင်းသူငွေပေးချေမှု သိမ်းပြီး ကျန်ပေးရန်ငွေကို လျှော့ပြီးပါပြီ။";
  }catch(e){$("supplierPaymentStatus").textContent="ပေးချေမှု မအောင်မြင်ပါ: "+errText(e)}
  finally{button.disabled=false}
 };

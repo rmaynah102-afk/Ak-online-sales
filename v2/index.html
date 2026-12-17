@@ -311,7 +311,31 @@ $("licensePrev").onclick=async()=>{if(licensePageIndex>0){licensePageIndex--;awa
 $("licenseNext").onclick=async()=>{if(!$("licenseNext").disabled){licensePageIndex++;await loadLicenses(false)}};
 
 window.cancelOwnerInvite=async email=>{if(!confirm("ဤ Gmail ၏ ဆိုင်ဖိတ်ကြားချက်ကို ပယ်ဖျက်မလား?"))return;try{await db.collection("pendingOwnerInvites").doc(email).delete();await loadLicenses()}catch(e){alert(errText(e))}};
-window.renewLicense=async id=>{try{const p=prompt("သက်တမ်းတိုးမည့်ရက် (30 / 90 / 180 / 365)");if(!["30","90","180","365"].includes(p))return;const d=licenses.find(x=>x.id===id);const base=d.expiresAt?.toDate&&d.expiresAt.toDate()>new Date()?d.expiresAt.toDate():new Date();const expires=new Date(base.getTime()+Number(p)*86400000),plan=p+"-days";await db.collection("licenses").doc(id).update({status:"active",plan,expiresAt:firebase.firestore.Timestamp.fromDate(expires)});await loadLicenses()}catch(e){alert(errText(e))}};
+window.renewLicense=async id=>{
+ try{
+  const p=prompt("သက်တမ်းတိုးမည့်ရက် (30 / 90 / 180 / 365)");
+  if(!["30","90","180","365"].includes(p))return;
+  const days=Number(p),licenseRef=db.collection("licenses").doc(id),capacityRef=db.collection("platformMeta").doc("shopCapacity");
+  await db.runTransaction(async tx=>{
+   const licenseSnap=await tx.get(licenseRef),capacitySnap=await tx.get(capacityRef);
+   if(!licenseSnap.exists)throw Error("ဆိုင်အကောင့် မတွေ့ပါ။");
+   const current=licenseSnap.data()||{},now=Date.now(),oldExpiry=current.expiresAt?.toDate?.().getTime?.()||0;
+   if(!["active","suspended"].includes(current.status))throw Error("ဤအကောင့်အခြေအနေကို သက်တမ်းတိုး၍မရပါ။");
+   const base=Math.max(now,oldExpiry),expires=new Date(base+days*86400000),wasCounted=current.status==="active"&&oldExpiry>now;
+   if(!wasCounted){
+    let count;
+    if(capacitySnap.exists)count=Number(capacitySnap.data()?.activeShopCount);
+    else{const all=await tx.get(db.collection("licenses"));count=all.docs.filter(d=>{const v=d.data()||{},e=v.expiresAt?.toDate?.().getTime?.()||0;return v.status==="active"&&e>now}).length}
+    if(!Number.isInteger(count)||count<0||count>=10000)throw Error("ဆိုင်အရေအတွက်ကန့်သတ်ချက် ပြည့်နေပါသည်။");
+    const next=count+1;
+    if(capacitySnap.exists)tx.update(capacityRef,{activeShopCount:next,updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
+    else tx.set(capacityRef,{activeShopCount:next,updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
+   }
+   tx.update(licenseRef,{status:"active",plan:days+"-days",expiresAt:firebase.firestore.Timestamp.fromDate(expires),updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
+  });
+  await loadLicenses();
+ }catch(e){alert(errText(e))}
+};
 window.toggleLicense=async id=>{
  const cached=licenses.find(a=>a.id===id);
  if(!cached)return alert("ဆိုင်အကောင့်စာရင်းကို ပြန်ဖတ်ပြီးမှ ထပ်လုပ်ပါ။");

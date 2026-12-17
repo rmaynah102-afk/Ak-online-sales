@@ -750,7 +750,7 @@ $("saveDebtPayment").onclick=async()=>{
    if(sale.refunded)throw Error("ပြန်အမ်းပြီးသော ဘောင်ချာတွင် အကြွေးဆပ်ငွေ မလက်ခံနိုင်ပါ။");
    if(amount>due)throw Error("ဆပ်ငွေသည် ကျန်အကြွေးထက် မများရပါ။ ကျန်အကြွေး: "+money(due));
    const batch=db.batch();
-   batch.update(saleRef,{paid:paid+amount,due:Math.max(0,due-amount),lastPaymentAt:firebase.firestore.FieldValue.serverTimestamp(),offlineQueued:true});
+   batch.update(saleRef,{paid:firebase.firestore.FieldValue.increment(amount),due:firebase.firestore.FieldValue.increment(-amount),lastPaymentAt:firebase.firestore.FieldValue.serverTimestamp(),offlineQueued:true});
    batch.set(paymentRef,{saleId,customer:sale.customer||"",productName:sale.productName||"",amount,note,type:"customer-debt",offlineQueued:true,createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid});
    batch.set(auditRef,{action:"customer.debt.payment",actorUid:user.uid,actorEmail:user.email||"",details:{saleId,amount,note,remainingDue:Math.max(0,due-amount)},offlineQueued:true,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
    await batch.commit();
@@ -782,7 +782,7 @@ $("saveSupplierPayment").onclick=async()=>{
    const purchase=purchaseSnap.data(),due=Number(purchase.due||0),paid=Number(purchase.paid||0);
    if(amount>due)throw Error("ပေးချေငွေသည် ကျန်ပေးရန်ငွေထက် မများရပါ။ ကျန်ငွေ: "+money(due));
    const batch=db.batch();
-   batch.update(purchaseRef,{paid:paid+amount,due:Math.max(0,due-amount),lastPaymentAt:firebase.firestore.FieldValue.serverTimestamp(),offlineQueued:true});
+   batch.update(purchaseRef,{paid:firebase.firestore.FieldValue.increment(amount),due:firebase.firestore.FieldValue.increment(-amount),lastPaymentAt:firebase.firestore.FieldValue.serverTimestamp(),offlineQueued:true});
    batch.set(paymentRef,{purchaseId,supplier:purchase.supplier||"",productName:purchase.productName||"",amount,note,type:"supplier-debt",offlineQueued:true,createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid});
    batch.set(auditRef,{action:"supplier.debt.payment",actorUid:user.uid,actorEmail:user.email||"",details:{purchaseId,amount,note,remainingDue:Math.max(0,due-amount)},offlineQueued:true,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
    await batch.commit();

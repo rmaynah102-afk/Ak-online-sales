@@ -769,7 +769,7 @@ $("savePrinter").onclick=()=>{
   if(!name)throw Error("Printer အမည်ထည့်ပါ။");
   if(!["system","bluetooth","wifi"].includes(type))throw Error("Printer အမျိုးအစား မမှန်ပါ။");
   if(type==="bluetooth"&&!/^([0-9A-F]{2}:){5}[0-9A-F]{2}$/i.test(address))throw Error("Bluetooth Printer ကို ပြန်ရွေးပါ။");
-  if(type==="wifi"&&(!host||/[\\s<>]/.test(host)||!Number.isInteger(port)||port<1||port>65535))throw Error("Wi-Fi IP/Host နှင့် Port မှန်ကန်စွာ ဖြည့်ပါ။");
+  if(type==="wifi"&&(!host||/[\s<>]/.test(host)||!Number.isInteger(port)||port<1||port>65535))throw Error("Wi-Fi IP/Host နှင့် Port မှန်ကန်စွာ ဖြည့်ပါ။");
   const rows=printerRead(),same=p=>p.type===type&&(type==="bluetooth"?p.address===address:type==="wifi"?(p.host===host&&Number(p.port||9100)===port):p.name.toLowerCase()===name.toLowerCase());
   const index=rows.findIndex(same),wasDefault=index>=0&&rows[index].default;
   const profile={name,type,address:type==="bluetooth"?address:"",host:type==="wifi"?host:"",port:type==="wifi"?port:9100,default:rows.length===0||wasDefault,updatedAt:new Date().toISOString()};

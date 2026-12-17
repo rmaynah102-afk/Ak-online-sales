@@ -56,7 +56,7 @@ th{background:linear-gradient(180deg,#e8edf2,#cbd5df);color:#183451}
 </style>
 </head>
 <body>
-<header><button id="menuToggle" type="button" class="menu-toggle" aria-label="မီနူးဖွင့်ရန်" aria-expanded="false">☰</button><div class="brand"><img src="./icon.svg" alt="AK Hardware & Electrical Logo"><div><h1>AK Sale Professional 2.1.317</h1><small>Hardware & Electrical Shop Management</small></div></div><select id="languageSelect" aria-label="Language" title="Language"><option value="my">မြန်မာ</option><option value="en">English</option><option value="zh">中文</option></select><div id="userBadge" class="muted" style="color:#fff"></div></header>
+<header><button id="menuToggle" type="button" class="menu-toggle" aria-label="မီနူးဖွင့်ရန်" aria-expanded="false">☰</button><div class="brand"><img src="./icon.svg" alt="AK Hardware & Electrical Logo"><div><h1>AK Sale Professional 2.1.317</h1><small>Hardware & Electrical Shop Management</small></div></div><select id="languageSelect" aria-label="Language" title="Language"><option value="my">မြန်မာ</option><option value="en">English</option><option value="zh">中文</option></select><div id="userBadge" class="muted" style="color:#fff"></div><div id="networkStatus" class="muted" style="color:#fff;font-size:11px;max-width:230px"></div></header>
 <main>
 <section id="loginPanel" class="card">
 <h2>အကောင့်ဝင်ရန်</h2>
@@ -198,6 +198,14 @@ const OWNER="painglin102@gmail.com", GATEWAY="https://ak-sale-backend.painglin10
 let auth,db,offlinePersistenceEnabled=false,firebaseInitError="",user,shopId="",staffRole="owner",products=[],sales=[],purchases=[],people=[],expenses=[],stocktakes=[],stockMovements=[],refunds=[],payments=[],cashClosings=[],auditLogs=[],editingProduct=null,licenses=[],licensePageIndex=0,licensePageEnds=[];
 const $=id=>document.getElementById(id), money=n=>(Number(n)||0).toLocaleString("en-US")+" ကျပ်", dateText=d=>{const x=d?.toDate?d.toDate():new Date(d||Date.now());return isNaN(x)? "-":x.toLocaleDateString("en-GB")};
 function status(msg,where="status"){ $(where).textContent=msg; }
+function refreshNetworkStatus(){
+ const el=$("networkStatus");if(!el)return;
+ el.textContent=navigator.onLine===false
+  ?"Offline · အရောင်း/အဝယ်၊ ပစ္စည်း၊ ဖောက်သည်၊ အသုံးစရိတ်နှင့် Stocktake သိမ်းနိုင်သည်။ အကြွေးဆပ်ငွေ၊ ပေးသွင်းသူငွေပေးချေမှု၊ Refund၊ ငွေစာရင်းပိတ်ရန် Online လိုသည်။"
+  :"Online · Cloud ချိတ်ဆက်ထားသည်။";
+}
+window.addEventListener("online",refreshNetworkStatus);
+window.addEventListener("offline",refreshNetworkStatus);
 function show(id){$("loginPanel").classList.toggle("hidden",id!=="loginPanel");$("ownerPanel").classList.toggle("hidden",id!=="ownerPanel");$("shopPanel").classList.toggle("hidden",id!=="shopPanel");}
 async function claimOwnerInvite(u){
  const email=String(u?.email||"").trim().toLowerCase();
@@ -245,6 +253,7 @@ async function boot(){
  firebaseInitError="";
  try{await db.enablePersistence({synchronizeTabs:true});offlinePersistenceEnabled=true}catch(e){console.warn("Firestore offline persistence unavailable:",e?.code||e?.message||e)}
  try{await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL)}catch(persistenceError){console.warn("Auth persistence unavailable:",persistenceError?.code||persistenceError?.message||persistenceError)}
+ refreshNetworkStatus();
  $("loginBtn").disabled=false;$("ownerGoogleBtn").disabled=false;$("shopGoogleBtn").disabled=false;
  auth.onAuthStateChanged(async u=>{
   user=u;if(!u){show("loginPanel");$("userBadge").textContent="";return}

@@ -133,8 +133,10 @@ service cloud.firestore {
     // Tenant-scoped POS data: collection-level rules enforce role permissions.
     // APK migration must split the legacy appData blob before using these paths.
     match /shops/{shopId}/pos/{collection}/records/{documentId} {
-      allow read: if canReadPosCollection(shopId, collection);
-      allow create: if (canCreatePosCollection(shopId, collection)
+      allow read: if (collection != 'settings' || documentId == 'shopProfile')
+        && canReadPosCollection(shopId, collection);
+      allow create: if (collection != 'settings' || documentId == 'shopProfile')
+        && (canCreatePosCollection(shopId, collection)
           || (collection == 'stockMovements'
             && hasShopMemberRole(shopId, ['cashier'])
             && request.resource.data.type == 'SALE_OUT'
@@ -144,7 +146,8 @@ service cloud.firestore {
           || posRecordHasNoCostFields(request.resource.data))
         && (collection != 'stockMovements'
           || request.resource.data.keys().hasOnly(['productId','productName','type','quantity','reason','offlineQueued','createdAt','createdBy','referenceId']));
-      allow update: if canUpdatePosCollection(shopId, collection)
+      allow update: if (collection != 'settings' || documentId == 'shopProfile')
+        && canUpdatePosCollection(shopId, collection)
         && ((collection != 'products' && collection != 'sales')
           || posRecordHasNoCostFields(request.resource.data))
         && (collection != 'products' || isPosShopOwner(shopId)

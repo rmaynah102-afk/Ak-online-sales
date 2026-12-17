@@ -314,7 +314,7 @@ function applyRoleUI(){
  const manager=staffRole==="owner"||staffRole==="manager",cashier=staffRole==="cashier";
  $("staffManagement").classList.toggle("hidden",staffRole!=="owner"||isPlatformOwner());
  $("productForm").classList.toggle("hidden",!manager);
- const allowed={products:true,sales:manager||cashier,purchases:manager,people:manager||cashier,expenses:manager,stocktake:manager,refunds:manager,payments:manager,cashclosing:manager,audit:manager,reports:manager,printer:manager||cashier,ads:manager,backup:staffRole==="owner"};
+ const allowed={products:true,sales:manager||cashier,purchases:manager,people:manager||cashier,expenses:manager,stocktake:manager,refunds:manager,payments:manager,cashclosing:manager,audit:manager,reports:manager,printer:manager,ads:manager,backup:staffRole==="owner"};
  for(const [tab,ok] of Object.entries(allowed)){const b=document.querySelector('#tabs button[data-tab="'+tab+'"]');if(b)b.classList.toggle("hidden",!ok);const panel=$("tab-"+tab);if(panel)panel.classList.toggle("hidden",!ok||tab!=="products")}
  document.querySelectorAll("#tabs button").forEach(b=>{if(!b.classList.contains("hidden"))b.classList.toggle("active",b.dataset.tab==="products")});
  ["saveSale","savePurchase","savePerson","saveExpense","saveStocktake","saveRefund","saveCashClosing"].forEach(id=>{const b=$(id);if(b)b.disabled=(id==="saveSale"?! (manager||cashier):id==="savePerson"?! (manager||cashier):!manager)});
@@ -765,6 +765,7 @@ $("findBluetoothPrinters").onclick=async()=>{
 };
 $("savePrinter").onclick=()=>{
  try{
+  if(!(staffRole==="owner"||staffRole==="manager"))throw Error("Printer Setting ပြင်ဆင်ခွင့်သည် ဆိုင်ရှင်/မန်နေဂျာတွင်သာ ရှိသည်။");
   const type=$("printerType").value,name=$("printerName").value.trim(),address=$("printerBluetoothDevice").value,host=$("printerHost").value.trim(),port=Number($("printerPort").value||9100);
   if(!name)throw Error("Printer အမည်ထည့်ပါ။");
   if(!["system","bluetooth","wifi"].includes(type))throw Error("Printer အမျိုးအစား မမှန်ပါ။");
@@ -802,7 +803,7 @@ function receiptReadForm(){
 }
 function receiptLoadForm(){const c=receiptConfig();$("receiptPaper").value=c.paper||"80mm";$("receiptWidth").value=c.width||80;$("receiptHeight").value=c.height||0;$("receiptMargin").value=c.margin??3;$("receiptFont").value=c.font||"normal";$("receiptOrientation").value=c.orientation||"portrait";$("receiptCopies").value=c.copies||1;$("receiptShopName").value=c.shopName||"";$("receiptAddress").value=c.address||"";$("receiptPhone").value=c.phone||"";$("receiptQr").value=c.qr||"yes"}
 $("receiptPaper").onchange=()=>{const v=$("receiptPaper").value;if(v==="58mm")$("receiptWidth").value=58;else if(v==="80mm")$("receiptWidth").value=80;else if(v==="A5"){$("receiptWidth").value=148;$("receiptHeight").value=210}else if(v==="A4"){$("receiptWidth").value=210;$("receiptHeight").value=297}};
-$("saveReceiptSettings").onclick=async()=>{try{const c=receiptReadForm(),file=$("receiptLogo").files[0];if(file){if(file.size>1200000)throw Error("Logo ဖိုင် 1.2 MB ထက် မကြီးရပါ။");c.logo=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result));r.onerror=reject;r.readAsDataURL(file)})}localStorage.setItem("ak_pos_receipt_settings_"+(shopId||user?.uid||"local"),JSON.stringify(c));$("receiptSettingsStatus").textContent="ဘောင်ချာပုံစံကို ဒီဆိုင်အတွက် သိမ်းပြီးပါပြီ။"}catch(e){$("receiptSettingsStatus").textContent=errText(e)}};
+$("saveReceiptSettings").onclick=async()=>{try{if(!(staffRole==="owner"||staffRole==="manager"))throw Error("ဘောင်ချာ Setting ပြင်ဆင်ခွင့်သည် ဆိုင်ရှင်/မန်နေဂျာတွင်သာ ရှိသည်။");const c=receiptReadForm(),file=$("receiptLogo").files[0];if(file){if(file.size>1200000)throw Error("Logo ဖိုင် 1.2 MB ထက် မကြီးရပါ။");c.logo=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result));r.onerror=reject;r.readAsDataURL(file)})}localStorage.setItem("ak_pos_receipt_settings_"+(shopId||user?.uid||"local"),JSON.stringify(c));$("receiptSettingsStatus").textContent="ဘောင်ချာပုံစံကို ဒီဆိုင်အတွက် သိမ်းပြီးပါပြီ။"}catch(e){$("receiptSettingsStatus").textContent=errText(e)}};
 function receiptItems(s){if(Array.isArray(s.items)&&s.items.length)return s.items;if(Array.isArray(s.lines)&&s.lines.length)return s.lines;return [{name:s.productName||"ပစ္စည်း",qty:Number(s.qty||0),price:Number(s.price||0),total:Number(s.total||0)}]}
 function receiptMarkup(s,c){
  const items=receiptItems(s),date=s.createdAt?.toDate?s.createdAt.toDate():new Date(s.createdAt||Date.now()),sub=Number(s.subtotal??s.total??0),discount=Number(s.discount||0),total=Number(s.total||0),paid=Number(s.paid||0),due=Number(s.due??(total-paid));

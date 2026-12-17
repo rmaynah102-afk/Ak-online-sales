@@ -583,7 +583,7 @@ describe('AK Sale Firestore security baseline', function () {
       timestampClient: new Date().toISOString(), description: 'Sale button did not respond',
       recentErrors: [{ source: 'javascript', message: 'test error' }],
       device: 'Android WebView', online: true, persistenceEnabled: true,
-      lastAction: 'အရောင်းသိမ်းမည်', createdAt: serverTimestamp(), status: 'new',
+      lastAction: 'အရောင်းသိမ်းမည်', createdAt: Timestamp.now(), status: 'new',
     };
     const path = doc(cashier, 'shops', 'shop-a', 'pos', 'supportReports', 'records', 'diag-001');
     await assertSucceeds(setDoc(path, report));

@@ -183,6 +183,7 @@ test("refuses Merchant Code staff creation when the shop license is inactive", a
   globalThis.fetch=async(url)=>{
     const u=String(url);calls.push(u);
     if(u.includes("accounts:lookup"))return new Response(JSON.stringify({users:[{localId:"shop-owner-uid-123",email:"shop@example.com",emailVerified:true}]}),{status:200});
+    if(u.includes("/documents/shopMembers/"))return new Response(JSON.stringify({error:{status:"NOT_FOUND"}}),{status:404});
     if(u.includes("/documents/licenses/"))return new Response(JSON.stringify({fields:{status:{stringValue:"suspended"},expiresAt:{timestampValue:"2099-01-01T00:00:00.000Z"}}}),{status:200});
     throw new Error("No further Firebase call expected");
   };
@@ -190,6 +191,6 @@ test("refuses Merchant Code staff creation when the shop license is inactive", a
     const response=await worker.fetch(staffRequest("/staff/provision",{apiKey:"test-api-key",name:"Cashier",role:"cashier",password:"strong-pass-123"}),{});
     assert.equal(response.status,403);
     assert.equal((await response.json()).error,"active_shop_license_required");
-    assert.equal(calls.length,2);
+    assert.equal(calls.length,3);
   }finally{globalThis.fetch=originalFetch}
 });

@@ -111,18 +111,6 @@ service cloud.firestore {
           && request.resource.data.shopId == shopId
           && request.resource.data.userId == request.auth.uid
           && request.resource.data.description is string
-          && request.resource.data.description.size() <= 1000
-          && request.resource.data.recentErrors is list
-          && request.resource.data.recentErrors.size() <= 10
-          && request.resource.data.device is string
-          && request.resource.data.device.size() <= 500
-          && request.resource.data.appVersion is string
-          && request.resource.data.timestampClient is string
-          && request.resource.data.online is bool
-          && request.resource.data.persistenceEnabled is bool
-          && request.resource.data.lastAction is string
-          && request.resource.data.lastAction.size() <= 200
-          && request.resource.data.status == 'new'
           && request.resource.data.createdAt is timestamp);
     }
 

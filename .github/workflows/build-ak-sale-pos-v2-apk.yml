@@ -16,6 +16,7 @@ on:
       - "package.json"
       - "package-lock.json"
       - ".github/workflows/build-ak-sale-pos-v2-apk.yml"
+      - ".github/workflows/test-ak-sale-2.1.317.yml"
   workflow_dispatch:
 permissions:
   contents: write

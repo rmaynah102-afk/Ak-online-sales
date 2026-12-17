@@ -66,7 +66,7 @@ th{background:linear-gradient(180deg,#e8edf2,#cbd5df);color:#183451}
 </style>
 </head>
 <body>
-<header><button id="menuToggle" type="button" class="menu-toggle" aria-label="မီနူးဖွင့်ရန်" aria-expanded="false">☰</button><div class="brand"><img src="./icon.svg" alt="AK Hardware & Electrical Logo"><div><h1>AK Sale Professional 2.1.317</h1><small>Hardware & Electrical Shop Management</small></div></div><select id="languageSelect" aria-label="Language" title="Language"><option value="my">မြန်မာ</option><option value="en">English</option><option value="zh">中文</option></select><div id="userBadge" class="muted" style="color:#fff"></div><div id="networkStatus" class="muted" style="color:#fff;font-size:11px;max-width:230px"></div></header>
+<header><button id="menuToggle" type="button" class="menu-toggle" aria-label="မီနူးဖွင့်ရန်" aria-expanded="false">☰</button><div class="brand"><img src="./icon.svg" alt="AK Hardware & Electrical Logo"><div><h1>AK Sale Professional 2.1.317</h1><small>Hardware & Electrical Shop Management</small></div></div><select id="languageSelect" aria-label="Language" title="Language"><option value="my">မြန်မာ</option><option value="en">English</option><option value="zh">中文</option></select><div id="userBadge" class="muted" style="color:#fff"></div><div id="networkStatus" class="muted" style="color:#fff;font-size:11px;max-width:230px"></div><button id="checkUpdateBtn" class="secondary" type="button" style="min-height:34px;padding:6px 9px;font-size:12px">Update စစ်ရန်</button><button id="reportIssueBtn" class="secondary" type="button" style="min-height:34px;padding:6px 9px;font-size:12px">ပြဿနာတင်ရန်</button></header>
 <main>
 <section id="loginPanel" class="card">
 <h2>အကောင့်ဝင်ရန်</h2>
@@ -212,6 +212,65 @@ const OWNER="painglin102@gmail.com", GATEWAY="https://ak-sale-backend.painglin10
 let auth,db,offlinePersistenceEnabled=false,firebaseInitError="",user,shopId="",staffRole="owner",products=[],sales=[],purchases=[],people=[],expenses=[],stocktakes=[],stockMovements=[],refunds=[],payments=[],cashClosings=[],auditLogs=[],editingProduct=null,licenses=[],licensePageIndex=0,licensePageEnds=[];
 const $=id=>document.getElementById(id), money=n=>(Number(n)||0).toLocaleString("en-US")+" ကျပ်", dateText=d=>{const x=d?.toDate?d.toDate():new Date(d||Date.now());return isNaN(x)? "-":x.toLocaleDateString("en-GB")};
 function status(msg,where="status"){ $(where).textContent=msg; }
+const AK_INSTALLED_RELEASE_TAG="v2.1.317-professional-808";
+const AK_DIAG_KEY="akSaleDiagnosticQueueV1",AK_ERROR_KEY="akSaleRecentErrorsV1";
+let akLastAction="App စတင်အသုံးပြုနေသည်";
+function akReadLocal(key){try{const v=JSON.parse(localStorage.getItem(key)||"null");return Array.isArray(v)?v:[]}catch(_){return []}}
+function akWriteLocal(key,value){try{localStorage.setItem(key,JSON.stringify(value))}catch(e){console.warn("AK local diagnostics storage:",e)}}
+function akRememberError(error,source="runtime"){
+ const item={at:new Date().toISOString(),source:String(source).slice(0,80),message:String(error?.message||error||"Unknown error").slice(0,500),stack:String(error?.stack||"").slice(0,1800)};
+ const rows=akReadLocal(AK_ERROR_KEY);rows.push(item);akWriteLocal(AK_ERROR_KEY,rows.slice(-10));
+}
+window.addEventListener("error",e=>{if(e?.message)akRememberError({message:e.message,stack:e.error?.stack},"javascript")});
+window.addEventListener("unhandledrejection",e=>akRememberError(e?.reason,"promise"));
+document.addEventListener("click",e=>{const b=e.target?.closest?.("button");if(b&&b.id!=="reportIssueBtn"&&b.id!=="checkUpdateBtn")akLastAction=String(b.innerText||b.getAttribute("aria-label")||b.id||"button").trim().replace(/\\s+/g," ").slice(0,200)});
+function akPendingDiagnostics(){return akReadLocal(AK_DIAG_KEY)}
+function akSavePendingDiagnostics(rows){akWriteLocal(AK_DIAG_KEY,rows.slice(-10))}
+function akDiagnosticPayload(description){
+ const id=(window.crypto?.randomUUID?.()||("akdiag-"+Date.now()+"-"+Math.random().toString(16).slice(2))).replace(/[^A-Za-z0-9_-]/g,"").slice(0,80);
+ return {reportId:id,shopId:String(shopId||""),userId:String(user?.uid||""),role:String(staffRole||"unknown"),appVersion:AK_INSTALLED_RELEASE_TAG,timestampClient:new Date().toISOString(),description:String(description||"").slice(0,1000),recentErrors:akReadLocal(AK_ERROR_KEY).slice(-10),device:String(navigator.userAgent||"").slice(0,500),online:navigator.onLine!==false,persistenceEnabled:!!offlinePersistenceEnabled,lastAction:String(akLastAction||"").slice(0,200)};
+}
+async function akFlushDiagnosticQueue(){
+ if(!db||!user||!shopId||navigator.onLine===false)return 0;
+ const queue=akPendingDiagnostics();if(!queue.length)return 0;
+ let sent=0;
+ for(const item of queue){
+  try{await col("supportReports").doc(item.reportId).set({...item,createdAt:firebase.firestore.FieldValue.serverTimestamp(),status:"new"});sent++}
+  catch(e){console.warn("AK support report remains queued:",e?.code||e?.message||e);break}
+ }
+ if(sent)akSavePendingDiagnostics(queue.slice(sent));
+ return sent;
+}
+async function akCopyDiagnostic(value){
+ try{await navigator.clipboard.writeText(value);return true}catch(_){
+  try{const t=document.createElement("textarea");t.value=value;t.style.position="fixed";t.style.opacity="0";document.body.appendChild(t);t.select();const ok=document.execCommand("copy");t.remove();return ok}catch(e){return false}
+ }
+}
+$("reportIssueBtn").onclick=async()=>{
+ const description=prompt("ဘာကိုနှိပ်လို့မရတာလဲ၊ ဘယ် Error တက်တာလဲ။ ကိုယ်ရေး/ဖောက်သည်အချက်အလက် မထည့်ပါနှင့်။","ခလုတ်နှိပ်မရ / Error message:");
+ if(description===null)return;
+ const payload=akDiagnosticPayload(description),queue=akPendingDiagnostics();queue.push(payload);akSavePendingDiagnostics(queue);
+ let sent=false;try{sent=(await akFlushDiagnosticQueue())>0}catch(_){}
+ const reportText=["AK Sale Diagnostic Report","Report ID: "+payload.reportId,"App: "+payload.appVersion,"Description: "+payload.description,"Last action: "+payload.lastAction,"Online: "+payload.online,"Role: "+payload.role,"Device: "+payload.device,"Recent errors:",...payload.recentErrors.map(x=>x.at+" ["+x.source+"] "+x.message+" "+x.stack)].join("\\n");
+ const copied=await akCopyDiagnostic(reportText);
+ alert((sent?"ပြဿနာမှတ်တမ်းကို Cloud ထဲပို့ပြီးပါပြီ။ ":"Report ကို စက်ထဲတွင် သိမ်းထားပါပြီ။ ")+(copied?"Diagnostic Report ကို Copy လုပ်ထားသည်။ ဒီ ChatGPT ထဲ Paste လုပ်ပါ။":"Report ID: "+payload.reportId));
+};
+window.addEventListener("online",()=>{setTimeout(()=>akFlushDiagnosticQueue().catch(()=>{}),1200)});
+$("checkUpdateBtn").onclick=async()=>{
+ const b=$("checkUpdateBtn"),old=b.textContent;b.disabled=true;b.textContent="စစ်ဆေးနေသည်...";
+ try{
+  const response=await fetch("https://api.github.com/repos/rmaynah102-afk/Ak-online-sales/releases/latest",{headers:{Accept:"application/vnd.github+json"},cache:"no-store"});
+  if(!response.ok)throw Error("Update Server တုံ့ပြန်မှု "+response.status);
+  const release=await response.json(),asset=(release.assets||[]).find(x=>x.name==="app-release.apk");
+  if(!release.tag_name||!asset)throw Error("APK Release မတွေ့ပါ။");
+  if(release.tag_name===AK_INSTALLED_RELEASE_TAG){alert("လက်ရှိ APK သည် နောက်ဆုံး Version ဖြစ်သည်။ "+release.tag_name);return}
+  if(confirm("APK Update အသစ်ရှိပါသည်။\\nလက်ရှိ: "+AK_INSTALLED_RELEASE_TAG+"\\nအသစ်: "+release.tag_name+"\\nDownload လုပ်မလား?")){
+   const url=asset.browser_download_url;
+   if(window.Capacitor?.Plugins?.Browser?.open)await window.Capacitor.Plugins.Browser.open({url});else window.open(url,"_system");
+  }
+ }catch(e){akRememberError(e,"update-check");alert("Update စစ်မရပါ: "+errText(e))}
+ finally{b.disabled=false;b.textContent=old}
+};
 function refreshNetworkStatus(){
  const el=$("networkStatus");if(!el)return;
  el.textContent=navigator.onLine===false
@@ -347,7 +406,9 @@ async function boot(){
     }
     shopId=effectiveShopId;staffRole=effectiveRole;await loadShop()
    }
+  await akFlushDiagnosticQueue();
   }catch(e){
+   akRememberError(e,"authentication");
    const email=(u.email||"").toLowerCase();
    if(email===OWNER){
     show("ownerPanel");$("userBadge").textContent="Platform Owner";
@@ -1191,6 +1252,6 @@ $("exportCsv").onclick=()=>{
  const csv="\uFEFF"+rows.map(row=>row.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\r\n"),blob=new Blob([csv],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="AK-Sale-"+new Date().toISOString().slice(0,10)+".csv";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);
 };
 
-boot().catch(e=>{firebaseInitError=String(e?.message||e||"Unknown Firebase startup error");auth=null;db=null;$("loginBtn").disabled=false;$("ownerGoogleBtn").disabled=false;$("shopGoogleBtn").disabled=false;status("Firebase စတင်မရပါ: "+friendlyAuthError(e));console.error("AK Sale Firebase startup failed:",e);});
+boot().catch(e=>{akRememberError(e,"startup");firebaseInitError=String(e?.message||e||"Unknown Firebase startup error");auth=null;db=null;$("loginBtn").disabled=false;$("ownerGoogleBtn").disabled=false;$("shopGoogleBtn").disabled=false;status("Firebase စတင်မရပါ: "+friendlyAuthError(e));console.error("AK Sale Firebase startup failed:",e);});
 // Android APK uses bundled local assets; no PWA/service-worker runtime.
 </script></body></html>

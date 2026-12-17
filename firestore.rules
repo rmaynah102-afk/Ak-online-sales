@@ -90,7 +90,7 @@ service cloud.firestore {
         || (collection == 'payments' && hasShopMemberRole(shopId, ['manager','cashier']))
         || (collection == 'settings' && hasShopMemberRole(shopId, ['manager','cashier','employee']))
         || (collection == 'expenses' && hasShopMemberRole(shopId, ['manager']))
-        || (collection in ['productCosts','saleCosts','stocktakes','stockMovements','refunds','cashClosings','auditLogs'] && hasShopMemberRole(shopId, ['manager']));
+        || (collection in ['productCosts','saleCosts','stocktakes','stockMovements','refunds','cashClosings','auditLogs','supportReports'] && hasShopMemberRole(shopId, ['manager']));
     }
 
     function canCreatePosCollection(shopId, collection) {
@@ -103,7 +103,27 @@ service cloud.firestore {
         || (collection == 'settings' && hasShopMemberRole(shopId, ['manager']))
         || (collection == 'expenses' && hasShopMemberRole(shopId, ['manager']))
         || (collection in ['productCosts','saleCosts','stocktakes','stockMovements','refunds','cashClosings'] && hasShopMemberRole(shopId, ['manager']))
-        || (collection == 'auditLogs' && hasShopMemberRole(shopId, ['manager','cashier']));
+        || (collection == 'auditLogs' && hasShopMemberRole(shopId, ['manager','cashier']))
+        || (collection == 'supportReports'
+          && hasShopMemberRole(shopId, ['manager','cashier','employee'])
+          && request.resource.data.keys().hasOnly(['reportId','shopId','userId','role','appVersion','timestampClient','description','recentErrors','device','online','persistenceEnabled','lastAction','createdAt','status'])
+          && request.resource.data.reportId == documentId
+          && request.resource.data.shopId == shopId
+          && request.resource.data.userId == request.auth.uid
+          && request.resource.data.description is string
+          && request.resource.data.description.size() <= 1000
+          && request.resource.data.recentErrors is list
+          && request.resource.data.recentErrors.size() <= 10
+          && request.resource.data.device is string
+          && request.resource.data.device.size() <= 500
+          && request.resource.data.appVersion is string
+          && request.resource.data.timestampClient is string
+          && request.resource.data.online is bool
+          && request.resource.data.persistenceEnabled is bool
+          && request.resource.data.lastAction is string
+          && request.resource.data.lastAction.size() <= 200
+          && request.resource.data.status == 'new'
+          && request.resource.data.createdAt == request.time);
     }
 
     function canUpdatePosCollection(shopId, collection) {

@@ -644,7 +644,7 @@ $("saveCashClosing").onclick=async()=>{
  finally{button.disabled=false}
 };
 
-$("tabs").onclick=e=>{const b=e.target.closest("button[data-tab]");if(!b||b.classList.contains("hidden"))return;document.querySelectorAll("#tabs button").forEach(x=>x.classList.toggle("active",x===b));["products","sales","purchases","people","expenses","stocktake","refunds","payments","cashclosing","audit","reports","printer","ads","backup"].forEach(t=>{const panel=$("tab-"+t);if(panel)panel.classList.toggle("hidden",t!==b.dataset.tab)})};
+$("tabs").onclick=e=>{const b=e.target.closest("button[data-tab]");if(!b||b.classList.contains("hidden"))return;document.querySelectorAll("#tabs button").forEach(x=>x.classList.toggle("active",x===b));["products","sales","purchases","people","expenses","stocktake","refunds","payments","cashclosing","audit","reports","printer","ads","backup","shopinfo"].forEach(t=>{const panel=$("tab-"+t);if(panel)panel.classList.toggle("hidden",t!==b.dataset.tab)})};
 function backupSerialize(value){
  if(value&&typeof value.toDate==="function")return value.toDate().toISOString();
  if(Array.isArray(value))return value.map(backupSerialize);

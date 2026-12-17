@@ -290,7 +290,7 @@ jobs:
           test -s "$APK"
           TAG="v2.1.317-professional-$GITHUB_RUN_NUMBER"
           SHA256=$(sha256sum "$APK" | awk '{print $1}')
-          gh release create "$TAG" "$APK" --title "AK Sale Professional 2.1.317" --notes "AK Sale Professional signed Android APK.\n\n- Package: com.ak.hardware.sales\n- Version: 2.1.317\n- SHA-256: $SHA256\n- Source commit: $GITHUB_SHA\n- Firestore and Worker regression tests passed."
+          gh release create "$TAG" "$APK" --target "$GITHUB_SHA" --title "AK Sale Professional 2.1.317" --notes "AK Sale Professional signed Android APK.\n\n- Package: com.ak.hardware.sales\n- Version: 2.1.317\n- SHA-256: $SHA256\n- Source commit: $GITHUB_SHA\n- Firestore and Worker regression tests passed."
           echo "Public APK release: https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/app-release.apk"
       - name: Build temporary debug APK when release key is unavailable
         if: steps.signing.outputs.ready != 'true'

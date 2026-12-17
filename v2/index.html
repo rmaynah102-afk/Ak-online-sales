@@ -308,7 +308,7 @@ async function boot(){
        await u.getIdToken(true);
        tokenInfo=await u.getIdTokenResult(true);
        effectiveShopId=String(tokenInfo.claims.shopId||u.uid);
-       effectiveRole=tokenInfo.claims.shopRole==="owner"?"owner":"employee";
+       effectiveRole=["owner","manager","cashier","employee"].includes(tokenInfo.claims.shopRole)?tokenInfo.claims.shopRole:"employee";
       }catch(primaryOwnerError){
        if(primaryOwnerError?.code==="functions/not-found"){
         // Older deployments may not have the callable; use the guarded Firestore claim.
@@ -321,7 +321,7 @@ async function boot(){
          await u.getIdToken(true);
          tokenInfo=await u.getIdTokenResult(true);
          effectiveShopId=String(tokenInfo.claims.shopId||u.uid);
-         effectiveRole=tokenInfo.claims.shopRole==="owner"?"owner":"employee";
+         effectiveRole=["owner","manager","cashier","employee"].includes(tokenInfo.claims.shopRole)?tokenInfo.claims.shopRole:"employee";
         }catch(secondaryOwnerError){
          if(secondaryOwnerError?.code==="functions/not-found")throw primaryOwnerError;
          throw secondaryOwnerError;
@@ -552,7 +552,7 @@ async function loadShop(){
  }
  show("shopPanel");await loadShopProfile();$("userBadge").textContent=platformOwner?"Platform Owner · POS":staffRole==="owner"?"ဆိုင်ရှင်":("ဝန်ထမ်း · "+staffRole);
  printerRender();receiptLoadForm();applyRoleUI();
- if(staffRole==="owner"&&!platformOwner)await loadMerchantStaff();
+ if(staffRole==="owner"&&!platformOwner){await loadMerchantStaff();await loadGoogleStaff();}
  await reloadAll();await syncPendingOfflineStocktakes();
 }
 async function getRecentRows(name,limit=500){const snap=await col(name).orderBy("createdAt","desc").limit(limit).get();return snap.docs.map(d=>({id:d.id,...d.data()}))}

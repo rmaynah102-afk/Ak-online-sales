@@ -33,11 +33,11 @@ jobs:
           const os = require('node:os');
           const path = require('node:path');
           const html = fs.readFileSync('v2/index.html', 'utf8');
-          const blocks = [...html.matchAll(/<script\\b[^>]*>([\\s\\S]*?)<\\/script\\s*>/gi)]
+          const blocks = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script\s*>/gi)]
             .map(match => match[1]).filter(code => code.trim());
           if (!blocks.length) throw new Error('No inline application scripts found');
           const target = path.join(os.tmpdir(), 'ak-sale-inline-check.js');
-          fs.writeFileSync(target, blocks.join('\\n;\\n'));
+          fs.writeFileSync(target, blocks.join('\n;\n'));
           console.log('Checking', blocks.length, 'inline script blocks');
           NODE
           node --check "$(node -p "require('node:os').tmpdir() + '/ak-sale-inline-check.js'")"
@@ -45,8 +45,8 @@ jobs:
         run: npm --prefix tests/firestore install
       - name: Run Firestore Security Rules emulator tests
         run: |
-          ./tests/firestore/node_modules/.bin/firebase emulators:exec \\
-            --project demo-ak-sale-rules --only firestore \\
+          ./tests/firestore/node_modules/.bin/firebase emulators:exec \
+            --project demo-ak-sale-rules --only firestore \
             "./tests/firestore/node_modules/.bin/mocha tests/firestore/firestore.rules.test.js"
       - name: Run Cloudflare Worker authentication and provisioning tests
         run: node --test cloudflare/worker.test.mjs

@@ -225,8 +225,6 @@ service cloud.firestore {
         && request.resource.data.name is string
         && request.resource.data.createdBy == request.auth.uid
         && request.resource.data.createdAt is timestamp
-        && request.resource.data.createdAt <= request.time
-        && request.resource.data.createdAt > request.time - duration.value(5, 'm')
         && request.resource.data.merchantCodeHash is string
         && request.resource.data.merchantCodeHash.size() == 64
         && !request.resource.data.merchantCodeHash.matches('.*[^a-f0-9].*')
@@ -329,15 +327,13 @@ service cloud.firestore {
         && isPosShopOwner(request.resource.data.shopId)
         && request.resource.data.keys().hasOnly(['shopId','uid','slot','createdAt','merchantStaff','role'])
         && request.resource.data.uid is string
-        && request.resource.data.slot in [1,2,3]
+        && request.resource.data.slot in [1,2]
         && ((request.resource.data.slot == 1 && slotId == request.resource.data.shopId + '_1')
           || (request.resource.data.slot == 2 && slotId == request.resource.data.shopId + '_2'))
         && request.resource.data.merchantStaff == true
         && 'role' in request.resource.data.keys()
         && request.resource.data.role in ['manager','cashier']
         && request.resource.data.createdAt is timestamp
-        && request.resource.data.createdAt <= request.time
-        && request.resource.data.createdAt > request.time - duration.value(5, 'm')
         && existsAfter(/databases/$(database)/documents/shopMembers/$(request.resource.data.uid))
         && getAfter(/databases/$(database)/documents/shopMembers/$(request.resource.data.uid)).data.shopId == request.resource.data.shopId
         && getAfter(/databases/$(database)/documents/shopMembers/$(request.resource.data.uid)).data.slotId == slotId

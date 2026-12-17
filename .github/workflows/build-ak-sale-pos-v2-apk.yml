@@ -62,11 +62,15 @@ jobs:
           curl -fsSL "https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" -o "www/vendor/qrcode.min.js"
           node - <<'NODE'
           const fs=require('fs');
-          const html=fs.readFileSync('www/index.html','utf8');
+          let html=fs.readFileSync('www/index.html','utf8');
           const config=fs.readFileSync('www/firebase-config.js','utf8');
           if(!/<script\s+src=["']\.\/firebase-config\.js["']\s*><\/script>/.test(html)) {
             throw new Error('Firebase config script tag must remain quoted and point to ./firebase-config.js');
           }
+          // Inline public config before app code to avoid relative-file loading issues in Android WebView.
+          html=html.replace(/<script\s+src=["']\.\/firebase-config\.js["']\s*><\/script>/, '<script>\n'+config+'\n<\/script>');
+          fs.writeFileSync('www/index.html',html);
+          if(!html.includes('window.AK_FIREBASE_PUBLIC_CONFIG = Object.freeze({')) throw new Error('Firebase config was not inlined into APK HTML');
           for(const key of ['apiKey','authDomain','projectId','appId']) {
             if(!config.includes(key+':')) throw new Error('Firebase config missing '+key);
           }

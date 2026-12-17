@@ -344,10 +344,11 @@ public class AkPrinterPlugin extends Plugin {
         }
         String safeName = requestedName.replaceAll("[^A-Za-z0-9._-]", "_");
         if (safeName.isEmpty()) safeName = "AK-Sale-Export.xls";
+        final String outputName = safeName;
         try {
             File directory = new File(getContext().getCacheDir(), "ak-file-share");
             if (!directory.exists() && !directory.mkdirs()) throw new IOException("ဖိုင်သိမ်းရန် Folder မဖန်တီးနိုင်ပါ။");
-            File file = new File(directory, safeName);
+            File file = new File(directory, outputName);
             try (FileOutputStream output = new FileOutputStream(file)) {
                 output.write(bytes);
                 output.flush();
@@ -356,7 +357,7 @@ public class AkPrinterPlugin extends Plugin {
             Intent send = new Intent(Intent.ACTION_SEND);
             send.setType(mimeType == null || mimeType.isEmpty() ? "application/octet-stream" : mimeType);
             send.putExtra(Intent.EXTRA_STREAM, uri);
-            send.setClipData(ClipData.newUri(getContext().getContentResolver(), safeName, uri));
+            send.setClipData(ClipData.newUri(getContext().getContentResolver(), outputName, uri));
             send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
             getActivity().runOnUiThread(() -> {
                 try {
@@ -365,7 +366,7 @@ public class AkPrinterPlugin extends Plugin {
                     getActivity().startActivity(chooser);
                     JSObject result = new JSObject();
                     result.put("ok", true);
-                    result.put("fileName", safeName);
+                    result.put("fileName", outputName);
                     call.resolve(result);
                 } catch (Exception e) {
                     call.reject("ဖိုင်မျှဝေမရပါ: " + e.getMessage());

@@ -796,16 +796,23 @@ $("saveSupplierPayment").onclick=async()=>{
 $("saveCashClosing").onclick=async()=>{
  const button=$("saveCashClosing");button.disabled=true;
  try{
-  if(navigator.onLine===false)throw Error("ငွေစာရင်းပိတ်သိမ်းမှုကို အင်တာနက်ချိတ်ဆက်ထားချိန်တွင်သာ သိမ်းနိုင်သည်။");
+  const isOffline=navigator.onLine===false;
   const totals=updateCashPreview(),note=$("cashCloseNote").value.trim(),now=new Date(),dateKey=[now.getFullYear(),String(now.getMonth()+1).padStart(2,"0"),String(now.getDate()).padStart(2,"0")].join("-"),closingRef=col("cashClosings").doc(dateKey),auditRef=col("auditLogs").doc();
   if(!Number.isFinite(totals.opening)||!Number.isFinite(totals.counted)||totals.opening<0||totals.counted<0)throw Error("ငွေပမာဏ မမှန်ပါ။");
-  await db.runTransaction(async tx=>{
+  if(isOffline){
+   const prior=await closingRef.get();
+   if(prior.exists)throw Error("ယနေ့စာရင်းကို ပိတ်သိမ်းပြီးဖြစ်သည်။ ထပ်မံပိတ်သိမ်း၍မရပါ။");
+   const batch=db.batch();
+   batch.set(closingRef,{dateKey,openingCash:totals.opening,received:totals.received,expenses:totals.spent,expectedCash:totals.expected,countedCash:totals.counted,difference:totals.difference,note,offlineQueued:true,createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid});
+   batch.set(auditRef,{action:"cash.close",actorUid:user.uid,actorEmail:user.email||"",details:{dateKey,...totals,note},offlineQueued:true,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+   await batch.commit();
+  }else await db.runTransaction(async tx=>{
    const prior=await tx.get(closingRef);
    if(prior.exists)throw Error("ယနေ့စာရင်းကို ပိတ်သိမ်းပြီးဖြစ်သည်။ ထပ်မံပိတ်သိမ်း၍မရပါ။");
    tx.set(closingRef,{dateKey,openingCash:totals.opening,received:totals.received,expenses:totals.spent,expectedCash:totals.expected,countedCash:totals.counted,difference:totals.difference,note,createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid});
    tx.set(auditRef,{action:"cash.close",actorUid:user.uid,actorEmail:user.email||"",details:{dateKey,...totals,note},createdAt:firebase.firestore.FieldValue.serverTimestamp()});
   });
-  await reloadAll();$("cashClosingStatus").textContent="ယနေ့ငွေစာရင်းပိတ်သိမ်းပြီးပါပြီ။";
+  await reloadAll();$("cashClosingStatus").textContent=isOffline?"Offline တွင် ယနေ့ငွေစာရင်းပိတ်သိမ်းမှု သိမ်းထားပါပြီ။ Internet ပြန်ရလျှင် Cloud သို့ Sync လုပ်မည်။":"ယနေ့ငွေစာရင်းပိတ်သိမ်းပြီးပါပြီ။";
  }catch(e){$("cashClosingStatus").textContent="ငွေစာရင်းပိတ်မရပါ: "+errText(e)}
  finally{button.disabled=false}
 };

@@ -2,7 +2,7 @@ name: Build AK Sale POS 2.1.317 Professional Android APK
 
 on:
   push:
-    branches: [ak-pos-2.1.317-professional-base]
+    branches: [ak-pos-2.1.317-professional-base, work/2.1.317-all-requested-updates]
     paths:
       - "v2/**"
       - "functions/index.js"
@@ -57,6 +57,8 @@ jobs:
         run: |
           mkdir -p www
           cp v2/index.html www/index.html
+          cp v2/manifest.webmanifest www/manifest.webmanifest
+          cp v2/sw.js www/sw.js
           cp firebase-config.js www/firebase-config.js
           mkdir -p www/vendor
           cp v2/icon.svg www/icon.svg
@@ -260,7 +262,7 @@ jobs:
           if-no-files-found: error
           retention-days: 30
       - name: Publish public release after matching regression tests pass
-        if: steps.signing.outputs.ready == 'true'
+        if: steps.signing.outputs.ready == 'true' && github.ref_name == 'ak-pos-2.1.317-professional-base'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

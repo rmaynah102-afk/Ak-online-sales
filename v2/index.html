@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#071a34"><meta name="description" content="AK Sale Professional 2.1.317 — Hardware & Electrical shop management">
+<link rel="manifest" href="./manifest.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>AK Sale Professional 2.1.317</title>
 <script src="./firebase-config.js"></script>
 <style>
@@ -49,6 +50,15 @@ th{background:linear-gradient(180deg,#e8edf2,#cbd5df);color:#183451}
 @media print{body{background:white;color:#14263c}#status,footer{color:#596b80}}
 
 
+/* Compact grouped navigation for desktop and mobile. */
+#shopPanel>#tabs .nav-group{width:100%;border:1px solid #aebdce;border-radius:9px;background:#e6edf4;margin-bottom:7px;overflow:hidden}
+#shopPanel>#tabs .nav-group summary{cursor:pointer;list-style:none;font-weight:750;color:#173451;padding:10px 11px;background:linear-gradient(180deg,#f8fafc,#cbd7e3);font-size:13px}
+#shopPanel>#tabs .nav-group summary::-webkit-details-marker{display:none}
+#shopPanel>#tabs .nav-group summary:after{content:"▾";float:right}
+#shopPanel>#tabs .nav-group:not([open]) summary:after{content:"▸"}
+#shopPanel>#tabs .nav-group-items{display:flex;flex-direction:column;gap:4px;padding:5px}
+#shopPanel>#tabs .nav-group-items button{width:100%;text-align:left}
+@media(max-width:760px){#shopPanel>#tabs .nav-group{flex:0 0 auto}#shopPanel>#tabs .nav-group summary{font-size:14px;padding:12px}#shopPanel>#tabs .nav-group-items button{font-size:14px}}
 /* Desktop POS workspace: vertical menu and spreadsheet-like wide content. */
 #shopPanel{display:grid;grid-template-columns:190px minmax(0,1fr);column-gap:12px;align-items:start}#shopPanel>.card:first-child{grid-column:1/-1}#shopPanel>#tabs{grid-column:1;grid-row:2 / span 30;display:flex;flex-direction:column;align-items:stretch;position:sticky;top:84px;max-height:calc(100vh - 100px);overflow:auto;padding:8px;background:#d7e0ea;border:1px solid #aebdce;border-radius:12px}#shopPanel>#tabs button{text-align:left;white-space:normal;min-height:38px;padding:8px 10px}#shopPanel>section{grid-column:2;min-width:0}#shopPanel>#staffManagement{grid-column:2}.tablewrap{overflow:auto}.tablewrap table{min-width:640px;border-collapse:collapse;width:100%}.tablewrap th,.tablewrap td{padding:9px 10px;border-bottom:1px solid #b9c7d6;white-space:nowrap}#saleCartRows td{white-space:normal}#languageSelect{max-width:112px;min-width:82px;padding:7px 5px;border-radius:8px;background:#fff;color:#17314c;border:1px solid #8ea2b7;font-size:13px}header{gap:10px}.menu-toggle{display:none;flex:0 0 auto;min-width:42px;padding:8px 11px;font-size:20px}.menu-backdrop{display:none}
 @media(max-width:760px){#shopPanel{display:block}#shopPanel>#tabs{position:fixed;z-index:30;left:0;top:0;bottom:0;width:min(82vw,300px);height:100dvh;max-height:none;overflow-y:auto;transform:translateX(-105%);transition:transform .22s ease;display:flex;flex-direction:column;align-items:stretch;border-radius:0 14px 14px 0;padding:76px 10px 18px;box-shadow:8px 0 24px #020b1870}#shopPanel.menu-open>#tabs{transform:translateX(0)}#shopPanel>#tabs button{font-size:14px;padding:10px;min-height:42px;flex:0 0 auto}#shopPanel>section{padding:10px}#shopPanel>.card:first-child{padding:10px}.menu-backdrop{position:fixed;inset:0;z-index:25;background:#020b1880}header .menu-toggle{display:block}#shopPanel.menu-open #menuBackdrop{display:block}}
@@ -60,10 +70,10 @@ th{background:linear-gradient(180deg,#e8edf2,#cbd5df);color:#183451}
 <main>
 <section id="loginPanel" class="card">
 <h2>အကောင့်ဝင်ရန်</h2>
-<div class="notice">ဆိုင်ရှင်သည် Platform Owner ခွင့်ပြုထားသော Google Account ဖြင့် ဝင်ပါ။ ဝန်ထမ်းသည် Merchant Code နှင့် Password ဖြင့် ဝင်ပါ။ Platform Owner သည် မိမိ Google Account ဖြင့် သီးခြားဝင်ပါ။</div>
-<label>Login အမျိုးအစား</label><select id="loginType"><option value="shop">ဆိုင်ရှင်</option><option value="owner">Platform Owner · Google</option><option value="staff">ဝန်ထမ်း (Merchant Code)</option></select>
+<div class="notice">ဆိုင်ရှင်သည် Platform Owner ဖိတ်ကြားထားသော Google Account ဖြင့် ဝင်ပါ။ ဝန်ထမ်းသည် မိမိ Google Account ဖြင့်ဝင်ပြီး ဆိုင်ရှင်က အတည်ပြုပေးရမည်။ Merchant Code Login ကိုလည်း အစားထိုးနည်းအဖြစ် အသုံးပြုနိုင်သည်။ Platform Owner သည် သီးခြားဝင်ပါ။</div>
+<label>Login အမျိုးအစား</label><select id="loginType"><option value="shop">ဆိုင်ရှင် / အတည်ပြုထားသော Google ဝန်ထမ်း</option><option value="owner">Platform Owner · Google</option><option value="staff">ဝန်ထမ်း (Merchant Code)</option></select>
 <div class="grid"><div id="emailLoginFields" class="hidden"><label>ဆိုင်ရှင် Gmail</label><input id="email" type="email" autocomplete="username" placeholder="Google Account Gmail"></div><div id="staffLoginFields" class="hidden"><label>Merchant Code</label><input id="merchantCode" autocomplete="username" placeholder="ဥပမာ A1B2C3D4E5F6"></div><div id="passwordLoginFields" class="hidden"><label>ဝန်ထမ်း Password</label><input id="password" type="password" autocomplete="current-password" placeholder="ဝန်ထမ်း Password"></div></div>
-<div class="row" style="margin-top:12px"><button id="loginBtn">ဆိုင်ရှင် Login</button><button id="shopGoogleBtn" class="secondary">Google ဖြင့် ဆိုင်အကောင့်ဝင်မည်</button><button id="ownerGoogleBtn" class="secondary">Google ဖြင့် Platform Owner ဝင်မည်</button></div>
+<div class="row" style="margin-top:12px"><button id="loginBtn">ဆိုင်ရှင် Login</button><button id="shopGoogleBtn" class="secondary">Google ဖြင့် ဆိုင်ရှင် / ဝန်ထမ်း ဝင်မည်</button><button id="ownerGoogleBtn" class="secondary">Google ဖြင့် Platform Owner ဝင်မည်</button></div>
 <div id="status"></div>
 </section>
 <section id="ownerPanel" class="hidden">
@@ -79,15 +89,19 @@ th{background:linear-gradient(180deg,#e8edf2,#cbd5df);color:#183451}
 <section id="shopPanel" class="hidden">
 <div class="card"><div class="row"><div style="flex:2"><h2 id="shopTitle">ဆိုင် Dashboard</h2><span class="pill" id="licenseBadge">Active</span></div><button id="ownerControlBtn" class="secondary hidden">Owner Control Center</button><button id="logoutShop" class="secondary">Logout</button></div>
 <div class="stats"><div class="stat">ကုန်ပစ္စည်း<b id="productCount">0</b></div><div class="stat">ယနေ့အရောင်း<b id="todaySales">0 ကျပ်</b></div><div class="stat">လက်ကျန်တန်ဖိုး<b id="stockValue">0 ကျပ်</b></div><div class="stat">ကုန်နည်း<b id="lowStock">0</b></div></div></div>
-<div id="menuBackdrop" class="menu-backdrop hidden"></div><nav class="tabs no-print" id="tabs"><button data-tab="products" class="active">ကုန်ပစ္စည်း</button><button data-tab="sales">အရောင်း</button><button data-tab="purchases">အဝယ်</button><button data-tab="people">ဖောက်သည်/ပေးသွင်းသူ</button><button data-tab="expenses">အသုံးစရိတ်</button><button data-tab="stocktake">Stocktake</button><button data-tab="refunds">Refund</button><button data-tab="payments">အကြွေးဆပ်ငွေ</button><button data-tab="cashclosing">ငွေစာရင်းပိတ်</button><button data-tab="audit">လုပ်ဆောင်ချက်မှတ်တမ်း</button><button data-tab="reports">စာရင်းချုပ်</button><button data-tab="printer">Printer</button><button data-tab="ads">ကြော်ငြာ</button><button data-tab="backup">Backup</button><button data-tab="shopinfo">ဆိုင်အချက်အလက်</button></nav>
-<section id="staffManagement" class="card hidden"><h2>ဝန်ထမ်းအကောင့် စီမံခန့်ခွဲမှု</h2><p class="muted">ဝန်ထမ်းအတွက် ကိုယ်ပိုင် Gmail မလိုပါ။ Merchant Code နှင့် Password ဖြင့် ဝင်နိုင်သည်။ မန်နေဂျာ ၁ ယောက်နှင့် အရောင်းဝန်ထမ်း ၁ ယောက်သာ ဖန်တီးနိုင်သည်။ Code ကို တစ်ကြိမ်သာ ပြသမည်။</p><div class="grid"><div><label>ဝန်ထမ်းအမည်</label><input id="staffName" placeholder="ဝန်ထမ်းအမည်"></div><div><label>ရာထူး</label><select id="staffRole"><option value="manager">မန်နေဂျာ (၁ ယောက်)</option><option value="cashier">အရောင်း (၁ ယောက်)</option></select></div><div><label>Password (အနည်းဆုံး ၈ လုံး)</label><input id="staffPassword" type="password" minlength="8"></div></div><div class="row" style="margin-top:10px"><button id="createStaffBtn">Merchant Code ဖန်တီးမည်</button><button id="refreshStaffBtn" class="secondary">စာရင်းပြန်ဖတ်မည်</button></div><div id="staffStatus" class="muted"></div><div class="tablewrap"><table><thead><tr><th>အမည်</th><th>ရာထူး</th><th>အခြေအနေ</th><th></th></tr></thead><tbody id="staffRows"></tbody></table></div><div class="divider"></div><h3>ဒုတိယဆိုင်ရှင် Gmail ချိတ်ဆက်ရန်</h3><p class="muted">အဓိကဆိုင်ရှင်က ဒုတိယ Gmail ကို ဖိတ်ခေါ်ပါ။ ဒုတိယဆိုင်ရှင်သည် မိမိ Google Account ဖြင့် ဝင်ပြီး ဖိတ်စာကို အတည်ပြုရမည်။ ဆိုင်စာရင်းတစ်ခုတည်းကို အတူအသုံးပြုမည်။</p><div class="row"><input id="coOwnerEmail" type="email" placeholder="ဒုတိယဆိုင်ရှင် Gmail"><button id="inviteCoOwnerBtn" class="secondary">ဆိုင်ရှင်ဖိတ်ခေါ်မည်</button></div><div id="coOwnerStatus" class="muted"></div></section><section id="tab-shopinfo" class="card hidden"><h2>ဆိုင်အချက်အလက်</h2><p class="muted">ဆိုင်တစ်ဆိုင်ချင်းစီ၏ အမည်၊ လိပ်စာနှင့် ဖုန်းနံပါတ်ကို သိမ်းဆည်းမည်။ APK ခေါင်းစီးနှင့် ဘောင်ချာတွင် အလိုအလျောက်ပြမည်။</p><div class="grid"><div><label>ဆိုင်အမည်</label><input id="profileShopName" maxlength="100" placeholder="ဆိုင်အမည်"></div><div><label>ဆိုင်လိပ်စာ</label><input id="profileShopAddress" maxlength="250" placeholder="ဆိုင်လိပ်စာ"></div><div><label>ဖုန်းနံပါတ်</label><input id="profileShopPhone" maxlength="40" placeholder="09xxxxxxxxx"></div></div><div class="row"><button id="saveShopProfile">ဆိုင်အချက်အလက် သိမ်းမည်</button></div><div id="shopProfileStatus" class="muted"></div></section>
+<div id="menuBackdrop" class="menu-backdrop hidden"></div><nav class="tabs no-print" id="tabs">
+ <details class="nav-group" open><summary>လုပ်ငန်းများ</summary><div class="nav-group-items"><button data-tab="products" class="active">ကုန်ပစ္စည်း</button><button data-tab="sales">အရောင်း</button><button data-tab="purchases">အဝယ်</button><button data-tab="people">ဖောက်သည်/ပေးသွင်းသူ</button><button data-tab="expenses">အသုံးစရိတ်</button></div></details>
+ <details class="nav-group"><summary>စာရင်းနှင့် စာရင်းစစ်</summary><div class="nav-group-items"><button data-tab="stocktake">Stocktake</button><button data-tab="refunds">Refund</button><button data-tab="payments">အကြွေးဆပ်ငွေ</button><button data-tab="cashclosing">ငွေစာရင်းပိတ်</button><button data-tab="audit">လုပ်ဆောင်ချက်မှတ်တမ်း</button><button data-tab="reports">စာရင်းချုပ်</button></div></details>
+ <details class="nav-group"><summary>စနစ်နှင့် ချိတ်ဆက်မှု</summary><div class="nav-group-items"><button data-tab="printer">Printer</button><button data-tab="ads">ကြော်ငြာ</button><button data-tab="backup">Backup</button><button data-tab="shopinfo">ဆိုင်အချက်အလက်</button></div></details>
+</nav>
+<section id="staffManagement" class="card hidden"><h2>ဝန်ထမ်းအကောင့် စီမံခန့်ခွဲမှု</h2><p class="muted">ဝန်ထမ်းအတွက် ကိုယ်ပိုင် Gmail မလိုပါ။ Merchant Code နှင့် Password ဖြင့် ဝင်နိုင်သည်။ မန်နေဂျာ ၁ ယောက်နှင့် အရောင်းဝန်ထမ်း ၁ ယောက်သာ ဖန်တီးနိုင်သည်။ Code ကို တစ်ကြိမ်သာ ပြသမည်။</p><div class="grid"><div><label>ဝန်ထမ်းအမည်</label><input id="staffName" placeholder="ဝန်ထမ်းအမည်"></div><div><label>ရာထူး</label><select id="staffRole"><option value="manager">မန်နေဂျာ (၁ ယောက်)</option><option value="cashier">အရောင်း (၁ ယောက်)</option></select></div><div><label>Password (အနည်းဆုံး ၈ လုံး)</label><input id="staffPassword" type="password" minlength="8"></div></div><div class="row" style="margin-top:10px"><button id="createStaffBtn">Merchant Code ဖန်တီးမည်</button><button id="refreshStaffBtn" class="secondary">စာရင်းပြန်ဖတ်မည်</button></div><div id="staffStatus" class="muted"></div><div class="tablewrap"><table><thead><tr><th>အမည်</th><th>ရာထူး</th><th>အခြေအနေ</th><th></th></tr></thead><tbody id="staffRows"></tbody></table></div><div class="divider"></div><h3>Google ဝန်ထမ်းအကောင့် အတည်ပြုရန်</h3><p class="muted">ဝန်ထမ်းသည် မိမိ Gmail ဖြင့် Google Login ကို အရင်ဝင်ထားရမည်။ ထို့နောက် ဆိုင်ရှင်က Gmail ကို ဤနေရာတွင် ထည့်ပြီး ရာထူးသတ်မှတ်ပေးပါ။ အတည်ပြုပြီးသော Gmail သာ ဆိုင်ဒေတာကို ဝင်သုံးနိုင်မည်။</p><div class="row"><input id="googleStaffEmail" type="email" autocomplete="email" placeholder="ဝန်ထမ်း Gmail"><select id="googleStaffRole"><option value="cashier">အရောင်းဝန်ထမ်း</option><option value="manager">မန်နေဂျာ</option></select><button id="approveGoogleStaffBtn">Google ဝန်ထမ်း အတည်ပြုမည်</button></div><div id="googleStaffStatus" class="muted"></div><div class="tablewrap"><table><thead><tr><th>အတည်ပြုထားသော Gmail</th><th>ရာထူး</th><th>လုပ်ဆောင်ချက်</th></tr></thead><tbody id="googleStaffRows"></tbody></table></div><div class="divider"></div><h3>ဒုတိယဆိုင်ရှင် Gmail ချိတ်ဆက်ရန်</h3><p class="muted">အဓိကဆိုင်ရှင်က ဒုတိယ Gmail ကို ဖိတ်ခေါ်ပါ။ ဒုတိယဆိုင်ရှင်သည် မိမိ Google Account ဖြင့် ဝင်ပြီး ဖိတ်စာကို အတည်ပြုရမည်။ ဆိုင်စာရင်းတစ်ခုတည်းကို အတူအသုံးပြုမည်။</p><div class="row"><input id="coOwnerEmail" type="email" placeholder="ဒုတိယဆိုင်ရှင် Gmail"><button id="inviteCoOwnerBtn" class="secondary">ဆိုင်ရှင်ဖိတ်ခေါ်မည်</button></div><div id="coOwnerStatus" class="muted"></div></section><section id="tab-shopinfo" class="card hidden"><h2>ဆိုင်အချက်အလက်</h2><p class="muted">ဆိုင်တစ်ဆိုင်ချင်းစီ၏ အမည်၊ လိပ်စာနှင့် ဖုန်းနံပါတ်ကို သိမ်းဆည်းမည်။ APK ခေါင်းစီးနှင့် ဘောင်ချာတွင် အလိုအလျောက်ပြမည်။</p><div class="grid"><div><label>ဆိုင်အမည်</label><input id="profileShopName" maxlength="100" placeholder="ဆိုင်အမည်"></div><div><label>ဆိုင်လိပ်စာ</label><input id="profileShopAddress" maxlength="250" placeholder="ဆိုင်လိပ်စာ"></div><div><label>ဖုန်းနံပါတ်</label><input id="profileShopPhone" maxlength="40" placeholder="09xxxxxxxxx"></div></div><div class="row"><button id="saveShopProfile">ဆိုင်အချက်အလက် သိမ်းမည်</button></div><div id="shopProfileStatus" class="muted"></div></section>
 <section id="tab-products" class="card">
 <h2>ကုန်ပစ္စည်းစာရင်း</h2><div class="grid no-print" style="margin-bottom:10px"><div><label>ပစ္စည်းအမည် / SKU / Barcode ရှာရန်</label><input id="productSearch" type="search" placeholder="အမည် သို့မဟုတ် Barcode ရိုက်ရှာပါ"></div><div><label>တစ်မျက်နှာပြလမည့်အရေအတွက်</label><select id="productPageSize"><option value="25">25</option><option value="50" selected>50</option><option value="100">100</option></select></div></div><div class="row no-print" style="justify-content:space-between"><span id="productPageInfo" class="muted">စာရင်းပြင်ဆင်နေသည်...</span><div><button type="button" class="secondary" id="productPrev">ရှေ့</button> <button type="button" class="secondary" id="productNext">နောက်</button></div></div><div id="productForm"><div class="grid"><div><label>ပစ္စည်းအမည်</label><input id="pName"></div><div><label>SKU / Barcode</label><input id="pSku"><button type="button" class="secondary" id="scanProductBtn">ကင်မရာဖြင့် ဖတ်ရန်</button></div><div><label>အမျိုးအစား</label><select id="pCategory"><option>ကုန်မာ</option><option>လျှပ်စစ်</option><option>Printer</option><option>အခြား</option></select></div><div><label>ဝယ်ဈေး</label><input id="pCost" type="number" min="0"></div><div><label>လက်လီဈေး</label><input id="pRetail" type="number" min="0"></div><div><label>လက်ကားဈေး</label><input id="pWholesale" type="number" min="0"></div><div><label>လက်ကျန်အရေအတွက်</label><input id="pStock" type="number" min="0"></div><div><label>ကုန်နည်းသတိပေးအဆင့်</label><input id="pAlert" type="number" min="0" value="5"></div></div>
 <div class="row" style="margin-top:10px"><button id="saveProduct">ပစ္စည်းသိမ်းမည်</button><button id="clearProduct" class="secondary">ရှင်းမည်</button></div></div>
 <div class="tablewrap"><table><thead><tr><th>ပစ္စည်း</th><th>အမျိုးအစား</th><th>လက်ကျန်</th><th>လက်လီ</th><th>လက်ကား</th><th>ဝယ်ဈေး</th><th></th></tr></thead><tbody id="productRows"></tbody></table></div>
 </section>
-<section id="tab-sales" class="card hidden"><h2>အရောင်းသွင်းရန်</h2><div class="grid"><div><label>ပစ္စည်း</label><select id="saleProduct"></select><button type="button" class="secondary" id="scanSaleBtn">ဘားကုဒ် ဖတ်ရန်</button></div><div><label>အရေအတွက်</label><input id="saleQty" type="number" min="1" value="1"></div><div><label>ဈေးနှုန်းအမျိုးအစား</label><select id="salePriceType"><option value="retail">လက်လီ</option><option value="wholesale">လက်ကား</option></select></div></div><div class="row" style="margin-top:8px"><button id="addSaleItem" class="secondary">ခြင်းတောင်းထဲ ထည့်ရန်</button><button id="clearSaleCart" class="secondary">ခြင်းတောင်းရှင်းရန်</button></div><div class="tablewrap"><table><thead><tr><th>ပစ္စည်း</th><th>အရေအတွက်</th><th>တစ်ခုဈေး</th><th>စုစုပေါင်း</th><th></th></tr></thead><tbody id="saleCartRows"></tbody></table></div><div class="stats"><div class="stat">ပစ္စည်းအရေအတွက်<b id="saleCartCount">0</b></div><div class="stat">ကျသင့်ငွေ<b id="saleCartTotal">0 ကျပ်</b></div></div><div class="grid"><div><label>ပေးချေမှု</label><select id="salePay"><option value="cash">ငွေသား</option><option value="credit">အကြွေး</option><option value="partial">တစ်စိတ်တစ်ပိုင်း</option></select></div><div><label>လက်ခံငွေ</label><input id="salePaid" type="number" min="0" value="0"></div><div><label>ဖောက်သည်</label><input id="saleCustomer" placeholder="အမည် / ဖုန်း"></div></div><button id="saveSale" style="margin-top:10px">အရောင်းသိမ်းမည်</button><div class="tablewrap"><table><thead><tr><th>ရက်စွဲ</th><th>ပစ္စည်း</th><th>အရေအတွက်</th><th>စုစုပေါင်း</th><th>ရရှိငွေ</th><th>ကျန်အကြွေး</th><th>ဘောင်ချာ</th></tr></thead><tbody id="saleRows"></tbody></table></div></section>
-<section id="tab-purchases" class="card hidden"><h2>ကုန်ဝယ်ယူမှု</h2><div class="grid"><div><label>ပစ္စည်း</label><select id="buyProduct"></select></div><div><label>အရေအတွက်</label><input id="buyQty" type="number" min="1" value="1"></div><div><label>တစ်ခုဝယ်ဈေး</label><input id="buyCost" type="number" min="0"></div><div><label>ပေးသွင်းသူ</label><input id="buySupplier"></div><div><label>ယခု ပေးချေငွေ (မပေးရသေးပါက 0)</label><input id="buyPaid" type="number" min="0" value="0"></div></div><button id="savePurchase" style="margin-top:10px">အဝယ်သိမ်းမည်</button><div class="tablewrap"><table><thead><tr><th>ရက်စွဲ</th><th>ပစ္စည်း</th><th>အရေအတွက်</th><th>စုစုပေါင်း</th><th>ပေးပြီး</th><th>ကျန်ပေးရန်</th><th>ပေးသွင်းသူ</th></tr></thead><tbody id="purchaseRows"></tbody></table></div></section>
+<section id="tab-sales" class="card hidden"><h2>အရောင်းသွင်းရန်</h2><div class="grid"><div><label>ပစ္စည်း</label><select id="saleProduct"></select><button type="button" class="secondary" id="scanSaleBtn">ဘားကုဒ် ဖတ်ရန်</button></div><div><label>အရေအတွက်</label><input id="saleQty" type="number" min="1" value="1"></div><div><label>ဈေးနှုန်းအမျိုးအစား</label><select id="salePriceType"><option value="retail">လက်လီ</option><option value="wholesale">လက်ကား</option></select></div></div><div class="row" style="margin-top:8px"><button id="addSaleItem" class="secondary">ခြင်းတောင်းထဲ ထည့်ရန်</button><button id="clearSaleCart" class="secondary">ခြင်းတောင်းရှင်းရန်</button></div><div class="tablewrap"><table><thead><tr><th>ပစ္စည်း</th><th>အရေအတွက်</th><th>တစ်ခုဈေး</th><th>စုစုပေါင်း</th><th></th></tr></thead><tbody id="saleCartRows"></tbody></table></div><div class="stats"><div class="stat">ပစ္စည်းအရေအတွက်<b id="saleCartCount">0</b></div><div class="stat">ကျသင့်ငွေ<b id="saleCartTotal">0 ကျပ်</b></div></div><div class="grid"><div><label>ပေးချေမှု</label><select id="salePay"><option value="cash">ငွေသား</option><option value="credit">အကြွေး</option><option value="partial">တစ်စိတ်တစ်ပိုင်း</option></select></div><div><label>လက်ခံငွေ</label><input id="salePaid" type="number" min="0" value="0"></div><div><label>ဖောက်သည် (မဖြည့်လည်းရ)</label><input id="saleCustomer" placeholder="အမည်"></div><div><label>ဖုန်းနံပါတ် (မဖြည့်လည်းရ)</label><input id="saleCustomerPhone" type="tel" placeholder="09xxxxxxxxx"></div></div><div class="row" style="margin-top:10px"><button id="saveSale">အရောင်းသိမ်းပြီး ဘောင်ချာထုတ်မည်</button><button type="button" id="salesRefundShortcut" class="secondary">ပစ္စည်းပြန်အမ်းရန်</button></div><div class="tablewrap"><table><thead><tr><th>ရက်စွဲ</th><th>ပစ္စည်း</th><th>အရေအတွက်</th><th>စုစုပေါင်း</th><th>ရရှိငွေ</th><th>ကျန်အကြွေး</th><th>ဘောင်ချာ</th></tr></thead><tbody id="saleRows"></tbody></table></div></section>
+<section id="tab-purchases" class="card hidden"><h2>ကုန်ဝယ်ယူမှု</h2><div class="grid"><div><label>ပစ္စည်း</label><select id="buyProduct"></select></div><div><label>အရေအတွက်</label><input id="buyQty" type="number" min="1" value="1"></div><div><label>တစ်ခုဝယ်ဈေး</label><input id="buyCost" type="number" min="0"></div><div><label>ကုန်သည် / ပေးသွင်းသူ (မဖြည့်လည်းရ)</label><input id="buySupplier"></div><div><label>ဖုန်းနံပါတ် (မဖြည့်လည်းရ)</label><input id="buySupplierPhone" type="tel" placeholder="09xxxxxxxxx"></div><div><label>ယခု ပေးချေငွေ (မပေးရသေးပါက 0)</label><input id="buyPaid" type="number" min="0" value="0"></div></div><button id="savePurchase" style="margin-top:10px">အဝယ်သိမ်းမည်</button><div class="tablewrap"><table><thead><tr><th>ရက်စွဲ</th><th>ပစ္စည်း</th><th>အရေအတွက်</th><th>စုစုပေါင်း</th><th>ပေးပြီး</th><th>ကျန်ပေးရန်</th><th>ပေးသွင်းသူ</th></tr></thead><tbody id="purchaseRows"></tbody></table></div></section>
 <section id="tab-people" class="card hidden"><h2>ဖောက်သည် / ပေးသွင်းသူ</h2><div class="grid"><div><label>အမည်</label><input id="personName"></div><div><label>ဖုန်း</label><input id="personPhone"></div><div><label>အမျိုးအစား</label><select id="personType"><option value="customer">ဖောက်သည်</option><option value="supplier">ပေးသွင်းသူ</option></select></div></div><button id="savePerson" style="margin-top:10px">သိမ်းမည်</button><div id="peopleRows"></div></section>
 <section id="tab-expenses" class="card hidden"><h2>အသုံးစရိတ်</h2><div class="grid"><div><label>အကြောင်းအရာ</label><input id="expenseName"></div><div><label>ငွေပမာဏ</label><input id="expenseAmount" type="number" min="0"></div></div><button id="saveExpense" style="margin-top:10px">သိမ်းမည်</button><div id="expenseRows"></div></section>
 <section id="tab-stocktake" class="card hidden">
@@ -201,11 +215,22 @@ function status(msg,where="status"){ $(where).textContent=msg; }
 function refreshNetworkStatus(){
  const el=$("networkStatus");if(!el)return;
  el.textContent=navigator.onLine===false
-  ?"Offline · အရောင်း/အဝယ်၊ ပစ္စည်း၊ ဖောက်သည်၊ အသုံးစရိတ်နှင့် Stocktake သိမ်းနိုင်သည်။ အကြွေးဆပ်ငွေ၊ ပေးသွင်းသူငွေပေးချေမှု၊ Refund၊ ငွေစာရင်းပိတ်ရန် Online လိုသည်။"
+  ?"Offline · Cache ရှိသော စာရင်းများကို သိမ်းနိုင်သည်။ Internet ပြန်ရလျှင် Firestore အလိုအလျောက် Sync လုပ်မည်။"
   :"Online · Cloud ချိတ်ဆက်ထားသည်။";
+}
+async function waitForOfflineWrites(){
+ if(!db||!user||navigator.onLine===false)return;
+ try{
+  await db.waitForPendingWrites();
+  const el=$("networkStatus");if(el)el.textContent="Online · Pending Offline စာရင်းများ Cloud Sync ပြီးပါပြီ။";
+ }catch(e){const el=$("networkStatus");if(el)el.textContent="Online · Sync စစ်ဆေးရန်လိုသည်: "+errText(e);console.warn("Pending offline writes:",e)}
 }
 window.addEventListener("online",refreshNetworkStatus);
 window.addEventListener("offline",refreshNetworkStatus);
+window.addEventListener("online",()=>{refreshNetworkStatus();if(db&&user){status("အင်တာနက်ပြန်ရပါပြီ။ Cloud Sync ဆက်လက်လုပ်ဆောင်နေသည်။");waitForOfflineWrites();}});
+if("serviceWorker" in navigator && location.protocol==="https:" && !window.Capacitor?.isNativePlatform?.()){
+ window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").then(()=>status("Offline အသုံးပြုရန် App ကို သိမ်းဆည်းပြီးပါပြီ။")).catch(e=>console.warn("AK offline shell cache:",e)));
+}
 function show(id){$("loginPanel").classList.toggle("hidden",id!=="loginPanel");$("ownerPanel").classList.toggle("hidden",id!=="ownerPanel");$("shopPanel").classList.toggle("hidden",id!=="shopPanel");}
 async function claimOwnerInvite(u){
  const email=String(u?.email||"").trim().toLowerCase();
@@ -287,17 +312,36 @@ async function boot(){
      let tokenInfo=await u.getIdTokenResult(true);
      if(tokenInfo?.claims?.shopId){
       effectiveShopId=String(tokenInfo.claims.shopId);
-      effectiveRole=tokenInfo.claims.shopRole==="owner"?"owner":"employee";
+      effectiveRole=["owner","manager","cashier","employee"].includes(tokenInfo.claims.shopRole)?tokenInfo.claims.shopRole:"employee";
      }else{
+      // First claim the primary shop-owner invitation (pendingOwnerInvites).
+      // Only try the secondary-owner path when no primary invitation/function exists.
       try{
-       await firebase.functions().httpsCallable("claimSecondaryShopOwnerInvite")({});
+       await firebase.functions().httpsCallable("claimOwnerProvisioning")({});
        await u.getIdToken(true);
        tokenInfo=await u.getIdTokenResult(true);
        effectiveShopId=String(tokenInfo.claims.shopId||u.uid);
-       effectiveRole=tokenInfo.claims.shopRole==="owner"?"owner":"employee";
-      }catch(coOwnerError){
-       if(coOwnerError?.code!=="functions/not-found")throw coOwnerError;
-       await claimOwnerInvite(u);
+       effectiveRole=["owner","manager","cashier","employee"].includes(tokenInfo.claims.shopRole)?tokenInfo.claims.shopRole:"employee";
+      }catch(primaryOwnerError){
+       if(primaryOwnerError?.code==="functions/not-found"){
+        // Older deployments may not have the callable; use the guarded Firestore claim.
+        await claimOwnerInvite(u);
+       }else if(primaryOwnerError?.code==="functions/permission-denied"||
+                primaryOwnerError?.code==="functions/failed-precondition"){
+        // A secondary owner has no primary license/invite; preserve the separate co-owner flow.
+        try{
+         await firebase.functions().httpsCallable("claimSecondaryShopOwnerInvite")({});
+         await u.getIdToken(true);
+         tokenInfo=await u.getIdTokenResult(true);
+         effectiveShopId=String(tokenInfo.claims.shopId||u.uid);
+         effectiveRole=["owner","manager","cashier","employee"].includes(tokenInfo.claims.shopRole)?tokenInfo.claims.shopRole:"employee";
+        }catch(secondaryOwnerError){
+         if(secondaryOwnerError?.code==="functions/not-found")throw primaryOwnerError;
+         throw secondaryOwnerError;
+        }
+       }else{
+        throw primaryOwnerError;
+       }
       }
      }
     }
@@ -336,7 +380,7 @@ function friendlyAuthError(e){
  return map[code]||e?.message||String(e);
 }
 function isPlatformOwner(u=user){return !!u&&String(u.email||"").trim().toLowerCase()===OWNER}
-$("loginType").onchange=()=>{const m=$("loginType").value,st=m==="staff",ow=m==="owner",sh=m==="shop";$("emailLoginFields").classList.add("hidden");$("staffLoginFields").classList.toggle("hidden",!st);$("passwordLoginFields").classList.toggle("hidden",!st);$("loginBtn").classList.toggle("hidden",!st);$("loginBtn").textContent="ဝန်ထမ်း Login";$("shopGoogleBtn").classList.toggle("hidden",!sh);$("ownerGoogleBtn").classList.toggle("hidden",!ow);status(st?"ဝန်ထမ်းသည် Merchant Code နှင့် Password ဖြင့်ဝင်ပါ။":ow?"Platform Owner သည် Google Account ဖြင့်ဝင်ပါ။":"ဆိုင်ရှင်သည် မိမိ Google Account ဖြင့်ဝင်ပါ။")};
+$("loginType").onchange=()=>{const m=$("loginType").value,st=m==="staff",ow=m==="owner",sh=m==="shop";$("emailLoginFields").classList.add("hidden");$("staffLoginFields").classList.toggle("hidden",!st);$("passwordLoginFields").classList.toggle("hidden",!st);$("loginBtn").classList.toggle("hidden",!st);$("loginBtn").textContent="ဝန်ထမ်း Login";$("shopGoogleBtn").classList.toggle("hidden",!sh);$("ownerGoogleBtn").classList.toggle("hidden",!ow);status(st?"ဝန်ထမ်းသည် Merchant Code နှင့် Password ဖြင့်ဝင်ပါ။":ow?"Platform Owner သည် Google Account ဖြင့်ဝင်ပါ။":"ဆိုင်ရှင်နှင့် ဆိုင်ရှင်က အတည်ပြုထားသော ဝန်ထမ်းသည် Google Account ဖြင့်ဝင်ပါ။")};
 async function googleSignIn(button,ownerOnly){try{if(!auth)throw Error(firebaseInitError||"Firebase မစတင်ရသေးပါ။ App စတင်မှုကို စစ်ဆေးပါ။");button.disabled=true;try{await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL)}catch(persistenceError){console.warn("Auth persistence unavailable:",persistenceError?.code||persistenceError?.message||persistenceError)}let signed;const cap=window.Capacitor,nativeAuth=cap&&cap.Plugins&&cap.Plugins.FirebaseAuthentication;if(cap&&typeof cap.isNativePlatform==="function"&&cap.isNativePlatform()){if(!nativeAuth||typeof nativeAuth.signInWithGoogle!=="function")throw Error("Native Google Login Plugin မပါပါ");try{await nativeAuth.signOut?.()}catch(_){}const result=await nativeAuth.signInWithGoogle({skipNativeAuth:true,useCredentialManager:false});const idToken=result&&result.credential&&result.credential.idToken;if(!idToken)throw Error("Google ID Token မရပါ");signed=await auth.signInWithCredential(firebase.auth.GoogleAuthProvider.credential(idToken))}else{const p=new firebase.auth.GoogleAuthProvider();p.setCustomParameters({prompt:"select_account"});signed=await auth.signInWithPopup(p)}const email=String(signed?.user?.email||"").trim().toLowerCase();if(!signed?.user||signed.user.emailVerified!==true||(ownerOnly?email!==OWNER:email===OWNER)){await auth.signOut();throw Error("ရွေးချယ်ထားသော Google Account မမှန်ပါ")}status("Google အတည်ပြုပြီးပါပြီ။ ခွင့်ပြုချက်နှင့် သက်တမ်းစစ်ဆေးနေသည်...")}catch(e){status("Google Login မအောင်မြင်: "+errText(e))}finally{button.disabled=false;button.textContent=ownerOnly?"Google ဖြင့် Platform Owner ဝင်မည်":"Google ဖြင့် ဆိုင်အကောင့်ဝင်မည်"}}
 $("shopGoogleBtn").onclick=()=>googleSignIn($("shopGoogleBtn"),false);$("ownerGoogleBtn").onclick=()=>googleSignIn($("ownerGoogleBtn"),true);
 $("ownerPOSBtn").onclick=async()=>{try{shopId=user.uid;staffRole="owner";await loadShop()}catch(e){status("Owner POS မဖွင့်နိုင်ပါ: "+errText(e),"ownerStatus")}};
@@ -445,7 +489,7 @@ function applyRoleUI(){
  $("productForm").classList.toggle("hidden",!manager);
  const allowed={products:true,sales:manager||cashier,purchases:manager,people:manager||cashier,expenses:manager,stocktake:manager,refunds:manager,payments:manager,cashclosing:manager,audit:manager,reports:manager,printer:manager,ads:manager,backup:staffRole==="owner",shopinfo:manager};
  for(const [tab,ok] of Object.entries(allowed)){const b=document.querySelector('#tabs button[data-tab="'+tab+'"]');if(b)b.classList.toggle("hidden",!ok);const panel=$("tab-"+tab);if(panel)panel.classList.toggle("hidden",!ok||tab!=="products")}
- document.querySelectorAll("#tabs button").forEach(b=>{if(!b.classList.contains("hidden"))b.classList.toggle("active",b.dataset.tab==="products")});
+ document.querySelectorAll("#tabs button").forEach(b=>{if(!b.classList.contains("hidden"))b.classList.toggle("active",b.dataset.tab==="products")});document.querySelectorAll("#tabs details.nav-group").forEach(g=>g.classList.toggle("hidden",![...g.querySelectorAll("button[data-tab]")].some(b=>!b.classList.contains("hidden"))));
  ["saveSale","savePurchase","savePerson","saveExpense","saveStocktake","saveRefund","saveCashClosing"].forEach(id=>{const b=$(id);if(b)b.disabled=(id==="saveSale"?! (manager||cashier):id==="savePerson"?! (manager||cashier):!manager)});
 }
 async function staffGateway(path,data={}){
@@ -464,6 +508,25 @@ async function loadMerchantStaff(){
 }
 $("createStaffBtn").onclick=async()=>{try{const name=$("staffName").value.trim(),role=$("staffRole").value,password=$("staffPassword").value;if(!name||password.length<8)throw Error("အမည်နှင့် အနည်းဆုံး ၈ လုံး Password ဖြည့်ပါ");$("createStaffBtn").disabled=true;$("staffStatus").textContent="Merchant Code ဖန်တီးနေသည်...";const r=await staffGateway("/staff/provision",{name,role,password});$("staffStatus").textContent="အောင်မြင်ပါသည်။ Merchant Code: "+r.code+" · ဒီ Code ကို ဝန်ထမ်းထံ တစ်ကြိမ်သာ ပေးပါ။";try{await navigator.clipboard.writeText(r.code)}catch(_){}$("staffPassword").value="";await loadMerchantStaff()}catch(e){$("staffStatus").textContent="ဖန်တီးမရပါ: "+errText(e)}finally{$("createStaffBtn").disabled=false}};
 $("refreshStaffBtn").onclick=loadMerchantStaff;
+$("approveGoogleStaffBtn").onclick=async()=>{
+ const button=$("approveGoogleStaffBtn"),email=$("googleStaffEmail").value.trim().toLowerCase(),role=$("googleStaffRole").value;
+ button.disabled=true;$("googleStaffStatus").textContent="Google ဝန်ထမ်းအကောင့်ကို စစ်ဆေးအတည်ပြုနေသည်...";
+ try{
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw Error("မှန်ကန်သော Gmail လိပ်စာ ထည့်ပါ။");
+  const result=await firebase.functions().httpsCallable("assignShopStaffRole")({email,role});
+  $("googleStaffStatus").textContent="အတည်ပြုပြီးပါပြီ။ "+result.data.email+" · "+(role==="manager"?"မန်နေဂျာ":"အရောင်းဝန်ထမ်း")+"။ ဝန်ထမ်းသည် Google Login ပြန်ဝင်ပါ။";
+  $("googleStaffEmail").value="";await loadGoogleStaff();
+ }catch(e){$("googleStaffStatus").textContent="အတည်ပြုမရပါ: "+friendlyAuthError(e)}
+ finally{button.disabled=false}
+};
+async function loadGoogleStaff(){
+ try{
+  const result=await firebase.functions().httpsCallable("listShopStaff")({});
+  const rows=result.data.members||[];
+  $("googleStaffRows").innerHTML=rows.map(m=>'<tr><td>'+esc(m.email||"")+'</td><td>'+esc(m.role||"")+'</td><td><button class="danger" data-remove-google-staff="'+esc(m.uid)+'">ဖယ်ရှား</button></td></tr>').join("")||'<tr><td colspan="3">Google ဝန်ထမ်း မရှိသေးပါ</td></tr>';
+  $("googleStaffRows").querySelectorAll("[data-remove-google-staff]").forEach(b=>b.onclick=async()=>{if(!confirm("ဤ Google ဝန်ထမ်းကို ဖယ်ရှားမလား?"))return;try{await firebase.functions().httpsCallable("removeShopStaff")({memberUid:b.dataset.removeGoogleStaff});await loadGoogleStaff()}catch(e){$("googleStaffStatus").textContent="ဖယ်ရှားမရပါ: "+friendlyAuthError(e)}});
+ }catch(e){$("googleStaffStatus").textContent="Google ဝန်ထမ်းစာရင်း ဖတ်မရပါ: "+friendlyAuthError(e)}
+}
 $("inviteCoOwnerBtn").onclick=async()=>{const email=$("coOwnerEmail").value.trim().toLowerCase();if(!email) { $("coOwnerStatus").textContent="ဒုတိယဆိုင်ရှင် Gmail ထည့်ပါ။";return}try{$("inviteCoOwnerBtn").disabled=true;$("coOwnerStatus").textContent="ဖိတ်စာပို့နေသည်...";const call=firebase.functions().httpsCallable("inviteSecondaryShopOwner");const result=await call({email});$("coOwnerStatus").textContent="ဖိတ်စာဖန်တီးပြီးပါပြီ။ "+email+" ဖြင့် Google Login ဝင်ခိုင်းပါ။ ဖိတ်စာသည် ၇ ရက်အတွင်း အသုံးပြုရမည်။";$("coOwnerEmail").value=""}catch(e){$("coOwnerStatus").textContent="ဖိတ်ခေါ်မရပါ: "+friendlyAuthError(e)}finally{$("inviteCoOwnerBtn").disabled=false}};
 window.removeMerchantStaff=async uid=>{if(!confirm("ဤဝန်ထမ်းအကောင့်ကို ပိတ်မလား။"))return;try{await staffGateway("/staff/revoke",{memberUid:uid});await loadMerchantStaff();$("staffStatus").textContent="ဝန်ထမ်းအကောင့် ပိတ်ပြီးပါပြီ။"}catch(e){$("staffStatus").textContent="ပိတ်မရပါ: "+errText(e)}};
 
@@ -502,7 +565,7 @@ async function loadShop(){
  }
  show("shopPanel");await loadShopProfile();$("userBadge").textContent=platformOwner?"Platform Owner · POS":staffRole==="owner"?"ဆိုင်ရှင်":("ဝန်ထမ်း · "+staffRole);
  printerRender();receiptLoadForm();applyRoleUI();
- if(staffRole==="owner"&&!platformOwner)await loadMerchantStaff();
+ if(staffRole==="owner"&&!platformOwner){await loadMerchantStaff();await loadGoogleStaff();}
  await reloadAll();await syncPendingOfflineStocktakes();
 }
 async function getRecentRows(name,limit=500){const snap=await col(name).orderBy("createdAt","desc").limit(limit).get();return snap.docs.map(d=>({id:d.id,...d.data()}))}
@@ -555,7 +618,7 @@ $("saveSale").onclick=async()=>{
   const refs=items.map(x=>({item:x,productRef:col("products").doc(x.productId),costRef:col("productCosts").doc(x.productId)}));
   const writeSale=(tx,costTotal,profitTotal,productsNow)=>{
    const grouped=new Map();items.forEach(item=>grouped.set(item.productId,(grouped.get(item.productId)||0)+item.qty));grouped.forEach((qty,productId)=>{const ref=col("products").doc(productId),p=productsNow.get(productId);tx.update(ref,{stock:p.stock-qty});const item=items.find(x=>x.productId===productId),movement=col("stockMovements").doc();tx.set(movement,{productId,productName:item.name,type:"SALE_OUT",quantity:-qty,reason:"Sale",createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid,referenceId:saleRef.id})});
-   tx.set(saleRef,{productId:items.length===1?items[0].productId:"multi",productName:items.map(x=>x.name).join(", "),items,qty:qtyTotal,price:subtotal/Math.max(1,qtyTotal),subtotal,total:subtotal,paid,initialPaid:paid,due:subtotal-paid,customer:$("saleCustomer").value.trim(),payment:payType,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+   tx.set(saleRef,{productId:items.length===1?items[0].productId:"multi",productName:items.map(x=>x.name).join(", "),items,qty:qtyTotal,price:subtotal/Math.max(1,qtyTotal),subtotal,total:subtotal,paid,initialPaid:paid,due:subtotal-paid,customer:$("saleCustomer").value.trim(),customerPhone:$("saleCustomerPhone").value.trim(),payment:payType,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
    if(staffRole==="owner"||staffRole==="manager")tx.set(saleCostRef,{cost:costTotal,profit:profitTotal});
    tx.set(auditRef,{action:"sale.create",details:{items:items.map(x=>({productId:x.productId,quantity:x.qty,price:x.price})),quantity:qtyTotal,customer:$("saleCustomer").value.trim()},actorUid:user.uid,actorEmail:user.email||"",createdAt:firebase.firestore.FieldValue.serverTimestamp()});
   };
@@ -572,20 +635,20 @@ $("saveSale").onclick=async()=>{
    for(const item of items){const p=products.find(x=>x.id===item.productId);if(!p)throw Error("Offline အရောင်းအတွက် ပစ္စည်း Cache မရှိပါ: "+item.name);const stock=Number(p.stock||0);if(item.qty>stock)throw Error(item.name+" လက်ကျန်မလုံလောက်ပါ: "+stock);map.set(item.productId,{stock});costTotal+=Number(p.cost||0)*item.qty;profitTotal+=(item.price-Number(p.cost||0))*item.qty}
    const batch=db.batch();
    const grouped=new Map();items.forEach(item=>grouped.set(item.productId,(grouped.get(item.productId)||0)+item.qty));grouped.forEach((qty,productId)=>{const item=items.find(x=>x.productId===productId);batch.update(col("products").doc(productId),{stock:firebase.firestore.FieldValue.increment(-qty)});batch.set(col("stockMovements").doc(),{productId,productName:item.name,type:"SALE_OUT",quantity:-qty,reason:"Sale (offline queued)",offlineQueued:true,createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid,referenceId:saleRef.id})});
-   batch.set(saleRef,{productId:items.length===1?items[0].productId:"multi",productName:items.map(x=>x.name).join(", "),items,qty:qtyTotal,price:subtotal/Math.max(1,qtyTotal),subtotal,total:subtotal,paid,initialPaid:paid,due:subtotal-paid,customer:$("saleCustomer").value.trim(),payment:payType,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+   batch.set(saleRef,{productId:items.length===1?items[0].productId:"multi",productName:items.map(x=>x.name).join(", "),items,qty:qtyTotal,price:subtotal/Math.max(1,qtyTotal),subtotal,total:subtotal,paid,initialPaid:paid,due:subtotal-paid,customer:$("saleCustomer").value.trim(),customerPhone:$("saleCustomerPhone").value.trim(),payment:payType,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
    if(staffRole==="owner"||staffRole==="manager")batch.set(saleCostRef,{cost:costTotal,profit:profitTotal,offlineQueued:true});
    batch.set(auditRef,{action:"sale.create",details:{items:items.map(x=>({productId:x.productId,quantity:x.qty,price:x.price})),quantity:qtyTotal,customer:$("saleCustomer").value.trim()},actorUid:user.uid,actorEmail:user.email||"",offlineQueued:true,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
    await batch.commit();
   }
-  saleCart=[];$("salePaid").value="0";$("saleCustomer").value="";renderSaleCart();await reloadAll();
+  saleCart=[];$("salePaid").value="0";$("saleCustomer").value="";$("saleCustomerPhone").value="";renderSaleCart();await reloadAll();const savedSale=sales.find(x=>x.id===saleRef.id);if(savedSale)window.printSaleReceipt(savedSale.id);
  }catch(e){alert(errText(e))}
  finally{button.disabled=false}
 };
 $("savePurchase").onclick=async()=>{
  const button=$("savePurchase");if(button.disabled)return;button.disabled=true;
  try{
-  const selectedId=$("buyProduct").value,qty=Number($("buyQty").value),cost=Number($("buyCost").value),supplier=$("buySupplier").value.trim(),paid=Number($("buyPaid").value||0),total=qty*cost;
-  if(!selectedId||!Number.isInteger(qty)||qty<1||!Number.isFinite(cost)||cost<0||!Number.isFinite(paid)||paid<0||paid>total)throw Error("အဝယ်အချက်အလက် သို့မဟုတ် ပေးချေငွေ မမှန်ပါ");
+  const selectedId=$("buyProduct").value,qty=Number($("buyQty").value),costRaw=$("buyCost").value.trim(),cost=costRaw===""?null:Number(costRaw),supplier=$("buySupplier").value.trim(),supplierPhone=$("buySupplierPhone").value.trim(),paid=Number($("buyPaid").value||0),total=cost===null?null:qty*cost;
+  if(!selectedId||!Number.isInteger(qty)||qty<1||(cost!==null&&(!Number.isFinite(cost)||cost<0))||!Number.isFinite(paid)||paid<0||(cost===null&&paid>0)||(cost!==null&&paid>total))throw Error("အဝယ်အချက်အလက် သို့မဟုတ် ပေးချေငွေ မမှန်ပါ");
   const purchaseRef=col("purchases").doc(),productRef=col("products").doc(selectedId),costRef=col("productCosts").doc(selectedId),auditRef=col("auditLogs").doc(purchaseRef.id);
   try{
    await db.runTransaction(async tx=>{
@@ -593,8 +656,8 @@ $("savePurchase").onclick=async()=>{
     if(!productSnap.exists)throw Error("ပစ္စည်းမတွေ့ပါ");
     const p=productSnap.data();
     tx.update(productRef,{stock:Number(p.stock||0)+qty});
-    tx.set(costRef,{cost});
-    tx.set(purchaseRef,{productId:selectedId,productName:p.name,qty,cost,total,paid,due:total-paid,supplier,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+    if(cost!==null)tx.set(costRef,{cost});
+    tx.set(purchaseRef,{productId:selectedId,productName:p.name,qty,...(cost===null?{}:{cost}),total,paid,due:total===null?null:total-paid,costKnown:cost!==null,supplier,supplierPhone,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
     tx.set(col("stockMovements").doc(purchaseRef.id),{productId:selectedId,productName:p.name,type:"PURCHASE_IN",quantity:qty,reason:"Purchase",createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid,referenceId:purchaseRef.id});
     tx.set(auditRef,{action:"purchase.create",details:{productId:selectedId,quantity:qty,unitCost:cost,total,paid,due:total-paid,supplier},actorUid:user.uid,actorEmail:user.email||"",createdAt:firebase.firestore.FieldValue.serverTimestamp()});
    });
@@ -604,8 +667,8 @@ $("savePurchase").onclick=async()=>{
    if(!p)throw Error("Offline အဝယ်အတွက် ဒီပစ္စည်း၏ Cache မရှိပါ။ အင်တာနက်ရှိစဉ် ပစ္စည်းစာရင်းကို အရင်ဖွင့်ပါ။");
    const batch=db.batch();
    batch.update(productRef,{stock:firebase.firestore.FieldValue.increment(qty)});
-   batch.set(costRef,{cost,offlineQueued:true});
-   batch.set(purchaseRef,{productId:selectedId,productName:p.name,qty,cost,total,paid,due:total-paid,supplier,offlineQueued:true,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+   if(cost!==null)batch.set(costRef,{cost,offlineQueued:true});
+   batch.set(purchaseRef,{productId:selectedId,productName:p.name,qty,...(cost===null?{}:{cost}),total,paid,due:total===null?null:total-paid,costKnown:cost!==null,supplier,supplierPhone,offlineQueued:true,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
    batch.set(col("stockMovements").doc(purchaseRef.id),{productId:selectedId,productName:p.name,type:"PURCHASE_IN",quantity:qty,reason:"Purchase (offline queued)",offlineQueued:true,createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid,referenceId:purchaseRef.id});
    batch.set(auditRef,{action:"purchase.create",details:{productId:selectedId,quantity:qty,unitCost:cost,total,paid,due:total-paid,supplier},actorUid:user.uid,actorEmail:user.email||"",offlineQueued:true,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
    await batch.commit();
@@ -659,12 +722,27 @@ $("saveStocktake").onclick=async()=>{
 $("saveRefund").onclick=async()=>{
  const button=$("saveRefund");button.disabled=true;
  try{
-  if(navigator.onLine===false)throw Error("Refund သည် အင်တာနက်ချိတ်ဆက်ထားချိန်တွင်သာ လုပ်ဆောင်နိုင်သည်။");
+  const isOffline=navigator.onLine===false;
   const saleId=$("refundSale").value,reason=$("refundReason").value.trim();
   if(!saleId)throw Error("ပြန်အမ်းမည့် ဘောင်ချာကို ရွေးပါ။");
   if(!confirm("ရွေးထားသော ဘောင်ချာတစ်စောင်လုံးကို ပြန်အမ်းပြီး ပစ္စည်းအားလုံး၏ လက်ကျန်သို့ ပြန်ပေါင်းမည်။ ဆက်လုပ်မလား?"))return;
   const saleRef=col("sales").doc(saleId),refundRef=col("refunds").doc(saleId),auditRef=col("auditLogs").doc();
-  await db.runTransaction(async tx=>{
+  if(isOffline){
+   const [sSnap,rSnap]=await Promise.all([saleRef.get(),refundRef.get()]);
+   if(!sSnap.exists)throw Error("Offline Refund အတွက် ဘောင်ချာ Cache မရှိပါ။ Online ဖြစ်စဉ် ဘောင်ချာစာရင်းကို ဖွင့်ထားပါ။");
+   if(rSnap.exists||sSnap.data().refunded)throw Error("ဤဘောင်ချာကို ပြန်အမ်းပြီးဖြစ်သည်။");
+   const sale=sSnap.data(),items=Array.isArray(sale.items)&&sale.items.length?sale.items:[{productId:sale.productId,name:sale.productName,qty:sale.qty}];
+   if(items.some(x=>!x.productId||x.productId==="multi"||!Number.isInteger(Number(x.qty))||Number(x.qty)<1))throw Error("ဘောင်ချာထဲရှိ ပစ္စည်းအချက်အလက် မပြည့်စုံပါ။");
+   const grouped=new Map();items.forEach(x=>grouped.set(x.productId,(grouped.get(x.productId)||0)+Number(x.qty)));
+   const refs=[...grouped.keys()].map(id=>({id,ref:col("products").doc(id)}));
+   const snaps=await Promise.all(refs.map(x=>x.ref.get()));
+   const batch=db.batch();
+   snaps.forEach((snap,i)=>{const x=refs[i];if(!snap.exists)throw Error("ပြန်အမ်းမည့်ပစ္စည်း Cache မရှိပါ: "+x.id);const qty=grouped.get(x.id),name=items.find(y=>y.productId===x.id)?.name||snap.data().name||"";batch.update(x.ref,{stock:firebase.firestore.FieldValue.increment(qty)});batch.set(col("stockMovements").doc(saleId+"_"+x.id+"_refund"),{productId:x.id,productName:name,type:"REFUND_IN",quantity:qty,reason:reason||"Full sale refund (offline queued)",offlineQueued:true,createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid,referenceId:saleId});});
+   batch.update(saleRef,{refunded:true,refundedAt:firebase.firestore.FieldValue.serverTimestamp(),refundReason:reason,offlineQueued:true});
+   batch.set(refundRef,{saleId,items,amount:Number(sale.paid||0),total:Number(sale.total||0),reason,offlineQueued:true,createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid});
+   batch.set(auditRef,{action:"sale.refund.full",actorUid:user.uid,actorEmail:user.email||"",details:{saleId,items:items.map(x=>({productId:x.productId,qty:x.qty})),amount:sale.total,reason},offlineQueued:true,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+   await batch.commit();
+  }else await db.runTransaction(async tx=>{
    const sSnap=await tx.get(saleRef),rSnap=await tx.get(refundRef);
    if(!sSnap.exists)throw Error("အရောင်းဘောင်ချာ မတွေ့ပါ။");
    if(rSnap.exists||sSnap.data().refunded)throw Error("ဤဘောင်ချာကို ပြန်အမ်းပြီးဖြစ်သည်။");
@@ -680,7 +758,7 @@ $("saveRefund").onclick=async()=>{
    tx.set(refundRef,{saleId,items,amount:Number(sale.paid||0),total:Number(sale.total||0),reason,createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid});
    tx.set(auditRef,{action:"sale.refund.full",actorUid:user.uid,actorEmail:user.email||"",details:{saleId,items:items.map(x=>({productId:x.productId,qty:x.qty})),amount:sale.total,reason},createdAt:firebase.firestore.FieldValue.serverTimestamp()});
   });
-  $("refundReason").value="";await reloadAll();$("refundStatus").textContent="ဘောင်ချာအပြည့် ပြန်အမ်းပြီး ပစ္စည်းအားလုံး၏ လက်ကျန်သို့ ပြန်ပေါင်းပြီးပါပြီ။";
+  $("refundReason").value="";await reloadAll();$("refundStatus").textContent=isOffline?"Offline တွင် Refund ကို သိမ်းထားပါပြီ။ Internet ပြန်ရလျှင် Cloud သို့ Sync လုပ်မည်။":"ဘောင်ချာအပြည့် ပြန်အမ်းပြီး ပစ္စည်းအားလုံး၏ လက်ကျန်သို့ ပြန်ပေါင်းပြီးပါပြီ။";
  }catch(e){$("refundStatus").textContent="Refund မအောင်မြင်ပါ: "+errText(e)}
  finally{button.disabled=false}
 };
@@ -693,11 +771,22 @@ function updateCashPreview(){
 $("saveDebtPayment").onclick=async()=>{
  const button=$("saveDebtPayment");button.disabled=true;
  try{
-  if(navigator.onLine===false)throw Error("အကြွေးဆပ်ငွေကို အင်တာနက်ချိတ်ဆက်ထားချိန်တွင်သာ သိမ်းနိုင်သည်။");
+  const isOffline=navigator.onLine===false;
   const saleId=$("debtSale").value,amount=Number($("debtPaymentAmount").value),note=$("debtPaymentNote").value.trim();
   if(!saleId||!Number.isFinite(amount)||amount<=0)throw Error("ဘောင်ချာနှင့် ဆပ်ငွေပမာဏကို မှန်ကန်စွာဖြည့်ပါ။");
   const saleRef=col("sales").doc(saleId),paymentRef=col("payments").doc(),auditRef=col("auditLogs").doc();
-  await db.runTransaction(async tx=>{
+  if(isOffline){
+   const saleSnap=await saleRef.get();
+   if(!saleSnap.exists)throw Error("Offline အကြွေးဆပ်ရန် ဘောင်ချာ Cache မရှိပါ။");
+   const sale=saleSnap.data(),due=Number(sale.due||0),paid=Number(sale.paid||0);
+   if(sale.refunded)throw Error("ပြန်အမ်းပြီးသော ဘောင်ချာတွင် အကြွေးဆပ်ငွေ မလက်ခံနိုင်ပါ။");
+   if(amount>due)throw Error("ဆပ်ငွေသည် ကျန်အကြွေးထက် မများရပါ။ ကျန်အကြွေး: "+money(due));
+   const batch=db.batch();
+   batch.update(saleRef,{paid:firebase.firestore.FieldValue.increment(amount),due:firebase.firestore.FieldValue.increment(-amount),lastPaymentAt:firebase.firestore.FieldValue.serverTimestamp(),offlineQueued:true});
+   batch.set(paymentRef,{saleId,customer:sale.customer||"",productName:sale.productName||"",amount,note,type:"customer-debt",offlineQueued:true,createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid});
+   batch.set(auditRef,{action:"customer.debt.payment",actorUid:user.uid,actorEmail:user.email||"",details:{saleId,amount,note,remainingDue:Math.max(0,due-amount)},offlineQueued:true,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+   await batch.commit();
+  }else await db.runTransaction(async tx=>{
    const saleSnap=await tx.get(saleRef),paymentSnap=await tx.get(paymentRef);
    if(!saleSnap.exists)throw Error("ဘောင်ချာမတွေ့ပါ။");
    if(paymentSnap.exists)throw Error("ဤဆပ်ငွေမှတ်တမ်းကို သိမ်းပြီးဖြစ်သည်။");
@@ -708,18 +797,28 @@ $("saveDebtPayment").onclick=async()=>{
    tx.set(paymentRef,{saleId,customer:sale.customer||"",productName:sale.productName||"",amount,note,type:"customer-debt",createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid});
    tx.set(auditRef,{action:"customer.debt.payment",actorUid:user.uid,actorEmail:user.email||"",details:{saleId,amount,note,remainingDue:Math.max(0,due-amount)},createdAt:firebase.firestore.FieldValue.serverTimestamp()});
   });
-  $("debtPaymentAmount").value="";$("debtPaymentNote").value="";await reloadAll();$("debtPaymentStatus").textContent="အကြွေးဆပ်ငွေ သိမ်းပြီး ကျန်အကြွေးကို လျှော့ပြီးပါပြီ။";
+  $("debtPaymentAmount").value="";$("debtPaymentNote").value="";await reloadAll();$("debtPaymentStatus").textContent=isOffline?"Offline တွင် အကြွေးဆပ်ငွေ သိမ်းထားပါပြီ။ Internet ပြန်ရလျှင် Cloud သို့ Sync လုပ်မည်။":"အကြွေးဆပ်ငွေ သိမ်းပြီး ကျန်အကြွေးကို လျှော့ပြီးပါပြီ။";
  }catch(e){$("debtPaymentStatus").textContent="အကြွေးဆပ်ငွေ သိမ်းမရပါ: "+errText(e)}
  finally{button.disabled=false}
 };
 $("saveSupplierPayment").onclick=async()=>{
  const button=$("saveSupplierPayment");button.disabled=true;
  try{
-  if(navigator.onLine===false)throw Error("ပေးသွင်းသူငွေပေးချေမှုကို အင်တာနက်ချိတ်ဆက်ထားချိန်တွင်သာ သိမ်းနိုင်သည်။");
+  const isOffline=navigator.onLine===false;
   const purchaseId=$("debtPurchase").value,amount=Number($("supplierPaymentAmount").value),note=$("supplierPaymentNote").value.trim();
   if(!purchaseId||!Number.isFinite(amount)||amount<=0)throw Error("အဝယ်စာရင်းနှင့် ပေးချေငွေပမာဏကို မှန်ကန်စွာဖြည့်ပါ။");
   const purchaseRef=col("purchases").doc(purchaseId),paymentRef=col("payments").doc(),auditRef=col("auditLogs").doc();
-  await db.runTransaction(async tx=>{
+  if(isOffline){
+   const purchaseSnap=await purchaseRef.get();
+   if(!purchaseSnap.exists)throw Error("Offline ပေးသွင်းသူငွေပေးချေရန် အဝယ်စာရင်း Cache မရှိပါ။");
+   const purchase=purchaseSnap.data(),due=Number(purchase.due||0),paid=Number(purchase.paid||0);
+   if(amount>due)throw Error("ပေးချေငွေသည် ကျန်ပေးရန်ငွေထက် မများရပါ။ ကျန်ငွေ: "+money(due));
+   const batch=db.batch();
+   batch.update(purchaseRef,{paid:firebase.firestore.FieldValue.increment(amount),due:firebase.firestore.FieldValue.increment(-amount),lastPaymentAt:firebase.firestore.FieldValue.serverTimestamp(),offlineQueued:true});
+   batch.set(paymentRef,{purchaseId,supplier:purchase.supplier||"",productName:purchase.productName||"",amount,note,type:"supplier-debt",offlineQueued:true,createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid});
+   batch.set(auditRef,{action:"supplier.debt.payment",actorUid:user.uid,actorEmail:user.email||"",details:{purchaseId,amount,note,remainingDue:Math.max(0,due-amount)},offlineQueued:true,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+   await batch.commit();
+  }else await db.runTransaction(async tx=>{
    const purchaseSnap=await tx.get(purchaseRef),paymentSnap=await tx.get(paymentRef);
    if(!purchaseSnap.exists)throw Error("အဝယ်စာရင်း မတွေ့ပါ။");
    if(paymentSnap.exists)throw Error("ဤပေးချေမှုမှတ်တမ်းကို သိမ်းပြီးဖြစ်သည်။");
@@ -729,23 +828,30 @@ $("saveSupplierPayment").onclick=async()=>{
    tx.set(paymentRef,{purchaseId,supplier:purchase.supplier||"",productName:purchase.productName||"",amount,note,type:"supplier-debt",createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid});
    tx.set(auditRef,{action:"supplier.debt.payment",actorUid:user.uid,actorEmail:user.email||"",details:{purchaseId,amount,note,remainingDue:Math.max(0,due-amount)},createdAt:firebase.firestore.FieldValue.serverTimestamp()});
   });
-  $("supplierPaymentAmount").value="";$("supplierPaymentNote").value="";await reloadAll();$("supplierPaymentStatus").textContent="ပေးသွင်းသူငွေပေးချေမှု သိမ်းပြီး ကျန်ပေးရန်ငွေကို လျှော့ပြီးပါပြီ။";
+  $("supplierPaymentAmount").value="";$("supplierPaymentNote").value="";await reloadAll();$("supplierPaymentStatus").textContent=isOffline?"Offline တွင် ပေးသွင်းသူငွေ သိမ်းထားပါပြီ။ Internet ပြန်ရလျှင် Cloud သို့ Sync လုပ်မည်။":"ပေးသွင်းသူငွေပေးချေမှု သိမ်းပြီး ကျန်ပေးရန်ငွေကို လျှော့ပြီးပါပြီ။";
  }catch(e){$("supplierPaymentStatus").textContent="ပေးချေမှု မအောင်မြင်ပါ: "+errText(e)}
  finally{button.disabled=false}
 };
 $("saveCashClosing").onclick=async()=>{
  const button=$("saveCashClosing");button.disabled=true;
  try{
-  if(navigator.onLine===false)throw Error("ငွေစာရင်းပိတ်သိမ်းမှုကို အင်တာနက်ချိတ်ဆက်ထားချိန်တွင်သာ သိမ်းနိုင်သည်။");
+  const isOffline=navigator.onLine===false;
   const totals=updateCashPreview(),note=$("cashCloseNote").value.trim(),now=new Date(),dateKey=[now.getFullYear(),String(now.getMonth()+1).padStart(2,"0"),String(now.getDate()).padStart(2,"0")].join("-"),closingRef=col("cashClosings").doc(dateKey),auditRef=col("auditLogs").doc();
   if(!Number.isFinite(totals.opening)||!Number.isFinite(totals.counted)||totals.opening<0||totals.counted<0)throw Error("ငွေပမာဏ မမှန်ပါ။");
-  await db.runTransaction(async tx=>{
+  if(isOffline){
+   const prior=await closingRef.get();
+   if(prior.exists)throw Error("ယနေ့စာရင်းကို ပိတ်သိမ်းပြီးဖြစ်သည်။ ထပ်မံပိတ်သိမ်း၍မရပါ။");
+   const batch=db.batch();
+   batch.set(closingRef,{dateKey,openingCash:totals.opening,received:totals.received,expenses:totals.spent,expectedCash:totals.expected,countedCash:totals.counted,difference:totals.difference,note,offlineQueued:true,createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid});
+   batch.set(auditRef,{action:"cash.close",actorUid:user.uid,actorEmail:user.email||"",details:{dateKey,...totals,note},offlineQueued:true,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+   await batch.commit();
+  }else await db.runTransaction(async tx=>{
    const prior=await tx.get(closingRef);
    if(prior.exists)throw Error("ယနေ့စာရင်းကို ပိတ်သိမ်းပြီးဖြစ်သည်။ ထပ်မံပိတ်သိမ်း၍မရပါ။");
    tx.set(closingRef,{dateKey,openingCash:totals.opening,received:totals.received,expenses:totals.spent,expectedCash:totals.expected,countedCash:totals.counted,difference:totals.difference,note,createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid});
    tx.set(auditRef,{action:"cash.close",actorUid:user.uid,actorEmail:user.email||"",details:{dateKey,...totals,note},createdAt:firebase.firestore.FieldValue.serverTimestamp()});
   });
-  await reloadAll();$("cashClosingStatus").textContent="ယနေ့ငွေစာရင်းပိတ်သိမ်းပြီးပါပြီ။";
+  await reloadAll();$("cashClosingStatus").textContent=isOffline?"Offline တွင် ယနေ့ငွေစာရင်းပိတ်သိမ်းမှု သိမ်းထားပါပြီ။ Internet ပြန်ရလျှင် Cloud သို့ Sync လုပ်မည်။":"ယနေ့ငွေစာရင်းပိတ်သိမ်းပြီးပါပြီ။";
  }catch(e){$("cashClosingStatus").textContent="ငွေစာရင်းပိတ်မရပါ: "+errText(e)}
  finally{button.disabled=false}
 };
@@ -757,7 +863,8 @@ $("menuBackdrop").onclick=closeShopMenu;
 let menuTouchStart=null;
 document.addEventListener("touchstart",e=>{if(e.touches?.length)menuTouchStart={x:e.touches[0].clientX,y:e.touches[0].clientY}},{passive:true});
 document.addEventListener("touchend",e=>{if(!menuTouchStart||!e.changedTouches?.length)return;const dx=e.changedTouches[0].clientX-menuTouchStart.x,dy=e.changedTouches[0].clientY-menuTouchStart.y;if(Math.abs(dy)<70){if(menuTouchStart.x<28&&dx>65)openShopMenu();else if($("shopPanel")?.classList.contains("menu-open")&&dx< -65)closeShopMenu()}menuTouchStart=null},{passive:true});
-$("tabs").onclick=e=>{const b=e.target.closest("button[data-tab]");if(!b||b.classList.contains("hidden"))return;document.querySelectorAll("#tabs button").forEach(x=>x.classList.toggle("active",x===b));["products","sales","purchases","people","expenses","stocktake","refunds","payments","cashclosing","audit","reports","printer","ads","backup","shopinfo"].forEach(t=>{const panel=$("tab-"+t);if(panel)panel.classList.toggle("hidden",t!==b.dataset.tab)});closeShopMenu()};
+$("salesRefundShortcut").onclick=()=>{const b=$("tabs").querySelector('button[data-tab="refunds"]');if(b)b.click()};
+$("tabs").onclick=e=>{const b=e.target.closest("button[data-tab]");if(!b||b.classList.contains("hidden"))return;const group=b.closest("details.nav-group");if(group){document.querySelectorAll("#tabs details.nav-group").forEach(x=>{if(x!==group)x.open=false});group.open=true}document.querySelectorAll("#tabs button").forEach(x=>x.classList.toggle("active",x===b));["products","sales","purchases","people","expenses","stocktake","refunds","payments","cashclosing","audit","reports","printer","ads","backup","shopinfo"].forEach(t=>{const panel=$("tab-"+t);if(panel)panel.classList.toggle("hidden",t!==b.dataset.tab)});closeShopMenu()};
 function backupSerialize(value){
  if(value&&typeof value.toDate==="function")return value.toDate().toISOString();
  if(Array.isArray(value))return value.map(backupSerialize);
@@ -1041,14 +1148,20 @@ function xmlEscape(v){return String(v??"").replace(/&/g,"&amp;").replace(/</g,"&
 function excelCell(v){if(typeof v==="number")return '<Cell><Data ss:Type="Number">'+v+'</Data></Cell>';return '<Cell><Data ss:Type="String">'+xmlEscape(v??"")+'</Data></Cell>'}
 function excelSheet(name,rows){return '<Worksheet ss:Name="'+xmlEscape(name)+'"><Table>'+rows.map(row=>'<Row>'+row.map(excelCell).join("")+'</Row>').join("")+'</Table></Worksheet>'}
 function exportExcelWorkbook(){
- const productRows=[["ပစ္စည်းအမည်","အမျိုးအစား","SKU/Barcode","လက်ကျန်","ဝယ်ဈေး","လက်လီဈေး","လက်ကားဈေး","ကုန်နည်းသတိပေး"],...products.map(p=>[p.name,p.category,p.sku||"",Number(p.stock||0),Number(p.cost||0),Number(p.retail||0),Number(p.wholesale||0),Number(p.alert||0)])];
- const saleRows=[["ရက်စွဲ","ဘောင်ချာနံပါတ်","ပစ္စည်း","အရေအတွက်","တစ်ခုဈေး","ပစ္စည်းစုစုပေါင်း","ဘောင်ချာစုစုပေါင်း","ရရှိငွေ","ကျန်ငွေ","ဖောက်သည်"],...sales.flatMap(x=>receiptItems(x).map((it,i)=>[dateText(x.createdAt),x.id,it.name||it.productName||x.productName,Number(it.qty||0),Number(it.price||0),Number(it.total??(Number(it.qty||0)*Number(it.price||0))),i===0?Number(x.total||0):"",i===0?Number(x.paid||0):"",i===0?Number(x.due||0):"",x.customer||""]))];
- const purchaseRows=[["ရက်စွဲ","ပစ္စည်း","အရေအတွက်","တစ်ခုဝယ်ဈေး","စုစုပေါင်း","ပေးသွင်းသူ"],...purchases.map(x=>[dateText(x.createdAt),x.productName,Number(x.qty||0),Number(x.cost||0),Number(x.total||0),x.supplier||""])];
+ const productRows=[["ပစ္စည်းအမည်","အမျိုးအစား","SKU/Barcode","လက်ကျန်","ဝယ်ဈေး","လက်လီဈေး","လက်ကားဈေး","ကုန်နည်းသတိပေး"],...products.map(p=>[p.name,p.category,p.sku||"",Number(p.stock||0),p.costKnown===false?"":(p.cost??""),Number(p.retail||0),Number(p.wholesale||0),Number(p.alert||0)])];
+ const saleRows=[["ရက်စွဲ","ဘောင်ချာနံပါတ်","ပစ္စည်း","အရေအတွက်","တစ်ခုဈေး","ပစ္စည်းစုစုပေါင်း","ဘောင်ချာစုစုပေါင်း","ရရှိငွေ","ကျန်ငွေ","ဖောက်သည်","ဖုန်း","ပြန်အမ်း"],...sales.flatMap(x=>receiptItems(x).map((it,i)=>[dateText(x.createdAt),x.id,it.name||it.productName||x.productName,Number(it.qty||0),Number(it.price||0),Number(it.total??(Number(it.qty||0)*Number(it.price||0))),i===0?Number(x.total||0):"",i===0?Number(x.paid||0):"",i===0?Number(x.due||0):"",i===0?(x.customer||""):"",i===0?(x.customerPhone||""):"",i===0?(x.refunded?"ပြန်အမ်းပြီး":""):""]))];
+ const purchaseRows=[["ရက်စွဲ","ပစ္စည်း","အရေအတွက်","တစ်ခုဝယ်ဈေး","စုစုပေါင်း","ပေးပြီး","ကျန်ပေးရန်","ပေးသွင်းသူ","ဖုန်း"],...purchases.map(x=>[dateText(x.createdAt),x.productName,Number(x.qty||0),x.costKnown===false?"":(x.cost??""),x.total??"",x.paid??"",x.due??"",x.supplier||"",x.supplierPhone||""])];
  const expenseRows=[["ရက်စွဲ","အကြောင်းအရာ","ငွေပမာဏ"],...expenses.map(x=>[dateText(x.createdAt),x.name,Number(x.amount||0)])];
  const peopleRows=[["အမည်","အမျိုးအစား","ဖုန်း"],...people.map(x=>[x.name,x.type,x.phone||""])];
- const reportRows=[["အမျိုးအစား","စုစုပေါင်း (MMK)"],["အရောင်း",sales.reduce((a,x)=>a+Number(x.total||0),0)],["အဝယ်",purchases.reduce((a,x)=>a+Number(x.total||0),0)],["အသုံးစရိတ်",expenses.reduce((a,x)=>a+Number(x.amount||0),0)],["ရရန်အကြွေး",sales.reduce((a,x)=>a+Number(x.due||0),0)],["အမြတ်ခန့်မှန်း",sales.reduce((a,x)=>a+Number(x.profit||0),0)-expenses.reduce((a,x)=>a+Number(x.amount||0),0)]];
- const xml='<?xml version="1.0" encoding="UTF-8"?><?mso-application progid="Excel.Sheet"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">'+excelSheet("ပစ္စည်းစာရင်း",productRows)+excelSheet("အရောင်းစာရင်း",saleRows)+excelSheet("အဝယ်စာရင်း",purchaseRows)+excelSheet("အသုံးစရိတ်",expenseRows)+excelSheet("ဖောက်သည်",peopleRows)+excelSheet("အစီရင်ခံစာ",reportRows)+'</Workbook>';
- const blob=new Blob(["\\uFEFF",xml],{type:"application/vnd.ms-excel;charset=utf-8"}),fileName="AK-Sale-စာရင်း-"+new Date().toISOString().slice(0,10)+".xls",file=new File([blob],fileName,{type:"application/vnd.ms-excel"}),api=window.Capacitor?.isNativePlatform?.()&&window.Capacitor?.Plugins?.AkPrinter;
+ const paymentRows=[["ရက်စွဲ","အမျိုးအစား","အရောင်း/အဝယ် ID","အမည်","ပစ္စည်း","ငွေပမာဏ","မှတ်ချက်"],...payments.map(x=>[dateText(x.createdAt),x.type||"",x.saleId||x.purchaseId||"",x.customer||x.supplier||"",x.productName||"",Number(x.amount||0),x.note||""])];
+ const refundRows=[["ရက်စွဲ","အရောင်း ID","ငွေပမာဏ","အကြောင်းပြချက်"],...refunds.map(x=>[dateText(x.createdAt),x.saleId||x.id||"",Number(x.amount||0),x.reason||""])];
+ const stocktakeRows=[["ရက်စွဲ","ပစ္စည်း","အရင်လက်ကျန်","ရေတွက်လက်ကျန်","ကွာဟချက်","မှတ်ချက်"],...stocktakes.map(x=>[dateText(x.createdAt),x.productName||x.productId||"",Number(x.previousStock||0),Number(x.actualStock||0),Number(x.difference||0),x.note||""])];
+ const cashRows=[["ရက်စွဲ","ဖွင့်ငွေ","လက်ခံငွေ","အသုံးစရိတ်","မျှော်မှန်းငွေ","အမှန်ရေတွက်ငွေ","ကွာဟချက်","မှတ်ချက်"],...cashClosings.map(x=>[x.dateKey||dateText(x.createdAt),Number(x.openingCash||0),Number(x.received||0),Number(x.expenses||0),Number(x.expectedCash||0),Number(x.countedCash||0),Number(x.difference||0),x.note||""])];
+ const auditRows=[["ရက်စွဲ","လုပ်ဆောင်ချက်","အသုံးပြုသူ","အီးမေးလ်","အသေးစိတ်"],...auditLogs.map(x=>[dateText(x.createdAt),x.action||"",x.actorUid||"",x.actorEmail||"",JSON.stringify(x.details||{})])];
+ const reportRows=[["အမျိုးအစား","စုစုပေါင်း (MMK)"],["အရောင်း",sales.filter(x=>!x.refunded).reduce((a,x)=>a+Number(x.total||0),0)],["အဝယ်",purchases.reduce((a,x)=>a+Number(x.total||0),0)],["အသုံးစရိတ်",expenses.reduce((a,x)=>a+Number(x.amount||0),0)],["ရရန်အကြွေး",sales.reduce((a,x)=>a+Number(x.due||0),0)],["ပေးရန်အကြွေး",purchases.reduce((a,x)=>a+Number(x.due||0),0)],["အမြတ်ခန့်မှန်း (သိရှိနိုင်သော ဝယ်ဈေးသာ)",sales.reduce((a,x)=>a+Number(x.profit||0),0)-expenses.reduce((a,x)=>a+Number(x.amount||0),0)]];
+ const sheets=[excelSheet("ပစ္စည်းစာရင်း",productRows),excelSheet("အရောင်းစာရင်း",saleRows),excelSheet("အဝယ်စာရင်း",purchaseRows),excelSheet("အသုံးစရိတ်",expenseRows),excelSheet("ဖောက်သည်",peopleRows),excelSheet("ငွေပေးချေမှု",paymentRows),excelSheet("ပြန်အမ်းစာရင်း",refundRows),excelSheet("စာရင်းစစ်",stocktakeRows),excelSheet("နေ့စဉ်ငွေစာရင်း",cashRows),excelSheet("လုပ်ဆောင်ချက်မှတ်တမ်း",auditRows),excelSheet("အစီရင်ခံစာ",reportRows)];
+ const xml='<?xml version="1.0" encoding="UTF-8"?><?mso-application progid="Excel.Sheet"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">'+sheets.join("")+'</Workbook>';
+ const blob=new Blob(["\uFEFF",xml],{type:"application/vnd.ms-excel;charset=utf-8"}),fileName="AK-Sale-စာရင်း-"+new Date().toISOString().slice(0,10)+".xls",file=new File([blob],fileName,{type:"application/vnd.ms-excel"}),api=window.Capacitor?.isNativePlatform?.()&&window.Capacitor?.Plugins?.AkPrinter;
  if(api?.shareFile){const reader=new FileReader();reader.onload=async()=>{try{await api.shareFile({data:String(reader.result).split(",")[1],fileName,mimeType:"application/vnd.ms-excel",title:"AK Sale Excel စာရင်း"});status("Excel ဖိုင်မျှဝေရန် ဖွင့်ထားပါသည်။ Save/Download ကိုရွေးပါ။")}catch(e){status("Excel ဖိုင်မျှဝေမရပါ: "+errText(e))}};reader.readAsDataURL(blob);return}
  if(navigator.canShare?.({files:[file]})&&navigator.share){navigator.share({files:[file],title:"AK Sale Excel စာရင်း"}).catch(e=>{if(e.name!=="AbortError")alert("Excel မျှဝေမရပါ: "+errText(e))});return}
  const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=fileName;a.target="_blank";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);
@@ -1064,13 +1177,18 @@ $("exportExcel").onclick=()=>{try{exportExcelWorkbook()}catch(e){alert("Excel �
 $("shareReport").onclick=()=>shareTextPayload("AK Sale အစီရင်ခံစာ",["AK Sale အစီရင်ခံစာ","အရောင်း: "+money(sales.reduce((a,x)=>a+Number(x.total||0),0)),"အဝယ်: "+money(purchases.reduce((a,x)=>a+Number(x.total||0),0)),"အသုံးစရိတ်: "+money(expenses.reduce((a,x)=>a+Number(x.amount||0),0)),"ရရန်အကြွေး: "+money(sales.reduce((a,x)=>a+Number(x.due||0),0))].join("\n"));
 
 $("exportCsv").onclick=()=>{
- const rows=[["Type","Name","Category","SKU","Qty","Price","Cost","Total","Paid","Due","Date"]];
- products.forEach(x=>rows.push(["Product",x.name,x.category,x.sku,x.stock,x.retail,x.cost,"","","",""]));
- sales.forEach(x=>rows.push(["Sale",x.productName,"","",x.qty,x.price,"",x.total,x.paid,x.due,dateText(x.createdAt)]));
- purchases.forEach(x=>rows.push(["Purchase",x.productName,"","",x.qty,"",x.cost,x.total,"","","",dateText(x.createdAt)]));
- expenses.forEach(x=>rows.push(["Expense",x.name,"","","","","",x.amount,"","","",dateText(x.createdAt)]));
- people.forEach(x=>rows.push(["Person",x.name,x.type,x.phone,"","","","","","",""]));
- const csv="\uFEFF"+rows.map(row=>row.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\r\n"),blob=new Blob([csv],{type:"text/csv;charset=utf-8"}),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="AK-Sale-"+new Date().toISOString().slice(0,10)+".csv";a.click();URL.revokeObjectURL(a.href);
+ const rows=[["Type","Name","Category","SKU","Qty","Price","Cost","Total","Paid","Due","Date","Contact"]];
+ products.forEach(x=>rows.push(["Product",x.name||"",x.category||"",x.sku||"",Number(x.stock||0),Number(x.retail||0),x.costKnown===false?"":(x.cost??""),"","","","",""]));
+ sales.forEach(x=>rows.push(["Sale",x.productName||"","","",Number(x.qty||0),Number(x.price||0),"",Number(x.total||0),Number(x.paid||0),Number(x.due||0),dateText(x.createdAt),[x.customer||"",x.customerPhone||""].filter(Boolean).join(" / ")]));
+ purchases.forEach(x=>rows.push(["Purchase",x.productName||"","","",Number(x.qty||0),"",x.costKnown===false?"":(x.cost??""),x.total??"",x.paid??"",x.due??"",dateText(x.createdAt),[x.supplier||"",x.supplierPhone||""].filter(Boolean).join(" / ")]));
+ expenses.forEach(x=>rows.push(["Expense",x.name||"","","","","","",Number(x.amount||0),"","",dateText(x.createdAt),""]));
+ people.forEach(x=>rows.push(["Person",x.name||"",x.type||"","","","","","","","", "",x.phone||""]));
+ payments.forEach(x=>rows.push(["Payment",x.customer||x.supplier||"",x.type||"",x.saleId||x.purchaseId||"","","","",Number(x.amount||0),"","",dateText(x.createdAt),x.note||""]));
+ refunds.forEach(x=>rows.push(["Refund",x.saleId||x.id||"","","","","","",Number(x.amount||0),"","",dateText(x.createdAt),x.reason||""]));
+ stocktakes.forEach(x=>rows.push(["Stocktake",x.productName||x.productId||"","",x.productId||"",Number(x.difference||0),"","","","","",dateText(x.createdAt),x.note||""]));
+ cashClosings.forEach(x=>rows.push(["CashClosing",x.dateKey||"","","","","","",Number(x.countedCash||0),"",Number(x.difference||0),x.dateKey||dateText(x.createdAt),x.note||""]));
+ auditLogs.forEach(x=>rows.push(["Audit",x.action||"","","","","","","","","",dateText(x.createdAt),[x.actorEmail||x.actorUid||"",JSON.stringify(x.details||{})].filter(Boolean).join(" / ")]));
+ const csv="\uFEFF"+rows.map(row=>row.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\r\n"),blob=new Blob([csv],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="AK-Sale-"+new Date().toISOString().slice(0,10)+".csv";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);
 };
 
 boot().catch(e=>{firebaseInitError=String(e?.message||e||"Unknown Firebase startup error");auth=null;db=null;$("loginBtn").disabled=false;$("ownerGoogleBtn").disabled=false;$("shopGoogleBtn").disabled=false;status("Firebase စတင်မရပါ: "+friendlyAuthError(e));console.error("AK Sale Firebase startup failed:",e);});

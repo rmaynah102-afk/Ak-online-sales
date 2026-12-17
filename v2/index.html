@@ -273,7 +273,10 @@ $("checkUpdateBtn").onclick=async()=>{
   if(release.tag_name===AK_INSTALLED_RELEASE_TAG){alert("လက်ရှိ APK သည် နောက်ဆုံး Version ဖြစ်သည်။ "+release.tag_name);return}
   if(confirm("APK Update အသစ်ရှိပါသည်။\\nလက်ရှိ: "+AK_INSTALLED_RELEASE_TAG+"\\nအသစ်: "+release.tag_name+"\\nDownload လုပ်မလား?")){
    const url=asset.browser_download_url;
-   if(window.Capacitor?.Plugins?.Browser?.open)await window.Capacitor.Plugins.Browser.open({url});else window.open(url,"_system");
+   const native=window.Capacitor?.isNativePlatform?.()&&window.Capacitor?.Plugins?.AkPrinter;
+   if(native?.openExternalUrl)await native.openExternalUrl({url});
+   else if(window.Capacitor?.Plugins?.Browser?.open)await window.Capacitor.Plugins.Browser.open({url});
+   else window.open(url,"_system");
   }
  }catch(e){akRememberError(e,"update-check");alert("Update စစ်မရပါ: "+errText(e))}
  finally{b.disabled=false;b.textContent=old}

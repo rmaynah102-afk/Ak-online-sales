@@ -164,7 +164,7 @@ async function verifyShopOwner(request, body, origin) {
   }else if(membership.response.status!==404){
     return {response:json({ok:false,error:"shop_owner_membership_check_failed"},403,origin)};
   }
-  return { idToken, apiKey, shopId, email:String(user.email).toLowerCase() };
+  return { idToken, apiKey, shopId, uid:user.localId, email:String(user.email).toLowerCase() };
 }
 function firestoreDocUrl(path) {
   return "https://firestore.googleapis.com/v1/projects/"+PROJECT_ID+"/databases/(default)/documents/"+path;
@@ -262,7 +262,7 @@ async function staffProvision(request,origin) {
       body:JSON.stringify({writes:[
         {update:{name:memberPath,fields:{
           shopId:{stringValue:owner.shopId},role:{stringValue:role},status:{stringValue:"active"},
-          email:{stringValue:created.email},createdAt:{timestampValue:now},createdBy:{stringValue:owner.shopId},
+          email:{stringValue:created.email},createdAt:{timestampValue:now},createdBy:{stringValue:owner.uid},
           merchantStaff:{booleanValue:true},name:{stringValue:name},merchantCodeHash:{stringValue:codeHash},
           slotId:{stringValue:slotId},canPrint:{booleanValue:false}
         }},currentDocument:{exists:false}},

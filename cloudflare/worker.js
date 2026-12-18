@@ -47,9 +47,13 @@ async function provisionShopOwner(request, env, origin) {
   try { body = await request.json(); } catch { return json({ ok: false, error: "invalid_json" }, 400, origin); }
   const email = String(body.email || "").trim().toLowerCase();
   const password = String(body.password || "");
+  const shopName = String(body.shopName || "").trim().slice(0,100);
+  const plan = String(body.plan || "30-days");
+  const planDays = {"trial-5-days":5,"30-days":30,"90-days":90,"180-days":180,"365-days":365}[plan];
   const apiKey = String(body.apiKey || "");
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email === "painglin102@gmail.com") return json({ ok: false, error: "invalid_shop_owner_email" }, 400, origin);
   if (password.length < 8 || password.length > 128) return json({ ok: false, error: "password_must_be_8_to_128_characters" }, 400, origin);
+  if (shopName.length < 2 || !planDays) return json({ ok: false, error: "shop_name_or_package_invalid" }, 400, origin);
   if (!apiKey || apiKey.length > 200) return json({ ok: false, error: "firebase_api_key_required" }, 400, origin);
 
   // Verify the caller against Firebase Auth; never trust client-supplied role fields.
@@ -122,12 +126,72 @@ async function provisionShopOwner(request, env, origin) {
     verificationEmailSent = verifyResponse.ok;
     if (!verifyResponse.ok) verificationError = String(verification.error && verification.error.message || "verification_email_send_failed").slice(0, 100);
   }
+
+  // Create the tenant license and increment the platform capacity in one
+  // Firestore commit, authenticated as the verified Platform Owner.
+  const existingLicense = await firestoreGet("licenses/" + encodeURIComponent(uid), auth[1]);
+  if (existingLicense.response.ok) {
+    if (!accountReused) await fetch("https://identitytoolkit.googleapis.com/v1/accounts:delete?key=" + encodeURIComponent(apiKey), {
+      method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({idToken:shopToken})
+    }).catch(()=>{});
+    return json({ok:false,error:"shop_license_already_exists"},409,origin);
+  }
+  if (existingLicense.response.status !== 404) {
+    if (!accountReused) await fetch("https://identitytoolkit.googleapis.com/v1/accounts:delete?key=" + encodeURIComponent(apiKey), {
+      method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({idToken:shopToken})
+    }).catch(()=>{});
+    return json({ok:false,error:"shop_license_lookup_failed"},502,origin);
+  }
+  const capacity = await firestoreGet("platformMeta/shopCapacity", auth[1]);
+  if (!capacity.response.ok || !capacity.data?.updateTime) {
+    if (!accountReused) await fetch("https://identitytoolkit.googleapis.com/v1/accounts:delete?key=" + encodeURIComponent(apiKey), {
+      method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({idToken:shopToken})
+    }).catch(()=>{});
+    return json({ok:false,error:"shop_capacity_not_initialized"},409,origin);
+  }
+  const currentCount = Number(capacity.data.fields?.activeShopCount?.integerValue);
+  if (!Number.isInteger(currentCount) || currentCount < 0 || currentCount >= 10000) {
+    if (!accountReused) await fetch("https://identitytoolkit.googleapis.com/v1/accounts:delete?key=" + encodeURIComponent(apiKey), {
+      method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({idToken:shopToken})
+    }).catch(()=>{});
+    return json({ok:false,error:"shop_capacity_limit_reached"},409,origin);
+  }
+  const now = new Date();
+  const expiresAt = new Date(now.getTime() + planDays * 86400000).toISOString();
+  const documentRoot = "projects/" + PROJECT_ID + "/databases/(default)/documents";
+  const commit = await fetch("https://firestore.googleapis.com/v1/" + documentRoot + ":commit", {
+    method:"POST",
+    headers:{"Authorization":"Bearer " + auth[1],"Content-Type":"application/json"},
+    body:JSON.stringify({writes:[
+      {update:{name:documentRoot+"/licenses/"+uid,fields:{
+        uid:{stringValue:uid},email:{stringValue:email},shopName:{stringValue:shopName},
+        industryType:{stringValue:"hardware-electrical"},status:{stringValue:"active"},
+        plan:{stringValue:plan},expiresAt:{timestampValue:expiresAt},
+        provisionedBy:{stringValue:"painglin102@gmail.com"}
+      }},updateTransforms:[
+        {fieldPath:"provisionedAt",setToServerValue:"REQUEST_TIME"},
+        {fieldPath:"updatedAt",setToServerValue:"REQUEST_TIME"}
+      ],currentDocument:{exists:false}},
+      {update:{name:documentRoot+"/platformMeta/shopCapacity",fields:{
+        activeShopCount:{integerValue:String(currentCount+1)},
+        lastIssuedUid:{stringValue:uid}
+      }},updateMask:{fieldPaths:["activeShopCount","lastIssuedUid"]},
+      updateTransforms:[{fieldPath:"updatedAt",setToServerValue:"REQUEST_TIME"}],
+      currentDocument:{updateTime:capacity.data.updateTime}}
+    ]})
+  });
+  const commitData = await commit.json().catch(()=>({}));
+  if (!commit.ok) {
+    if (!accountReused) await fetch("https://identitytoolkit.googleapis.com/v1/accounts:delete?key=" + encodeURIComponent(apiKey), {
+      method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({idToken:shopToken})
+    }).catch(()=>{});
+    return json({ok:false,error:String(commitData.error?.message||"shop_license_provision_failed").slice(0,180)},commit.status===409?409:400,origin);
+  }
   return json({
-    ok: true, uid, email, emailVerified,
-    verificationEmailSent, verificationError,
-    accountReused,
-    credentialManagedBy: "platform-owner"
-  }, 200, origin);
+    ok:true,uid,email,shopName,plan,expiresAt,emailVerified,
+    verificationEmailSent,verificationError,accountReused,
+    credentialManagedBy:"platform-owner"
+  },200,origin);
 }
 
 const STAFF_EMAIL_DOMAIN = "akstaff.app";

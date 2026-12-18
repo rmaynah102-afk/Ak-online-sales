@@ -17,6 +17,38 @@ function request(body, authorization = "Bearer owner-id-token") {
   });
 }
 
+test("adds defensive security headers to gateway responses", async () => {
+  const response = await worker.fetch(new Request("https://ak-sale-backend.painglin102.workers.dev/health", {
+    method: "GET", headers: { Origin: "https://rmaynah102-afk.github.io" }
+  }), {});
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("X-Content-Type-Options"), "nosniff");
+  assert.equal(response.headers.get("X-Frame-Options"), "DENY");
+  assert.match(response.headers.get("Content-Security-Policy") || "", /default-src 'none'/);
+  assert.equal(response.headers.get("Referrer-Policy"), "no-referrer");
+  assert.match(response.headers.get("Strict-Transport-Security") || "", /max-age=31536000/);
+});
+
+test("rejects oversized POST payloads before invoking upstream services", async () => {
+  const originalFetch = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = async () => { calls++; throw new Error("Upstream must not be called"); };
+  try {
+    const response = await worker.fetch(new Request("https://ak-sale-backend.painglin102.workers.dev/owner/provision", {
+      method: "POST",
+      headers: {
+        "Origin": "https://rmaynah102-afk.github.io",
+        "Authorization": "Bearer owner-id-token",
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ email: "shop@example.com", password: "x".repeat(1500001), apiKey: "test" })
+    }), {});
+    assert.equal(response.status, 413);
+    assert.equal((await response.json()).error, "request_too_large");
+    assert.equal(calls, 0);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
 test("rejects missing or malformed Bearer authorization before contacting Firebase", async () => {
   const originalFetch = globalThis.fetch;
   let calls = 0;

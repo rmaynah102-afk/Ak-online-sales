@@ -21,10 +21,13 @@ verification, owner-only checks, subscription expiry, tenant isolation, staff
 permissions, Firestore transactions, backup/restore and all business logic remain
 inside the existing Firebase Functions. Do not disable Firebase Functions.
 
-The APK and production website are not configured to use this gateway yet. They
-continue using their existing Firebase integration until the Worker has deployed
-and end-to-end tests pass. A successful Worker deployment alone is not proof that
-the upstream Firebase functions are deployed or that all 31 routes work.
+The AK Sale 2.1.317 APK uses this Worker for the Merchant Code staff routes
+(`/staff/provision`, `/staff/list`, and `/staff/revoke`). The Firebase callable
+proxy route (`/call/{functionName}`) is not yet wired into the APK; the app still
+calls Firebase callable Functions directly for owner provisioning, Google staff,
+ads, cloud backup, and workspace operations. The Worker is therefore not a
+replacement for Firebase Functions. A successful Worker deployment does not
+prove that all callable functions are deployed or operational.
 
 ## GitHub Actions secrets
 
@@ -37,15 +40,17 @@ Never commit or send tokens, service-account JSON, private keys, or passwords in
 
 ## Deployment
 
-Push a change under `cloudflare/` to branch `ak-cloudflare-backend-deploy`, or
-manually run the "Deploy AK Sale Cloudflare Backend" workflow.
+Push a change under `cloudflare/` to branch
+`ak-pos-2.1.317-professional-base` to trigger
+`.github/workflows/deploy-ak-sale-cloudflare.yml`, or run that workflow manually.
+It uses the `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` repository secrets.
 
 ## Gateway route example
 
 The client sends the same Firebase callable JSON body and Firebase ID token to:
 
-`https://ak-sale-backend.<your-workers-subdomain>.workers.dev/call/loadShopWorkspace`
+`https://ak-sale-backend.painglin102.workers.dev/call/loadShopWorkspace`
 
-The actual Worker URL is assigned by Cloudflare after a successful deployment.
-Do not change the APK endpoint until deployment and authenticated integration tests
-have been completed.
+The deployed Worker URL is `https://ak-sale-backend.painglin102.workers.dev`.
+Do not redirect callable-function traffic through `/call` until each required
+callable has passed authenticated integration tests.

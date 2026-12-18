@@ -339,13 +339,13 @@ service cloud.firestore {
         && isPosShopOwner(request.resource.data.shopId)
         && request.resource.data.keys().hasOnly(['shopId','uid','slot','createdAt','merchantStaff','role'])
         && request.resource.data.uid is string
-        && request.resource.data.slot in [1,2]
+        && request.resource.data.slot in [1,2,3]
         && ((request.resource.data.slot == 1 && slotId == request.resource.data.shopId + '_1')
           || (request.resource.data.slot == 2 && slotId == request.resource.data.shopId + '_2')
           || (request.resource.data.slot == 3 && slotId == request.resource.data.shopId + '_3'))
         && request.resource.data.merchantStaff == true
         && 'role' in request.resource.data.keys()
-        && request.resource.data.role in ['manager','cashier']
+        && request.resource.data.role in ['manager','cashier','employee']
         && request.resource.data.createdAt is timestamp
         && existsAfter(/databases/$(database)/documents/shopMembers/$(request.resource.data.uid))
         && getAfter(/databases/$(database)/documents/shopMembers/$(request.resource.data.uid)).data.shopId == request.resource.data.shopId

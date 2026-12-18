@@ -1,7 +1,7 @@
 name: Test and Deploy AK Sale Firebase Rules and Indexes
 on:
   push:
-    branches: [ak-sale-pos-v2-main, main, ak-pos-2.1.317-professional-base]
+    branches: [ak-sale-pos-v2-main, main, ak-pos-2.1.317-professional-base, ak-pos-2.1.317-account-printer-refactor]
     paths:
       - "firestore.rules"
       - "firestore.indexes.json"

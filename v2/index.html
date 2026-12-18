@@ -562,6 +562,7 @@ window.toggleLicense=async id=>{
 function applyRoleUI(){
  const manager=staffRole==="owner"||staffRole==="manager",cashier=staffRole==="cashier";
  $("staffManagement").classList.toggle("hidden",staffRole!=="owner"||isPlatformOwner());
+ const printerShortcut=$("openPrinterFromSales");if(printerShortcut)printerShortcut.classList.toggle("hidden",!manager);
  $("productForm").classList.toggle("hidden",!manager);
  const allowed={products:true,sales:manager||cashier,purchases:manager,people:manager||cashier,expenses:manager,stocktake:manager,refunds:manager,payments:manager,cashclosing:manager,audit:manager,reports:manager,printer:manager,ads:manager,backup:staffRole==="owner",shopinfo:manager};
  for(const [tab,ok] of Object.entries(allowed)){const b=document.querySelector('#tabs button[data-tab="'+tab+'"]');if(b)b.classList.toggle("hidden",!ok);const panel=$("tab-"+tab);if(panel)panel.classList.toggle("hidden",!ok||tab!=="products")}
@@ -941,6 +942,8 @@ document.addEventListener("touchstart",e=>{if(e.touches?.length)menuTouchStart={
 document.addEventListener("touchend",e=>{if(!menuTouchStart||!e.changedTouches?.length)return;const dx=e.changedTouches[0].clientX-menuTouchStart.x,dy=e.changedTouches[0].clientY-menuTouchStart.y;if(Math.abs(dy)<70){if(menuTouchStart.x<28&&dx>65)openShopMenu();else if($("shopPanel")?.classList.contains("menu-open")&&dx< -65)closeShopMenu()}menuTouchStart=null},{passive:true});
 $("salesRefundShortcut").onclick=()=>{const b=$("tabs").querySelector('button[data-tab="refunds"]');if(b)b.click()};
 function akOpenShopTab(tab){
+ if(tab==="purchases"&&!(staffRole==="owner"||staffRole==="manager"))throw Error("ကုန်ဝယ်ယူမှုကို ဆိုင်ရှင်/မန်နေဂျာသာ ဖွင့်နိုင်သည်။");
+ if(tab==="printer"&&!(staffRole==="owner"||staffRole==="manager"))throw Error("Printer Setting ကို ဆိုင်ရှင်/မန်နေဂျာသာ ဖွင့်နိုင်သည်။");
  const navButton=$("tabs").querySelector('button[data-tab="'+tab+'"]');
  if(!navButton)throw Error("Menu မတွေ့ပါ: "+tab);
  document.querySelectorAll("#tabs button").forEach(x=>x.classList.toggle("active",x.dataset.tab===tab));

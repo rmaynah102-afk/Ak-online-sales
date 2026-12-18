@@ -309,12 +309,13 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const origin = request.headers.get("Origin");
+    const pathname = url.pathname.replace(/\\/+$/, "") || "/";
 
-    // Public software downloads must work from ordinary mobile browsers and
-    // embedded browsers regardless of their Origin header. Keep API CORS
-    // restrictions below this public, read-only download route.
-    if (request.method === "GET" && url.pathname === "/download") return brandedDownloadPage();
-    if (request.method === "GET" && url.pathname === "/download/latest.apk") return proxyLatestApk();
+    // Public download landing page: accept the root URL, with or without a
+    // trailing slash, so mobile browsers do not land on a not-found route.
+    // These read-only public routes intentionally run before API Origin checks.
+    if (request.method === "GET" && (pathname === "/" || pathname === "/download")) return brandedDownloadPage();
+    if (request.method === "GET" && pathname === "/download/latest.apk") return proxyLatestApk();
 
     if (origin && !ALLOWED_ORIGINS.has(origin)) return json({ ok: false, error: "origin_not_allowed" }, 403, null);
     if (request.method === "OPTIONS") {

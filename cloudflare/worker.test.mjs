@@ -113,3 +113,41 @@ test("refuses Merchant Code staff creation when the shop license is inactive", a
     assert.equal(calls.length,3);
   }finally{globalThis.fetch=originalFetch}
 });
+
+
+test("serves an AK-branded browser download page without exposing GitHub URLs", async () => {
+  const originalFetch=globalThis.fetch;
+  globalThis.fetch=async(url)=>{
+    assert.match(String(url),/api\\.github\\.com\\/repos\\/rmaynah102-afk\\/Ak-online-sales\\/releases\\/latest/);
+    return new Response(JSON.stringify({tag_name:"v2.1.317-professional-999",published_at:"2026-12-18T00:00:00Z",assets:[{name:"app-release.apk",size:12345678,url:"https://api.github.com/assets/1",browser_download_url:"https://github.com/example/release.apk"}]}),{status:200});
+  };
+  try{
+    const response=await worker.fetch(new Request("https://ak-sale-backend.painglin102.workers.dev/download"),{});
+    const html=await response.text();
+    assert.equal(response.status,200);
+    assert.match(html,/AK POS &amp; WHOLESALE COMPANY|AK POS & WHOLESALE COMPANY/);
+    assert.match(html,/AK Sale Professional/);
+    assert.match(html,/Version 2\\.1\\.317/);
+    assert.match(html,/\\/download\\/latest\\.apk/);
+    assert.doesNotMatch(html,/github\\.com/);
+  }finally{globalThis.fetch=originalFetch}
+});
+
+test("streams the latest public APK through the branded AK download endpoint", async () => {
+  const originalFetch=globalThis.fetch;
+  const calls=[];
+  globalThis.fetch=async(url,options={})=>{
+    calls.push(String(url));
+    if(String(url).includes("/releases/latest"))return new Response(JSON.stringify({tag_name:"v2.1.317-professional-999",assets:[{name:"app-release.apk",size:5,url:"https://api.github.com/assets/1",browser_download_url:"https://github.com/example/release.apk"}]}),{status:200});
+    if(String(url)==="https://github.com/example/release.apk")return new Response(new Uint8Array([1,2,3,4,5]),{status:200,headers:{"Content-Type":"application/octet-stream"}});
+    throw new Error("Unexpected request: "+url);
+  };
+  try{
+    const response=await worker.fetch(new Request("https://ak-sale-backend.painglin102.workers.dev/download/latest.apk"),{});
+    assert.equal(response.status,200);
+    assert.equal(response.headers.get("Content-Type"),"application/vnd.android.package-archive");
+    assert.match(response.headers.get("Content-Disposition"),/AK-POS-Wholesale-Company-Software\\.apk/);
+    assert.deepEqual(Array.from(new Uint8Array(await response.arrayBuffer())),[1,2,3,4,5]);
+    assert.equal(calls.length,2);
+  }finally{globalThis.fetch=originalFetch}
+});

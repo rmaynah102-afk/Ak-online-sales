@@ -73,31 +73,20 @@ test("rejects malformed shop-owner email before contacting Firebase", async () =
   } finally { globalThis.fetch = originalFetch; }
 });
 
-test("creates a shop owner after Platform Owner lookup even if the Owner Gmail is unverified", async () => {
+test("rejects privileged provisioning when the Platform Owner Gmail is unverified", async () => {
   const originalFetch = globalThis.fetch;
-  const calls = [];
-  globalThis.fetch = async (url, options) => {
-    calls.push({ url: String(url), options });
-    if (calls.length === 1) return new Response(JSON.stringify({ users: [{ email: "painglin102@gmail.com", emailVerified: false }] }), { status: 200 });
-    if (calls.length === 2) return new Response(JSON.stringify({ localId: "shop-uid-123", idToken: "new-shop-token" }), { status: 200 });
-    if (calls.length === 3) return new Response(JSON.stringify({ email: "shop@example.com" }), { status: 200 });
-    throw new Error("Unexpected Firebase request");
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls++;
+    return new Response(JSON.stringify({ users: [{ email: "painglin102@gmail.com", emailVerified: false }] }), { status: 200 });
   };
   try {
     const response = await worker.fetch(request({ email: "shop@example.com", password: "password123", apiKey: "test-api-key" }), {});
-    const body = await response.json();
-    assert.equal(response.status, 200);
-    assert.equal(body.ok, true);
-    assert.equal(body.uid, "shop-uid-123");
-    assert.equal(body.email, "shop@example.com");
-    assert.equal(body.verificationEmailSent, true);
-    assert.equal(calls.length, 3);
-    assert.match(calls[0].url, /accounts:lookup/);
-    assert.match(calls[1].url, /accounts:signUp/);
-    assert.match(calls[2].url, /accounts:sendOobCode/);
+    assert.equal(response.status, 403);
+    assert.equal((await response.json()).error, "platform_owner_verification_failed");
+    assert.equal(calls, 1);
   } finally { globalThis.fetch = originalFetch; }
 });
-
 test("reuses an existing shop-owner account when the Owner-supplied password authenticates", async () => {
   const originalFetch = globalThis.fetch;
   const calls = [];

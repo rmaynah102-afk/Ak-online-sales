@@ -147,7 +147,7 @@ jobs:
               try: s=p.read_text()
               except UnicodeDecodeError: continue
               if "mavenCentral()" not in s or mirror in s: continue
-              s=s.replace("mavenCentral()", mirror+"\\n                mavenCentral()")
+              s=s.replace("mavenCentral()", mirror+"\n                mavenCentral()")
               p.write_text(s); changed+=1
           if changed == 0:
               raise SystemExit("Could not configure Maven Central mirror fallback")

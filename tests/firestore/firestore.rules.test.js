@@ -774,6 +774,53 @@ describe('AK Sale Firestore security baseline', function () {
     assert.equal(capacity.data().activeShopCount, 1);
   });
 
+  it('allows an invited Google owner to upgrade their existing pending_payment placeholder', async () => {
+    const ownerDb = testEnv.authenticatedContext('platform-owner', {
+      email: 'painglin102@gmail.com', email_verified: true,
+    }).firestore();
+    const email = 'existing-shop@example.com';
+    const shopUid = 'existing-google-shop-uid';
+    const expiresAt = futureTimestamp(30);
+    await testEnv.withSecurityRulesDisabled(async context => {
+      const adminDb = context.firestore();
+      await setDoc(doc(adminDb, 'licenses', shopUid), {
+        uid: shopUid, email, status: 'pending_payment',
+        plan: 'awaiting-owner-approval', createdAt: Timestamp.now(),
+      });
+    });
+    await assertSucceeds(setDoc(doc(ownerDb, 'platformMeta', 'shopCapacity'), {
+      activeShopCount: 0, updatedAt: serverTimestamp(),
+    }));
+    await assertSucceeds(setDoc(doc(ownerDb, 'pendingOwnerInvites', email), {
+      email, shopName: 'Existing Hardware', industryType: 'hardware-electrical',
+      status: 'pending', expiresAt, invitedBy: 'painglin102@gmail.com',
+      updatedAt: serverTimestamp(),
+    }));
+
+    const shopDb = testEnv.authenticatedContext(shopUid, {
+      email, email_verified: true,
+      firebase: { sign_in_provider: 'google.com' },
+    }).firestore();
+    const batch = writeBatch(shopDb);
+    batch.set(doc(shopDb, 'licenses', shopUid), {
+      uid: shopUid, email, shopName: 'Existing Hardware',
+      industryType: 'hardware-electrical', status: 'active',
+      plan: 'owner-managed', expiresAt,
+      provisionedBy: 'painglin102@gmail.com',
+      provisionedAt: serverTimestamp(), updatedAt: serverTimestamp(),
+    }, { merge: true });
+    batch.update(doc(shopDb, 'pendingOwnerInvites', email), {
+      status: 'claimed', claimedUid: shopUid, claimedAt: serverTimestamp(),
+    });
+    batch.update(doc(shopDb, 'platformMeta', 'shopCapacity'), {
+      activeShopCount: 1, lastIssuedUid: shopUid, updatedAt: serverTimestamp(),
+    });
+    await assertSucceeds(batch.commit());
+    const license = await assertSucceeds(getDoc(doc(shopDb, 'licenses', shopUid)));
+    assert.equal(license.data().status, 'active');
+    assert.equal(license.data().shopName, 'Existing Hardware');
+  });
+
   it('rejects non-Google accounts and claims without a matching owner invitation', async () => {
     const email = 'approved-shop@example.com';
     const ownerDb = testEnv.authenticatedContext('platform-owner', {

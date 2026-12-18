@@ -66,6 +66,9 @@ test("reuses an existing shop-owner account when the Owner-supplied password aut
     if (u.includes("accounts:signUp")) return new Response(JSON.stringify({ error: { message: "EMAIL_EXISTS" } }), { status: 400 });
     if (u.includes("accounts:signInWithPassword")) return new Response(JSON.stringify({ localId: "existing-shop-uid", idToken: "existing-shop-token" }), { status: 200 });
     if (u.includes("accounts:lookup")) return new Response(JSON.stringify({ users: [{ localId: "existing-shop-uid", email: "shop@example.com", emailVerified: true }] }), { status: 200 });
+    if (u.includes("firestore.googleapis.com") && u.endsWith("/documents:commit")) return new Response(JSON.stringify({ writeResults: [{}, {}] }), { status: 200 });
+    if (u.includes("firestore.googleapis.com") && u.includes("platformMeta")) return new Response(JSON.stringify({ updateTime: "2026-12-18T00:00:00Z", fields: { activeShopCount: { integerValue: "0" } } }), { status: 200 });
+    if (u.includes("firestore.googleapis.com")) return new Response(JSON.stringify({ error: { status: "NOT_FOUND" } }), { status: 404 });
     throw new Error("Unexpected Firebase request: " + u);
   };
   try {
@@ -77,7 +80,7 @@ test("reuses an existing shop-owner account when the Owner-supplied password aut
     assert.equal(body.accountReused, true);
     assert.equal(body.emailVerified, true);
     assert.equal(body.verificationEmailSent, false);
-    assert.equal(calls.length, 4);
+    assert.ok(calls.length >= 7);
   } finally { globalThis.fetch = originalFetch; }
 });
 

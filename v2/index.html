@@ -664,14 +664,31 @@ function renderProductTable(){
 
 async function saveInlineProductField(input){
  const id=input.dataset.productId,field=input.dataset.productField,p=products.find(x=>x.id===id),value=Number(input.value);
- if(!p||!["stock","retail","wholesale","cost"].includes(field)||!Number.isFinite(value)||value<0){alert("တန်ဖိုးမှန်ကန်စွာထည့်ပါ။");renderProductTable();return}
+ if(!p||!["stock","retail","wholesale","cost"].includes(field)||!Number.isFinite(value)||value<0||((field==="stock")&&!Number.isInteger(value))){alert("တန်ဖိုးမှန်ကန်စွာထည့်ပါ။");renderProductTable();return}
  if(Number(p[field]||0)===value)return;
  input.disabled=true;
  try{
   if(field==="cost")await col("productCosts").doc(id).set({cost:value},{merge:true});
-  else await col("products").doc(id).set({[field]:value},{merge:true});
+  else if(field==="stock"){
+   const productRef=col("products").doc(id),movementRef=col("stockMovements").doc(),auditRef=col("auditLogs").doc(),isOffline=navigator.onLine===false;
+   if(isOffline){
+    const delta=value-Number(p.stock||0),batch=db.batch();
+    batch.update(productRef,{stock:firebase.firestore.FieldValue.increment(delta)});
+    if(delta)batch.set(movementRef,{productId:id,productName:p.name||"",type:"MANUAL_ADJUSTMENT",quantity:delta,reason:"Inline stock correction",offlineQueued:true,createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid});
+    batch.set(auditRef,{action:"stock.manual_adjustment",actorUid:user.uid,actorEmail:user.email||"",details:{productId:id,previousStock:Number(p.stock||0),newStock:value,delta},offlineQueued:true,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+    await batch.commit();
+   }else{
+    await db.runTransaction(async tx=>{
+     const snap=await tx.get(productRef);if(!snap.exists)throw Error("ပစ္စည်းမတွေ့ပါ");
+     const current=Number(snap.data().stock||0),delta=value-current;
+     tx.update(productRef,{stock:value});
+     if(delta)tx.set(movementRef,{productId:id,productName:snap.data().name||p.name||"",type:"MANUAL_ADJUSTMENT",quantity:delta,reason:"Inline stock correction",createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid});
+     tx.set(auditRef,{action:"stock.manual_adjustment",actorUid:user.uid,actorEmail:user.email||"",details:{productId:id,previousStock:current,newStock:value,delta},createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+    });
+   }
+  }else await col("products").doc(id).set({[field]:value},{merge:true});
   p[field]=value;
-  if(field==="stock")$("stockValue").textContent=money(products.reduce((a,x)=>a+x.stock*(x.cost||0),0));
+  if(field==="stock"){$("stockValue").textContent=money(products.reduce((a,x)=>a+x.stock*(x.cost||0),0));await reloadAll();return}
   status("ဈေးနှုန်း/လက်ကျန် ပြင်ဆင်ပြီးပါပြီ။");
  }catch(e){alert("ပြင်ဆင်မရပါ: "+errText(e));renderProductTable()}
  finally{input.disabled=false}

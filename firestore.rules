@@ -552,6 +552,7 @@ service cloud.firestore {
           && request.auth.token.email_verified == true
           && request.auth.token.firebase.sign_in_provider == 'google.com'
           && resource.data.status == 'pending_payment'
+          && resource.data.plan == 'awaiting-owner-approval'
           && resource.data.email == request.auth.token.email
           && request.resource.data.uid == userId
           && request.resource.data.email == request.auth.token.email

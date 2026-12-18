@@ -118,7 +118,7 @@ test("refuses Merchant Code staff creation when the shop license is inactive", a
 test("serves an AK-branded browser download page without exposing GitHub URLs", async () => {
   const originalFetch=globalThis.fetch;
   globalThis.fetch=async(url)=>{
-    assert.match(String(url),/api\\.github\\.com\\/repos\\/rmaynah102-afk\\/Ak-online-sales\\/releases\\/latest/);
+    assert.ok(String(url).includes("api.github.com/repos/rmaynah102-afk/Ak-online-sales/releases/latest"));
     return new Response(JSON.stringify({tag_name:"v2.1.317-professional-999",published_at:"2026-12-18T00:00:00Z",assets:[{name:"app-release.apk",size:12345678,url:"https://api.github.com/assets/1",browser_download_url:"https://github.com/example/release.apk"}]}),{status:200});
   };
   try{
@@ -127,8 +127,8 @@ test("serves an AK-branded browser download page without exposing GitHub URLs", 
     assert.equal(response.status,200);
     assert.match(html,/AK POS &amp; WHOLESALE COMPANY|AK POS & WHOLESALE COMPANY/);
     assert.match(html,/AK Sale Professional/);
-    assert.match(html,/Version 2\\.1\\.317/);
-    assert.match(html,/\\/download\\/latest\\.apk/);
+    assert.ok(html.includes("Version 2.1.317"));
+    assert.ok(html.includes("/download/latest.apk"));
     assert.doesNotMatch(html,/github\\.com/);
   }finally{globalThis.fetch=originalFetch}
 });
@@ -146,7 +146,7 @@ test("streams the latest public APK through the branded AK download endpoint", a
     const response=await worker.fetch(new Request("https://ak-sale-backend.painglin102.workers.dev/download/latest.apk"),{});
     assert.equal(response.status,200);
     assert.equal(response.headers.get("Content-Type"),"application/vnd.android.package-archive");
-    assert.match(response.headers.get("Content-Disposition"),/AK-POS-Wholesale-Company-Software\\.apk/);
+    assert.ok(response.headers.get("Content-Disposition").includes("AK-POS-Wholesale-Company-Software.apk"));
     assert.deepEqual(Array.from(new Uint8Array(await response.arrayBuffer())),[1,2,3,4,5]);
     assert.equal(calls.length,2);
   }finally{globalThis.fetch=originalFetch}

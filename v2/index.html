@@ -322,14 +322,19 @@ async function claimOwnerInvite(u){
   if(invite.status==="claimed"&&invite.claimedUid===u.uid&&licenseSnap.exists&&existing.status==="active"&&existing.expiresAt?.toDate?.()>new Date())return;
   if(invite.status!=="pending")throw Error("ဤ Invitation ကို အသုံးပြုပြီး သို့မဟုတ် ပိတ်ထားသည်");
   if(!invite.expiresAt||invite.expiresAt.toDate()<=new Date())throw Error("ဆိုင်အကောင့် သက်တမ်းကုန်နေပါသည်။ Owner ထံ ဆက်သွယ်ပါ");
-  if(licenseSnap.exists)throw Error("ဤ Google Account တွင် License ရှိပြီးသားဖြစ်သည်။ Owner ထံ ဆက်သွယ်ပါ");
+  if(licenseSnap.exists){
+   const priorEmail=String(existing.email||"").trim().toLowerCase();
+   // Firebase Auth onCreate may have already created a pending_payment placeholder.
+   // Permit only that exact same-Gmail placeholder to be upgraded by its matching invitation.
+   if(priorEmail!==email||existing.status!=="pending_payment")throw Error("ဤ Google Account တွင် အသုံးပြုနေသော သို့မဟုတ် မကိုက်ညီသော License ရှိပြီးသားဖြစ်သည်။ Owner ထံ ဆက်သွယ်ပါ");
+  }
   // Only first-time invitation claims need the capacity counter.
   const capacitySnap=await tx.get(capacityRef);
   if(!capacitySnap.exists)throw Error("Owner Control Center ကို အရင်ဖွင့်ပြီး ဆိုင်အကောင့်အရေအတွက် စစ်ဆေးပါ");
   const count=Number(capacitySnap.data().activeShopCount);
   if(!Number.isInteger(count)||count<0||count>=10000)throw Error("ဆိုင်အကောင့် ၁၀,၀၀၀ ပြည့်နေပါပြီ");
   const now=firebase.firestore.FieldValue.serverTimestamp();
-  tx.set(licenseRef,{uid:u.uid,email,shopName:invite.shopName,industryType:invite.industryType||"general",status:"active",plan:"owner-managed",expiresAt:invite.expiresAt,provisionedBy:invite.invitedBy||OWNER,provisionedAt:now,updatedAt:now});
+  tx.set(licenseRef,{uid:u.uid,email,shopName:invite.shopName,industryType:invite.industryType||"general",status:"active",plan:"owner-managed",expiresAt:invite.expiresAt,provisionedBy:invite.invitedBy||OWNER,provisionedAt:now,updatedAt:now},{merge:true});
   tx.update(inviteRef,{status:"claimed",claimedUid:u.uid,claimedAt:now});
   tx.update(capacityRef,{activeShopCount:count+1,lastIssuedUid:u.uid,updatedAt:now});
  });

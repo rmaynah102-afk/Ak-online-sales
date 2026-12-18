@@ -28,6 +28,15 @@ exports.startTrial = functions.auth.user().onCreate(async (user) => {
 });
 
 
+async function setShopOwnerClaims(uid) {
+  const userRecord = await admin.auth().getUser(uid);
+  await admin.auth().setCustomUserClaims(uid, {
+    ...(userRecord.customClaims || {}),
+    shopId: uid,
+    shopRole: "owner"
+  });
+}
+
 async function enforceCustomerShopCapacity(tx, uid, currentLicenseSnap) {
   // A shared lock document serializes every new activation/renewal across shops.
   // The active license query is re-counted inside the same transaction so expired
@@ -113,7 +122,10 @@ exports.claimOwnerProvisioning = functions.https.onCall(async (data, context) =>
       const existingSnap = await db.collection("licenses").doc(context.auth.uid).get();
       const existing = existingSnap.data() || {};
       if (existingSnap.exists && existing.email === email && existing.status === "active" &&
-          existing.expiresAt && existing.expiresAt.toMillis() > Date.now()) return { ok: true, status: "active" };
+          existing.expiresAt && existing.expiresAt.toMillis() > Date.now()) {
+        await setShopOwnerClaims(context.auth.uid);
+        return { ok: true, status: "active", shopId: context.auth.uid, role: "owner" };
+      }
       throw new functions.https.HttpsError("permission-denied", "Owner က အကောင့်ပိတ်ထားသည် သို့မဟုတ် သက်တမ်းကုန်နေသည်။");
     }
     const licenseRef = db.collection("licenses").doc(context.auth.uid);
@@ -142,11 +154,12 @@ exports.claimOwnerProvisioning = functions.https.onCall(async (data, context) =>
       }, { merge: true });
       tx.update(inviteRef, { status: "claimed", claimedUid: context.auth.uid, claimedAt: admin.firestore.FieldValue.serverTimestamp() });
     });
+    await setShopOwnerClaims(context.auth.uid);
     await db.collection("platformAuditLogs").add({
       action: "shop_owner_email_verified_and_activated", targetUid: context.auth.uid, targetEmail: email,
       actor: "google-sign-in", createdAt: admin.firestore.FieldValue.serverTimestamp()
     });
-    return { ok: true, status: "active" };
+    return { ok: true, status: "active", shopId: context.auth.uid, role: "owner" };
   }
   const [licenseSnap, betaSnap] = await Promise.all([
     db.collection("licenses").doc(context.auth.uid).get(),
@@ -155,8 +168,14 @@ exports.claimOwnerProvisioning = functions.https.onCall(async (data, context) =>
   const license = licenseSnap.data() || {};
   const beta = betaSnap.data() || {};
   if (licenseSnap.exists && license.email === email && license.status === "active" &&
-      license.expiresAt && license.expiresAt.toMillis() > Date.now()) return { ok: true, status: "active" };
-  if (betaSnap.exists && beta.email === email && beta.status === "active") return { ok: true, status: "active" };
+      license.expiresAt && license.expiresAt.toMillis() > Date.now()) {
+    await setShopOwnerClaims(context.auth.uid);
+    return { ok: true, status: "active", shopId: context.auth.uid, role: "owner" };
+  }
+  if (betaSnap.exists && beta.email === email && beta.status === "active") {
+    await setShopOwnerClaims(context.auth.uid);
+    return { ok: true, status: "active", shopId: context.auth.uid, role: "owner" };
+  }
   throw new functions.https.HttpsError("permission-denied", "ဤ Gmail ကို Platform Owner က ခွင့်ပြုမထားသေးပါ။");
 });
 
@@ -246,6 +265,7 @@ exports.provisionShopOwnerAccount = functions.https.onCall(async (data, context)
       }, { merge: true });
     });
     if (!created) await admin.auth().updateUser(target.uid, { password, emailVerified: true, disabled: false });
+    await setShopOwnerClaims(target.uid);
   } catch (err) {
     if (created) await admin.auth().deleteUser(target.uid).catch(() => {});
     if (previousData) await licenseRef.set(previousData);

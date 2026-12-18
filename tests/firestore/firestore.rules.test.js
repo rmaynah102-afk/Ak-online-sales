@@ -155,9 +155,20 @@ describe('AK Sale Firestore security baseline', function () {
     }));
   });
 
+  it('denies Platform Owner privileges when the verified email is not authenticated with Google', async () => {
+    const passwordOwner = testEnv.authenticatedContext('platform-owner-password', {
+      email: 'painglin102@gmail.com', email_verified: true,
+      firebase: { sign_in_provider: 'password' },
+    }).firestore();
+    await assertFails(setDoc(doc(passwordOwner, 'platformMeta', 'shopCapacity'), {
+      activeShopCount: 0, updatedAt: serverTimestamp(),
+    }));
+  });
+
   it('allows the Platform Owner to suspend and reactivate owner-managed licenses with an atomic capacity update', async () => {
     const ownerDb = testEnv.authenticatedContext('platform-owner-uid', {
       email: 'painglin102@gmail.com', email_verified: true,
+      firebase: { sign_in_provider: 'google.com' },
     }).firestore();
     await testEnv.withSecurityRulesDisabled(async (context) => {
       await setDoc(doc(context.firestore(), 'licenses', 'google-shop-a'), {
@@ -195,6 +206,7 @@ describe('AK Sale Firestore security baseline', function () {
   it('allows the Platform Owner to renew a suspended license and atomically restore active capacity', async () => {
     const ownerDb = testEnv.authenticatedContext('platform-owner-uid', {
       email: 'painglin102@gmail.com', email_verified: true,
+      firebase: { sign_in_provider: 'google.com' },
     }).firestore();
     await testEnv.withSecurityRulesDisabled(async context => {
       await setDoc(doc(context.firestore(),'licenses','suspended-shop'),{
@@ -219,6 +231,7 @@ describe('AK Sale Firestore security baseline', function () {
     const db = testEnv.authenticatedContext('platform-owner-uid', {
       email: 'painglin102@gmail.com',
       email_verified: true,
+      firebase: { sign_in_provider: 'google.com' },
     }).firestore();
     const counter = doc(db, 'platformMeta', 'shopCapacity');
     await assertSucceeds(setDoc(counter, { activeShopCount: 0, updatedAt: serverTimestamp() }));
@@ -239,6 +252,7 @@ describe('AK Sale Firestore security baseline', function () {
   it('enforces the 10,000-shop rollout capacity limit and rejects a counter-only increment', async () => {
     const db = testEnv.authenticatedContext('platform-owner-uid', {
       email: 'painglin102@gmail.com', email_verified: true,
+      firebase: { sign_in_provider: 'google.com' },
     }).firestore();
     const counter = doc(db, 'platformMeta', 'shopCapacity');
     await assertSucceeds(setDoc(counter, { activeShopCount: 10000, updatedAt: serverTimestamp() }));
@@ -726,6 +740,7 @@ describe('AK Sale Firestore security baseline', function () {
   it('allows only the invited Google account to claim one shop license atomically on Spark', async () => {
     const ownerDb = testEnv.authenticatedContext('platform-owner', {
       email: 'painglin102@gmail.com', email_verified: true,
+      firebase: { sign_in_provider: 'google.com' },
     }).firestore();
     const email = 'new-shop@example.com';
     const invite = doc(ownerDb, 'pendingOwnerInvites', email);
@@ -777,6 +792,7 @@ describe('AK Sale Firestore security baseline', function () {
   it('allows an invited Google owner to upgrade their existing pending_payment placeholder', async () => {
     const ownerDb = testEnv.authenticatedContext('platform-owner', {
       email: 'painglin102@gmail.com', email_verified: true,
+      firebase: { sign_in_provider: 'google.com' },
     }).firestore();
     const email = 'existing-shop@example.com';
     const shopUid = 'existing-google-shop-uid';
@@ -825,6 +841,7 @@ describe('AK Sale Firestore security baseline', function () {
     const email = 'approved-shop@example.com';
     const ownerDb = testEnv.authenticatedContext('platform-owner', {
       email: 'painglin102@gmail.com', email_verified: true,
+      firebase: { sign_in_provider: 'google.com' },
     }).firestore();
     await assertSucceeds(setDoc(doc(ownerDb, 'platformMeta', 'shopCapacity'), {
       activeShopCount: 0, updatedAt: serverTimestamp(),

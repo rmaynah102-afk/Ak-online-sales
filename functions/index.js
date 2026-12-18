@@ -185,7 +185,7 @@ function requireAdmin(context) {
   }
   const callerEmail = String(context.auth.token.email || "").trim().toLowerCase();
   const emailVerified = context.auth.token.email_verified === true;
-  if (callerEmail !== OWNER_EMAIL || !emailVerified) {
+  if (callerEmail !== OWNER_EMAIL || !emailVerified || context.auth.token.firebase?.sign_in_provider !== "google.com") {
     throw new functions.https.HttpsError("permission-denied", "Admin ခွင့်ပြုချက်မရှိပါ။");
   }
   return callerEmail;

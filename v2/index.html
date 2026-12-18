@@ -326,7 +326,7 @@ async function claimOwnerInvite(u){
    const priorEmail=String(existing.email||"").trim().toLowerCase();
    // Firebase Auth onCreate may have already created a pending_payment placeholder.
    // Permit only that exact same-Gmail placeholder to be upgraded by its matching invitation.
-   if(priorEmail!==email||existing.status!=="pending_payment")throw Error("ဤ Google Account တွင် အသုံးပြုနေသော သို့မဟုတ် မကိုက်ညီသော License ရှိပြီးသားဖြစ်သည်။ Owner ထံ ဆက်သွယ်ပါ");
+   if(priorEmail!==email||existing.status!=="pending_payment"||existing.plan!=="awaiting-owner-approval")throw Error("ဤ Google Account တွင် အသုံးပြုနေသော သို့မဟုတ် မကိုက်ညီသော License ရှိပြီးသားဖြစ်သည်။ Owner ထံ ဆက်သွယ်ပါ");
   }
   // Only first-time invitation claims need the capacity counter.
   const capacitySnap=await tx.get(capacityRef);

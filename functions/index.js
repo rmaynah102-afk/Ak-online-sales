@@ -920,6 +920,9 @@ exports.assignShopStaffRole = functions.https.onCall(async (data, context) => {
     }, { merge: true });
     tx.set(memberRef, {
       uid: staff.uid, shopId: ownerUid, email, role,
+      status: "active",
+      merchantStaff: false,
+      approvedAt: admin.firestore.FieldValue.serverTimestamp(),
       updatedAt: admin.firestore.FieldValue.serverTimestamp(),
       updatedBy: ownerUid
     }, { merge: true });

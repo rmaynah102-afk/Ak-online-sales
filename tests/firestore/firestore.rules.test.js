@@ -356,7 +356,7 @@ describe('AK Sale Firestore security baseline', function () {
       shopId: 'platform-owner', role: 'cashier', status: 'open',
       createdAt: serverTimestamp(), expiresAt: futureTimestamp(1), createdBy: 'platform-owner',
     }));
-  });;
+  });
 
   it('allows staff to claim a one-time invite atomically without custom claims', async () => {
     await seedLicense('shop-a');

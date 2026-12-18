@@ -332,8 +332,15 @@ function corsHeaders(origin) {
     "Access-Control-Allow-Origin": origin && ALLOWED_ORIGINS.has(origin) ? origin : "null",
     "Access-Control-Allow-Methods": "POST, OPTIONS, GET",
     "Access-Control-Allow-Headers": "Authorization, Content-Type, X-Firebase-AppCheck, X-Firebase-GMPID",
-    "Access-Control-Max-Age": "86400",
-    "Vary": "Origin"
+    "Access-Control-Max-Age": "600",
+    "Vary": "Origin",
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+    "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+    "Cross-Origin-Resource-Policy": "same-site"
   };
 }
 
@@ -356,6 +363,15 @@ export default {
     if (origin && !ALLOWED_ORIGINS.has(origin)) return json({ ok: false, error: "origin_not_allowed" }, 403, null);
     if (request.method === "OPTIONS") {
       return new Response(null, { status: 204, headers: corsHeaders(origin) });
+    }
+
+    // Bound every JSON mutation body, including chunked requests without Content-Length.
+    // POS workspace and backup calls remain supported up to this explicit ceiling.
+    if (request.method === "POST") {
+      const declaredLength = Number(request.headers.get("Content-Length") || 0);
+      if (declaredLength > 1500000) return json({ ok: false, error: "request_too_large" }, 413, origin);
+      const actualBody = await request.clone().arrayBuffer();
+      if (actualBody.byteLength > 1500000) return json({ ok: false, error: "request_too_large" }, 413, origin);
     }
 
     if (url.pathname === "/owner/provision" && request.method === "POST") return provisionShopOwner(request, env, origin);

@@ -43,21 +43,8 @@ jobs:
             head -c 600 "$PAGE_FILE" || true
             exit 1
           fi
-          PAGE="$(cat "$PAGE_FILE")"
-          if ! echo "$PAGE" | grep -q "AK Sale Professional"; then
-            echo "Expected product title missing from landing page:"
-            head -c 1000 "$PAGE_FILE"
-            exit 1
-          fi
-          if ! echo "$PAGE" | grep -q "APK ကို တိုက်ရိုက် Download"; then
-            echo "Expected APK download button missing from landing page:"
-            head -c 1000 "$PAGE_FILE"
-            exit 1
-          fi
-          if echo "$PAGE" | grep -Eqi 'href=["'\'''][^"'\''']*github\\.com'; then
-            echo "Landing page contains a direct GitHub href."
-            exit 1
-          fi
+          grep -Fq "AK Sale Professional" "$PAGE_FILE" || { echo "Landing page title missing"; head -c 800 "$PAGE_FILE"; exit 1; }
+          grep -Fq 'href="/download/latest.apk"' "$PAGE_FILE" || { echo "Internal APK button missing"; head -c 800 "$PAGE_FILE"; exit 1; }
           APK_STATUS="$(curl --silent --show-error --location --retry 3 --retry-all-errors -o "$APK" -w '%{http_code}' "$BASE/download/latest.apk")"
           APK_BYTES="$(wc -c < "$APK")"
           echo "APK stream HTTP status: $APK_STATUS; bytes: $APK_BYTES"

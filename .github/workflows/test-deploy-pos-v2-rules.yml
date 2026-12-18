@@ -55,6 +55,6 @@ jobs:
       - name: Deploy Storage rules after the Firebase Storage bucket is initialized
         if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/ak-pos-2.1.317-professional-base') && vars.AK_ENABLE_STORAGE_DEPLOY == 'true'
         run: firebase deploy --only storage --project ak-onlin-sales --non-interactive
-      - name: Deploy Firebase Cloud Functions only after billing is enabled by the project owner
-        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/ak-pos-2.1.317-professional-base') && vars.AK_ENABLE_FUNCTIONS_DEPLOY == 'true'
+      - name: Deploy Firebase Cloud Functions after source and rules tests pass
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/ak-pos-2.1.317-professional-base')
         run: firebase deploy --only functions --project ak-onlin-sales --non-interactive

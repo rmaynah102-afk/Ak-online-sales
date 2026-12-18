@@ -27,6 +27,26 @@ jobs:
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           command: deploy
           workingDirectory: cloudflare
+      - name: Live smoke-test public download page and APK stream
+        if: ${{ env.CF_API_TOKEN != '' && env.CF_ACCOUNT_ID != '' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          BASE="https://ak-sale-backend.painglin102.workers.dev"
+          PAGE="$(curl --fail --silent --show-error --location --retry 3 --retry-all-errors "$BASE/download/")"
+          echo "$PAGE" | grep -q "AK Sale Professional"
+          echo "$PAGE" | grep -q "APK ကို တိုက်ရိုက် Download"
+          if echo "$PAGE" | grep -qi "github.com"; then
+            echo "Download landing page exposed a GitHub URL."
+            exit 1
+          fi
+          APK="$(mktemp)"
+          trap 'rm -f "$APK"' EXIT
+          curl --fail --silent --show-error --location --retry 3 --retry-all-errors "$BASE/download/latest.apk" -o "$APK"
+          test "$(wc -c < "$APK")" -gt 1000000
+          MAGIC="$(od -An -tx1 -N4 "$APK" | tr -d ' \n')"
+          test "$MAGIC" = "504b0304"
+          echo "Live download smoke test passed; APK bytes: $(wc -c < "$APK")"
       - name: Report missing Cloudflare credentials without exposing secrets
         if: ${{ env.CF_API_TOKEN == '' || env.CF_ACCOUNT_ID == '' }}
         run: echo "Cloudflare deployment skipped. Configure CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID as GitHub Actions secrets.";

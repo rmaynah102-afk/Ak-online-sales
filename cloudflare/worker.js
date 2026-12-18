@@ -246,6 +246,42 @@ async function staffRevoke(request,origin) {
   return json({ok:true},200,origin);
 }
 
+const RELEASE_REPO = "rmaynah102-afk/Ak-online-sales";
+const DOWNLOAD_NAME = "AK-POS-Wholesale-Company-Software.apk";
+async function latestPublicApk() {
+  const response = await fetch("https://api.github.com/repos/"+RELEASE_REPO+"/releases/latest", {
+    headers: { "Accept":"application/vnd.github+json", "User-Agent":"AK-POS-Download-Service" }
+  });
+  if (!response.ok) return null;
+  const release = await response.json().catch(()=>null);
+  const asset = release?.assets?.find(x => String(x.name||"").toLowerCase().endsWith(".apk"));
+  if (!asset?.url || !asset?.browser_download_url) return null;
+  return { tag:release.tag_name||"", version:"2.1.317", publishedAt:release.published_at||"", size:asset.size||0, apiUrl:asset.url, downloadUrl:asset.browser_download_url };
+}
+async function brandedDownloadPage() {
+  const release = await latestPublicApk();
+  const version = release?.version || "2.1.317";
+  const status = release ? "အသစ်ဆုံး Public APK အသင့်ရှိပါသည်။" : "Public Release APK ကို ပြင်ဆင်နေဆဲဖြစ်သည်။";
+  const button = release ? '<a class="download" href="/download/latest.apk">APK ကို တိုက်ရိုက် Download လုပ်ရန်</a>' : '<button disabled>APK မထုတ်ဝေရသေးပါ</button>';
+  const size = release ? (release.size/1048576).toFixed(1)+" MB" : "မထုတ်ဝေရသေး";
+  const html = '<!doctype html><html lang="my"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#10233f"><title>AK POS & Wholesale Company Software</title><style>*{box-sizing:border-box}body{margin:0;background:#eef2f7;color:#17263d;font:16px system-ui,"Noto Sans Myanmar",sans-serif}.wrap{max-width:720px;margin:7vh auto;padding:20px}.card{background:#fff;border:1px solid #d7dfeb;border-radius:20px;padding:28px;box-shadow:0 12px 36px #17263d12}.brand{font-size:13px;letter-spacing:2px;color:#a77b22;font-weight:800}.logo{font-size:34px;font-weight:900;margin:12px 0 4px;color:#122b4d}.sub{color:#53647a;line-height:1.7}.version{display:inline-block;background:#edf2f8;padding:8px 12px;border-radius:9px;margin:16px 0;font-weight:700}.download,button{display:block;text-align:center;background:#173d68;color:white;text-decoration:none;border:0;border-radius:12px;padding:16px;font-weight:800;font-size:17px;width:100%;margin:12px 0}.download:active{opacity:.85}.meta{font-size:13px;color:#65748a;line-height:1.8}.steps{background:#f6f8fb;padding:14px 18px;border-radius:12px;line-height:1.9;margin-top:20px}footer{font-size:12px;color:#738196;text-align:center;margin:18px}</style></head><body><main class="wrap"><section class="card"><div class="brand">AK POS & WHOLESALE COMPANY</div><div class="logo">AK Sale Professional</div><div class="sub">ကုန်မာနှင့် လက်ကား/လက်လီ အရောင်းအဝယ် စီမံခန့်ခွဲမှု Software</div><div class="version">Version '+version+'</div><p>'+status+'</p>'+button+'<div class="meta">APK ဖိုင်အရွယ်အစား: '+size+'<br>Android Application · Signed Release APK</div><div class="steps"><b>တပ်ဆင်နည်း</b><br>၁။ Download ကိုနှိပ်ပါ။<br>၂။ Download ပြီးလျှင် APK ဖိုင်ကိုဖွင့်ပါ။<br>၃။ Android က ခွင့်ပြုချက်တောင်းပါက ဒီ Browser မှ Install ခွင့်ပြုပါ။<br>၄။ Install ကိုနှိပ်ပြီး AK Sale ကိုဖွင့်ပါ။</div></section><footer>AK POS & Wholesale Company Software · Official Download</footer></main></body></html>';
+  return new Response(html,{status:200,headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"public, max-age=120","X-Content-Type-Options":"nosniff"}});
+}
+async function proxyLatestApk() {
+  const release = await latestPublicApk();
+  if (!release) return new Response("Public APK မထုတ်ဝေရသေးပါ။",{status:404,headers:{"Content-Type":"text/plain; charset=utf-8","Cache-Control":"no-store"}});
+  const upstream = await fetch(release.downloadUrl,{headers:{"User-Agent":"AK-POS-Download-Service"},redirect:"follow"});
+  if (!upstream.ok || !upstream.body) return new Response("APK Download ဝန်ဆောင်မှု ယာယီမရနိုင်ပါ။",{status:502});
+  const headers = new Headers();
+  headers.set("Content-Type","application/vnd.android.package-archive");
+  headers.set("Content-Disposition",'attachment; filename="'+DOWNLOAD_NAME+'"');
+  headers.set("Cache-Control","public, max-age=300");
+  headers.set("X-Content-Type-Options","nosniff");
+  headers.set("Content-Length",String(release.size));
+  headers.set("X-AK-Software-Version",release.version);
+  return new Response(upstream.body,{status:200,headers});
+}
+
 function corsHeaders(origin) {
   // The native Android app and GitHub Pages site both call this gateway.
   // Authentication and authorization remain enforced by Firebase upstream.
@@ -278,6 +314,9 @@ export default {
     if (request.method === "OPTIONS") {
       return new Response(null, { status: 204, headers: corsHeaders(origin) });
     }
+
+    if (request.method === "GET" && url.pathname === "/download") return brandedDownloadPage();
+    if (request.method === "GET" && url.pathname === "/download/latest.apk") return proxyLatestApk();
 
     if (url.pathname === "/owner/provision" && request.method === "POST") return json({ ok:false, error:"google_owner_invitation_required" },410,origin);
     if (url.pathname === "/staff/provision" && request.method === "POST") return staffProvision(request, origin);

@@ -6,6 +6,7 @@ const source = await readFile(new URL("./worker.js", import.meta.url), "utf8");
 const { default: worker } = await import("data:text/javascript;base64," + Buffer.from(source).toString("base64"));
 
 function request(body, authorization = "Bearer owner-id-token") {
+  const completeBody = { shopName: "Test Hardware Shop", plan: "30-days", ...body };
   return new Request("https://ak-sale-backend.painglin102.workers.dev/owner/provision", {
     method: "POST",
     headers: {
@@ -13,7 +14,7 @@ function request(body, authorization = "Bearer owner-id-token") {
       "Authorization": authorization,
       "Content-Type": "application/json"
     },
-    body: JSON.stringify(body)
+    body: JSON.stringify(completeBody)
   });
 }
 

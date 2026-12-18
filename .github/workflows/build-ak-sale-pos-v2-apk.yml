@@ -134,6 +134,25 @@ jobs:
         run: node --check scripts/install-native-printer.js
       - name: Generate Android project
         run: npx cap add android
+      - name: Configure Maven Central mirror fallback
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          root=Path("android")
+          mirror='maven { url "https://maven-central.storage-download.googleapis.com/maven2" }'
+          changed=0
+          for p in root.rglob("*"):
+              if p.suffix not in (".gradle", ".kts") or not p.is_file():
+                  continue
+              try: s=p.read_text()
+              except UnicodeDecodeError: continue
+              if "mavenCentral()" not in s or mirror in s: continue
+              s=s.replace("mavenCentral()", mirror+"\\n                mavenCentral()")
+              p.write_text(s); changed+=1
+          if changed == 0:
+              raise SystemExit("Could not configure Maven Central mirror fallback")
+          print("Configured Google-hosted Maven Central mirror in", changed, "Gradle file(s)")
+          PY
       - name: Add Firebase Android OAuth configuration
         run: |
           test -s google-services.json

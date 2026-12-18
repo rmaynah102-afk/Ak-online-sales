@@ -359,6 +359,8 @@ async function boot(){
   try{
    const email=(u.email||"").toLowerCase();
    if(email===OWNER){
+    const ownerAuthInfo=await u.getIdTokenResult(true);
+    if(ownerAuthInfo?.claims?.firebase?.sign_in_provider!=="google.com"||u.emailVerified!==true){await auth.signOut();show("loginPanel");status("Platform Owner သည် အတည်ပြုပြီးသော Google Account ဖြင့်သာ ဝင်ရပါမည်။");return}
     staffRole="owner";shopId=u.uid;
     $("userBadge").textContent="Platform Owner";
     $("ownerControlBtn").classList.remove("hidden");

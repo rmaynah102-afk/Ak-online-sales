@@ -40,166 +40,22 @@ const ALLOWED_FUNCTIONS = new Set([
 
 
 const ALLOWED_ORIGINS = new Set(["https://rmaynah102-afk.github.io","capacitor://localhost","https://localhost","http://localhost","http://localhost:8100"]);
-async function provisionShopOwner(request, env, origin) {
-  const auth = (request.headers.get("Authorization") || "").match(/^Bearer\s+(\S+)$/i);
-  if (!auth) return json({ ok: false, error: "unauthenticated" }, 401, origin);
-  let body;
-  try { body = await request.json(); } catch { return json({ ok: false, error: "invalid_json" }, 400, origin); }
-  const email = String(body.email || "").trim().toLowerCase();
-  const password = String(body.password || "");
-  const shopName = String(body.shopName || "").trim().slice(0,100);
-  const plan = String(body.plan || "30-days");
-  const planDays = {"trial-5-days":5,"30-days":30,"90-days":90,"180-days":180,"365-days":365}[plan];
-  const apiKey = String(body.apiKey || "");
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email === "painglin102@gmail.com") return json({ ok: false, error: "invalid_shop_owner_email" }, 400, origin);
-  if (password.length < 8 || password.length > 128) return json({ ok: false, error: "password_must_be_8_to_128_characters" }, 400, origin);
-  if (shopName.length < 2 || !planDays) return json({ ok: false, error: "shop_name_or_package_invalid" }, 400, origin);
-  if (!apiKey || apiKey.length > 200) return json({ ok: false, error: "firebase_api_key_required" }, 400, origin);
-
-  // Verify the caller against Firebase Auth; never trust client-supplied role fields.
-  const callerResponse = await fetch("https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=" + encodeURIComponent(apiKey), {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ idToken: auth[1] })
-  });
-  const callerData = await callerResponse.json().catch(() => ({}));
-  const caller = callerData.users && callerData.users[0];
-  if (!callerResponse.ok || !caller || caller.emailVerified !== true || String(caller.email || "").toLowerCase() !== "painglin102@gmail.com") {
-    return json({ ok: false, error: "platform_owner_verification_failed" }, 403, origin);
-  }
-
-  let uid = "", shopToken = "", emailVerified = false, accountReused = false;
-  const createResponse = await fetch("https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=" + encodeURIComponent(apiKey), {
-    method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email, password, returnSecureToken: true })
-  });
-  const created = await createResponse.json().catch(() => ({}));
-
-  if (createResponse.ok && created.localId && created.idToken) {
-    uid = created.localId;
-    shopToken = created.idToken;
-  } else {
-    const reason = String(created.error && created.error.message || "");
-    if (reason !== "EMAIL_EXISTS") {
-      return json({ ok: false, error: reason.slice(0, 120) || "shop_owner_create_failed" }, 400, origin);
-    }
-
-    // Earlier versions may already have created this Firebase account before the
-    // license write failed. Reuse it only when the supplied password authenticates.
-    const loginResponse = await fetch("https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=" + encodeURIComponent(apiKey), {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, password, returnSecureToken: true })
-    });
-    const login = await loginResponse.json().catch(() => ({}));
-    if (!loginResponse.ok || !login.localId || !login.idToken) {
-      const resetResponse = await fetch("https://identitytoolkit.googleapis.com/v1/accounts:sendOobCode?key=" + encodeURIComponent(apiKey), {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ requestType: "PASSWORD_RESET", email })
-      });
-      const reset = await resetResponse.json().catch(() => ({}));
-      return json({
-        ok: false,
-        error: resetResponse.ok ? "shop_owner_email_exists_password_reset_sent" : "shop_owner_email_exists_use_password_recovery",
-        passwordResetSent: resetResponse.ok,
-        recoveryError: resetResponse.ok ? undefined : String(reset.error && reset.error.message || "password_reset_failed").slice(0, 100)
-      }, 409, origin);
-    }
-    const existingLookup = await fetch("https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=" + encodeURIComponent(apiKey), {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ idToken: login.idToken })
-    });
-    const existingData = await existingLookup.json().catch(() => ({}));
-    const existingUser = existingData.users && existingData.users[0];
-    if (!existingLookup.ok || !existingUser || String(existingUser.email || "").toLowerCase() !== email) {
-      return json({ ok: false, error: "existing_shop_owner_account_verification_failed" }, 409, origin);
-    }
-    uid = login.localId;
-    shopToken = login.idToken;
-    emailVerified = existingUser.emailVerified === true;
-    accountReused = true;
-  }
-
-  let verificationEmailSent = false, verificationError;
-  if (!emailVerified) {
-    const verifyResponse = await fetch("https://identitytoolkit.googleapis.com/v1/accounts:sendOobCode?key=" + encodeURIComponent(apiKey), {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ requestType: "VERIFY_EMAIL", idToken: shopToken })
-    });
-    const verification = await verifyResponse.json().catch(() => ({}));
-    verificationEmailSent = verifyResponse.ok;
-    if (!verifyResponse.ok) verificationError = String(verification.error && verification.error.message || "verification_email_send_failed").slice(0, 100);
-  }
-
-  // Create the tenant license and increment the platform capacity in one
-  // Firestore commit, authenticated as the verified Platform Owner.
-  const existingLicense = await firestoreGet("licenses/" + encodeURIComponent(uid), auth[1]);
-  if (existingLicense.response.ok) {
-    if (!accountReused) await fetch("https://identitytoolkit.googleapis.com/v1/accounts:delete?key=" + encodeURIComponent(apiKey), {
-      method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({idToken:shopToken})
-    }).catch(()=>{});
-    return json({ok:false,error:"shop_license_already_exists"},409,origin);
-  }
-  if (existingLicense.response.status !== 404) {
-    if (!accountReused) await fetch("https://identitytoolkit.googleapis.com/v1/accounts:delete?key=" + encodeURIComponent(apiKey), {
-      method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({idToken:shopToken})
-    }).catch(()=>{});
-    return json({ok:false,error:"shop_license_lookup_failed"},502,origin);
-  }
-  const capacity = await firestoreGet("platformMeta/shopCapacity", auth[1]);
-  if (!capacity.response.ok || !capacity.data?.updateTime) {
-    if (!accountReused) await fetch("https://identitytoolkit.googleapis.com/v1/accounts:delete?key=" + encodeURIComponent(apiKey), {
-      method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({idToken:shopToken})
-    }).catch(()=>{});
-    return json({ok:false,error:"shop_capacity_not_initialized"},409,origin);
-  }
-  const currentCount = Number(capacity.data.fields?.activeShopCount?.integerValue);
-  if (!Number.isInteger(currentCount) || currentCount < 0 || currentCount >= 10000) {
-    if (!accountReused) await fetch("https://identitytoolkit.googleapis.com/v1/accounts:delete?key=" + encodeURIComponent(apiKey), {
-      method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({idToken:shopToken})
-    }).catch(()=>{});
-    return json({ok:false,error:"shop_capacity_limit_reached"},409,origin);
-  }
-  const now = new Date();
-  const expiresAt = new Date(now.getTime() + planDays * 86400000).toISOString();
-  const documentRoot = "projects/" + PROJECT_ID + "/databases/(default)/documents";
-  const commit = await fetch("https://firestore.googleapis.com/v1/" + documentRoot + ":commit", {
-    method:"POST",
-    headers:{"Authorization":"Bearer " + auth[1],"Content-Type":"application/json"},
-    body:JSON.stringify({writes:[
-      {update:{name:documentRoot+"/licenses/"+uid,fields:{
-        uid:{stringValue:uid},email:{stringValue:email},shopName:{stringValue:shopName},
-        industryType:{stringValue:"hardware-electrical"},status:{stringValue:"active"},
-        plan:{stringValue:plan},expiresAt:{timestampValue:expiresAt},
-        provisionedBy:{stringValue:"painglin102@gmail.com"}
-      }},updateTransforms:[
-        {fieldPath:"provisionedAt",setToServerValue:"REQUEST_TIME"},
-        {fieldPath:"updatedAt",setToServerValue:"REQUEST_TIME"}
-      ],currentDocument:{exists:false}},
-      {update:{name:documentRoot+"/platformMeta/shopCapacity",fields:{
-        activeShopCount:{integerValue:String(currentCount+1)},
-        lastIssuedUid:{stringValue:uid}
-      }},updateMask:{fieldPaths:["activeShopCount","lastIssuedUid"]},
-      updateTransforms:[{fieldPath:"updatedAt",setToServerValue:"REQUEST_TIME"}],
-      currentDocument:{updateTime:capacity.data.updateTime}}
-    ]})
-  });
-  const commitData = await commit.json().catch(()=>({}));
-  if (!commit.ok) {
-    if (!accountReused) await fetch("https://identitytoolkit.googleapis.com/v1/accounts:delete?key=" + encodeURIComponent(apiKey), {
-      method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({idToken:shopToken})
-    }).catch(()=>{});
-    return json({ok:false,error:String(commitData.error?.message||"shop_license_provision_failed").slice(0,180)},commit.status===409?409:400,origin);
-  }
-  return json({
-    ok:true,uid,email,shopName,plan,expiresAt,emailVerified,
-    verificationEmailSent,verificationError,accountReused,
-    credentialManagedBy:"platform-owner"
-  },200,origin);
-}
-
 const STAFF_EMAIL_DOMAIN = "akstaff.app";
 
 function bearerToken(request) {
   const match = (request.headers.get("Authorization") || "").match(/^Bearer\s+(\S+)$/i);
   return match ? match[1] : "";
 }
+function firebaseSignInProvider(idToken) {
+  try {
+    const part = String(idToken || "").split(".")[1];
+    if (!part) return "";
+    const base64 = part.replace(/-/g, "+").replace(/_/g, "/");
+    const payload = JSON.parse(atob(base64.padEnd(Math.ceil(base64.length / 4) * 4, "=")));
+    return String(payload.firebase?.sign_in_provider || "");
+  } catch { return ""; }
+}
+
 async function verifyShopOwner(request, body, origin) {
   const idToken = bearerToken(request);
   const apiKey = String(body.apiKey || "");
@@ -211,7 +67,8 @@ async function verifyShopOwner(request, body, origin) {
   const payload = await response.json().catch(()=>({}));
   const user = payload.users && payload.users[0];
   if (!response.ok || !user || user.emailVerified !== true || !user.localId ||
-      !String(user.email||"").includes("@") || String(user.email).toLowerCase() === "painglin102@gmail.com") {
+      !String(user.email||"").includes("@") || String(user.email).toLowerCase() === "painglin102@gmail.com" ||
+      firebaseSignInProvider(idToken) !== "google.com") {
     return { response: json({ok:false,error:"verified_shop_owner_required"},403,origin) };
   }
   // A secondary shop owner has a different Firebase UID. Resolve the shared
@@ -422,7 +279,7 @@ export default {
       return new Response(null, { status: 204, headers: corsHeaders(origin) });
     }
 
-    if (url.pathname === "/owner/provision" && request.method === "POST") return provisionShopOwner(request, env, origin);
+    if (url.pathname === "/owner/provision" && request.method === "POST") return json({ ok:false, error:"google_owner_invitation_required" },410,origin);
     if (url.pathname === "/staff/provision" && request.method === "POST") return staffProvision(request, origin);
     if (url.pathname === "/staff/list" && request.method === "POST") return staffList(request, origin);
     if (url.pathname === "/staff/revoke" && request.method === "POST") return staffRevoke(request, origin);

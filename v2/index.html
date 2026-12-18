@@ -729,8 +729,9 @@ $("saveSale").onclick=async()=>{
    });
   }catch(txError){
    if(navigator.onLine!==false)throw txError;
-   const map=new Map();let costTotal=0,profitTotal=0;
-   for(const item of items){const p=products.find(x=>x.id===item.productId);if(!p)throw Error("Offline အရောင်းအတွက် ပစ္စည်း Cache မရှိပါ: "+item.name);const stock=Number(p.stock||0);if(item.qty>stock)throw Error(item.name+" လက်ကျန်မလုံလောက်ပါ: "+stock);map.set(item.productId,{stock});costTotal+=Number(p.cost||0)*item.qty;profitTotal+=(item.price-Number(p.cost||0))*item.qty}
+   const map=new Map(),groupedQty=new Map();let costTotal=0,profitTotal=0;
+   for(const item of items){const p=products.find(x=>x.id===item.productId);if(!p)throw Error("Offline အရောင်းအတွက် ပစ္စည်း Cache မရှိပါ: "+item.name);map.set(item.productId,{stock:Number(p.stock||0)});groupedQty.set(item.productId,(groupedQty.get(item.productId)||0)+item.qty);costTotal+=Number(p.cost||0)*item.qty;profitTotal+=(item.price-Number(p.cost||0))*item.qty}
+   for(const [id,qty] of groupedQty){const p=products.find(x=>x.id===id),stock=map.get(id)?.stock||0;if(qty>stock)throw Error((p?.name||id)+" လက်ကျန်မလုံလောက်ပါ: လိုအပ် "+qty+" / လက်ကျန် "+stock)}
    const batch=db.batch();
    const grouped=new Map();items.forEach(item=>grouped.set(item.productId,(grouped.get(item.productId)||0)+item.qty));grouped.forEach((qty,productId)=>{const item=items.find(x=>x.productId===productId);batch.update(col("products").doc(productId),{stock:firebase.firestore.FieldValue.increment(-qty)});batch.set(col("stockMovements").doc(),{productId,productName:item.name,type:"SALE_OUT",quantity:-qty,reason:"Sale (offline queued)",offlineQueued:true,createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid,referenceId:saleRef.id})});
    batch.set(saleRef,{productId:items.length===1?items[0].productId:"multi",productName:items.map(x=>x.name).join(", "),items,qty:qtyTotal,price:subtotal/Math.max(1,qtyTotal),subtotal,total:subtotal,paid,initialPaid:paid,due:subtotal-paid,customer:$("saleCustomer").value.trim(),customerPhone:$("saleCustomerPhone").value.trim(),cashier:user?.displayName||user?.email||staffRole,payment:payType,createdAt:firebase.firestore.FieldValue.serverTimestamp()});

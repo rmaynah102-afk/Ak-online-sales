@@ -5,124 +5,47 @@ import assert from "node:assert/strict";
 const source = await readFile(new URL("./worker.js", import.meta.url), "utf8");
 const { default: worker } = await import("data:text/javascript;base64," + Buffer.from(source).toString("base64"));
 
-function request(body, authorization = "Bearer owner-id-token") {
-  const completeBody = { shopName: "Test Hardware Shop", plan: "30-days", ...body };
-  return new Request("https://ak-sale-backend.painglin102.workers.dev/owner/provision", {
-    method: "POST",
-    headers: {
-      "Origin": "https://rmaynah102-afk.github.io",
-      "Authorization": authorization,
-      "Content-Type": "application/json"
-    },
-    body: JSON.stringify(completeBody)
-  });
+function testIdToken(provider = "google.com") {
+  const payload = Buffer.from(JSON.stringify({ firebase: { sign_in_provider: provider } })).toString("base64url");
+  return "header." + payload + ".signature";
 }
 
-test("rejects missing or malformed Bearer authorization before contacting Firebase", async () => {
+test("disables legacy password-based shop-owner provisioning", async () => {
   const originalFetch = globalThis.fetch;
   let calls = 0;
   globalThis.fetch = async () => { calls++; throw new Error("Firebase must not be called"); };
   try {
-    const response = await worker.fetch(request({ email: "shop@example.com", password: "password123", apiKey: "test" }, "owner-id-token"), {});
-    assert.equal(response.status, 401);
-    assert.equal((await response.json()).error, "unauthenticated");
+    const response = await worker.fetch(new Request("https://ak-sale-backend.painglin102.workers.dev/owner/provision", {
+      method: "POST",
+      headers: { "Origin": "https://rmaynah102-afk.github.io", "Content-Type": "application/json" },
+      body: JSON.stringify({ email: "shop@example.com", password: "password123", apiKey: "test" })
+    }), {});
+    assert.equal(response.status, 410);
+    assert.equal((await response.json()).error, "google_owner_invitation_required");
     assert.equal(calls, 0);
   } finally { globalThis.fetch = originalFetch; }
 });
 
-test("rejects malformed shop-owner email before contacting Firebase", async () => {
-  const originalFetch = globalThis.fetch;
-  let calls = 0;
-  globalThis.fetch = async () => { calls++; throw new Error("Firebase must not be called"); };
-  try {
-    const response = await worker.fetch(request({ email: "not-an-email", password: "password123", apiKey: "test" }), {});
-    assert.equal(response.status, 400);
-    assert.equal((await response.json()).error, "invalid_shop_owner_email");
-    assert.equal(calls, 0);
-  } finally { globalThis.fetch = originalFetch; }
-});
-
-test("rejects an unverified Platform Owner before creating a shop account", async () => {
+test("rejects a shop-owner token authenticated with password", async () => {
   const originalFetch = globalThis.fetch;
   let calls = 0;
   globalThis.fetch = async () => {
     calls++;
-    return new Response(JSON.stringify({ users: [{ email: "painglin102@gmail.com", emailVerified: false }] }), { status: 200 });
+    return new Response(JSON.stringify({ users: [{ email: "shop@example.com", localId: "shop-owner-uid", emailVerified: true }] }), { status: 200 });
   };
   try {
-    const response = await worker.fetch(request({ email: "shop@example.com", password: "password123", apiKey: "test-api-key" }), {});
+    const response = await worker.fetch(new Request("https://ak-sale-backend.painglin102.workers.dev/staff/list", {
+      method: "POST",
+      headers: { "Origin": "https://rmaynah102-afk.github.io", "Authorization": "Bearer " + testIdToken("password"), "Content-Type": "application/json" },
+      body: JSON.stringify({ apiKey: "test-api-key" })
+    }), {});
     assert.equal(response.status, 403);
-    assert.equal((await response.json()).error, "platform_owner_verification_failed");
+    assert.equal((await response.json()).error, "verified_shop_owner_required");
     assert.equal(calls, 1);
   } finally { globalThis.fetch = originalFetch; }
 });
 
-test("reuses an existing shop-owner account when the Owner-supplied password authenticates", async () => {
-  const originalFetch = globalThis.fetch;
-  const calls = [];
-  globalThis.fetch = async (url, options) => {
-    const u = String(url); calls.push({ url: u, options });
-    if (u.includes("accounts:lookup") && calls.length === 1) return new Response(JSON.stringify({ users: [{ email: "painglin102@gmail.com", emailVerified: true }] }), { status: 200 });
-    if (u.includes("accounts:signUp")) return new Response(JSON.stringify({ error: { message: "EMAIL_EXISTS" } }), { status: 400 });
-    if (u.includes("accounts:signInWithPassword")) return new Response(JSON.stringify({ localId: "existing-shop-uid", idToken: "existing-shop-token" }), { status: 200 });
-    if (u.includes("accounts:lookup")) return new Response(JSON.stringify({ users: [{ localId: "existing-shop-uid", email: "shop@example.com", emailVerified: true }] }), { status: 200 });
-    if (u.includes("firestore.googleapis.com") && u.endsWith("/documents:commit")) return new Response(JSON.stringify({ writeResults: [{}, {}] }), { status: 200 });
-    if (u.includes("firestore.googleapis.com") && u.includes("platformMeta")) return new Response(JSON.stringify({ updateTime: "2026-12-18T00:00:00Z", fields: { activeShopCount: { integerValue: "0" } } }), { status: 200 });
-    if (u.includes("firestore.googleapis.com")) return new Response(JSON.stringify({ error: { status: "NOT_FOUND" } }), { status: 404 });
-    throw new Error("Unexpected Firebase request: " + u);
-  };
-  try {
-    const response = await worker.fetch(request({ email: "shop@example.com", password: "password123", apiKey: "test-api-key" }), {});
-    const body = await response.json();
-    assert.equal(response.status, 200);
-    assert.equal(body.ok, true);
-    assert.equal(body.uid, "existing-shop-uid");
-    assert.equal(body.accountReused, true);
-    assert.equal(body.emailVerified, true);
-    assert.equal(body.verificationEmailSent, false);
-    assert.ok(calls.length >= 7);
-  } finally { globalThis.fetch = originalFetch; }
-});
-
-test("sends password recovery for an existing account when the entered password does not match", async () => {
-  const originalFetch = globalThis.fetch;
-  const calls = [];
-  globalThis.fetch = async (url, options) => {
-    const u = String(url); calls.push({ url: u, options });
-    if (u.includes("accounts:lookup")) return new Response(JSON.stringify({ users: [{ email: "painglin102@gmail.com", emailVerified: true }] }), { status: 200 });
-    if (u.includes("accounts:signUp")) return new Response(JSON.stringify({ error: { message: "EMAIL_EXISTS" } }), { status: 400 });
-    if (u.includes("accounts:signInWithPassword")) return new Response(JSON.stringify({ error: { message: "INVALID_LOGIN_CREDENTIALS" } }), { status: 400 });
-    if (u.includes("accounts:sendOobCode")) return new Response(JSON.stringify({ email: "shop@example.com" }), { status: 200 });
-    throw new Error("Unexpected Firebase request: " + u);
-  };
-  try {
-    const response = await worker.fetch(request({ email: "shop@example.com", password: "wrong-pass-123", apiKey: "test-api-key" }), {});
-    const body = await response.json();
-    assert.equal(response.status, 409);
-    assert.equal(body.error, "shop_owner_email_exists_password_reset_sent");
-    assert.equal(body.passwordResetSent, true);
-    const reset = calls.find(x => x.url.includes("accounts:sendOobCode"));
-    assert.equal(JSON.parse(reset.options.body).requestType, "PASSWORD_RESET");
-  } finally { globalThis.fetch = originalFetch; }
-});
-
-test("rejects an unverified or non-Platform Owner caller", async () => {
-  const originalFetch = globalThis.fetch;
-  let calls = 0;
-  globalThis.fetch = async () => {
-    calls++;
-    return new Response(JSON.stringify({ users: [{ email: "someone@example.com", emailVerified: true }] }), { status: 200 });
-  };
-  try {
-    const response = await worker.fetch(request({ email: "shop@example.com", password: "password123", apiKey: "test-api-key" }), {});
-    assert.equal(response.status, 403);
-    assert.equal((await response.json()).error, "platform_owner_verification_failed");
-    assert.equal(calls, 1);
-  } finally { globalThis.fetch = originalFetch; }
-});
-
-
-function staffRequest(path, body, authorization = "Bearer shop-owner-id-token") {
+function staffRequest(path, body, authorization = "Bearer " + testIdToken()) {
   return new Request("https://ak-sale-backend.painglin102.workers.dev"+path, {
     method:"POST",
     headers:{

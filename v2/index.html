@@ -401,27 +401,23 @@ async function boot(){
       }else if(signInProvider==="password"){
        throw Error("ဤ Gmail အတွက် အသက်ဝင်သော ဆိုင် License မရှိပါ။ Platform Owner ထံ ဆက်သွယ်ပါ။");
       }else{
-       try{
-        await firebase.functions().httpsCallable("claimOwnerProvisioning")({});
-        await u.getIdToken(true);
-        tokenInfo=await u.getIdTokenResult(true);
-        effectiveShopId=String(tokenInfo.claims.shopId||u.uid);
-        effectiveRole=["owner","manager","cashier","employee"].includes(tokenInfo.claims.shopRole)?tokenInfo.claims.shopRole:"employee";
-       }catch(primaryOwnerError){
-        if(primaryOwnerError?.code==="functions/not-found"){
-         await claimOwnerInvite(u);
-        }else if(primaryOwnerError?.code==="functions/permission-denied"||primaryOwnerError?.code==="functions/failed-precondition"){
-         try{
-          await firebase.functions().httpsCallable("claimSecondaryShopOwnerInvite")({});
-          await u.getIdToken(true);
-          tokenInfo=await u.getIdTokenResult(true);
-          effectiveShopId=String(tokenInfo.claims.shopId||u.uid);
-          effectiveRole=["owner","manager","cashier","employee"].includes(tokenInfo.claims.shopRole)?tokenInfo.claims.shopRole:"employee";
-         }catch(secondaryOwnerError){
-          if(secondaryOwnerError?.code==="functions/not-found")throw primaryOwnerError;
-          throw secondaryOwnerError;
-         }
-        }else throw primaryOwnerError;
+       // Primary shop-owner invitations are claimed directly through Firestore.
+       // This keeps the Spark/free-plan login path independent of Cloud Functions.
+       const primaryInvite=await db.collection("pendingOwnerInvites").doc(email).get();
+       if(primaryInvite.exists){
+        await claimOwnerInvite(u);
+        effectiveShopId=u.uid;effectiveRole="owner";
+       }else{
+        // Preserve the existing optional secondary-owner workflow.
+        try{
+         await firebase.functions().httpsCallable("claimSecondaryShopOwnerInvite")({});
+         await u.getIdToken(true);
+         tokenInfo=await u.getIdTokenResult(true);
+         effectiveShopId=String(tokenInfo.claims.shopId||u.uid);
+         effectiveRole=["owner","manager","cashier","employee"].includes(tokenInfo.claims.shopRole)?tokenInfo.claims.shopRole:"employee";
+        }catch(secondaryOwnerError){
+         throw secondaryOwnerError;
+        }
        }
       }
      }

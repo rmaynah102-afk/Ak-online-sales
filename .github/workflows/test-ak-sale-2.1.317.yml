@@ -6,6 +6,8 @@ on:
       - "v2/**"
       - "native/**"
       - "scripts/**"
+      - "functions/**"
+      - "firebase-config.js"
       - "cloudflare/**"
       - "firestore.rules"
       - "tests/firestore/**"
@@ -26,6 +28,8 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
+      - name: Check Cloud Functions JavaScript syntax
+        run: node --check functions/index.js
       - name: Validate application JavaScript syntax
         shell: bash
         run: |

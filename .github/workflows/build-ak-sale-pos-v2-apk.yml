@@ -268,7 +268,29 @@ jobs:
           AK_RELEASE_STORE_PASSWORD: ${{ secrets.AK_RELEASE_STORE_PASSWORD }}
           AK_RELEASE_KEY_ALIAS: ${{ secrets.AK_RELEASE_KEY_ALIAS }}
           AK_RELEASE_KEY_PASSWORD: ${{ secrets.AK_RELEASE_KEY_PASSWORD }}
-        run: ./gradlew assembleRelease --no-daemon
+        run: |
+          set -uo pipefail
+          for attempt in 1 2 3; do
+            echo "Gradle release build attempt $attempt/3"
+            set +e
+            ./gradlew assembleRelease --no-daemon 2>&1 | tee "gradle-release-attempt-$attempt.log"
+            status=${PIPESTATUS[0]}
+            set -e
+            if [ "$status" -eq 0 ]; then
+              exit 0
+            fi
+            if ! grep -Eqi '429|Too Many Requests' "gradle-release-attempt-$attempt.log"; then
+              echo "Build failed for a non-rate-limit reason; not retrying."
+              exit "$status"
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              delay=$((attempt * 45))
+              echo "Maven Central rate limit detected; waiting ${delay}s before retry."
+              sleep "$delay"
+            fi
+          done
+          echo "Gradle build still blocked by Maven Central rate limiting after 3 attempts."
+          exit 1
       - name: Upload signed release APK
         if: steps.signing.outputs.ready == 'true'
         uses: actions/upload-artifact@v4

@@ -231,7 +231,7 @@ service cloud.firestore {
         && request.resource.data.merchantStaff == true
         && request.resource.data.email is string
         && request.resource.data.email.matches('^staff\\.[a-f0-9]{12}@akstaff\\.app$')
-        && request.resource.data.role in ['manager','cashier']
+        && request.resource.data.role in ['manager','cashier','employee']
         && request.resource.data.status == 'active'
         && request.resource.data.name is string
         && request.resource.data.createdBy == request.auth.uid
@@ -239,7 +239,7 @@ service cloud.firestore {
         && request.resource.data.merchantCodeHash is string
         && request.resource.data.merchantCodeHash.size() == 64
         && !request.resource.data.merchantCodeHash.matches('.*[^a-f0-9].*')
-        && request.resource.data.slotId in [request.resource.data.shopId + '_1', request.resource.data.shopId + '_2']
+        && request.resource.data.slotId in [request.resource.data.shopId + '_1', request.resource.data.shopId + '_2', request.resource.data.shopId + '_3']
         && existsAfter(/databases/$(database)/documents/shopStaffSlots/$(request.resource.data.slotId))
         && getAfter(/databases/$(database)/documents/shopStaffSlots/$(request.resource.data.slotId)).data.uid == memberUid
         && getAfter(/databases/$(database)/documents/shopStaffSlots/$(request.resource.data.slotId)).data.shopId == request.resource.data.shopId
@@ -303,11 +303,12 @@ service cloud.firestore {
       allow read: if request.auth != null
         && ((exists(/databases/$(database)/documents/shopStaffSlots/$(slotId))
               && get(/databases/$(database)/documents/shopStaffSlots/$(slotId)).data.uid == request.auth.uid)
-          || (slotId in [request.auth.uid + '_1', request.auth.uid + '_2'] && activeShopLicense(request.auth.uid))
+          || (slotId in [request.auth.uid + '_1', request.auth.uid + '_2', request.auth.uid + '_3'] && activeShopLicense(request.auth.uid))
           || (exists(/databases/$(database)/documents/shopMembers/$(request.auth.uid))
             && slotId in [
               get(/databases/$(database)/documents/shopMembers/$(request.auth.uid)).data.shopId + '_1',
-              get(/databases/$(database)/documents/shopMembers/$(request.auth.uid)).data.shopId + '_2'
+              get(/databases/$(database)/documents/shopMembers/$(request.auth.uid)).data.shopId + '_2',
+              get(/databases/$(database)/documents/shopMembers/$(request.auth.uid)).data.shopId + '_3'
             ]
             && isPosShopOwner(get(/databases/$(database)/documents/shopMembers/$(request.auth.uid)).data.shopId)));
       allow create: if (
@@ -316,7 +317,7 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['shopId','uid','slot','createdAt','inviteCode'])
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.shopId is string
-        && request.resource.data.slot in [1,2]
+        && request.resource.data.slot in [1,2,3]
         && ((request.resource.data.slot == 1 && slotId == request.resource.data.shopId + '_1')
           || (request.resource.data.slot == 2 && slotId == request.resource.data.shopId + '_2')
           || (request.resource.data.slot == 3 && slotId == request.resource.data.shopId + '_3'))
@@ -340,7 +341,8 @@ service cloud.firestore {
         && request.resource.data.uid is string
         && request.resource.data.slot in [1,2]
         && ((request.resource.data.slot == 1 && slotId == request.resource.data.shopId + '_1')
-          || (request.resource.data.slot == 2 && slotId == request.resource.data.shopId + '_2'))
+          || (request.resource.data.slot == 2 && slotId == request.resource.data.shopId + '_2')
+          || (request.resource.data.slot == 3 && slotId == request.resource.data.shopId + '_3'))
         && request.resource.data.merchantStaff == true
         && 'role' in request.resource.data.keys()
         && request.resource.data.role in ['manager','cashier']

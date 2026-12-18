@@ -310,13 +310,16 @@ export default {
     const url = new URL(request.url);
     const origin = request.headers.get("Origin");
 
+    // Public software downloads must work from ordinary mobile browsers and
+    // embedded browsers regardless of their Origin header. Keep API CORS
+    // restrictions below this public, read-only download route.
+    if (request.method === "GET" && url.pathname === "/download") return brandedDownloadPage();
+    if (request.method === "GET" && url.pathname === "/download/latest.apk") return proxyLatestApk();
+
     if (origin && !ALLOWED_ORIGINS.has(origin)) return json({ ok: false, error: "origin_not_allowed" }, 403, null);
     if (request.method === "OPTIONS") {
       return new Response(null, { status: 204, headers: corsHeaders(origin) });
     }
-
-    if (request.method === "GET" && url.pathname === "/download") return brandedDownloadPage();
-    if (request.method === "GET" && url.pathname === "/download/latest.apk") return proxyLatestApk();
 
     if (url.pathname === "/owner/provision" && request.method === "POST") return json({ ok:false, error:"google_owner_invitation_required" },410,origin);
     if (url.pathname === "/staff/provision" && request.method === "POST") return staffProvision(request, origin);

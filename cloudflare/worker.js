@@ -309,7 +309,7 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const origin = request.headers.get("Origin");
-    const pathname = url.pathname.replace(/\\/+$/, "") || "/";
+    const pathname = url.pathname.replace(/\/+$/, "") || "/";
 
     // Public download landing page: accept the root URL, with or without a
     // trailing slash, so mobile browsers do not land on a not-found route.

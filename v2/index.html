@@ -765,8 +765,8 @@ $("approveGoogleStaffBtn").onclick=async()=>{
    const slotSnaps=await Promise.all(slotRefs.map(ref=>tx.get(ref)));
    const slotIndex=slotSnaps.findIndex(x=>!x.exists),slot=slotIndex+1;
    if(!slot)throw Error("ဝန်ထမ်းနေရာ ၃ ခု ပြည့်နေပါပြီ။");
-   tx.create(memberRef,{shopId:shop,role:invite.role,status:"active",email,createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:shop,inviteCode:code,slotId:shop+"_"+slot,canPrint:false});
-   tx.create(slotRefs[slotIndex],{shopId:shop,uid:u.uid,slot,createdAt:firebase.firestore.FieldValue.serverTimestamp(),inviteCode:code});
+   tx.set(memberRef,{shopId:shop,role:invite.role,status:"active",email,createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:shop,inviteCode:code,slotId:shop+"_"+slot,canPrint:false});
+   tx.set(slotRefs[slotIndex],{shopId:shop,uid:u.uid,slot,createdAt:firebase.firestore.FieldValue.serverTimestamp(),inviteCode:code});
    tx.update(inviteRef,{status:"claimed",claimedBy:u.uid,claimedAt:firebase.firestore.FieldValue.serverTimestamp()});
    result={shopId:shop,role:invite.role};
   });

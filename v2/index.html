@@ -543,14 +543,15 @@ $("createShopBtn").onclick=async()=>{
   const email=$("newEmail").value.trim().toLowerCase(),password=$("newPassword").value,shopName=$("shopName").value.trim(),plan=$("plan").value;
   if(!shopName||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw Error("ဆိုင်အမည်နှင့် မှန်ကန်သော Gmail ဖြည့်ပါ");
   if(email===OWNER)throw Error("Owner Gmail ကို ဆိုင်ရှင်အဖြစ် မသုံးနိုင်ပါ");
-  button.disabled=true;out.textContent="ဆိုင်အရေအတွက်နှင့် Gmail ဖိတ်ကြားချက် စစ်ဆေးနေသည်...";
+  if(password.length<8)throw Error("ဆိုင်ရှင် Password ကို အနည်းဆုံး ၈ လုံး ထည့်ပါ။");
+  button.disabled=true;out.textContent="ဆိုင်ရှင် Firebase အကောင့်နှင့် လိုင်စင် ဖန်တီးနေသည်...";
   // Server-side callable enforces the 100-shop capacity atomically; avoid client-side Firestore writes here.
   const days=planDays(plan),expiry=new Date(Date.now()+days*86400000),expiresOn=[expiry.getFullYear(),String(expiry.getMonth()+1).padStart(2,"0"),String(expiry.getDate()).padStart(2,"0")].join("-");
   const result=await callablePost("createShopOwnerAccount",{email,password,shopName,industryType:"hardware",plan,expiresOn},await ownerToken());
   if(!result?.ok||!result.accountCreated)throw Error("Firebase ဆိုင်ရှင်အကောင့် ဖန်တီးမှုကို Backend မှ အတည်မပြုနိုင်ပါ။");
   out.textContent="ဆိုင်ရှင် Firebase အကောင့် ဖန်တီးပြီးပါပြီ။ Gmail: "+email+" · ဆိုင်: "+shopName+" · သက်တမ်း: "+dateText(new Date(expiresOn+"T23:59:59+06:30"))+". ဆိုင်ရှင်သည် Gmail + သတ်မှတ်ထားသော Password ဖြင့် ဝင်နိုင်ပါပြီ။";
-  $("newEmail").value="";$("newPassword").value="";$("shopName").value="";await loadLicenses();
- }catch(e){out.textContent="ဖိတ်ကြားချက် မဖန်တီးနိုင်ပါ: "+friendlyAuthError(e)+" · "+errText(e)}
+  $("newEmail").value="";$("newPassword").value="";$("shopName").value="";await loadLicenses().catch(e=>{out.textContent+=" Owner စာရင်းကို ပြန်ဖတ်မရပါ: "+errText(e)});
+ }catch(e){out.textContent="ဆိုင်ရှင်အကောင့် မဖန်တီးနိုင်ပါ: "+friendlyAuthError(e)+" · "+errText(e)}
  finally{button.disabled=false}
 };
 async function loadLicenses(){const snap=await db.collection("licenses").get();licenses=snap.docs.map(d=>({id:d.id,...d.data()}));const active=licenses.filter(x=>x.status==="active"&&x.expiresAt?.toDate?.()>new Date()).length,suspended=licenses.filter(x=>x.status==="suspended").length,expired=licenses.length-active-suspended;$("shopCount").textContent=licenses.length;$("activeShopCount").textContent=active;$("suspendedShopCount").textContent=suspended;$("expiredShopCount").textContent=expired;$("licenseRows").innerHTML=licenses.map(x=>'<tr><td><b>'+esc(x.shopName||"ဆိုင်")+'</b><br>'+esc(x.email||x.id)+'</td><td>'+esc(x.plan||"-")+'</td><td>'+dateText(x.expiresAt)+'</td><td>'+esc(x.status||"-")+'</td><td><button class="secondary" onclick="renewLicense(\''+x.id+'\')">သက်တမ်းတိုး</button> <button class="danger" onclick="toggleLicense(\''+x.id+'\')">'+(x.status==="suspended"?"ပြန်ဖွင့်":"ပိတ်")+'</button></td></tr>').join("")||'<tr><td colspan="5">ဆိုင်အကောင့် မရှိသေးပါ</td></tr>'}

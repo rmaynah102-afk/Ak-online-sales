@@ -72,10 +72,10 @@ th{background:linear-gradient(180deg,#e8edf2,#cbd5df);color:#183451}
 <main>
 <section id="loginPanel" class="card">
 <h2>အကောင့်ဝင်ရန်</h2>
-<div class="notice">Platform Owner နှင့် ဆိုင်ရှင်သည် မိမိ Google Account ဖြင့်သာ ဝင်ရောက်ရမည်။ ဆိုင်ရှင်သည် Owner ခွင့်ပြုထားသော Gmail တူညီသည့် Google Account ကို အသုံးပြုပါ။ ဝန်ထမ်းသည် Merchant Code + Password ဖြင့် ဝင်နိုင်သည်။</div>
+<div class="notice">Platform Owner နှင့် ဆိုင်ရှင်သည် Google Account ဖြင့် ဝင်ပါ။ ဝန်ထမ်းသည် ဆိုင်ရှင်ပေးထားသော Merchant Code နှင့် Password ဖြင့် ဝင်နိုင်သည်။ ဝန်ထမ်းအတွက် Gmail မလိုအပ်ပါ။</div>
 <label>Login အမျိုးအစား</label><select id="loginType"><option value="shop">ဆိုင်ရှင် / Google အကောင့်</option><option value="owner">Platform Owner · Google</option><option value="staff">ဝန်ထမ်း (Merchant Code)</option></select>
-<div class="grid"><div id="emailLoginFields" class="hidden"><label>ဆိုင်ရှင် Gmail</label><input id="email" type="email" autocomplete="username" placeholder="owner@gmail.com"></div><div id="staffLoginFields" class="hidden"><label>Merchant Code</label><input id="merchantCode" autocomplete="username" placeholder="ဥပမာ A1B2C3D4E5F6"></div><div id="passwordLoginFields" class="hidden"><label>Password</label><input id="password" type="password" autocomplete="current-password" placeholder="ဆိုင်ရှင် / ဝန်ထမ်း Password"></div></div>
-<div class="row" style="margin-top:12px"><button id="loginBtn">ဆိုင်ရှင် Login</button><button id="shopGoogleBtn" class="secondary">Google ဖြင့် ဆိုင်ရှင် / ဝန်ထမ်း ဝင်မည်</button><button id="ownerGoogleBtn" class="secondary">Google ဖြင့် Platform Owner ဝင်မည်</button></div>
+<div class="grid"><div id="emailLoginFields" class="hidden"><label>ဆိုင်ရှင် Gmail</label><input id="email" type="email" autocomplete="username" placeholder="owner@gmail.com"></div><div id="staffLoginFields" class="hidden"><label>Merchant Code</label><input id="merchantCode" autocomplete="username" placeholder="ဥပမာ A1B2C3D4E5F6"></div><div id="staffGoogleFields" class="hidden"><label>ဝန်ထမ်းဖိတ်ကြားကုဒ်</label><input id="staffInviteCode" autocomplete="one-time-code" maxlength="32" placeholder="32 လုံး ဖိတ်ကြားကုဒ်"></div><div id="passwordLoginFields" class="hidden"><label>Password</label><input id="password" type="password" autocomplete="current-password" placeholder="ဝန်ထမ်း Password"></div></div>
+<div class="row" style="margin-top:12px"><button id="loginBtn">ဝန်ထမ်း Login</button><button id="staffGoogleBtn" class="secondary hidden">Google ဖြင့် ဝန်ထမ်း Login ဝင်မည်</button><button id="shopGoogleBtn" class="secondary">Google ဖြင့် ဆိုင်ရှင် Login ဝင်မည်</button><button id="ownerGoogleBtn" class="secondary">Google ဖြင့် Platform Owner ဝင်မည်</button></div>
 <div id="status"></div>
 </section>
 <section id="ownerPanel" class="hidden">
@@ -83,9 +83,9 @@ th{background:linear-gradient(180deg,#e8edf2,#cbd5df);color:#183451}
 <div class="stats"><div class="stat">အသုံးပြုနေသော ဆိုင်<b id="shopCount">0</b></div><div class="stat">ဆိုင်အများဆုံး<b>10,000</b></div></div>
 </div>
 <div class="card"><h2>ဆိုင်ရှင်အကောင့်အသစ် ဖန်တီးရန်</h2>
-<div class="grid"><div><label>ဆိုင်အမည်</label><input id="shopName" placeholder="AK Hardware"></div><div><label>ဆိုင်ရှင် Google Gmail</label><input id="newEmail" type="email" autocomplete="off" placeholder="owner@gmail.com"></div><div><label>Package / သက်တမ်း</label><select id="shopPlan"><option value="trial-5-days">၅ ရက် အခမဲ့ Trial</option><option value="30-days" selected>၃၀ ရက် · 30,000 ကျပ်</option><option value="90-days">၉၀ ရက်</option><option value="180-days">၁၈၀ ရက်</option><option value="365-days">၃၆၅ ရက်</option></select></div></div>
+<div class="grid"><div><label>ဆိုင်အမည်</label><input id="shopName" placeholder="AK Hardware"></div><div><label>ဆိုင်ရှင် Gmail / Login ID</label><input id="newEmail" type="email" autocomplete="off" placeholder="owner@gmail.com"></div><div><label>ဆိုင်ရှင် Password (အနည်းဆုံး ၈ လုံး)</label><input id="newPassword" type="password" minlength="8" autocomplete="new-password"></div><div><label>Package / သက်တမ်း</label><select id="shopPlan"><option value="trial-5-days">၅ ရက် အခမဲ့ Trial</option><option value="30-days" selected>၃၀ ရက် · 30,000 ကျပ်</option><option value="90-days">၉၀ ရက်</option><option value="180-days">၁၈၀ ရက်</option><option value="365-days">၃၆၅ ရက်</option></select></div><div><label>သက်တမ်းကုန်မည့်ရက် (Owner သတ်မှတ်နိုင်သည်)</label><input id="newExpiry" type="date"></div></div>
 <div class="row" style="margin-top:10px"><button id="createShopBtn">ဆိုင်ရှင်အကောင့် ဖန်တီးမည်</button></div>
-<p class="muted">Owner က ဆိုင်ရှင်၏ Google Gmail ကို ခွင့်ပြုမည်။ ဆိုင်ရှင်သည် ထို Gmail နှင့်ကိုက်ညီသော Google Account ဖြင့် Login ဝင်ပြီး ဆိုင် License ကို အလိုအလျောက်ချိတ်ဆက်မည်။ သက်တမ်းကုန်လျှင် ဒေတာမဖျက်ဘဲ ဝင်ခွင့်ပိတ်မည်။</p><div id="ownerStatus" class="muted"></div></div>
+<p class="muted">Platform Owner က ဆိုင်ရှင် Gmail နှင့် Password ကို သတ်မှတ်ပေးမည်။ ဆိုင်ရှင်သည် Gmail + Password ဖြင့် Login ဝင်မည်။ သက်တမ်းကုန်လျှင် ဒေတာမဖျက်ဘဲ ဝင်ခွင့်ပိတ်မည်။ ၃၀ ရက် Package သည် ၃၀,၀၀၀ ကျပ်ဖြစ်သည်။</p><div id="ownerStatus" class="muted"></div></div>
 <div class="card"><h2>ဆိုင်ရှင်စာရင်း / သက်တမ်းထိန်းချုပ်မှု</h2><div class="tablewrap"><table><thead><tr><th>ဆိုင် / Gmail</th><th>Package</th><th>သက်တမ်းကုန်ရက်</th><th>အခြေအနေ</th><th>လုပ်ဆောင်ချက်</th></tr></thead><tbody id="licenseRows"></tbody></table></div><div class="row" style="margin-top:10px;align-items:center"><button id="licensePrev" class="secondary" disabled>ယခင်စာမျက်နှာ</button><span id="licensePageInfo" class="muted">စာမျက်နှာ ၁</span><button id="licenseNext" class="secondary" disabled>နောက်စာမျက်နှာ</button></div></div>
 </section>
 <section id="shopPanel" class="hidden">
@@ -97,13 +97,13 @@ th{background:linear-gradient(180deg,#e8edf2,#cbd5df);color:#183451}
  <details class="nav-group"><summary>စာရင်းနှင့် စာရင်းစစ်</summary><div class="nav-group-items"><button data-tab="stocktake">Stocktake</button><button data-tab="audit">လုပ်ဆောင်ချက်မှတ်တမ်း</button><button data-tab="reports">စာရင်းချုပ်</button></div></details>
  <details class="nav-group"><summary>စနစ်နှင့် ချိတ်ဆက်မှု</summary><div class="nav-group-items"><button data-tab="printer">Printer</button><button data-tab="ads">ကြော်ငြာ</button><button data-tab="backup">Backup</button><button data-tab="shopinfo">ဆိုင်အချက်အလက်</button></div></details>
 </nav>
-<section id="tab-staffManagement" class="card hidden"><h2>ဝန်ထမ်းအကောင့် စီမံခန့်ခွဲမှု</h2><p class="muted">ဝန်ထမ်းအတွက် ကိုယ်ပိုင် Gmail မလိုပါ။ Merchant Code နှင့် Password ဖြင့် ဝင်နိုင်သည်။ မန်နေဂျာ၊ အရောင်းဝန်ထမ်းနှင့် ဝန်ထမ်း စုစုပေါင်း ၃ ယောက်အထိ ဖန်တီးနိုင်သည်။ Code ကို တစ်ကြိမ်သာ ပြသမည်။</p><div class="grid"><div><label>ဝန်ထမ်းအမည်</label><input id="staffName" placeholder="ဝန်ထမ်းအမည်"></div><div><label>ရာထူး</label><select id="staffRole"><option value="manager">မန်နေဂျာ (၁ ယောက်)</option><option value="cashier">အရောင်းဝန်ထမ်း</option><option value="employee">ဝန်ထမ်း</option></select></div><div><label>Password (အနည်းဆုံး ၈ လုံး)</label><input id="staffPassword" type="password" minlength="8"></div></div><div class="row" style="margin-top:10px"><button id="createStaffBtn">Merchant Code ဖန်တီးမည်</button><button id="refreshStaffBtn" class="secondary">စာရင်းပြန်ဖတ်မည်</button></div><div id="staffStatus" class="muted"></div><div class="tablewrap"><table><thead><tr><th>အမည်</th><th>ရာထူး</th><th>အခြေအနေ</th><th></th></tr></thead><tbody id="staffRows"></tbody></table></div><div class="divider"></div><h3>Google ဝန်ထမ်းအကောင့် အတည်ပြုရန်</h3><p class="muted">ဝန်ထမ်းသည် မိမိ Gmail ဖြင့် Google Login ကို အရင်ဝင်ထားရမည်။ ထို့နောက် ဆိုင်ရှင်က Gmail ကို ဤနေရာတွင် ထည့်ပြီး ရာထူးသတ်မှတ်ပေးပါ။ အတည်ပြုပြီးသော Gmail သာ ဆိုင်ဒေတာကို ဝင်သုံးနိုင်မည်။</p><div class="row"><input id="googleStaffEmail" type="email" autocomplete="email" placeholder="ဝန်ထမ်း Gmail"><select id="googleStaffRole"><option value="cashier">အရောင်းဝန်ထမ်း</option><option value="manager">မန်နေဂျာ</option></select><button id="approveGoogleStaffBtn">Google ဝန်ထမ်း အတည်ပြုမည်</button></div><div id="googleStaffStatus" class="muted"></div><div class="tablewrap"><table><thead><tr><th>အတည်ပြုထားသော Gmail</th><th>ရာထူး</th><th>လုပ်ဆောင်ချက်</th></tr></thead><tbody id="googleStaffRows"></tbody></table></div><div class="divider"></div><h3>ဒုတိယဆိုင်ရှင် Gmail ချိတ်ဆက်ရန်</h3><p class="muted">အဓိကဆိုင်ရှင်က ဒုတိယ Gmail ကို ဖိတ်ခေါ်ပါ။ ဒုတိယဆိုင်ရှင်သည် မိမိ Google Account ဖြင့် ဝင်ပြီး ဖိတ်စာကို အတည်ပြုရမည်။ ဆိုင်စာရင်းတစ်ခုတည်းကို အတူအသုံးပြုမည်။</p><div class="row"><input id="coOwnerEmail" type="email" placeholder="ဒုတိယဆိုင်ရှင် Gmail"><button id="inviteCoOwnerBtn" class="secondary">ဆိုင်ရှင်ဖိတ်ခေါ်မည်</button></div><div id="coOwnerStatus" class="muted"></div></section><section id="tab-shopinfo" class="card hidden"><h2>ဆိုင်အချက်အလက်</h2><p class="muted">ဆိုင်တစ်ဆိုင်ချင်းစီ၏ အမည်၊ လိပ်စာနှင့် ဖုန်းနံပါတ်ကို သိမ်းဆည်းမည်။ APK ခေါင်းစီးနှင့် ဘောင်ချာတွင် အလိုအလျောက်ပြမည်။</p><div class="grid"><div><label>ဆိုင်အမည်</label><input id="profileShopName" maxlength="100" placeholder="ဆိုင်အမည်"></div><div><label>ဆိုင်လိပ်စာ</label><input id="profileShopAddress" maxlength="250" placeholder="ဆိုင်လိပ်စာ"></div><div><label>ဖုန်းနံပါတ်</label><input id="profileShopPhone" maxlength="40" placeholder="09xxxxxxxxx"></div></div><div class="row"><button id="saveShopProfile">ဆိုင်အချက်အလက် သိမ်းမည်</button></div><div id="shopProfileStatus" class="muted"></div></section>
+<section id="tab-staffManagement" class="card hidden"><h2>ဝန်ထမ်းအကောင့် စီမံခန့်ခွဲမှု</h2><p class="muted">ဆိုင်ရှင်က ဝန်ထမ်းအမည်၊ ရာထူးနှင့် Password သတ်မှတ်ပြီး Merchant Code ဖန်တီးပေးမည်။ ဝန်ထမ်းသည် Gmail မလိုဘဲ Merchant Code + Password ဖြင့် Login ဝင်နိုင်သည်။ ဆိုင်တစ်ဆိုင်လျှင် ဝန်ထမ်း ၃ ဦးအထိ။</p><div><div class="grid"><div><label>ဝန်ထမ်းအမည်</label><input id="staffName" placeholder="ဝန်ထမ်းအမည်"></div><div><label>ရာထူး</label><select id="staffRole"><option value="manager">မန်နေဂျာ (၁ ယောက်)</option><option value="cashier">အရောင်းဝန်ထမ်း</option><option value="employee">ဝန်ထမ်း</option></select></div><div><label>Password (အနည်းဆုံး ၈ လုံး)</label><input id="staffPassword" type="password" minlength="8"></div></div><div class="row" style="margin-top:10px"><button id="createStaffBtn">Merchant Code ဖန်တီးမည်</button><button id="refreshStaffBtn" class="secondary">စာရင်းပြန်ဖတ်မည်</button></div><div id="staffStatus" class="muted"></div><div class="tablewrap"><table><thead><tr><th>အမည်</th><th>ရာထူး</th><th>အခြေအနေ</th><th></th></tr></thead><tbody id="staffRows"></tbody></table></div><div class="divider"></div></div><div class="hidden"><h3>Gmail ဖြင့် ဝန်ထမ်းဖိတ်ကြားရန်</h3><p class="muted">ဝန်ထမ်း Gmail ကို ထည့်ပြီး ဖိတ်ကြားကုဒ်ဖန်တီးပါ။ ကုဒ်ကို သတ်မှတ်ထားသော Gmail ပိုင်ရှင်ထံသာ ပေးပါ။ ဝန်ထမ်းသည် Google Login နှင့် ကုဒ်ဖြင့် တစ်ကြိမ်တည်း အတည်ပြုဝင်ရောက်နိုင်မည်။</p><div class="row"><input id="googleStaffEmail" type="email" autocomplete="email" placeholder="ဝန်ထမ်း Gmail"><select id="googleStaffRole"><option value="cashier">အရောင်းဝန်ထမ်း</option><option value="manager">မန်နေဂျာ</option><option value="employee">ဝန်ထမ်း</option></select><button id="approveGoogleStaffBtn">Gmail ဖိတ်ကြားကုဒ် ဖန်တီးမည်</button></div><div id="googleStaffStatus" class="muted"></div><div class="tablewrap"><table><thead><tr><th>Gmail</th><th>ရာထူး</th><th>အခြေအနေ</th><th>လုပ်ဆောင်ချက်</th></tr></thead><tbody id="googleStaffRows"></tbody></table></div></div><div class="divider"></div><h3>ဒုတိယဆိုင်ရှင် Gmail ချိတ်ဆက်ရန်</h3><p class="muted">အဓိကဆိုင်ရှင်က ဒုတိယ Gmail ကို ဖိတ်ခေါ်ပါ။ ဒုတိယဆိုင်ရှင်သည် မိမိ Google Account ဖြင့် ဝင်ပြီး ဖိတ်စာကို အတည်ပြုရမည်။ ဆိုင်စာရင်းတစ်ခုတည်းကို အတူအသုံးပြုမည်။</p><div class="row"><input id="coOwnerEmail" type="email" placeholder="ဒုတိယဆိုင်ရှင် Gmail"><button id="inviteCoOwnerBtn" class="secondary">ဆိုင်ရှင်ဖိတ်ခေါ်မည်</button></div><div id="coOwnerStatus" class="muted"></div></section><section id="tab-shopinfo" class="card hidden"><h2>ဆိုင်အချက်အလက်</h2><p class="muted">ဆိုင်တစ်ဆိုင်ချင်းစီ၏ အမည်၊ လိပ်စာနှင့် ဖုန်းနံပါတ်ကို သိမ်းဆည်းမည်။ APK ခေါင်းစီးနှင့် ဘောင်ချာတွင် အလိုအလျောက်ပြမည်။</p><div class="grid"><div><label>ဆိုင်အမည်</label><input id="profileShopName" maxlength="100" placeholder="ဆိုင်အမည်"></div><div><label>ဆိုင်လိပ်စာ</label><input id="profileShopAddress" maxlength="250" placeholder="ဆိုင်လိပ်စာ"></div><div><label>ဖုန်းနံပါတ်</label><input id="profileShopPhone" maxlength="40" placeholder="09xxxxxxxxx"></div></div><div class="row"><button id="saveShopProfile">ဆိုင်အချက်အလက် သိမ်းမည်</button></div><div id="shopProfileStatus" class="muted"></div></section>
 <section id="tab-products" class="card">
 <h2>ကုန်ပစ္စည်းစာရင်း</h2><div class="grid no-print" style="margin-bottom:10px"><div><label>ပစ္စည်းအမည် / SKU / Barcode ရှာရန်</label><input id="productSearch" type="search" placeholder="အမည် သို့မဟုတ် Barcode ရိုက်ရှာပါ"></div><div><label>တစ်မျက်နှာပြလမည့်အရေအတွက်</label><select id="productPageSize"><option value="25">25</option><option value="50" selected>50</option><option value="100">100</option></select></div></div><div class="row no-print" style="justify-content:space-between"><span id="productPageInfo" class="muted">စာရင်းပြင်ဆင်နေသည်...</span><div><button type="button" class="secondary" id="productPrev">ရှေ့</button> <button type="button" class="secondary" id="productNext">နောက်</button></div></div><div id="productForm"><div class="grid"><div><label>ပစ္စည်းအမည်</label><input id="pName"></div><div><label>SKU / Barcode</label><input id="pSku"><button type="button" class="secondary" id="scanProductBtn">ကင်မရာဖြင့် ဖတ်ရန်</button></div><div><label>အမျိုးအစား</label><select id="pCategory"><option>ကုန်မာ</option><option>လျှပ်စစ်</option><option>Printer</option><option>အခြား</option></select></div><div><label>ဝယ်ဈေး</label><input id="pCost" type="number" min="0"></div><div><label>လက်လီဈေး</label><input id="pRetail" type="number" min="0"></div><div><label>လက်ကားဈေး</label><input id="pWholesale" type="number" min="0"></div><div><label>လက်ကျန်အရေအတွက်</label><input id="pStock" type="number" min="0"></div><div><label>ကုန်နည်းသတိပေးအဆင့်</label><input id="pAlert" type="number" min="0" value="5"></div></div>
 <div class="row" style="margin-top:10px"><button id="saveProduct">ပစ္စည်းသိမ်းမည်</button><button id="clearProduct" class="secondary">ရှင်းမည်</button></div></div>
 <div class="tablewrap"><table><thead><tr><th>ပစ္စည်း</th><th>အမျိုးအစား</th><th>လက်ကျန်</th><th>လက်လီ</th><th>လက်ကား</th><th>ဝယ်ဈေး</th><th></th></tr></thead><tbody id="productRows"></tbody></table></div>
 </section>
-<section id="tab-sales" class="card hidden"><h2>အရောင်းသွင်းရန်</h2><div class="grid"><div><label>ပစ္စည်း</label><select id="saleProduct"></select><button type="button" class="secondary" id="scanSaleBtn">ဘားကုဒ် ဖတ်ရန်</button></div><div><label>အရေအတွက်</label><input id="saleQty" type="number" min="1" value="1"></div><div><label>ဈေးနှုန်းအမျိုးအစား</label><select id="salePriceType"><option value="retail">လက်လီ</option><option value="wholesale">လက်ကား</option></select></div></div><div class="row" style="margin-top:8px"><button id="addSaleItem" class="secondary">ခြင်းတောင်းထဲ ထည့်ရန်</button><button id="clearSaleCart" class="secondary">ခြင်းတောင်းရှင်းရန်</button></div><div class="tablewrap"><table><thead><tr><th>ပစ္စည်း</th><th>အရေအတွက်</th><th>တစ်ခုဈေး</th><th>စုစုပေါင်း</th><th></th></tr></thead><tbody id="saleCartRows"></tbody></table></div><div class="stats"><div class="stat">ပစ္စည်းအရေအတွက်<b id="saleCartCount">0</b></div><div class="stat">ကျသင့်ငွေ<b id="saleCartTotal">0 ကျပ်</b></div></div><div class="grid"><div><label>ပေးချေမှု</label><select id="salePay"><option value="cash">ငွေသား</option><option value="credit">အကြွေး</option><option value="partial">တစ်စိတ်တစ်ပိုင်း</option></select></div><div><label>လက်ခံငွေ</label><input id="salePaid" type="number" min="0" value="0"></div><div><label>ဖောက်သည် (မဖြည့်လည်းရ)</label><input id="saleCustomer" placeholder="အမည်"></div><div><label>ဖုန်းနံပါတ် (မဖြည့်လည်းရ)</label><input id="saleCustomerPhone" type="tel" placeholder="09xxxxxxxxx"></div></div><div class="row" style="margin-top:10px"><button id="saveSale">အရောင်းသိမ်းပြီး ဘောင်ချာထုတ်မည်</button><button type="button" id="salesRefundShortcut" class="secondary">ပစ္စည်းပြန်အမ်းရန်</button></div><div class="tablewrap"><table><thead><tr><th>ရက်စွဲ</th><th>ပစ္စည်း</th><th>အရေအတွက်</th><th>စုစုပေါင်း</th><th>ရရှိငွေ</th><th>ကျန်အကြွေး</th><th>ဘောင်ချာ</th></tr></thead><tbody id="saleRows"></tbody></table></div></section>
+<section id="tab-sales" class="card hidden"><h2>အရောင်းသွင်းရန်</h2><div class="grid"><div><label>ပစ္စည်း</label><select id="saleProduct"></select><button type="button" class="secondary" id="scanSaleBtn">ဘားကုဒ် ဖတ်ရန်</button></div><div><label>အရေအတွက်</label><input id="saleQty" type="number" min="1" value="1"></div><div><label>ဈေးနှုန်းအမျိုးအစား</label><select id="salePriceType"><option value="retail">လက်လီ</option><option value="wholesale">လက်ကား</option></select></div></div><div class="row" style="margin-top:8px"><button id="addSaleItem" class="secondary">ခြင်းတောင်းထဲ ထည့်ရန်</button><button id="clearSaleCart" class="secondary">ခြင်းတောင်းရှင်းရန်</button></div><div class="tablewrap"><table><thead><tr><th>ပစ္စည်း</th><th>အရေအတွက်</th><th>တစ်ခုဈေး</th><th>စုစုပေါင်း</th><th></th></tr></thead><tbody id="saleCartRows"></tbody></table></div><div class="stats"><div class="stat">ပစ္စည်းအရေအတွက်<b id="saleCartCount">0</b></div><div class="stat">ကျသင့်ငွေ<b id="saleCartTotal">0 ကျပ်</b></div></div><div class="grid"><div><label>ပေးချေမှု</label><select id="salePay"><option value="cash">ငွေသား</option><option value="credit">အကြွေး</option><option value="partial">တစ်စိတ်တစ်ပိုင်း</option></select></div><div><label>လက်ခံငွေ</label><input id="salePaid" type="number" min="0" value="0"></div><div><label>ဖောက်သည် (မဖြည့်လည်းရ)</label><input id="saleCustomer" placeholder="အမည်"></div><div><label>ဖုန်းနံပါတ် (မဖြည့်လည်းရ)</label><input id="saleCustomerPhone" type="tel" placeholder="09xxxxxxxxx"></div></div><div class="row" style="margin-top:10px"><button id="saveSale">အရောင်းသိမ်းပြီး ဘောင်ချာချက်ချင်းထုတ်မည်</button><button type="button" id="quickConnectPrinter" class="secondary">Printer အမြန်ချိတ်ဆက် / စမ်းသပ်</button><button type="button" id="salesRefundShortcut" class="secondary">ပစ္စည်းပြန်အမ်းရန်</button></div><div class="tablewrap"><table><thead><tr><th>ရက်စွဲ</th><th>ပစ္စည်း</th><th>အရေအတွက်</th><th>စုစုပေါင်း</th><th>ရရှိငွေ</th><th>ကျန်အကြွေး</th><th>ဘောင်ချာ</th></tr></thead><tbody id="saleRows"></tbody></table></div></section>
 <section id="tab-purchases" class="card hidden"><h2>ကုန်ဝယ်ယူမှု</h2><div class="grid"><div><label>ပစ္စည်း</label><select id="buyProduct"></select></div><div><label>အရေအတွက်</label><input id="buyQty" type="number" min="1" value="1"></div><div><label>တစ်ခုဝယ်ဈေး</label><input id="buyCost" type="number" min="0"></div><div><label>ကုန်သည် / ပေးသွင်းသူ (မဖြည့်လည်းရ)</label><input id="buySupplier"></div><div><label>ဖုန်းနံပါတ် (မဖြည့်လည်းရ)</label><input id="buySupplierPhone" type="tel" placeholder="09xxxxxxxxx"></div><div><label>ယခု ပေးချေငွေ (မပေးရသေးပါက 0)</label><input id="buyPaid" type="number" min="0" value="0"></div></div><button id="savePurchase" style="margin-top:10px">အဝယ်သိမ်းမည်</button><div class="tablewrap"><table><thead><tr><th>ရက်စွဲ</th><th>ပစ္စည်း</th><th>အရေအတွက်</th><th>စုစုပေါင်း</th><th>ပေးပြီး</th><th>ကျန်ပေးရန်</th><th>ပေးသွင်းသူ</th></tr></thead><tbody id="purchaseRows"></tbody></table></div></section>
 <section id="tab-people" class="card hidden"><h2>ဖောက်သည် / ပေးသွင်းသူ</h2><div class="grid"><div><label>အမည်</label><input id="personName"></div><div><label>ဖုန်း</label><input id="personPhone"></div><div><label>အမျိုးအစား</label><select id="personType"><option value="customer">ဖောက်သည်</option><option value="supplier">ပေးသွင်းသူ</option></select></div></div><button id="savePerson" style="margin-top:10px">သိမ်းမည်</button><div id="peopleRows"></div></section>
 <section id="tab-expenses" class="card hidden"><h2>အသုံးစရိတ်</h2><div class="grid"><div><label>အကြောင်းအရာ</label><input id="expenseName"></div><div><label>ငွေပမာဏ</label><input id="expenseAmount" type="number" min="0"></div></div><button id="saveExpense" style="margin-top:10px">သိမ်းမည်</button><div id="expenseRows"></div></section>
@@ -144,7 +144,7 @@ th{background:linear-gradient(180deg,#e8edf2,#cbd5df);color:#183451}
 <section id="tab-reports" class="card hidden"><h2>စာရင်းချုပ်</h2><div class="stats"><div class="stat">စုစုပေါင်းအရောင်း<b id="reportSales">0</b></div><div class="stat">စုစုပေါင်းအဝယ်<b id="reportPurchases">0</b></div><div class="stat">အသုံးစရိတ်<b id="reportExpenses">0</b></div><div class="stat">အကြမ်းအမြတ်ခန့်မှန်း<b id="reportProfit">0</b></div><div class="stat">ရရန်အကြွေး<b id="reportDebt">0</b></div><div class="stat">ပေးရန်ကျန်ငွေ<b id="reportSupplierDebt">0</b></div></div><p class="muted">အမြတ်တွက်ချက်မှုသည် သိမ်းထားသော ဝယ်ဈေးနှင့် အရောင်းမှတ်တမ်းအပေါ် မူတည်သည်။</p><div class="row"><button id="reportPrint" type="button" class="secondary">စာရင်း Print</button><button id="exportExcel" type="button" class="secondary">Excel စာရင်းထုတ်ရန်</button><button id="shareReport" class="secondary">အစီရင်ခံစာ Viber / Social Share</button><button id="exportCsv" type="button" class="secondary">CSV Export</button></div></section>
 <section id="tab-printer" class="card hidden">
 <h2>Printer နှင့် သီးခြား ဘောင်ချာထုတ်ရန်</h2>
-<div class="card" id="receiptPrintDesk"><h3>ဘောင်ချာထုတ်ရန်</h3><p class="muted">အရောင်းသိမ်းပြီးနောက် အလိုအလျောက် Print မလုပ်ပါ။ ထုတ်လိုသော ဘောင်ချာနှင့် Printer ကို ဒီနေရာမှာ ရွေးပါ။</p><div class="grid"><div><label>ဘောင်ချာရွေးရန်</label><select id="printSaleSelect"><option value="">ဘောင်ချာရွေးပါ</option></select></div><div><label>Printer ရွေးရန်</label><select id="printPrinterSelect"><option value="">Printer မရှိသေးပါ</option></select></div></div><div class="row"><button id="printSelectedSale">ရွေးထားသော ဘောင်ချာကို Print ထုတ်မည်</button></div><div id="printDeskStatus" class="muted"></div></div><p class="muted">APK တွင် Bluetooth Classic ESC/POS နှင့် Wi-Fi RAW TCP 9100 ကို တိုက်ရိုက်အသုံးပြုနိုင်သည်။ Website တွင် Android/System Print သို့မဟုတ် Browser Print ကို အသုံးပြုပါ။</p>
+<div class="card" id="receiptPrintDesk"><h3>ဘောင်ချာထုတ်ရန်</h3><p class="muted">အရောင်းသိမ်းပြီးပါက Default Printer သို့ ဘောင်ချာကို အလိုအလျောက် ပို့မည်။ ဤနေရာတွင် ဘောင်ချာဟောင်း ပြန်ထုတ်ခြင်း၊ Printer ရွေးခြင်းနှင့် မိတ္တူထုတ်ခြင်းကို စီမံနိုင်သည်။</p><div class="grid"><div><label>ဘောင်ချာရွေးရန်</label><select id="printSaleSelect"><option value="">ဘောင်ချာရွေးပါ</option></select></div><div><label>Printer ရွေးရန်</label><select id="printPrinterSelect"><option value="">Printer မရှိသေးပါ</option></select></div></div><div class="row"><button id="printSelectedSale">ရွေးထားသော ဘောင်ချာကို Print ထုတ်မည်</button></div><div id="printDeskStatus" class="muted"></div></div><p class="muted">APK တွင် Bluetooth Classic ESC/POS နှင့် Wi-Fi RAW TCP 9100 ကို တိုက်ရိုက်အသုံးပြုနိုင်သည်။ Website တွင် Android/System Print သို့မဟုတ် Browser Print ကို အသုံးပြုပါ။</p>
 <div class="grid"><div><label>Printer အမည်</label><input id="printerName" placeholder="ဥပမာ Xprinter 58mm"></div><div><label>Printer အမျိုးအစား</label><select id="printerType"><option value="system">Android / System Print</option><option value="bluetooth">Bluetooth ESC/POS</option><option value="wifi">Wi-Fi RAW TCP</option></select></div><div id="printerBluetoothBox" class="hidden"><label>Pair လုပ်ထားသော Printer</label><select id="printerBluetoothDevice"><option value="">Printer ရှာရန်နှိပ်ပါ</option></select><button type="button" class="secondary" id="findBluetoothPrinters">Bluetooth Printer ရှာရန်</button></div><div id="printerWifiBox" class="hidden"><label>Printer IP Address</label><input id="printerHost" placeholder="192.168.1.100"><label>Port</label><input id="printerPort" type="number" value="9100"></div></div>
 <div class="row"><button id="savePrinter">Printer သိမ်းမည်</button><button id="testPrinter" class="secondary">စမ်းသပ် Print</button><button id="systemPrint" class="secondary">System Print</button></div><div id="printerStatus" class="muted"></div><div id="printerRows"></div>
 <div class="card" id="receiptSettings">
@@ -213,7 +213,7 @@ const AK_I18N={
  observer.observe(document.body,{subtree:true,childList:true,characterData:true});
 })();
 const OWNER="painglin102@gmail.com", GATEWAY="https://ak-sale-backend.painglin102.workers.dev", PROJECT=window.AK_FIREBASE_PUBLIC_CONFIG;
-let auth,db,offlinePersistenceEnabled=false,firebaseInitError="",user,shopId="",staffRole="owner",products=[],sales=[],purchases=[],people=[],expenses=[],stocktakes=[],stockMovements=[],refunds=[],payments=[],cashClosings=[],auditLogs=[],editingProduct=null,licenses=[],licensePageIndex=0,licensePageEnds=[];
+let auth,db,offlinePersistenceEnabled=false,firebaseInitError="",user,shopId="",staffRole="owner",pendingStaffInviteCode="",products=[],sales=[],purchases=[],people=[],expenses=[],stocktakes=[],stockMovements=[],refunds=[],payments=[],cashClosings=[],auditLogs=[],editingProduct=null,licenses=[],licensePageIndex=0,licensePageEnds=[];
 const $=id=>document.getElementById(id), money=n=>(Number(n)||0).toLocaleString("en-US")+" ကျပ်", dateText=d=>{const x=d?.toDate?d.toDate():new Date(d||Date.now());return isNaN(x)? "-":x.toLocaleDateString("en-GB")};
 function status(msg,where="status"){ $(where).textContent=msg; }
 const AK_INSTALLED_RELEASE_TAG="v2.1.317-professional-808";
@@ -374,60 +374,57 @@ async function boot(){
      try{await loadLicenses()}catch(licenseError){$("ownerStatus").textContent="Owner Login အောင်မြင်ပါသည်။ ဆိုင်စာရင်းဖတ်မရပါ: "+friendlyAuthError(licenseError)}
     }else $("ownerStatus").textContent="Offline Mode · Control Center ကို ဖွင့်ထားသည်။ Online ပြန်ရချိန် ဆိုင်စာရင်း ပြန်ဖတ်ပါ။";
    }
-   else if(email.endsWith("@akstaff.app")){
-    const memberSnap=await db.collection("shopMembers").doc(u.uid).get(),member=memberSnap.data()||{};
-    if(!memberSnap.exists||member.merchantStaff!==true||member.status!=="active"||!member.shopId){await auth.signOut();show("loginPanel");status("ဝန်ထမ်းအကောင့် ပိတ်ထားခြင်း သို့မဟုတ် မမှန်ကန်ပါ။");return}
-    shopId=member.shopId;staffRole=member.role||"employee";await loadShop()
-   }else{
-    const authInfo=await u.getIdTokenResult();
-    const signInProvider=authInfo?.claims?.firebase?.sign_in_provider;
-    if(signInProvider!=="google.com"||u.emailVerified!==true)throw Error("ဆိုင်ရှင်သည် အတည်ပြုပြီးသော Google Account ဖြင့်သာ ဝင်ရပါမည်။");
-    let effectiveShopId=u.uid, effectiveRole="owner";
-    if(navigator.onLine===false){
-     const cachedClaims=await u.getIdTokenResult(),cachedShopId=String(cachedClaims?.claims?.shopId||u.uid);
-     const cachedLicense=await db.collection("licenses").doc(cachedShopId).get(),license=cachedLicense.data()||{};
-     if(!cachedLicense.exists||license.status!=="active"||!license.expiresAt||license.expiresAt.toDate()<=new Date())throw Error("Offline ဝင်ရောက်ရန် ယခင်အတည်ပြုထားသော ဆိုင် License Cache မရှိပါ။ အင်တာနက်ရှိစဉ် တစ်ကြိမ်ဝင်ပါ။");
-     effectiveShopId=cachedShopId;
+   else if(pendingStaffInviteCode){
+     const code=pendingStaffInviteCode;pendingStaffInviteCode="";
+     const member=await claimGoogleStaffInvite(u,code);
+     shopId=member.shopId;staffRole=member.role||"employee";await loadShop()
+    }else if(email.endsWith("@akstaff.app")||(await db.collection("shopMembers").doc(u.uid).get()).exists){
+     const memberSnap=await db.collection("shopMembers").doc(u.uid).get(),member=memberSnap.data()||{};
+     const googleMember=member.merchantStaff!==true,provider=(await u.getIdTokenResult()).claims?.firebase?.sign_in_provider;
+     if(!memberSnap.exists||member.status!=="active"||!member.shopId||(googleMember&&(provider!=="google.com"||u.emailVerified!==true||String(member.email||"").toLowerCase()!==email))||(!googleMember&&member.merchantStaff!==true)){await auth.signOut();show("loginPanel");status("ဝန်ထမ်း Gmail အတည်ပြုချက် မရှိပါ သို့မဟုတ် အကောင့်ပိတ်ထားသည်။");return}
+     shopId=member.shopId;staffRole=member.role||"employee";await loadShop()
     }else{
-     let tokenInfo=await u.getIdTokenResult(true);
-     if(tokenInfo?.claims?.shopId){
-      effectiveShopId=String(tokenInfo.claims.shopId);
-      effectiveRole=["owner","manager","cashier","employee"].includes(tokenInfo.claims.shopRole)?tokenInfo.claims.shopRole:"employee";
+     const authInfo=await u.getIdTokenResult(true);
+     const signInProvider=authInfo?.claims?.firebase?.sign_in_provider;
+     let effectiveShopId=u.uid,effectiveRole="owner";
+     if(signInProvider==="password"){
+      const directLicense=await db.collection("licenses").doc(u.uid).get(),directData=directLicense.data()||{},directExpiry=directData.expiresAt?.toDate?.();
+      if(!directLicense.exists||String(directData.email||"").toLowerCase()!==email||directData.status!=="active"||!directExpiry||directExpiry<=new Date())throw Error("ဆိုင်အကောင့် မရှိပါ၊ သက်တမ်းကုန်နေပါသည် သို့မဟုတ် Owner က ပိတ်ထားသည်။");
      }else{
-      const directLicense=await db.collection("licenses").doc(u.uid).get(),directData=directLicense.data()||{};
-      const directExpiry=directData.expiresAt?.toDate?.();
-      if(directLicense.exists&&String(directData.email||"").toLowerCase()===email&&directData.status==="active"&&directExpiry&&directExpiry>new Date()){
-       effectiveShopId=u.uid;effectiveRole="owner";
-      }else if(signInProvider==="password"){
-       throw Error("ဤ Gmail အတွက် အသက်ဝင်သော ဆိုင် License မရှိပါ။ Platform Owner ထံ ဆက်သွယ်ပါ။");
+      if(signInProvider!=="google.com"||u.emailVerified!==true)throw Error("ဆိုင်ရှင်သည် Owner သတ်မှတ်ပေးထားသော Gmail + Password ဖြင့် ဝင်ပါ။");
+      if(navigator.onLine===false){
+      const cachedClaims=await u.getIdTokenResult(),cachedShopId=String(cachedClaims?.claims?.shopId||u.uid);
+      const cachedLicense=await db.collection("licenses").doc(cachedShopId).get(),license=cachedLicense.data()||{};
+      if(!cachedLicense.exists||license.status!=="active"||!license.expiresAt||license.expiresAt.toDate()<=new Date())throw Error("Offline ဝင်ရောက်ရန် ယခင်အတည်ပြုထားသော ဆိုင် License Cache မရှိပါ။ အင်တာနက်ရှိစဉ် တစ်ကြိမ်ဝင်ပါ။");
+      effectiveShopId=cachedShopId;
+     }else{
+      const tokenInfo=await u.getIdTokenResult(true);
+      if(tokenInfo?.claims?.shopId){
+       effectiveShopId=String(tokenInfo.claims.shopId);
+       effectiveRole=["owner","manager","cashier","employee"].includes(tokenInfo.claims.shopRole)?tokenInfo.claims.shopRole:"employee";
       }else{
-       try{
-        await firebase.functions().httpsCallable("claimOwnerProvisioning")({});
-        await u.getIdToken(true);
-        tokenInfo=await u.getIdTokenResult(true);
-        effectiveShopId=String(tokenInfo.claims.shopId||u.uid);
-        effectiveRole=["owner","manager","cashier","employee"].includes(tokenInfo.claims.shopRole)?tokenInfo.claims.shopRole:"employee";
-       }catch(primaryOwnerError){
-        if(primaryOwnerError?.code==="functions/not-found"){
-         await claimOwnerInvite(u);
-        }else if(primaryOwnerError?.code==="functions/permission-denied"||primaryOwnerError?.code==="functions/failed-precondition"){
+       const directLicense=await db.collection("licenses").doc(u.uid).get(),directData=directLicense.data()||{},directExpiry=directData.expiresAt?.toDate?.();
+       if(directLicense.exists&&String(directData.email||"").toLowerCase()===email&&directData.status==="active"&&directExpiry&&directExpiry>new Date()){
+        effectiveShopId=u.uid;effectiveRole="owner";
+       }else{
+        const primaryInvite=await db.collection("pendingOwnerInvites").doc(email).get();
+        if(primaryInvite.exists){await claimOwnerInvite(u);effectiveShopId=u.uid;effectiveRole="owner"}
+        else{
          try{
           await firebase.functions().httpsCallable("claimSecondaryShopOwnerInvite")({});
           await u.getIdToken(true);
-          tokenInfo=await u.getIdTokenResult(true);
-          effectiveShopId=String(tokenInfo.claims.shopId||u.uid);
-          effectiveRole=["owner","manager","cashier","employee"].includes(tokenInfo.claims.shopRole)?tokenInfo.claims.shopRole:"employee";
-         }catch(secondaryOwnerError){
-          if(secondaryOwnerError?.code==="functions/not-found")throw primaryOwnerError;
-          throw secondaryOwnerError;
-         }
-        }else throw primaryOwnerError;
+          const refreshed=await u.getIdTokenResult(true);
+          effectiveShopId=String(refreshed.claims.shopId||u.uid);
+          effectiveRole=["owner","manager","cashier","employee"].includes(refreshed.claims.shopRole)?refreshed.claims.shopRole:"employee";
+         }catch(secondaryOwnerError){throw secondaryOwnerError}
+        }
        }
       }
      }
-    }    shopId=effectiveShopId;staffRole=effectiveRole;await loadShop()
-   }
-  await akFlushDiagnosticQueue();
+     shopId=effectiveShopId;staffRole=effectiveRole;await loadShop()
+     }
+    }
+    await akFlushDiagnosticQueue();
   }catch(e){
    akRememberError(e,"authentication");
    const email=(u.email||"").toLowerCase();
@@ -462,29 +459,91 @@ function friendlyAuthError(e){
  return map[code]||e?.message||String(e);
 }
 function isPlatformOwner(u=user){return !!u&&String(u.email||"").trim().toLowerCase()===OWNER}
-$("loginType").onchange=()=>{const m=$("loginType").value,st=m==="staff",ow=m==="owner",sh=m==="shop";$("emailLoginFields").classList.add("hidden");$("staffLoginFields").classList.toggle("hidden",!st);$("passwordLoginFields").classList.toggle("hidden",!st);$("loginBtn").classList.toggle("hidden",!st);$("loginBtn").textContent="ဝန်ထမ်း Login";$("shopGoogleBtn").classList.toggle("hidden",!sh);$("ownerGoogleBtn").classList.toggle("hidden",!ow);status(st?"ဝန်ထမ်းသည် Merchant Code နှင့် Password ဖြင့်ဝင်ပါ။":ow?"Platform Owner သည် Google Account ဖြင့်ဝင်ပါ။":"Owner ခွင့်ပြုထားသော Gmail နှင့်ကိုက်ညီသည့် Google Account ဖြင့် ဆိုင်ရှင် Login ဝင်ပါ။")};
-async function googleSignIn(button,ownerOnly){try{if(!auth)throw Error(firebaseInitError||"Firebase မစတင်ရသေးပါ။ App စတင်မှုကို စစ်ဆေးပါ။");button.disabled=true;try{await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL)}catch(persistenceError){console.warn("Auth persistence unavailable:",persistenceError?.code||persistenceError?.message||persistenceError)}let signed;const cap=window.Capacitor,nativeAuth=cap&&cap.Plugins&&cap.Plugins.FirebaseAuthentication;if(cap&&typeof cap.isNativePlatform==="function"&&cap.isNativePlatform()){if(!nativeAuth||typeof nativeAuth.signInWithGoogle!=="function")throw Error("Native Google Login Plugin မပါပါ");try{await nativeAuth.signOut?.()}catch(_){}const result=await nativeAuth.signInWithGoogle({skipNativeAuth:true,useCredentialManager:false});const idToken=result&&result.credential&&result.credential.idToken;if(!idToken)throw Error("Google ID Token မရပါ");signed=await auth.signInWithCredential(firebase.auth.GoogleAuthProvider.credential(idToken))}else{const p=new firebase.auth.GoogleAuthProvider();p.setCustomParameters({prompt:"select_account"});signed=await auth.signInWithPopup(p)}const email=String(signed?.user?.email||"").trim().toLowerCase();if(!signed?.user||signed.user.emailVerified!==true||(ownerOnly?email!==OWNER:email===OWNER)){await auth.signOut();throw Error("ရွေးချယ်ထားသော Google Account မမှန်ပါ")}status("Google အတည်ပြုပြီးပါပြီ။ ခွင့်ပြုချက်နှင့် သက်တမ်းစစ်ဆေးနေသည်...")}catch(e){status("Google Login မအောင်မြင်: "+errText(e))}finally{button.disabled=false;button.textContent=ownerOnly?"Google ဖြင့် Platform Owner ဝင်မည်":"Google ဖြင့် ဆိုင်အကောင့်ဝင်မည်"}}
-$("shopGoogleBtn").onclick=()=>googleSignIn($("shopGoogleBtn"),false);$("ownerGoogleBtn").onclick=()=>googleSignIn($("ownerGoogleBtn"),true);
+$("loginType").onchange=()=>{const m=$("loginType").value,st=m==="staff",gst=m==="staffGoogle",ow=m==="owner",sh=m==="shop";$("emailLoginFields").classList.toggle("hidden",!sh);$("staffLoginFields").classList.toggle("hidden",!st);$("staffGoogleFields").classList.toggle("hidden",!gst);$("passwordLoginFields").classList.toggle("hidden",!(st||sh));$("loginBtn").classList.toggle("hidden",ow||gst);$("staffGoogleBtn").classList.toggle("hidden",!gst);$("loginBtn").textContent=sh?"ဆိုင်ရှင် Login":"ဝန်ထမ်း Login";$("shopGoogleBtn").classList.toggle("hidden",!sh);$("ownerGoogleBtn").classList.toggle("hidden",!ow);status(st?"Merchant Code နှင့် Password ဖြင့် ဝင်ပါ။":gst?"ဖိတ်ကြားကုဒ်နှင့် ကိုက်ညီသော Google Gmail ဖြင့် ဝင်ပါ။":ow?"Platform Owner သည် Google Account ဖြင့်ဝင်ပါ။":"Owner သတ်မှတ်ပေးထားသော Gmail + Password ဖြင့် ဆိုင်ရှင် Login ဝင်ပါ။")};
+async function googleSignIn(button,ownerOnly){try{if(!auth)throw Error(firebaseInitError||"Firebase မစတင်ရသေးပါ။ App စတင်မှုကို စစ်ဆေးပါ။");button.disabled=true;try{await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL)}catch(persistenceError){console.warn("Auth persistence unavailable:",persistenceError?.code||persistenceError?.message||persistenceError)}let signed;const cap=window.Capacitor,nativeAuth=cap&&cap.Plugins&&cap.Plugins.FirebaseAuthentication;if(cap&&typeof cap.isNativePlatform==="function"&&cap.isNativePlatform()){if(!nativeAuth||typeof nativeAuth.signInWithGoogle!=="function")throw Error("Native Google Login Plugin မပါပါ");try{await nativeAuth.signOut?.()}catch(_){}const result=await nativeAuth.signInWithGoogle({skipNativeAuth:true,useCredentialManager:false});const idToken=result&&result.credential&&result.credential.idToken;if(!idToken)throw Error("Google ID Token မရပါ");signed=await auth.signInWithCredential(firebase.auth.GoogleAuthProvider.credential(idToken))}else{const p=new firebase.auth.GoogleAuthProvider();p.setCustomParameters({prompt:"select_account"});signed=await auth.signInWithPopup(p)}const email=String(signed?.user?.email||"").trim().toLowerCase();if(!signed?.user||signed.user.emailVerified!==true||(ownerOnly?email!==OWNER:email===OWNER)){await auth.signOut();throw Error("ရွေးချယ်ထားသော Google Account မမှန်ပါ")}status("Google အတည်ပြုပြီးပါပြီ။ ခွင့်ပြုချက်နှင့် သက်တမ်းစစ်ဆေးနေသည်...")}catch(e){if(button.id==="staffGoogleBtn")pendingStaffInviteCode="";status("Google Login မအောင်မြင်: "+errText(e))}finally{button.disabled=false;button.textContent=ownerOnly?"Google ဖြင့် Platform Owner ဝင်မည်":button.id==="staffGoogleBtn"?"Google ဖြင့် ဝန်ထမ်း Login ဝင်မည်":"Google ဖြင့် ဆိုင်ရှင် Login ဝင်မည်"}}
+$("shopGoogleBtn").onclick=()=>googleSignIn($("shopGoogleBtn"),false);$("ownerGoogleBtn").onclick=()=>googleSignIn($("ownerGoogleBtn"),true);$("staffGoogleBtn").onclick=()=>{const code=$("staffInviteCode").value.trim().toUpperCase();if(!/^[A-F0-9]{32}$/.test(code)){status("ဝန်ထမ်းဖိတ်ကြားကုဒ် ၃၂ လုံး မှန်ကန်စွာ ထည့်ပါ။");return}pendingStaffInviteCode=code;googleSignIn($("staffGoogleBtn"),false)};
 $("ownerPOSBtn").onclick=async()=>{try{shopId=user.uid;staffRole="owner";await loadShop()}catch(e){status("Owner POS မဖွင့်နိုင်ပါ: "+errText(e),"ownerStatus")}};
 $("ownerControlBtn").onclick=async()=>{try{show("ownerPanel");$("userBadge").textContent="Platform Owner";await loadLicenses()}catch(e){status("Control Center မဖွင့်နိုင်ပါ: "+errText(e),"ownerStatus")}};
 $("loginType").onchange();
 $("loginBtn").onclick=async()=>{
  try{
   const mode=$("loginType").value,password=$("password").value;
+  if(!auth)throw Error(firebaseInitError||"Firebase မစတင်ရသေးပါ။");
   if(!password)throw Error("Password ဖြည့်ပါ");
-  if(mode==="staff"){
+  if(mode==="shop"){
+   const email=$("email").value.trim().toLowerCase();
+   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw Error("ဆိုင်ရှင် Gmail ပုံစံ မမှန်ပါ။");
+   status("ဆိုင်ရှင် Login စစ်ဆေးနေသည်...");
+   await auth.signInWithEmailAndPassword(email,password);
+  }else if(mode==="staff"){
    status("ဝန်ထမ်း Login စစ်ဆေးနေသည်...");
    const code=$("merchantCode").value.trim().toUpperCase();
    if(!/^[A-F0-9]{12}$/.test(code))throw Error("Merchant Code ၁၂ လုံး မှန်ကန်စွာထည့်ပါ");
    await auth.signInWithEmailAndPassword("staff."+code.toLowerCase()+"@akstaff.app",password);
-  }else throw Error("ဆိုင်ရှင်နှင့် Owner သည် Google Login ကိုသာ အသုံးပြုပါ။")
+  }else throw Error("Platform Owner သည် Google Login ကိုသာ အသုံးပြုပါ။")
  }catch(e){status("Login မအောင်မြင်: "+friendlyAuthError(e))}
 };
 $("logoutOwner").onclick=$("logoutShop").onclick=()=>auth.signOut();
 function planDays(p){return p==="trial-5-days"?5:Number(p.split("-")[0])}
 async function ownerToken(){const t=await user.getIdToken(true);return t}
 async function ensureCapacity(){const ref=db.collection("platformMeta").doc("shopCapacity"),snap=await ref.get();if(!snap.exists){const all=await db.collection("licenses").get(),now=Date.now(),actualCount=all.docs.filter(d=>{const x=d.data()||{},expiry=x.expiresAt?.toDate?.().getTime?.()||0;return x.status==="active"&&expiry>now}).length;if(actualCount>10000)throw Error("လက်ရှိဆိုင်အကောင့် ၁၀,၀၀၀ ထက်ကျော်နေပါသည်။");await ref.set({activeShopCount:actualCount,updatedAt:firebase.firestore.FieldValue.serverTimestamp()});return actualCount}let count=Number(snap.data()?.activeShopCount);if(!Number.isInteger(count)||count<0||count>10000)throw Error("ဆိုင်အကောင့် Capacity စာရင်း မမှန်ပါ။ Owner စစ်ဆေးရန်လိုသည်။");if(count>=10000){const active=await db.collection("licenses").where("status","==","active").where("expiresAt",">",firebase.firestore.Timestamp.now()).get(),actualCount=active.size;if(actualCount<10000){await ref.update({activeShopCount:actualCount,updatedAt:firebase.firestore.FieldValue.serverTimestamp()});count=actualCount}}if(count>=10000)throw Error("အသက်ဝင်နေသော ဆိုင်အကောင့် ၁၀,၀၀၀ ပြည့်နေပါပြီ");return count}
-$("createShopBtn").onclick=async()=>{const out=$("ownerStatus");try{const email=$("newEmail").value.trim().toLowerCase(),shopName=$("shopName").value.trim(),plan=$("shopPlan").value,days=planDays(plan);if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email===OWNER)throw Error("မှန်ကန်သော ဆိုင်ရှင် Google Gmail ထည့်ပါ");if(shopName.length<2)throw Error("ဆိုင်အမည် အနည်းဆုံး ၂ လုံးထည့်ပါ");if(!Number.isInteger(days)||days<1)throw Error("Package မမှန်ပါ");$("createShopBtn").disabled=true;out.textContent="Google Gmail Invitation ဖန်တီးနေသည်...";await ensureCapacity();const existing=await db.collection("licenses").where("email","==",email).limit(1).get();if(!existing.empty)throw Error("ဤ Gmail သည် ဆိုင် License နှင့် ချိတ်ထားပြီးဖြစ်သည်");const inviteRef=db.collection("pendingOwnerInvites").doc(email),prior=await inviteRef.get();if(prior.exists&&prior.data()?.status==="claimed")throw Error("ဤ Google Gmail သည် အရင်ဆိုင်တစ်ဆိုင်နှင့် ချိတ်ပြီးဖြစ်သည်");const expiresAt=firebase.firestore.Timestamp.fromDate(new Date(Date.now()+days*24*60*60*1000));await inviteRef.set({email,shopName,industryType:"hardware",status:"pending",expiresAt,invitedBy:OWNER,updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});out.textContent="Google Gmail Invitation ဖန်တီးပြီးပါပြီ။ Gmail: "+email+" · Package: "+plan+" · သက်တမ်း: "+days+" ရက်။ ဆိုင်ရှင်သည် အထက်ပါ Gmail နှင့်ကိုက်ညီသော Google Account ဖြင့် Login ဝင်ရပါမည်။";$("newEmail").value="";$("shopName").value="";await loadLicenses()}catch(e){out.textContent="မအောင်မြင်: "+(e?.message||String(e))}finally{$("createShopBtn").disabled=false}};
+$("createShopBtn").onclick=async()=>{
+ const out=$("ownerStatus"),button=$("createShopBtn");let created=null;
+ try{
+  const email=$("newEmail").value.trim().toLowerCase(),shopName=$("shopName").value.trim(),password=$("newPassword").value,plan=$("shopPlan").value,days=planDays(plan),expiryText=$("newExpiry").value;
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email===OWNER)throw Error("မှန်ကန်သော ဆိုင်ရှင် Gmail ထည့်ပါ။");
+  if(shopName.length<2||shopName.length>100)throw Error("ဆိုင်အမည် ၂ လုံးမှ ၁၀၀ လုံးအတွင်း ဖြည့်ပါ။");
+  if(password.length<8||password.length>128)throw Error("ဆိုင်ရှင် Password သည် ၈ လုံးမှ ၁၂၈ လုံးအတွင်း ဖြစ်ရမည်။");
+  if(!Number.isInteger(days)||days<1)throw Error("Package မမှန်ပါ။");
+  const expiryDate=expiryText?new Date(expiryText+"T23:59:59.999+06:30"):new Date(Date.now()+days*86400000);
+  if(!Number.isFinite(expiryDate.getTime())||expiryDate.getTime()<=Date.now())throw Error("သက်တမ်းကုန်ရက်သည် ယနေ့ထက် နောက်ကျရမည်။");
+  button.disabled=true;out.textContent="ဆိုင်ရှင် Gmail နှင့် Password အကောင့် ဖန်တီးနေသည်...";
+  await ensureCapacity();
+  let provisioned=false;
+  try{
+   const provision=await firebase.functions().httpsCallable("provisionShopOwnerAccount")({email,password,shopName,plan,expiresOn:expiryText});
+   if(!provision.data?.ok)throw Error("Owner Provisioning တုံ့ပြန်မှု မမှန်ပါ။");
+   provisioned=true;
+  }catch(functionError){
+   const functionCode=String(functionError?.code||"");
+   if(!["functions/not-found","functions/unavailable"].includes(functionCode))throw functionError;
+  }
+  if(provisioned){
+   out.textContent="ဆိုင်ရှင်အကောင့် ဖန်တီးပြီးပါပြီ။ Gmail: "+email+" · Password သတ်မှတ်ပြီးပါပြီ · Package: "+plan+" · သက်တမ်းကုန်: "+expiryDate.toLocaleDateString();
+   $("newEmail").value="";$("newPassword").value="";$("shopName").value="";$("newExpiry").value="";
+   await loadLicenses();return;
+  }
+  const endpoint="https://identitytoolkit.googleapis.com/v1/accounts:signUp?key="+encodeURIComponent(PROJECT.apiKey);
+  const response=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email,password,displayName:shopName,returnSecureToken:true})});
+  const payload=await response.json().catch(()=>({}));
+  if(!response.ok||!payload.localId||!payload.idToken){
+   const reason=String(payload.error?.message||"shop_account_create_failed");
+   if(reason==="EMAIL_EXISTS")throw Error("ဤ Gmail သည် Firebase အကောင့်ရှိပြီးသားဖြစ်သော်လည်း Owner Provisioning Function မရနိုင်ပါ။ Existing account Password ကိုပြောင်းရန် Admin Provisioning Function လိုအပ်သည်။");
+   throw Error(reason==="OPERATION_NOT_ALLOWED"?"Firebase Authentication တွင် Email/Password ဝင်ခွင့်ကို Enable လုပ်ရန်လိုသည်။":reason.slice(0,180));
+  }
+  created={uid:payload.localId,idToken:payload.idToken};
+  const verify=await fetch("https://identitytoolkit.googleapis.com/v1/accounts:update?key="+encodeURIComponent(PROJECT.apiKey),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({idToken:created.idToken,emailVerified:true,returnSecureToken:true})});
+  const verified=await verify.json().catch(()=>({}));
+  if(!verify.ok||verified.emailVerified!==true)throw Error("ဆိုင်ရှင် Gmail အတည်ပြုမရပါ။");
+  const licenseRef=db.collection("licenses").doc(created.uid),capacityRef=db.collection("platformMeta").doc("shopCapacity");
+  await db.runTransaction(async tx=>{
+   const [licenseSnap,capacitySnap]=await Promise.all([tx.get(licenseRef),tx.get(capacityRef)]);
+   if(licenseSnap.exists)throw Error("ဤ Gmail သည် ဆိုင် License နှင့် ချိတ်ထားပြီးဖြစ်သည်။");
+   if(!capacitySnap.exists)throw Error("ဆိုင်အရေအတွက် စာရင်းမရှိပါ။ Owner Dashboard ကို ပြန်ဖွင့်ပါ။");
+   const count=Number(capacitySnap.data()?.activeShopCount);
+   if(!Number.isInteger(count)||count<0||count>=10000)throw Error("ဆိုင်အကောင့် ၁၀,၀၀၀ ပြည့်နေပါပြီ။");
+   const now=firebase.firestore.FieldValue.serverTimestamp();
+   tx.set(licenseRef,{uid:created.uid,email,shopName,industryType:"hardware",status:"active",plan,expiresAt:firebase.firestore.Timestamp.fromDate(expiryDate),trial:plan==="trial-5-days",createdAt:now,updatedAt:now,grantedBy:OWNER,credentialManagedBy:"platform-owner"});
+   tx.update(capacityRef,{activeShopCount:count+1,lastIssuedUid:created.uid,updatedAt:now});
+  });
+  out.textContent="ဆိုင်ရှင်အကောင့် ဖန်တီးပြီးပါပြီ။ Gmail: "+email+" · Password သတ်မှတ်ပြီးပါပြီ · Package: "+plan+" · သက်တမ်းကုန်: "+expiryDate.toLocaleDateString();
+  $("newEmail").value="";$("newPassword").value="";$("shopName").value="";$("newExpiry").value="";
+  await loadLicenses();
+ }catch(e){
+  if(created)await fetch("https://identitytoolkit.googleapis.com/v1/accounts:delete?key="+encodeURIComponent(PROJECT.apiKey),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({idToken:created.idToken})}).catch(()=>{});
+  out.textContent="မအောင်မြင်: "+(e?.message||String(e));
+ }finally{button.disabled=false}
+};
 async function loadLicenses(reset=true){
  if(reset){licensePageIndex=0;licensePageEnds=[]}
  let query=db.collection("licenses").orderBy(firebase.firestore.FieldPath.documentId()).limit(100);
@@ -576,43 +635,120 @@ function applyRoleUI(){
  document.querySelectorAll("#tabs button").forEach(b=>{if(!b.classList.contains("hidden"))b.classList.toggle("active",b.dataset.tab==="products")});document.querySelectorAll("#tabs details.nav-group").forEach(g=>g.classList.toggle("hidden",![...g.querySelectorAll("button[data-tab]")].some(b=>!b.classList.contains("hidden"))));
  ["saveSale","savePurchase","savePerson","saveExpense","saveStocktake","saveRefund","saveCashClosing"].forEach(id=>{const b=$(id);if(b)b.disabled=(id==="saveSale"?! (manager||cashier):id==="savePerson"?! (manager||cashier):!manager)});
 }
-async function staffGateway(path,data={}){
- const token=await user.getIdToken(true);
- const response=await fetch(GATEWAY+path,{method:"POST",headers:{"Authorization":"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({...data,apiKey:PROJECT.apiKey})});
- const result=await response.json().catch(()=>({}));
- if(!response.ok||!result.ok)throw Error(result.error||"Backend တုံ့ပြန်မှု မမှန်ပါ");
- return result;
+async function createMerchantStaff(){
+ if(!user||!db||!shopId)throw Error("ဆိုင်အကောင့် Login အခြေအနေ မမှန်ပါ။");
+ if(staffRole!=="owner")throw Error("ဆိုင်ရှင်သာ ဝန်ထမ်းအကောင့် ဖန်တီးနိုင်သည်။");
+ const licenseSnap=await db.collection("licenses").doc(shopId).get();
+ const license=licenseSnap.data()||{},expiry=license.expiresAt?.toDate?.().getTime?.()||0;
+ if(!licenseSnap.exists||license.status!=="active"||expiry<=Date.now())throw Error("ဆိုင်သက်တမ်းကုန်နေပါသည်။ Owner ထံ ဆက်သွယ်ပါ။");
+ const name=$("staffName").value.trim(),role=$("staffRole").value,password=$("staffPassword").value;
+ if(name.length<2||name.length>80)throw Error("ဝန်ထမ်းအမည် ၂ လုံးမှ ၈၀ လုံးအတွင်း ဖြည့်ပါ။");
+ if(!["manager","cashier","employee"].includes(role))throw Error("ဝန်ထမ်းအမျိုးအစား မမှန်ပါ။");
+ if(password.length<8||password.length>128)throw Error("Password သည် ၈ လုံးမှ ၁၂၈ လုံးအတွင်း ဖြစ်ရမည်။");
+ const slots=await Promise.all([1,2,3].map(slot=>db.collection("shopStaffSlots").doc(shopId+"_"+slot).get()));
+ const roleMembers=await db.collection("shopMembers").where("shopId","==",shopId).get();
+ if(roleMembers.docs.some(d=>{const x=d.data()||{};return x.merchantStaff===true&&x.status==="active"&&x.role===role;}))throw Error("ဤဝန်ထမ်းအမျိုးအစားကို ဖွင့်ထားပြီးဖြစ်သည်။");
+ const slot=slots.findIndex(x=>!x.exists)+1;
+ if(!slot)throw Error("ဝန်ထမ်း ၃ ဦး ပြည့်နေပါပြီ။ အရင်ဝန်ထမ်းတစ်ဦးကို ဖယ်ရှားပါ။");
+ let created=null,lastError=null,code="";
+ for(let attempt=0;attempt<4;attempt++){
+  const bytes=new Uint8Array(6);window.crypto.getRandomValues(bytes);
+  code=Array.from(bytes,x=>x.toString(16).padStart(2,"0")).join("").toUpperCase();
+  const email="staff."+code.toLowerCase()+"@akstaff.app";
+  const endpoint="https://identitytoolkit.googleapis.com/v1/accounts:signUp?key="+encodeURIComponent(PROJECT.apiKey);
+  const response=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email,password,displayName:name,returnSecureToken:true})});
+  const payload=await response.json().catch(()=>({}));
+  if(response.ok&&payload.localId&&payload.idToken){created={uid:payload.localId,email,idToken:payload.idToken};break}
+  const reason=String(payload.error?.message||"staff_account_create_failed");
+  if(reason==="EMAIL_EXISTS"){lastError=Error("merchant_code_collision");continue}
+  throw Error(reason==="OPERATION_NOT_ALLOWED"?"Firebase Authentication တွင် Email/Password ဝင်ခွင့်ကို ဖွင့်ရန်လိုသည်။":reason.slice(0,160));
+ }
+ if(!created)throw lastError||Error("Merchant Code အသစ် ဖန်တီးမရပါ။");
+ try{
+  const verifyResponse=await fetch("https://identitytoolkit.googleapis.com/v1/accounts:update?key="+encodeURIComponent(PROJECT.apiKey),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({idToken:created.idToken,emailVerified:true,returnSecureToken:true})});
+  const verified=await verifyResponse.json().catch(()=>({}));
+  if(!verifyResponse.ok||verified.emailVerified!==true)throw Error("ဝန်ထမ်းအကောင့် Email အတည်ပြုမရပါ။");
+  const hashBytes=await window.crypto.subtle.digest("SHA-256",new TextEncoder().encode(code));
+  const codeHash=Array.from(new Uint8Array(hashBytes),x=>x.toString(16).padStart(2,"0")).join("");
+  const slotId=shopId+"_"+slot,batch=db.batch();
+  batch.set(db.collection("shopMembers").doc(created.uid),{
+   shopId,role,status:"active",email:created.email,
+   createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid,
+   merchantStaff:true,name,merchantCodeHash:codeHash,slotId,canPrint:false
+  });
+  batch.set(db.collection("shopStaffSlots").doc(slotId),{
+   shopId,uid:created.uid,slot,createdAt:firebase.firestore.FieldValue.serverTimestamp(),
+   merchantStaff:true,role
+  });
+  await batch.commit();
+  return {uid:created.uid,code,name,role,slot};
+ }catch(e){
+  await fetch("https://identitytoolkit.googleapis.com/v1/accounts:delete?key="+encodeURIComponent(PROJECT.apiKey),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({idToken:created.idToken})}).catch(()=>{});
+  throw e;
+ }
 }
 async function loadMerchantStaff(){
  try{
-  const r=await staffGateway("/staff/list");
-  $("staffRows").innerHTML=(r.members||[]).map(m=>'<tr><td>'+esc(m.name)+'</td><td>'+esc(m.role)+'</td><td>'+esc(m.status)+'</td><td><button class="danger" data-remove-staff="'+esc(m.uid)+'">ဖယ်ရှား</button></td></tr>').join("")||'<tr><td colspan="4">ဝန်ထမ်း မရှိသေးပါ</td></tr>';
+  if(!db||!shopId)throw Error("ဆိုင်ဒေတာ မဖွင့်ရသေးပါ။");
+  const snap=await db.collection("shopMembers").where("shopId","==",shopId).get();
+  const members=snap.docs.map(d=>({uid:d.id,...d.data()})).filter(m=>m.merchantStaff===true);
+  $("staffRows").innerHTML=members.map(m=>'<tr><td>'+esc(m.name||"")+'</td><td>'+esc(m.role||"")+'</td><td>'+esc(m.status||"")+'</td><td><button class="danger" data-remove-staff="'+esc(m.uid)+'">ဖယ်ရှား</button></td></tr>').join("")||'<tr><td colspan="4">ဝန်ထမ်း မရှိသေးပါ</td></tr>';
   $("staffRows").querySelectorAll("[data-remove-staff]").forEach(button=>button.onclick=()=>removeMerchantStaff(button.dataset.removeStaff));
  }catch(e){$("staffStatus").textContent="ဝန်ထမ်းစာရင်း ဖတ်မရပါ: "+errText(e)}
 }
-$("createStaffBtn").onclick=async()=>{try{const name=$("staffName").value.trim(),role=$("staffRole").value,password=$("staffPassword").value;if(!name||password.length<8)throw Error("အမည်နှင့် အနည်းဆုံး ၈ လုံး Password ဖြည့်ပါ");$("createStaffBtn").disabled=true;$("staffStatus").textContent="Merchant Code ဖန်တီးနေသည်...";const r=await staffGateway("/staff/provision",{name,role,password});$("staffStatus").textContent="အောင်မြင်ပါသည်။ Merchant Code: "+r.code+" · ဒီ Code ကို ဝန်ထမ်းထံ တစ်ကြိမ်သာ ပေးပါ။";try{await navigator.clipboard.writeText(r.code)}catch(_){}$("staffPassword").value="";await loadMerchantStaff()}catch(e){$("staffStatus").textContent="ဖန်တီးမရပါ: "+errText(e)}finally{$("createStaffBtn").disabled=false}};
-$("refreshStaffBtn").onclick=loadMerchantStaff;
-$("approveGoogleStaffBtn").onclick=async()=>{
- const button=$("approveGoogleStaffBtn"),email=$("googleStaffEmail").value.trim().toLowerCase(),role=$("googleStaffRole").value;
- button.disabled=true;$("googleStaffStatus").textContent="Google ဝန်ထမ်းအကောင့်ကို စစ်ဆေးအတည်ပြုနေသည်...";
- try{
-  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw Error("မှန်ကန်သော Gmail လိပ်စာ ထည့်ပါ။");
-  const result=await firebase.functions().httpsCallable("assignShopStaffRole")({email,role});
-  $("googleStaffStatus").textContent="အတည်ပြုပြီးပါပြီ။ "+result.data.email+" · "+(role==="manager"?"မန်နေဂျာ":"အရောင်းဝန်ထမ်း")+"။ ဝန်ထမ်းသည် Google Login ပြန်ဝင်ပါ။";
-  $("googleStaffEmail").value="";await loadGoogleStaff();
- }catch(e){$("googleStaffStatus").textContent="အတည်ပြုမရပါ: "+friendlyAuthError(e)}
+$("createStaffBtn").onclick=async()=>{
+ const button=$("createStaffBtn");
+ try{button.disabled=true;$("staffStatus").textContent="Merchant Code ဖန်တီးနေသည်...";const result=await createMerchantStaff();$("staffStatus").textContent="အောင်မြင်ပါသည်။ Merchant Code: "+result.code+" · ဒီ Code နှင့် Password ကို ဝန်ထမ်းထံ ပေးပါ။";try{await navigator.clipboard.writeText(result.code)}catch(_){}$("staffPassword").value="";await loadMerchantStaff()}
+ catch(e){$("staffStatus").textContent="ဖန်တီးမရပါ: "+errText(e)}
  finally{button.disabled=false}
 };
-async function loadGoogleStaff(){
- try{
-  const result=await firebase.functions().httpsCallable("listShopStaff")({});
-  const rows=result.data.members||[];
-  $("googleStaffRows").innerHTML=rows.map(m=>'<tr><td>'+esc(m.email||"")+'</td><td>'+esc(m.role||"")+'</td><td><button class="danger" data-remove-google-staff="'+esc(m.uid)+'">ဖယ်ရှား</button></td></tr>').join("")||'<tr><td colspan="3">Google ဝန်ထမ်း မရှိသေးပါ</td></tr>';
-  $("googleStaffRows").querySelectorAll("[data-remove-google-staff]").forEach(b=>b.onclick=async()=>{if(!confirm("ဤ Google ဝန်ထမ်းကို ဖယ်ရှားမလား?"))return;try{await firebase.functions().httpsCallable("removeShopStaff")({memberUid:b.dataset.removeGoogleStaff});await loadGoogleStaff()}catch(e){$("googleStaffStatus").textContent="ဖယ်ရှားမရပါ: "+friendlyAuthError(e)}});
- }catch(e){$("googleStaffStatus").textContent="Google ဝန်ထမ်းစာရင်း ဖတ်မရပါ: "+friendlyAuthError(e)}
-}
-$("inviteCoOwnerBtn").onclick=async()=>{const email=$("coOwnerEmail").value.trim().toLowerCase();if(!email) { $("coOwnerStatus").textContent="ဒုတိယဆိုင်ရှင် Gmail ထည့်ပါ။";return}try{$("inviteCoOwnerBtn").disabled=true;$("coOwnerStatus").textContent="ဖိတ်စာပို့နေသည်...";const call=firebase.functions().httpsCallable("inviteSecondaryShopOwner");const result=await call({email});$("coOwnerStatus").textContent="ဖိတ်စာဖန်တီးပြီးပါပြီ။ "+email+" ဖြင့် Google Login ဝင်ခိုင်းပါ။ ဖိတ်စာသည် ၇ ရက်အတွင်း အသုံးပြုရမည်။";$("coOwnerEmail").value=""}catch(e){$("coOwnerStatus").textContent="ဖိတ်ခေါ်မရပါ: "+friendlyAuthError(e)}finally{$("inviteCoOwnerBtn").disabled=false}};
-window.removeMerchantStaff=async uid=>{if(!confirm("ဤဝန်ထမ်းအကောင့်ကို ပိတ်မလား။"))return;try{await staffGateway("/staff/revoke",{memberUid:uid});await loadMerchantStaff();$("staffStatus").textContent="ဝန်ထမ်းအကောင့် ပိတ်ပြီးပါပြီ။"}catch(e){$("staffStatus").textContent="ပိတ်မရပါ: "+errText(e)}};
+$("refreshStaffBtn").onclick=loadMerchantStaff;
+$("approveGoogleStaffBtn").onclick=async()=>{
+  const button=$("approveGoogleStaffBtn"),email=$("googleStaffEmail").value.trim().toLowerCase(),role=$("googleStaffRole").value;
+  button.disabled=true;$("googleStaffStatus").textContent="Gmail ဖိတ်ကြားချက် ဖန်တီးနေသည်...";
+  try{
+   if(!/^[^\s@]+@gmail\.com$/.test(email))throw Error("ဝန်ထမ်း၏ Gmail လိပ်စာ မှန်ကန်စွာ ထည့်ပါ။");
+   if(email===String(user?.email||"").toLowerCase())throw Error("ဆိုင်ရှင်၏ Gmail ကို ဝန်ထမ်းအဖြစ် ထည့်၍မရပါ။");
+   const slots=await Promise.all([1,2,3].map(k=>db.collection("shopStaffSlots").doc(shopId+"_"+k).get()));
+   if(slots.every(x=>x.exists))throw Error("ဝန်ထမ်း ၃ ဦး ပြည့်နေပါပြီ။ အရင်ဝန်ထမ်းတစ်ဦးကို ဖယ်ရှားပါ။");
+   for(const slotSnap of slots){if(slotSnap.exists){const memberSnap=await db.collection("shopMembers").doc(slotSnap.data().uid).get();if(memberSnap.exists&&String(memberSnap.data()?.email||"").toLowerCase()===email)throw Error("ဤ Gmail ကို ဝန်ထမ်းအဖြစ် ချိတ်ထားပြီးဖြစ်သည်။")}}
+   const bytes=new Uint8Array(16);window.crypto.getRandomValues(bytes);
+   const code=Array.from(bytes,x=>x.toString(16).padStart(2,"0")).join("").toUpperCase();
+   const expiresAt=firebase.firestore.Timestamp.fromDate(new Date(Date.now()+86400000));
+   await db.collection("shopInvites").doc(code).set({shopId,role,email,status:"open",createdAt:firebase.firestore.FieldValue.serverTimestamp(),expiresAt,createdBy:user.uid});
+   $("googleStaffStatus").textContent="ဖိတ်ကြားကုဒ် ဖန်တီးပြီးပါပြီ။ "+email+" · "+role+" · ၂၄ နာရီအတွင်း အသုံးပြုပါ။ ကုဒ်: "+code+" (ဝန်ထမ်း Gmail ပိုင်ရှင်ထံသာ ပေးပါ)";
+   try{await navigator.clipboard.writeText(code)}catch(_){}
+   $("googleStaffEmail").value="";await loadGoogleStaff();
+  }catch(e){$("googleStaffStatus").textContent="ဖိတ်ကြားမရပါ: "+friendlyAuthError(e)}
+  finally{button.disabled=false}
+ };
+ async function claimGoogleStaffInvite(u,code){
+  const token=await u.getIdTokenResult(true);
+  if(token?.claims?.firebase?.sign_in_provider!=="google.com"||u.emailVerified!==true)throw Error("Google အတည်ပြုထားသော Gmail ဖြင့် Login ဝင်ပါ။");
+  const inviteRef=db.collection("shopInvites").doc(code),snap=await inviteRef.get();
+  if(!snap.exists)throw Error("ဖိတ်ကြားကုဒ် မမှန်ပါ။");
+  const invite=snap.data()||{},email=String(u.email||"").toLowerCase();
+  if(String(invite.email||"").toLowerCase()!==email)throw Error("ဤကုဒ်သည် အခြား Gmail အတွက် ဖြစ်သည်။");
+  if(invite.status!=="open"||!invite.expiresAt||invite.expiresAt.toDate()<=new Date())throw Error("ဖိတ်ကြားချက် သက်တမ်းကုန်သွားပါပြီ သို့မဟုတ် အသုံးပြုပြီးပါပြီ။");
+  const shop=String(invite.shopId||"");if(!shop)throw Error("ဆိုင်အချက်အလက် မမှန်ပါ။");
+  const slots=await Promise.all([1,2,3].map(k=>db.collection("shopStaffSlots").doc(shop+"_"+k).get()));
+  const slot=slots.findIndex(x=>!x.exists)+1;if(!slot)throw Error("ဝန်ထမ်းနေရာ ၃ ခု ပြည့်နေပါပြီ။");
+  const batch=db.batch(),memberRef=db.collection("shopMembers").doc(u.uid);
+  batch.set(memberRef,{shopId:shop,role:invite.role,status:"active",email,createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:shop,inviteCode:code,slotId:shop+"_"+slot,canPrint:false});
+  batch.set(db.collection("shopStaffSlots").doc(shop+"_"+slot),{shopId:shop,uid:u.uid,slot,inviteCode:code,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+  batch.update(inviteRef,{status:"claimed",claimedBy:u.uid,claimedAt:firebase.firestore.FieldValue.serverTimestamp()});
+  await batch.commit();return {shopId:shop,role:invite.role};
+ }
+ async function loadGoogleStaff(){
+  try{
+   const snap=await db.collection("shopMembers").where("shopId","==",shopId).limit(10).get();
+   const rows=snap.docs.map(d=>({uid:d.id,...d.data()})).filter(m=>m.merchantStaff!==true);
+   $("googleStaffRows").innerHTML=rows.map(m=>'<tr><td>'+esc(m.email||"")+'</td><td>'+esc(m.role||"")+'</td><td>'+esc(m.status||"")+'</td><td><button class="danger" data-remove-google-staff="'+esc(m.uid)+'" data-slot-id="'+esc(m.slotId||"")+'">ဖယ်ရှား</button></td></tr>').join("")||'<tr><td colspan="4">Google ဝန်ထမ်း မရှိသေးပါ</td></tr>';
+   $("googleStaffRows").querySelectorAll("[data-remove-google-staff]").forEach(b=>b.onclick=async()=>{if(!confirm("ဤ Google ဝန်ထမ်းကို ဖယ်ရှားမလား?"))return;try{const batch=db.batch();batch.delete(db.collection("shopMembers").doc(b.dataset.removeGoogleStaff));if(b.dataset.slotId)batch.delete(db.collection("shopStaffSlots").doc(b.dataset.slotId));await batch.commit();await loadGoogleStaff()}catch(e){$("googleStaffStatus").textContent="ဖယ်ရှားမရပါ: "+friendlyAuthError(e)}});
+  }catch(e){$("googleStaffStatus").textContent="Google ဝန်ထမ်းစာရင်း ဖတ်မရပါ: "+friendlyAuthError(e)}
+ }
+ $("inviteCoOwnerBtn").onclick=async()=>{const email=$("coOwnerEmail").value.trim().toLowerCase();if(!email) { $("coOwnerStatus").textContent="ဒုတိယဆိုင်ရှင် Gmail ထည့်ပါ။";return}try{$("inviteCoOwnerBtn").disabled=true;$("coOwnerStatus").textContent="ဖိတ်စာပို့နေသည်...";const call=firebase.functions().httpsCallable("inviteSecondaryShopOwner");const result=await call({email});$("coOwnerStatus").textContent="ဖိတ်စာဖန်တီးပြီးပါပြီ။ "+email+" ဖြင့် Google Login ဝင်ခိုင်းပါ။ ဖိတ်စာသည် ၇ ရက်အတွင်း အသုံးပြုရမည်။";$("coOwnerEmail").value=""}catch(e){$("coOwnerStatus").textContent="ဖိတ်ခေါ်မရပါ: "+friendlyAuthError(e)}finally{$("inviteCoOwnerBtn").disabled=false}};
+window.removeMerchantStaff=async uid=>{if(!confirm("ဤဝန်ထမ်းအကောင့်ကို ပိတ်မလား။"))return;try{const memberRef=db.collection("shopMembers").doc(uid),snap=await memberRef.get();if(!snap.exists)throw Error("ဝန်ထမ်းအကောင့် မတွေ့ပါ။");const member=snap.data()||{};if(member.shopId!==shopId||member.merchantStaff!==true)throw Error("ဤဝန်ထမ်းသည် လက်ရှိဆိုင်နှင့် မသက်ဆိုင်ပါ။");const batch=db.batch();batch.update(memberRef,{status:"suspended",revokedAt:firebase.firestore.FieldValue.serverTimestamp()});if(typeof member.slotId==="string"&&member.slotId.startsWith(shopId+"_"))batch.delete(db.collection("shopStaffSlots").doc(member.slotId));await batch.commit();await loadMerchantStaff();$("staffStatus").textContent="ဝန်ထမ်းအကောင့် ပိတ်ပြီးပါပြီ။"}catch(e){$("staffStatus").textContent="ပိတ်မရပါ: "+errText(e)}};
 
 const col=name=>db.collection("shops").doc(shopId).collection("pos").doc(name).collection("records");
 async function getRows(name){const ref=col(name),rows=[];let query=ref.limit(500),last=null;while(true){const snap=await (last?query.startAfter(last).get():query.get());rows.push(...snap.docs.map(d=>({id:d.id,...d.data()})));if(snap.size<500)break;last=snap.docs[snap.docs.length-1]}return rows}
@@ -649,7 +785,7 @@ async function loadShop(){
  }
  show("shopPanel");await loadShopProfile();$("userBadge").textContent=platformOwner?"Platform Owner · POS":staffRole==="owner"?"ဆိုင်ရှင်":("ဝန်ထမ်း · "+staffRole);
  printerRender();receiptLoadForm();applyRoleUI();
- if(staffRole==="owner"&&!platformOwner){await loadMerchantStaff();await loadGoogleStaff();}
+ if(staffRole==="owner"&&!platformOwner){await loadGoogleStaff();}
  await reloadAll();await syncPendingOfflineStocktakes();
 }
 async function getRecentRows(name,limit=500){const snap=await col(name).orderBy("createdAt","desc").limit(limit).get();return snap.docs.map(d=>({id:d.id,...d.data()}))}
@@ -712,7 +848,11 @@ $("addSaleItem").onclick=()=>{try{const id=$("saleProduct").value,qty=Number($("
 $("clearSaleCart").onclick=()=>{saleCart=[];renderSaleCart()};
 $("saveSale").onclick=async()=>{
  const button=$("saveSale");if(button.disabled)return;button.disabled=true;
+ let salePrintWindow=null;
  try{
+  const selectedPrinter=printerRead().find(p=>p.default)||printerRead()[0];
+  const nativeDirect=window.Capacitor?.isNativePlatform?.()&&selectedPrinter&&["bluetooth","wifi"].includes(selectedPrinter.type)&&["58mm","80mm"].includes($("receiptPaper").value);
+  if(!nativeDirect)salePrintWindow=window.open("","_blank");
   if(!saleCart.length)throw Error("အရောင်းခြင်းတောင်းထဲ ပစ္စည်းထည့်ပါ။");
   const items=saleCart.map(x=>({...x,unit:x.unit||"ခု",total:x.qty*x.price})),subtotal=items.reduce((n,x)=>n+x.total,0),qtyTotal=items.reduce((n,x)=>n+x.qty,0),payType=$("salePay").value;
   const paid=payType==="cash"?subtotal:payType==="credit"?0:Math.min(subtotal,Math.max(0,Number($("salePaid").value)||0));
@@ -743,8 +883,8 @@ $("saveSale").onclick=async()=>{
    batch.set(auditRef,{action:"sale.create",details:{items:items.map(x=>({productId:x.productId,quantity:x.qty,price:x.price})),quantity:qtyTotal,customer:$("saleCustomer").value.trim()},actorUid:user.uid,actorEmail:user.email||"",offlineQueued:true,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
    await batch.commit();
   }
-  saleCart=[];$("salePaid").value="0";$("saleCustomer").value="";$("saleCustomerPhone").value="";renderSaleCart();await reloadAll();$("printDeskStatus").textContent="အရောင်းသိမ်းပြီးပါပြီ။ Printer Menu မှ ကိုယ်တိုင်ရွေးပြီး Print ထုတ်ပါ။";
- }catch(e){alert(errText(e))}
+  saleCart=[];$("salePaid").value="0";$("saleCustomer").value="";$("saleCustomerPhone").value="";renderSaleCart();await reloadAll();$("printDeskStatus").textContent="အရောင်းသိမ်းပြီးပါပြီ။ ဘောင်ချာထုတ်နေသည်...";try{await window.printSaleReceipt(saleRef.id,salePrintWindow);salePrintWindow=null;$("printDeskStatus").textContent="အရောင်းသိမ်းပြီးပါပြီ။ Print ပို့/Print Menu ဖွင့်ပြီးပါပြီ။ စာရွက်ထွက်လာကြောင်း စစ်ဆေးပါ။"}catch(printError){if(salePrintWindow&&!salePrintWindow.closed)salePrintWindow.close();salePrintWindow=null;$("printDeskStatus").textContent="အရောင်းသိမ်းပြီးပါပြီ။ Printer မပို့နိုင်သေးပါ။ Printer Menu မှ ပြန်ထုတ်ပါ။ "+errText(printError)}
+ }catch(e){if(salePrintWindow&&!salePrintWindow.closed)salePrintWindow.close();alert(errText(e))}
  finally{button.disabled=false}
 };
 $("savePurchase").onclick=async()=>{
@@ -1101,6 +1241,37 @@ $("scanSaleBtn").onclick=()=>akStartBarcodeScanner("sale");
 // connection profiles locally per shop/device rather than sharing them across phones.
 const printerKey=()=> "ak_pos_printer_profiles_"+(shopId||user?.uid||"local");
 function printerRead(){try{const x=JSON.parse(localStorage.getItem(printerKey())||"[]");return Array.isArray(x)?x.filter(p=>p&&typeof p==="object"):[]}catch(_){return[]}}
+function akPrintBytesToBase64(value){
+ const bytes=value instanceof Uint8Array?value:new Uint8Array(value||[]);
+ if(!bytes.length)throw Error("Print data မရှိပါ။");
+ if(bytes.length>1024*1024)throw Error("ဘောင်ချာ Print data 1MB ထက် မကြီးရပါ။");
+ let binary="";
+ for(let offset=0;offset<bytes.length;offset+=0x8000)binary+=String.fromCharCode(...bytes.subarray(offset,Math.min(offset+0x8000,bytes.length)));
+ return btoa(binary);
+}
+window.akPrintRawToDefault=async value=>{
+ const rows=printerRead(),printer=rows.find(p=>p.default)||rows[0];
+ if(!printer)throw Error("Default Printer မရှိပါ။ Printer Menu မှာ Printer သိမ်းပါ။");
+ if(!window.Capacitor?.isNativePlatform?.())throw Error("Bluetooth/Wi-Fi တိုက်ရိုက် Print သည် Android APK တွင်သာ ရနိုင်သည်။");
+ const api=window.Capacitor?.Plugins?.AkPrinter;
+ if(!api)throw Error("AK Printer Android Plugin မတွေ့ပါ။ APK ကို ပြန် Build လုပ်ရန်လိုသည်။");
+ const data=akPrintBytesToBase64(value);
+ let result;
+ if(printer.type==="bluetooth"){
+  if(!/^([0-9A-F]{2}:){5}[0-9A-F]{2}$/i.test(String(printer.address||"")))throw Error("Bluetooth Printer Address မမှန်ပါ။ Printer Menu မှ ပြန်ရွေးပါ။");
+  if(typeof api.printBluetooth!=="function")throw Error("Bluetooth Print Plugin မရပါ။");
+  result=await api.printBluetooth({address:printer.address,data});
+ }else if(printer.type==="wifi"){
+  const host=String(printer.host||"").trim(),port=Number(printer.port||9100);
+  if(!host||!Number.isInteger(port)||port<1||port>65535)throw Error("Wi-Fi Printer IP/Port မမှန်ပါ။");
+  if(typeof api.printWifi!=="function")throw Error("Wi-Fi Print Plugin မရပါ။");
+  result=await api.printWifi({host,port,data});
+ }else{
+  throw Error("Default Printer သည် System Print ဖြစ်နေသည်။ Bluetooth သို့မဟုတ် Wi-Fi Printer ကို Default ထားပါ။");
+ }
+ if(result?.ok!==true)throw Error("Printer က Print လက်ခံကြောင်း အတည်မပြုနိုင်ပါ။");
+ return result;
+};
 function printerWrite(rows){
  const clean=(Array.isArray(rows)?rows:[]).map((p,i)=>({...p,default:!!p.default}));
  if(clean.length&&!clean.some(p=>p.default))clean[0].default=true;
@@ -1147,6 +1318,7 @@ $("savePrinter").onclick=()=>{
   printerWrite(rows);status("Printer Profile သိမ်းပြီးပါပြီ။ စမ်းသပ် Print လုပ်ပါ။","printerStatus");
  }catch(e){status(errText(e),"printerStatus")}
 };
+$("quickConnectPrinter").onclick=async()=>{const button=$("quickConnectPrinter");button.disabled=true;try{const p=printerRead().find(x=>x.default)||printerRead()[0];if(!p)throw Error("Printer Menu မှာ Printer တစ်လုံးကို အရင်သိမ်းပြီး Default ထားပါ။");if(p.type==="system"){const w=window.open("","_blank");if(!w)throw Error("Print စာမျက်နှာ မဖွင့်နိုင်ပါ။ Pop-up ခွင့်ပြုပါ။");w.document.write("<h3>AK Sale Printer Test</h3><p>Android Print Service မှ Printer ရွေးပါ။</p><script>window.onload=()=>window.print()<\/script>");w.document.close();return}if(!window.Capacitor?.isNativePlatform?.())throw Error("Bluetooth/Wi-Fi တိုက်ရိုက်ချိတ်ဆက်မှုသည် Android APK ထဲတွင်သာ ရနိုင်သည်။");const sample={id:"CONNECT-TEST",createdAt:new Date(),productName:"AK Sale Printer Connection Test",qty:1,price:0,total:0,paid:0,due:0};await window.akPrintRawToDefault(await buildReceiptEscPos(sample,receiptConfig().paper==="58mm"?"58mm":"80mm"));$("printerStatus").textContent=p.name+" ချိတ်ဆက်ပြီး စမ်းသပ်ဘောင်ချာ ပို့ပြီးပါပြီ။";}catch(e){$("printerStatus").textContent="Printer ချိတ်ဆက်မရပါ: "+errText(e)}finally{button.disabled=false}};
 async function buildReceiptEscPos(s,paper="80mm"){
  const cfg=receiptConfig(),width=paper==="58mm"?384:576,pad=Math.max(8,Math.round((Number(cfg.margin)||3)*4)),contentWidth=width-pad*2,canvas=document.createElement("canvas");canvas.width=width;canvas.height=100;
  let ctx=canvas.getContext("2d");if(!ctx)throw Error("Receipt Canvas မရပါ");
@@ -1195,7 +1367,22 @@ function receiptMarkup(s,c){
  const qrScript=c.qr==="yes"?'<script src="./vendor/qrcode.min.js"><\/script><script>window.addEventListener("load",function(){if(window.QRCode)new QRCode(document.getElementById("qrcode"),{text:'+JSON.stringify("AK-SALE-RECEIPT:"+String(s.id||""))+',width:92,height:92})});<\/script>':"";
  return '<!doctype html><html lang="my"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AK Sale ဘောင်ချာ</title><style>@page{size:'+size+' '+c.orientation+';margin:'+c.margin+'mm}*{box-sizing:border-box}body{font-family:system-ui,"Noto Sans Myanmar",Arial,sans-serif;font-size:'+font+';color:#172b45;margin:0}.receipt{width:100%;max-width:100%;margin:auto}.head{text-align:center;border-bottom:2px solid #193d68;padding-bottom:9px}.logo{max-width:90px;max-height:65px;object-fit:contain;display:block;margin:0 auto 6px}.shop{font-size:1.45em;font-weight:800;color:#102c55}.meta{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:9px 0}.muted{color:#52657c}.items{width:100%;border-collapse:collapse;table-layout:fixed}.items th,.items td{border-bottom:1px solid #d5deea;padding:6px 3px;overflow-wrap:anywhere}.items th{background:#edf2f8;text-align:left}.num{text-align:right;white-space:nowrap}.totals{margin:12px 0 0 auto;width:100%}.totals div{display:flex;justify-content:space-between;padding:4px 0;gap:8px}.grand{font-size:1.2em;font-weight:800;border-top:2px solid #193d68;margin-top:5px;padding-top:8px!important}.qr{text-align:center;margin:12px auto}.qr img{width:92px;height:92px}.foot{text-align:center;border-top:1px dashed #8292a7;margin-top:14px;padding-top:10px;color:#42556e}.actions{margin:12px 0;text-align:center}@media print{.actions{display:none}}</style><body><article class="receipt">'+logo+'<header class="head"><div class="shop">'+esc(c.shopName)+'</div>'+(c.address?'<div>'+esc(c.address)+'</div>':"")+(c.phone?'<div>ဖုန်း: '+esc(c.phone)+'</div>':"")+'<div class="muted">အရောင်းဘောင်ချာ</div></header><div class="meta"><span>ဘောင်ချာအမှတ်: '+esc(String(s.id||"").slice(-12))+'</span><span>'+esc(date.toLocaleString("en-GB"))+'</span></div><div class="meta"><span>ဖောက်သည်: '+esc(s.customer||"လက်ငင်းဝယ်သူ")+'</span><span>Cashier: '+esc(s.cashier||"cashier")+'</span></div><table class="items"><thead><tr><th style="width:42%">ပစ္စည်းအမည်</th><th class="num">အရေအတွက် / Unit</th><th class="num">တစ်ခုဈေး</th><th class="num">သင့်ငွေ</th></tr></thead><tbody>'+rows+'</tbody></table><section class="totals"><div><span>စုစုပေါင်း</span><b>'+money(sub)+'</b></div>'+(discount?'<div><span>လျှော့ဈေး</span><b>- '+money(discount)+'</b></div>':"")+'<div class="grand"><span>ကျသင့်ငွေ</span><b>'+money(total)+'</b></div><div><span>ပေးချေပြီး</span><b>'+money(paid)+'</b></div><div><span>ကျန်ငွေ</span><b>'+money(due)+'</b></div></section>'+qr+'<footer class="foot">ဝယ်ယူအားပေးမှုအတွက် ကျေးဇူးတင်ပါသည်။</footer></article><div class="actions"><button onclick="window.print()">ပုံနှိပ်ရန်</button></div>'+qrScript+'</body></html>';
 }
-window.printSaleReceipt=async id=>{const sale=sales.find(x=>x.id===id);if(!sale)return;try{const c=receiptReadForm(),printer=printerRead().find(x=>x.default)||printerRead()[0];if(printer&&["bluetooth","wifi"].includes(printer.type)&&window.Capacitor?.isNativePlatform?.()&&["58mm","80mm"].includes(c.paper)){for(let copy=0;copy<c.copies;copy++)await window.akPrintRawToDefault(await buildReceiptEscPos({...sale,id},c.paper));status("ဘောင်ချာကို "+printer.name+" သို့ ပို့ပြီးပါပြီ။ စာရွက်ထွက်လာကြောင်း စစ်ဆေးပါ။","printerStatus");return}const w=window.open("","_blank");if(!w)throw Error("Print စာမျက်နှာ မဖွင့်နိုင်ပါ။ Pop-up ခွင့်ပြုပါ။");const full=receiptMarkup(sale,c),style=full.slice(full.indexOf("<style>"),full.indexOf("</style>")+8),article=full.slice(full.indexOf("<article"),full.indexOf("</article>")+10),tail=full.slice(full.indexOf("</article>")+10,full.indexOf("</body>")),pages=Array.from({length:c.copies},()=>article).join('<div class="copy-break"></div>');w.document.open();w.document.write('<!doctype html><html lang="my"><head><meta charset="utf-8">'+style+'<style>.copy-break{page-break-after:always}</style></head><body>'+pages+tail+'</body></html>');w.document.close();}catch(e){alert(errText(e))}};
+window.printSaleReceipt=async(id,preopenedWindow=null)=>{
+ const sale=sales.find(x=>x.id===id);if(!sale)throw Error("သိမ်းထားသော ဘောင်ချာကို မတွေ့ပါ။ စာရင်းကို ပြန် Refresh လုပ်ပြီး ပြန်ထုတ်ပါ။");
+ const c=receiptReadForm(),printer=printerRead().find(x=>x.default)||printerRead()[0];
+ if(printer&&["bluetooth","wifi"].includes(printer.type)&&window.Capacitor?.isNativePlatform?.()&&["58mm","80mm"].includes(c.paper)){
+  for(let copy=0;copy<c.copies;copy++)await window.akPrintRawToDefault(await buildReceiptEscPos({...sale,id},c.paper));
+  status("ဘောင်ချာကို "+printer.name+" သို့ ပို့ပြီးပါပြီ။ စာရွက်ထွက်လာကြောင်း စစ်ဆေးပါ။","printerStatus");
+  if(preopenedWindow&&!preopenedWindow.closed)preopenedWindow.close();
+  return {mode:"direct",printer:printer.name};
+ }
+ const w=preopenedWindow&&!preopenedWindow.closed?preopenedWindow:window.open("","_blank");
+ if(!w)throw Error("Print စာမျက်နှာ မဖွင့်နိုင်ပါ။ Pop-up ခွင့်ပြုပါ သို့မဟုတ် Printer Menu မှ ပြန်ထုတ်ပါ။");
+ const full=receiptMarkup(sale,c),style=full.slice(full.indexOf("<style>"),full.indexOf("</style>")+8),article=full.slice(full.indexOf("<article"),full.indexOf("</article>")+10),tail=full.slice(full.indexOf("</article>")+10,full.indexOf("</body>")),pages=Array.from({length:c.copies},()=>article).join('<div class="copy-break"></div>');
+ w.onload=()=>{try{w.focus();w.print()}catch(e){status("Print Menu ဖွင့်မရပါ: "+errText(e),"printerStatus")}};
+ w.document.open();w.document.write('<!doctype html><html lang="my"><head><meta charset="utf-8">'+style+'<style>.copy-break{page-break-after:always}</style></head><body>'+pages+tail+'</body></html>');w.document.close();
+ return {mode:"system"};
+};
 function makeReceiptShareCanvas(sale){
  const canvas=document.createElement("canvas"),width=1080,pad=72,items=receiptItems(sale),c=receiptConfig(),date=sale.createdAt?.toDate?sale.createdAt.toDate():new Date(sale.createdAt||Date.now()),lines=[];
  const add=(t,size,bold)=>lines.push({t:String(t),size,bold:!!bold});

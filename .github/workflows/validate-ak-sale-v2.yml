@@ -1,9 +1,11 @@
-name: Validate AK Sale POS 2.1.318
+name: Validate AK Sale POS 2.1.317
 on:
   push:
-    branches: [ak-pos-2.1.317-professional-base]
+    branches: [ak-pos-2.1.317-professional-base, ak-pos-2.1.317-account-printer-refactor]
     paths:
       - "v2/**"
+      - "native/**"
+      - "scripts/install-native-printer.js"
       - "firebase-config.js"
       - "firestore.rules"
       - ".github/workflows/validate-ak-sale-v2.yml"
@@ -56,5 +58,26 @@ jobs:
             if (!h.includes(token)) throw new Error('Missing receipt feature: ' + token);
           }
           if (!h.includes('58mm') || !h.includes('80mm') || !h.includes('A5') || !h.includes('A4')) throw new Error('Receipt paper presets are incomplete');
+          const printerBridge = fs.readFileSync('native/android/AkPrinterPlugin.java', 'utf8');
+          const printerInstaller = fs.readFileSync('scripts/install-native-printer.js', 'utf8');
+          for (const token of ['window.akPrintRawToDefault=async','api.printBluetooth({address:printer.address,data})','api.printWifi({host,port,data})','akPrintBytesToBase64','let salePrintWindow=null','w.onload=()=>{try{w.focus();w.print()}','သိမ်းထားသော ဘောင်ချာကို မတွေ့ပါ']) {
+            if (!h.includes(token)) throw new Error('Missing native printer bridge feature: ' + token);
+          }
+          for (const token of ['public void printBluetooth(PluginCall call)','public void printWifi(PluginCall call)','public void listPairedDevices(PluginCall call)']) {
+            if (!printerBridge.includes(token)) throw new Error('Native printer plugin method missing: ' + token);
+          }
+          if (!printerInstaller.includes('registerPlugin(AkPrinterPlugin.class)') || !printerInstaller.includes('AkPrinterPlugin::class.java')) {
+            throw new Error('Native printer plugin registration is missing');
+          }
+          for (const token of ['id="staffGoogleBtn"','id="staffInviteCode"','async function claimGoogleStaffInvite','shopInvites','shopStaffSlots','batch.update(inviteRef']) {
+            if (!h.includes(token)) throw new Error('Spark Gmail staff invite flow is missing: ' + token);
+          }
+          if (/httpsCallable\("(assignShopStaffRole|listShopStaff|removeShopStaff)"/.test(h)) throw new Error('Google staff flow must not depend on Firebase Cloud Functions');
+          const rules = fs.readFileSync('firestore.rules', 'utf8');
+          for (const token of ['request.resource.data.email','resource.data.email == request.auth.token.email','get(/databases/$(database)/documents/shopInvites/$(request.resource.data.inviteCode)).data.email == request.auth.token.email']) {
+            if (!rules.includes(token)) throw new Error('Gmail-bound staff Firestore rule is missing: ' + token);
+          }
+          console.log('Spark Gmail staff invitation and email-bound Firestore rules checks passed.');
+          console.log('Native Bluetooth/Wi-Fi printer bridge and plugin registration checks passed.');
           console.log('APK core screens, local Firebase SDK references and receipt checks passed.');
           NODE

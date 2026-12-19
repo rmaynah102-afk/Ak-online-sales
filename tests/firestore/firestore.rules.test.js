@@ -304,7 +304,7 @@ describe('AK Sale Firestore security baseline', function () {
   async function seedInvite(shopId, code, role = 'cashier', days = 1) {
     await testEnv.withSecurityRulesDisabled(async (context) => {
       await setDoc(doc(context.firestore(), 'shopInvites', code), {
-        shopId, role, status: 'open', createdAt: Timestamp.now(),
+        shopId, role, email: 'staff-a@example.com', status: 'open', createdAt: Timestamp.now(),
         expiresAt: futureTimestamp(days), createdBy: shopId,
       });
     });
@@ -352,13 +352,13 @@ describe('AK Sale Firestore security baseline', function () {
     }).firestore();
     const inviteRef = doc(ownerDb, 'shopInvites', 'ABCDEF0123456789ABCDEF0123456789');
     await assertSucceeds(setDoc(inviteRef, {
-      shopId: 'shop-a', role: 'cashier', status: 'open',
+      shopId: 'shop-a', role: 'cashier', email: 'staff-a@example.com', status: 'open',
       createdAt: serverTimestamp(), expiresAt: futureTimestamp(1), createdBy: 'shop-a',
     }));
     const strangerDb = testEnv.authenticatedContext('random-user', {
       email: 'random@example.com', email_verified: true,
     }).firestore();
-    await assertSucceeds(getDoc(doc(strangerDb, 'shopInvites', 'ABCDEF0123456789ABCDEF0123456789')));
+    await assertFails(getDoc(doc(strangerDb, 'shopInvites', 'ABCDEF0123456789ABCDEF0123456789')));
   });
 
   it('rejects an unverified Platform Owner from creating staff invites', async () => {
@@ -367,7 +367,7 @@ describe('AK Sale Firestore security baseline', function () {
     }).firestore();
     const inviteRef = doc(ownerDb, 'shopInvites', 'FEDCBA9876543210FEDCBA9876543210');
     await assertFails(setDoc(inviteRef, {
-      shopId: 'platform-owner', role: 'cashier', status: 'open',
+      shopId: 'platform-owner', role: 'cashier', email: 'staff-a@example.com', status: 'open',
       createdAt: serverTimestamp(), expiresAt: futureTimestamp(1), createdBy: 'platform-owner',
     }));
   });
@@ -384,7 +384,7 @@ describe('AK Sale Firestore security baseline', function () {
   it('denies reading an expired invite code', async () => {
     await testEnv.withSecurityRulesDisabled(async (context) => {
       await setDoc(doc(context.firestore(), 'shopInvites', 'EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE'), {
-        shopId: 'shop-a', role: 'cashier', status: 'open',
+        shopId: 'shop-a', role: 'cashier', email: 'staff-a@example.com', status: 'open',
         createdAt: Timestamp.now(),
         expiresAt: Timestamp.fromMillis(Date.now() - 60_000),
         createdBy: 'shop-a',
@@ -426,7 +426,7 @@ describe('AK Sale Firestore security baseline', function () {
         expiresAt: Timestamp.fromMillis(Date.now() - 60_000), plan: '30-days',
       });
       await setDoc(doc(context.firestore(), 'shopInvites', '0123456789ABCDEF0123456789ABCDEF'), {
-        shopId: 'shop-a', role: 'cashier', status: 'open',
+        shopId: 'shop-a', role: 'cashier', email: 'staff-a@example.com', status: 'open',
         createdAt: Timestamp.now(), expiresAt: futureTimestamp(), createdBy: 'shop-a',
       });
     });
@@ -449,7 +449,7 @@ describe('AK Sale Firestore security baseline', function () {
       email: 'shop-a@example.com', email_verified: true,
     }).firestore();
     await assertFails(setDoc(doc(ownerDb, 'shopInvites', 'FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF'), {
-      shopId: 'shop-a', role: 'cashier', status: 'open',
+      shopId: 'shop-a', role: 'cashier', email: 'staff-a@example.com', status: 'open',
       createdAt: serverTimestamp(), expiresAt: futureTimestamp(1), createdBy: 'shop-a',
     }));
   });

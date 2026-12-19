@@ -218,6 +218,7 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/shopInvites/$(request.resource.data.inviteCode))
         && get(/databases/$(database)/documents/shopInvites/$(request.resource.data.inviteCode)).data.shopId == request.resource.data.shopId
         && get(/databases/$(database)/documents/shopInvites/$(request.resource.data.inviteCode)).data.role == request.resource.data.role
+        && get(/databases/$(database)/documents/shopInvites/$(request.resource.data.inviteCode)).data.email == request.auth.token.email
         && get(/databases/$(database)/documents/shopInvites/$(request.resource.data.inviteCode)).data.status == 'open'
         && get(/databases/$(database)/documents/shopInvites/$(request.resource.data.inviteCode)).data.expiresAt > request.time
         && !exists(/databases/$(database)/documents/shopStaffSlots/$(request.resource.data.slotId))
@@ -265,13 +266,16 @@ service cloud.firestore {
         && ((request.auth.uid == resource.data.shopId
             && activeShopLicense(resource.data.shopId))
           || (request.auth.token.email_verified == true
+            && resource.data.email == request.auth.token.email
             && resource.data.status == 'open'
             && resource.data.expiresAt is timestamp
             && resource.data.expiresAt > request.time));
       allow create: if request.auth != null
         && request.auth.uid == request.resource.data.shopId
         && activeShopLicense(request.resource.data.shopId)
-        && request.resource.data.keys().hasOnly(['shopId','role','status','createdAt','expiresAt','createdBy'])
+        && request.resource.data.keys().hasOnly(['shopId','role','email','status','createdAt','expiresAt','createdBy'])
+        && request.resource.data.email is string
+        && request.resource.data.email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$')
         && request.resource.data.role in ['manager','cashier','employee']
         && request.resource.data.status == 'open'
         && request.resource.data.createdAt == request.time
@@ -330,6 +334,7 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/shopInvites/$(request.resource.data.inviteCode))
         && get(/databases/$(database)/documents/shopInvites/$(request.resource.data.inviteCode)).data.shopId == request.resource.data.shopId
         && get(/databases/$(database)/documents/shopInvites/$(request.resource.data.inviteCode)).data.status == 'open'
+        && get(/databases/$(database)/documents/shopInvites/$(request.resource.data.inviteCode)).data.email == request.auth.token.email
         && existsAfter(/databases/$(database)/documents/shopInvites/$(request.resource.data.inviteCode))
         && getAfter(/databases/$(database)/documents/shopInvites/$(request.resource.data.inviteCode)).data.status == 'claimed'
         && existsAfter(/databases/$(database)/documents/shopMembers/$(request.auth.uid))

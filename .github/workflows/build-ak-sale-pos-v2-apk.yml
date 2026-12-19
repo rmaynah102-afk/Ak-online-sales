@@ -381,7 +381,7 @@ jobs:
           if-no-files-found: error
           retention-days: 30
       - name: Publish signed APK release for in-app updates
-        if: github.event_name == 'workflow_dispatch' && inputs.publish_release == true && steps.signing.outputs.ready == 'true'
+        if: (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish_release == true)) && steps.signing.outputs.ready == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |

@@ -122,34 +122,45 @@ jobs:
           if (!printer.includes('webView.loadDataWithBaseURL("https://localhost/"')) throw new Error('Android receipt printer cannot load bundled QR assets.');
           console.log('Keyboard barcode checkout, Myanmar payment methods, print audit and Android paper-size checks passed.');
           NODE
-      - name: Verify secure online invoice sharing
+      - name: Verify free-tier online invoice security
         run: |
           node <<'NODE'
           const fs = require('node:fs');
           const html = fs.readFileSync('v2/index.html', 'utf8');
-          const functions = fs.readFileSync('functions/index.js', 'utf8');
-          const requiredClient = [
+          const worker = fs.readFileSync('cloudflare/worker.js', 'utf8');
+          const rules = fs.readFileSync('firestore.rules', 'utf8');
+          for (const token of [
             'data-online-invoice',
-            'httpsCallable("createPublicSaleInvoice")',
+            'GATEWAY+"/invoice/create"',
             'sale.online_invoice_create',
-            'publicSaleInvoice\\?token='
-          ];
-          for (const token of requiredClient) {
+            'ak-sale-backend\\.painglin102\\.workers\\.dev\\/invoice'
+          ]) {
             if (!html.includes(token)) throw new Error('Missing online invoice UI: ' + token);
           }
           for (const token of [
-            'exports.createPublicSaleInvoice',
-            'exports.publicSaleInvoice',
-            'crypto.randomBytes(24)',
-            'crypto.createHash("sha256")',
-            '30 * 24 * 60 * 60 * 1000',
-            'x.revoked === true'
+            'async function createPublicInvoice',
+            'async function publicInvoicePage',
+            'crypto.getRandomValues(random)',
+            'async function sha256Hex',
+            '30*24*60*60*1000',
+            'if(!/^[a-f0-9]{48}$/.test(token))',
+            'if(!response.ok||!account?.localId||account.emailVerified!==true'
           ]) {
-            if (!functions.includes(token)) throw new Error('Missing online invoice security control: ' + token);
+            if (!worker.includes(token)) throw new Error('Missing Worker invoice security: ' + token);
           }
-          const publicHandler = functions.slice(functions.indexOf('exports.publicSaleInvoice'));
+          const publicHandler = worker.slice(worker.indexOf('async function publicInvoicePage'));
           if (publicHandler.includes('customerPhone')) throw new Error('Public invoice must not expose customer phone numbers.');
-          console.log('Expiring token, hashed storage, revocation and public invoice privacy checks passed.');
+          for (const token of [
+            'match /publicInvoices/{tokenHash}',
+            'allow get: if resource.data.tokenHash == tokenHash',
+            'allow list: if false',
+            'allow create: if request.auth != null',
+            'request.resource.data.items == get(',
+            "duration.value(30, 'd')"
+          ]) {
+            if (!rules.includes(token)) throw new Error('Missing public invoice Firestore rule: ' + token);
+          }
+          console.log('Free-tier Worker online invoice, random token, 30-day expiry, no-list and tenant-sale binding checks passed.');
           NODE
       - name: Install isolated Firestore test dependencies
         run: npm --prefix tests/firestore install

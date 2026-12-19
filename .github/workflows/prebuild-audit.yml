@@ -1,0 +1,83 @@
+name: AK Sale Pre-build Full Audit
+
+on:
+  push:
+    branches: [ak-sale-professional-repair-2026-12-19]
+    paths:
+      - "v2/**"
+      - "cloudflare/**"
+      - "functions/**"
+      - "native/android/**"
+      - "scripts/**"
+      - "firestore.rules"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/prebuild-audit.yml"
+      - ".github/workflows/build-ak-sale-pos-v2-apk.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  prebuild-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install POS dependencies
+        run: npm install --no-audit --no-fund
+      - name: Bundle web app and offline scanner
+        run: npm run copy-web
+      - name: Install Cloud Functions dependencies
+        run: npm install --prefix functions --no-audit --no-fund
+      - name: Check JavaScript syntax
+        run: |
+          node --check functions/index.js
+          node --check cloudflare/worker.test.mjs
+          node --check scripts/install-native-printer.js
+          node --check scripts/install-native-plugins.js
+          node --check v2/live-repair-loader.js
+          node --check v2/live-repair-patch.js
+      - name: Run Cloudflare Worker regression tests
+        run: node --test cloudflare/worker.test.mjs
+      - name: Run offline sale and stock ledger regression tests
+        run: node tests/firestore/pos-runtime-regression.test.js
+      - name: Validate POS source contracts before Android build
+        run: |
+          node - <<'NODE'
+          const fs=require('fs'),vm=require('vm'),crypto=require('crypto');
+          const html=fs.readFileSync('v2/index.html','utf8');
+          const scripts=[...html.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script>/gi)].filter(([,attrs])=>!/\\bsrc\\s*=/.test(attrs));
+          if(!scripts.length)throw new Error('No inline app JavaScript found');
+          scripts.forEach(([, ,code],i)=>new vm.Script(code,{filename:'v2-inline-'+(i+1)}));
+          const ids=new Set([...html.matchAll(/\\bid="([^"]+)"/g)].map(x=>x[1]));
+          const buttons=[...html.matchAll(/<button\\b[^>]*\\bid="([^"]+)"/g)].map(x=>x[1]);
+          const direct=new Set([...html.matchAll(/\\$\\(["']([^"']+)["']\\)\\.(?:onclick|addEventListener)\\s*=/g)].map(x=>x[1]));
+          const inline=new Set([...html.matchAll(/<button\\b[^>]*\\bid="([^"]+)"[^>]*onclick=/g)].map(x=>x[1]));
+          const missingButtons=[...new Set(buttons)].filter(id=>!direct.has(id)&&!inline.has(id)&&!['shareReceiptBtn','akLiveRepairCheck'].includes(id));
+          if(missingButtons.length)throw new Error('Buttons without handlers: '+missingButtons.join(', '));
+          const missingRefs=[...new Set([...html.matchAll(/\\$\\(["']([^"']+)["']\\)/g)].map(x=>x[1]).filter(id=>!ids.has(id)))].filter(id=>!['verifyOwnerBtn','staffGoogleBtn','claimStaffInviteBtn'].includes(id));
+          if(missingRefs.length)throw new Error('Static DOM references missing: '+missingRefs.join(', '));
+          const patch=fs.readFileSync('v2/live-repair-patch.js','utf8'),loader=fs.readFileSync('v2/live-repair-loader.js','utf8');
+          new vm.Script(patch,{filename:'live-repair-patch.js'});new vm.Script(loader,{filename:'live-repair-loader.js'});
+          const manifest=JSON.parse(fs.readFileSync('v2/live-repair-manifest.json','utf8'));
+          const normalized=patch.replace(/^\\uFEFF/,'').replace(/\\r\\n?/g,'\\n');
+          const digest=crypto.createHash('sha256').update(normalized,'utf8').digest('hex');
+          if(digest!==manifest.sha256)throw new Error('Live Repair manifest SHA-256 mismatch');
+          if(!loader.includes('crypto.subtle.digest')||!loader.includes('setAutoEnabled')||!loader.includes('setIntervalMinutes'))throw new Error('Live Repair checksum or settings support missing');
+          for(const id of ['akLiveRepairAuto','akLiveRepairInterval','generateAiAdText','runAiSecurityReview','adPhoto','adBusinessName','adDescription','adPrintCopies','printReportSummary','shareReportSummary','shareAllTransactions','exportCsv','exportExcel','shareExcel'])if(!html.includes('id="'+id+'"'))throw new Error('Required app control missing: '+id);
+          for(const marker of ['async function akPrintDocument','api.printSystem({html,jobName:title','await akPrintDocument(html,"AK Sale Report")','await akPrintDocument(html,"AK Advertisement")','Array.from({length:copies},()=>flyer)','async function sharePurchaseRecord','async function syncOfflineSales','db.enablePersistence({synchronizeTabs:true})'])if(!html.includes(marker))throw new Error('Required app contract missing: '+marker);
+          for(const marker of ['XLSX.write(wb,{bookType:"xlsx",type:"array"})','await akShareFile(akCsvBlob(rows),name,"text/csv"','akIdbPut("outbox",job)','auth.signInWithEmailAndPassword(email,password)'])if(!html.includes(marker))throw new Error('Export, offline or login contract missing: '+marker);
+          const printer=fs.readFileSync('native/android/AkPrinterPlugin.java','utf8');
+          for(const method of ['listPairedDevices','printBluetooth','printWifi','printSystem','shareFile','shareReceiptImage'])if(!printer.includes('public void '+method+'(PluginCall call)'))throw new Error('Native printer/share method missing: '+method);
+          const functions=fs.readFileSync('functions/index.js','utf8'),worker=fs.readFileSync('cloudflare/worker.js','utf8');
+          for(const name of ['createShopOwnerAccount','akAiGenerateAd','akAiSecurityReview'])if(!functions.includes('exports.'+name))throw new Error('Firebase Function export missing: '+name);
+          for(const name of ['createShopOwnerAccount','akAiGenerateAd','akAiSecurityReview'])if(!worker.includes('"'+name+'"'))throw new Error('Cloudflare callable allowlist missing: '+name);
+          const rules=fs.readFileSync('firestore.rules','utf8');
+          for(const marker of ["match /shops/{shopId}/pos/{collection}/records/{documentId}","function isVerifiedOwner","match /licenses/{userId}"])if(!rules.includes(marker))throw new Error('Firestore tenant/security rule missing: '+marker);
+          if(!fs.existsSync('www/index.html')||!fs.existsSync('www/vendor/zxing.min.js'))throw new Error('Android web bundle or offline barcode scanner not generated');
+          console.log('PASS:',buttons.length,'buttons; all static references; Live Repair checksum; printer, Viber, CSV/XLSX, ads, AI, offline and account contracts.');
+          NODE

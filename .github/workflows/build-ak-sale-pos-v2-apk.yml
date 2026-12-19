@@ -121,6 +121,17 @@ jobs:
           const scripts=[...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)].filter(([,a])=>!/\bsrc\s*=/.test(a));
           if(!scripts.length)throw new Error('No inline JavaScript found');
           scripts.forEach(([, , code],i)=>new vm.Script(code,{filename:'v2-inline-'+(i+1)}));
+          // Prevent a trailing compatibility script from silently replacing the primary login handlers.
+          for(const id of ['ownerGoogleBtn','shopGoogleBtn','staffMerchantCodeBtn']){
+            const handlerPattern=new RegExp('\\$\\(["\\']'+id+'["\\']\\)\\.onclick\\s*=');
+            const count=(html.match(new RegExp(handlerPattern.source,'g'))||[]).length;
+            if(count!==1)throw new Error('Login handler must be registered exactly once for '+id+'; found '+count);
+            const buttonTag=(html.match(new RegExp('<button\\b[^>]*id="'+id+'"[^>]*>'))||[])[0]||'';
+            if(!/\\btype="button"/.test(buttonTag))throw new Error('Login button must use type=button: '+id);
+          }
+          if(html.includes('Login safety binding: keep native APK login controls responsive'))throw new Error('Obsolete duplicate login override script must not be packaged');
+          if(!html.includes('auth.signInWithPopup(provider)'))throw new Error('Web Google Login popup fallback is missing');
+          if(!html.includes('nativeShopGoogleCredential()'))throw new Error('Native Google credential flow is missing');
           if(!html.includes('id="ownerGoogleBtn"')||!html.includes('async function nativeShopGoogleCredential')||!html.includes('nativeAuth.signInWithGoogle({skipNativeAuth:true})')||!html.includes('firebase.auth.GoogleAuthProvider.credential(token)')||!html.includes('auth.signInWithCredential(await nativeShopGoogleCredential())')) throw new Error('Native Google Platform Owner login bridge is missing');
           if(!html.includes('claimOwnerProvisioning')||!html.includes('createShopOwnerAccount')||!html.includes('id="shopGoogleBtn"')||html.includes('id="newShopPassword"')) throw new Error('Verified Google-only shop owner invitation/login flow is missing');
           if(!html.includes('id="shareExcel"')||!html.includes('async function akShareFile')||!html.includes('api.shareFile')) throw new Error('CSV / Excel native share workflow is missing');

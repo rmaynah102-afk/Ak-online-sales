@@ -199,8 +199,7 @@ jobs:
           if(!html.includes('receiptPrintHtml')||!html.includes('length:copies')||!html.includes('w.document.write(receiptPrintHtml)')) throw new Error('Receipt copy count is not applied to system/browser print');
           if(!html.includes('async function akPrintDocument')||!html.includes('api.printSystem({html,jobName:title')||!html.includes('await akPrintDocument(html,"AK Sale Report")')||!html.includes('await akPrintDocument(html,"AK Advertisement")')) throw new Error('Android native print path for reports and advertisements is missing');
           if(!html.includes('id="adPrintCopies"')||!html.includes('Array.from({length:copies},()=>flyer)')) throw new Error('Advertisement duplicate print count is missing');
-          if(!html.includes('shareReportSummary').includes) {}
-          if(!html.includes('shareReportSummary")?.onclick')||!html.includes('shareAllTransactions")?.onclick')||!html.includes('api.shareReceiptImage')) throw new Error('Report, full transaction and advertisement Viber share handlers are missing');
+          if(!html.includes('$("shareReportSummary").onclick=')||!html.includes('$("shareAllTransactions").onclick=')||!html.includes('api.shareReceiptImage')) throw new Error('Report, full transaction and advertisement Viber share handlers are missing');
           if(!html.includes('async function makeSocialAd')||!html.includes('id="adPhoto"')||!html.includes('id="adBusinessName"')||!html.includes('id="adDescription"')||!html.includes('id="adBusinessPhone"')) throw new Error('Advertisement image and shop identity inputs are missing');
           const exportBlock=html.slice(html.indexOf('const allHeader='),html.indexOf('const name="AK-Sale-"',html.indexOf('const allHeader=')));
           for(const contract of ['stockMovements.map','payments.map','returnStatus','allHeader']) if(!exportBlock.includes(contract)) throw new Error('CSV all-register export contract missing: '+contract);

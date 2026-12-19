@@ -568,7 +568,7 @@ window.renewLicense=async id=>{
  try{
   const licenseRef=db.collection("licenses").doc(id),capacityRef=db.collection("platformMeta").doc("shopCapacity");
   const cached=licenses.find(x=>x.id===id),currentExpiry=cached?.expiresAt?.toDate?.();
-  const defaultDate=currentExpiry?new Date(currentExpiry.getTime()-((currentExpiry.getTimezoneOffset()+390)*60000)).toISOString().slice(0,10):"";
+  const defaultDate=currentExpiry?new Date(currentExpiry.getTime()+390*60000).toISOString().slice(0,10):"";
   const choice=prompt("သက်တမ်းတိုးရန် ရက်အရေအတွက် (30 / 90 / 180 / 365) သို့မဟုတ် ကုန်ဆုံးမည့်ရက် YYYY-MM-DD ထည့်ပါ။\nဥပမာ 30 သို့မဟုတ် 2027-01-31",defaultDate);
   if(choice===null||!choice.trim())return;
   const value=choice.trim(),days=Number(value),isDays=["30","90","180","365"].includes(value);
@@ -577,9 +577,11 @@ window.renewLicense=async id=>{
    const old=currentExpiry?.getTime?.()||0;
    expires=new Date(Math.max(Date.now(),old)+days*86400000);
   }else{
-   if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(value))throw Error("ရက်စွဲကို YYYY-MM-DD ပုံစံဖြင့် ထည့်ပါ။");
+   if(!/^\d{4}-\d{2}-\d{2}$/.test(value))throw Error("ရက်စွဲကို YYYY-MM-DD ပုံစံဖြင့် ထည့်ပါ။");
    expires=new Date(value+"T23:59:59.999+06:30");
-   if(!Number.isFinite(expires.getTime())||expires.getTime()<=Date.now())throw Error("သက်တမ်းကုန်ရက်သည် ယနေ့ထက် နောက်ကျရမည်။");
+   const myanmarDate=new Date(expires.getTime()+390*60000).toISOString().slice(0,10);
+   if(!Number.isFinite(expires.getTime())||myanmarDate!==value)throw Error("ရက်စွဲအမှန်ကို YYYY-MM-DD ပုံစံဖြင့် ထည့်ပါ။");
+   if(expires.getTime()<=Date.now())throw Error("သက်တမ်းကုန်ရက်သည် ယနေ့ထက် နောက်ကျရမည်။");
   }
   await db.runTransaction(async tx=>{
    const licenseSnap=await tx.get(licenseRef),capacitySnap=await tx.get(capacityRef);

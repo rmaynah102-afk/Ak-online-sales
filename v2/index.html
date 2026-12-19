@@ -406,7 +406,7 @@ async function checkAkAppUpdate(){
  }catch(e){if(label)label.textContent="APK Update စစ်မရပါ: "+errText(e);button.textContent="APK Update ပြန်စစ်ရန်"}
  finally{button.disabled=false}
 }
-const akUpdateButton=$("akAppUpdateCheck");if(akUpdateButton)akUpdateButton.onclick=checkAkAppUpdate;
+if($("akAppUpdateCheck"))$("akAppUpdateCheck").onclick=checkAkAppUpdate;
 async function ensureFirebaseAuthReady(){
  if(auth)return auth;
  let firstError=null;

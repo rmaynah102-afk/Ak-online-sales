@@ -1109,7 +1109,9 @@ service cloud.firestore {
         && request.resource.data.due == get(/databases/$(database)/documents/shops/$(request.resource.data.shopId)/pos/sales/records/$(request.resource.data.saleId)).data.due
         && request.resource.data.subtotal == get(/databases/$(database)/documents/shops/$(request.resource.data.shopId)/pos/sales/records/$(request.resource.data.saleId)).data.subtotal
         && request.resource.data.discount == (('discount' in get(/databases/$(database)/documents/shops/$(request.resource.data.shopId)/pos/sales/records/$(request.resource.data.saleId)).data.keys()) ? get(/databases/$(database)/documents/shops/$(request.resource.data.shopId)/pos/sales/records/$(request.resource.data.saleId)).data.discount : 0)
-        && request.resource.data.createdAt == get(/databases/$(database)/documents/shops/$(request.resource.data.shopId)/pos/sales/records/$(request.resource.data.saleId)).data.createdAt
+        && request.resource.data.createdAt is timestamp
+        && request.resource.data.createdAt >= get(/databases/$(database)/documents/shops/$(request.resource.data.shopId)/pos/sales/records/$(request.resource.data.saleId)).data.createdAt - duration.value(1, 's')
+        && request.resource.data.createdAt <= get(/databases/$(database)/documents/shops/$(request.resource.data.shopId)/pos/sales/records/$(request.resource.data.saleId)).data.createdAt + duration.value(1, 's')
         && request.resource.data.expiresAt is timestamp
         && request.resource.data.expiresAt > request.time
         && request.resource.data.expiresAt <= request.time + duration.value(30, 'd')

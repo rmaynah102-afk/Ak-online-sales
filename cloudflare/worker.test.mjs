@@ -57,12 +57,12 @@ function staffRequest(path, body, authorization = "Bearer " + testIdToken()) {
   });
 }
 
-test("provisions a Merchant Code staff account through Firebase Auth REST and atomic Firestore membership", async () => {
+test("provisions staff for owner-created password account even when email is unverified", async () => {
   const originalFetch=globalThis.fetch;
   const calls=[];
   globalThis.fetch=async(url,options={})=>{
     const u=String(url);calls.push({url:u,options});
-    if(u.includes("accounts:lookup"))return new Response(JSON.stringify({users:[{localId:"shop-owner-uid-123",email:"shop@example.com",emailVerified:true}]}),{status:200});
+    if(u.includes("accounts:lookup"))return new Response(JSON.stringify({users:[{localId:"shop-owner-uid-123",email:"shop@example.com",emailVerified:false}]}),{status:200});
     if(u.includes("/documents/shopMembers/"))return new Response(JSON.stringify({error:{status:"NOT_FOUND"}}),{status:404});
     if(u.includes("/documents/licenses/"))return new Response(JSON.stringify({fields:{status:{stringValue:"active"},expiresAt:{timestampValue:"2099-01-01T00:00:00.000Z"}}}),{status:200});
     if(u.includes("/documents/shopStaffSlots/"))return new Response(JSON.stringify({error:{status:"NOT_FOUND"}}),{status:404});

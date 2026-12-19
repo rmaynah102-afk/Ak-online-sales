@@ -111,8 +111,8 @@ body[data-theme="dark"] th{background:#26364b}
 <h2>အကောင့်ဝင်ရန်</h2>
 <div class="notice">ဆိုင်ရှင်သည် Platform Owner သတ်မှတ်ပေးသော Gmail + Password ဖြင့် ဝင်ပါ။ ယခင် Google ဖြင့်ဖွင့်ထားသော ဆိုင်အကောင့်များလည်း Google Login ဖြင့် ဝင်နိုင်သည်။ Platform Owner သည် Google Account ဖြင့် ဝင်ပါ။ ဝန်ထမ်းသည် Merchant Code + Password ဖြင့် ဝင်ပါ။</div>
 <label>Login အမျိုးအစား</label><select id="loginType"><option value="shop">ဆိုင်ရှင်</option><option value="owner">Platform Owner</option><option value="staff">ဝန်ထမ်း</option></select>
-<div class="grid"><div id="emailLoginFields"><label>Platform Owner Gmail</label><input id="email" type="email" autocomplete="username" placeholder="Owner Gmail" readonly></div><div id="shopLoginFields" class="hidden"></div><div id="staffInviteFields" class="hidden"><label>Google ဝန်ထမ်းဖိတ်ကြား Code (အဟောင်း)</label><input id="staffInviteCode" autocomplete="one-time-code" maxlength="32" placeholder="အက္ခရာ/ဂဏန်း ၃၂ လုံး"></div><div id="merchantStaffFields" class="hidden"><label>ဝန်ထမ်း Merchant Code</label><input id="merchantCode" autocomplete="username" maxlength="12" placeholder="အက္ခရာ/ဂဏန်း ၁၂ လုံး"><label>ဝန်ထမ်း Password</label><input id="merchantPassword" type="password" autocomplete="current-password" maxlength="128" placeholder="ဆိုင်ရှင်ပေးထားသော Password"></div></div>
-<div class="row" style="margin-top:12px"><button id="shopGoogleBtn" type="button" class="secondary">Google ဖြင့် ဆိုင်ရှင်ဝင်မည်</button><button id="ownerGoogleBtn" type="button" class="secondary">Google ဖြင့် Platform Owner ဝင်မည်</button><button id="staffMerchantCodeBtn" type="button" class="secondary">Merchant Code ဖြင့် ဝင်မည်</button></div><div class="row"></div><section id="legacyMigrationPanel" class="card hidden"><h3>အကောင့်ဟောင်း တစ်ကြိမ်ပြောင်းရွှေ့ခြင်း</h3><p class="muted">ယခင် AK POS Email/Password အကောင့်ကို မူလ Gmail နှင့် ကိုက်ညီသော Google Account သို့ ချိတ်ဆက်မည်။ Firebase UID နှင့် ဆိုင်ဒေတာ မပြောင်းပါ။ ပြောင်းရွှေ့ပြီးနောက် Google ဖြင့်သာ ဝင်နိုင်ရန် Password Provider ကို ဖြုတ်ရန် ကြိုးစားမည်။</p><label>အကောင့်ဟောင်း Gmail</label><input id="legacyEmail" type="email" autocomplete="username" placeholder="မူလ Gmail"><label>အကောင့်ဟောင်း Password</label><input id="legacyPassword" type="password" autocomplete="current-password" placeholder="အကောင့်ဟောင်း Password"><div class="row"><button id="migrateLegacyBtn">Google သို့ ပြောင်းရွှေ့မည်</button><button id="cancelLegacyMigrationBtn" class="secondary">မလုပ်တော့ပါ</button></div></section><button id="loginBtn" class="hidden" type="button">Disabled</button><button id="resetBtn" class="hidden" type="button">Disabled</button>
+<div class="grid"><div id="emailLoginFields"><label>Platform Owner Gmail</label><input id="email" type="email" autocomplete="username" placeholder="Owner Gmail" readonly></div><div id="shopLoginFields" class="hidden"><label>ဆိုင်ရှင် Gmail</label><input id="shopLoginEmail" type="email" autocomplete="username" placeholder="ဆိုင်ရှင် Gmail"><label>ဆိုင်ရှင် Password</label><input id="shopLoginPassword" type="password" autocomplete="current-password" maxlength="128" placeholder="Owner သတ်မှတ်ပေးထားသော Password"></div><div id="staffInviteFields" class="hidden"><label>Google ဝန်ထမ်းဖိတ်ကြား Code (အဟောင်း)</label><input id="staffInviteCode" autocomplete="one-time-code" maxlength="32" placeholder="အက္ခရာ/ဂဏန်း ၃၂ လုံး"></div><div id="merchantStaffFields" class="hidden"><label>ဝန်ထမ်း Merchant Code</label><input id="merchantCode" autocomplete="username" maxlength="12" placeholder="အက္ခရာ/ဂဏန်း ၁၂ လုံး"><label>ဝန်ထမ်း Password</label><input id="merchantPassword" type="password" autocomplete="current-password" maxlength="128" placeholder="ဆိုင်ရှင်ပေးထားသော Password"></div></div>
+<div class="row" style="margin-top:12px"><button id="shopPasswordLoginBtn" type="button">Gmail + Password ဖြင့် ဝင်မည်</button><button id="shopGoogleBtn" type="button" class="secondary">Google ဖြင့် ဆိုင်ရှင်ဝင်မည်</button><button id="ownerGoogleBtn" type="button" class="secondary">Google ဖြင့် Platform Owner ဝင်မည်</button><button id="staffMerchantCodeBtn" type="button" class="secondary">Merchant Code ဖြင့် ဝင်မည်</button></div><div class="row"></div><section id="legacyMigrationPanel" class="card hidden"><h3>အကောင့်ဟောင်း တစ်ကြိမ်ပြောင်းရွှေ့ခြင်း</h3><p class="muted">ယခင် AK POS Email/Password အကောင့်ကို မူလ Gmail နှင့် ကိုက်ညီသော Google Account သို့ ချိတ်ဆက်မည်။ Firebase UID နှင့် ဆိုင်ဒေတာ မပြောင်းပါ။ ပြောင်းရွှေ့ပြီးနောက် Google ဖြင့်သာ ဝင်နိုင်ရန် Password Provider ကို ဖြုတ်ရန် ကြိုးစားမည်။</p><label>အကောင့်ဟောင်း Gmail</label><input id="legacyEmail" type="email" autocomplete="username" placeholder="မူလ Gmail"><label>အကောင့်ဟောင်း Password</label><input id="legacyPassword" type="password" autocomplete="current-password" placeholder="အကောင့်ဟောင်း Password"><div class="row"><button id="migrateLegacyBtn">Google သို့ ပြောင်းရွှေ့မည်</button><button id="cancelLegacyMigrationBtn" class="secondary">မလုပ်တော့ပါ</button></div></section><button id="loginBtn" class="hidden" type="button">Disabled</button><button id="resetBtn" class="hidden" type="button">Disabled</button>
 <div id="status"></div>
 </section>
 <section id="ownerPanel" class="hidden">
@@ -120,9 +120,9 @@ body[data-theme="dark"] th{background:#26364b}
 <div class="stats"><div class="stat">စုစုပေါင်းဆိုင်<b id="shopCount">0</b></div><div class="stat">အသက်ဝင်<b id="activeShopCount">0</b></div><div class="stat">ဆိုင်းငံ့<b id="suspendedShopCount">0</b></div><div class="stat">သက်တမ်းကုန်<b id="expiredShopCount">0</b></div><div class="stat">ဆိုင်အများဆုံး<b>100</b></div></div><div class="row"><button id="refreshOwnerCenter" class="secondary">စာရင်းပြန်စစ်ရန်</button></div>
 </div>
 <div class="card"><h2>ဆိုင်ရှင်အကောင့်အသစ် ဖန်တီးရန်</h2>
-<div class="grid"><div><label>ဆိုင်အမည်</label><input id="shopName" placeholder="AK POS"></div><div><label>ဆိုင်ရှင် Gmail</label><input id="newEmail" type="email" autocomplete="off" placeholder="owner@gmail.com"></div><div class="notice">ဆိုင်ရှင်သည် ဤ Gmail ဖြင့် Google Account အတည်ပြုပြီး Login ဝင်ရမည်။ Password မလိုပါ။</div><div><label>Package</label><select id="plan"><option value="5-days">၅ ရက် — အခမဲ့ စမ်းသပ်ကာလ</option><option value="30-days">၃၀ ရက် — ၃၀,၀၀၀ ကျပ်</option><option value="90-days">၉၀ ရက် — ၉၀,၀၀၀ ကျပ်</option><option value="180-days">၁၈၀ ရက် — ၁၈၀,၀၀၀ ကျပ်</option><option value="365-days">၃၆၅ ရက် — ၃၆၀,၀၀၀ ကျပ်</option></select></div></div>
+<div class="grid"><div><label>ဆိုင်အမည်</label><input id="shopName" placeholder="AK POS"></div><div><label>ဆိုင်ရှင် Gmail</label><input id="newEmail" type="email" autocomplete="off" placeholder="owner@gmail.com"></div><div><label>ဆိုင်ရှင် Password (အနည်းဆုံး ၈ လုံး)</label><input id="newPassword" type="password" autocomplete="new-password" minlength="8" maxlength="128" placeholder="Owner သတ်မှတ်ပေးမည့် Password"></div><div><label>Package</label><select id="plan"><option value="5-days">၅ ရက် — အခမဲ့ စမ်းသပ်ကာလ</option><option value="30-days">၃၀ ရက် — ၃၀,၀၀၀ ကျပ်</option><option value="90-days">၉၀ ရက် — ၉၀,၀၀၀ ကျပ်</option><option value="180-days">၁၈၀ ရက် — ၁၈၀,၀၀၀ ကျပ်</option><option value="365-days">၃၆၅ ရက် — ၃၆၀,၀၀၀ ကျပ်</option></select></div></div>
 <div class="row" style="margin-top:10px"><button id="createShopBtn">ဆိုင်ရှင်အကောင့် ဖန်တီးမည်</button></div>
-<p class="muted">ဆိုင်ရှင်သည် သတ်မှတ်ထားသော Gmail ဖြင့် Google Login ဝင်ပြီး Owner ဖိတ်ကြားချက်ကို အတည်ပြုရမည်။ Password မလိုပါ။ ငွေလက်ခံခြင်းကို App အပြင်တွင်သာ ဆောင်ရွက်ပါ။</p><div id="ownerStatus" class="muted"></div></div>
+<p class="muted">ဆိုင်ရှင်သည် Owner သတ်မှတ်ပေးထားသော Gmail + Password ဖြင့် ဝင်ရမည်။ Gmail ကိုယ်တိုင်ကို Google မှ ဖန်တီးထားပြီးဖြစ်ရမည်။ ငွေလက်ခံခြင်းကို App အပြင်တွင်သာ ဆောင်ရွက်ပါ။</p><div id="ownerStatus" class="muted"></div></div>
 <div class="card"><h2>ဆိုင်ရှင်စာရင်း / သက်တမ်းထိန်းချုပ်မှု</h2><div class="tablewrap"><table><thead><tr><th>ဆိုင် / Gmail</th><th>Package</th><th>သက်တမ်းကုန်ရက်</th><th>အခြေအနေ</th><th>လုပ်ဆောင်ချက်</th></tr></thead><tbody id="licenseRows"></tbody></table></div></div>
 </section>
 <section id="shopPanel" class="hidden">
@@ -348,8 +348,8 @@ function isPlatformOwner(u=user){return !!u&&String(u.email||"").trim().toLowerC
 $("loginType").onchange=()=>{
  const mode=$("loginType").value,staff=mode==="staff",owner=mode==="owner",shop=mode==="shop";
  const setHidden=(id,hidden)=>{const el=$(id);if(el)el.classList.toggle("hidden",hidden);};
- setHidden("shopLoginFields",true);
- setHidden("shopPasswordLoginBtn",true);
+ setHidden("shopLoginFields",!shop);
+ setHidden("shopPasswordLoginBtn",!shop);
  setHidden("showLegacyMigrationBtn",!shop);
  setHidden("legacyMigrationPanel",true);
  setHidden("emailLoginFields",!owner);
@@ -540,16 +540,16 @@ async function ensureCapacity(){
 $("createShopBtn").onclick=async()=>{
  const out=$("ownerStatus"),button=$("createShopBtn");
  try{
-  const email=$("newEmail").value.trim().toLowerCase(),shopName=$("shopName").value.trim(),plan=$("plan").value;
+  const email=$("newEmail").value.trim().toLowerCase(),password=$("newPassword").value,shopName=$("shopName").value.trim(),plan=$("plan").value;
   if(!shopName||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw Error("ဆိုင်အမည်နှင့် မှန်ကန်သော Gmail ဖြည့်ပါ");
   if(email===OWNER)throw Error("Owner Gmail ကို ဆိုင်ရှင်အဖြစ် မသုံးနိုင်ပါ");
   button.disabled=true;out.textContent="ဆိုင်အရေအတွက်နှင့် Gmail ဖိတ်ကြားချက် စစ်ဆေးနေသည်...";
   const count=await ensureCapacity();if(count>=100)throw Error("ဆိုင်အကောင့် ၁၀၀ ပြည့်နေပါပြီ။");
   const days=planDays(plan),expiry=new Date(Date.now()+days*86400000),expiresOn=[expiry.getFullYear(),String(expiry.getMonth()+1).padStart(2,"0"),String(expiry.getDate()).padStart(2,"0")].join("-");
-  const result=await callablePost("createShopOwnerAccount",{email,shopName,industryType:"hardware",expiresOn},await ownerToken());
-  if(!result?.ok||!result.invitationPending)throw Error("Google Gmail ဖိတ်ကြားချက်ကို Backend မှ အတည်မပြုနိုင်ပါ။");
-  out.textContent="Google ဖိတ်ကြားချက် ဖန်တီးပြီးပါပြီ။ Gmail: "+email+" · ဆိုင်: "+shopName+" · သက်တမ်း: "+dateText(new Date(expiresOn+"T23:59:59+06:30"))+". ဆိုင်ရှင်သည် မိမိ Gmail ဖြင့် Google Login ဝင်ရမည်။ Password မလိုပါ။";
-  $("newEmail").value="";$("shopName").value="";await loadLicenses();
+  const result=await callablePost("createShopOwnerAccount",{email,password,shopName,industryType:"hardware",plan,expiresOn},await ownerToken());
+  if(!result?.ok||!result.accountCreated)throw Error("Firebase ဆိုင်ရှင်အကောင့် ဖန်တီးမှုကို Backend မှ အတည်မပြုနိုင်ပါ။");
+  out.textContent="ဆိုင်ရှင် Firebase အကောင့် ဖန်တီးပြီးပါပြီ။ Gmail: "+email+" · ဆိုင်: "+shopName+" · သက်တမ်း: "+dateText(new Date(expiresOn+"T23:59:59+06:30"))+". ဆိုင်ရှင်သည် Gmail + သတ်မှတ်ထားသော Password ဖြင့် ဝင်နိုင်ပါပြီ။";
+  $("newEmail").value="";$("newPassword").value="";$("shopName").value="";await loadLicenses();
  }catch(e){out.textContent="ဖိတ်ကြားချက် မဖန်တီးနိုင်ပါ: "+friendlyAuthError(e)+" · "+errText(e)}
  finally{button.disabled=false}
 };

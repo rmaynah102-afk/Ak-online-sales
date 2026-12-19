@@ -71,7 +71,7 @@ jobs:
           const printerTestEnd = html.indexOf('$("systemPrint").onclick=', printerTestStart);
           if (printerTestStart < 0 || !html.slice(printerTestStart, printerTestEnd).includes('quickConnectPrinter')) throw new Error('Printer test must share the same native connection and print path');
           if (html.includes('id="newPassword"') || !html.includes('id="newExpiry"') || !html.includes('async function claimOwnerInvite(u)') || !html.includes('async function claimSecondaryOwnerInvite(u)')) throw new Error('Firestore-only Google owner invitation and claim flows are missing');
-          if (!html.includes('tx.set(primaryRef,{email,secondEmail,shopName') || !html.includes('tx.set(secondaryRef,{email:secondEmail,primaryEmail:email')) throw new Error('Platform Owner must atomically approve both owner Gmail invitations in Firestore');
+          if (!html.includes('tx.set(primaryRef,{') || !html.includes('tx.set(secondaryRef,{') || !html.includes('status:"pending-secondary"') || !html.includes('createdByPlatformOwner:ownerEmail')) throw new Error('Platform Owner must atomically approve both owner Gmail invitations in Firestore');
           if (!html.includes('ownerInviteData.secondaryOwner===true') || !html.includes('claimSecondaryOwnerInvite(u)')) throw new Error('Secondary Google owner login must use its own same-shop claim path');
           if (html.includes('httpsCallable("createShopOwnerAccount")') || html.includes('httpsCallable("claimOwnerProvisioning")') || html.includes('httpsCallable("claimSecondaryShopOwnerInvite")')) throw new Error('Core shop owner provisioning must not require paid Firebase Cloud Functions');
           const rules = fs.readFileSync('firestore.rules', 'utf8');

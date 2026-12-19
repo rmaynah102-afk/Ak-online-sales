@@ -132,9 +132,9 @@ jobs:
           if(!fs.existsSync('www/vendor/xlsx.full.min.js')||!html.includes('ensureXlsx()')) throw new Error('Offline Excel workbook library or Excel loader contract is missing from APK assets');
           const config=JSON.parse(fs.readFileSync('capacitor.config.json','utf8'));
           if(config.appId!=='com.ak.hardware.sales'||config.plugins?.FirebaseAuthentication?.providers?.includes('google.com')!==true) throw new Error('Capacitor Android package or Google provider config is invalid');
-          const buttonIds=[...html.matchAll(/<button\\b[^>]*\\bid="([^"]+)"/g)].map(x=>x[1]);
-          const directHandlers=new Set([...html.matchAll(/\\$\\(["']([^"']+)["']\\)\\.(?:onclick|addEventListener)\\s*=/g)].map(x=>x[1]));
-          const inlineHandlers=new Set([...html.matchAll(/<button\\b[^>]*\\bid="([^"]+)"[^>]*onclick=/g)].map(x=>x[1]));
+          const buttonIds=[...html.matchAll(/<button\b[^>]*\bid="([^"]+)"/g)].map(x=>x[1]);
+          const directHandlers=new Set([...html.matchAll(/\$\(["']([^"']+)["']\)\.(?:onclick|addEventListener)\s*=/g)].map(x=>x[1]));
+          const inlineHandlers=new Set([...html.matchAll(/<button\b[^>]*\bid="([^"]+)"[^>]*onclick=/g)].map(x=>x[1]));
           const dynamicHandlers=new Set(['shareReceiptBtn','akLiveRepairCheck']);
           const unhandled=[...new Set(buttonIds)].filter(id=>!directHandlers.has(id)&&!inlineHandlers.has(id)&&!dynamicHandlers.has(id));
           if(unhandled.length) throw new Error('Buttons without a registered handler: '+unhandled.join(', '));

@@ -46,14 +46,14 @@ jobs:
           console.log('Checking', blocks.length, 'inline script blocks');
           NODE
           node --check "$(node -p "require('node:os').tmpdir() + '/ak-sale-inline-check.js'")"
-      - name: Verify Merchant Code staff flow does not depend on Cloudflare or Gmail
+      - name: Verify passwordless Google staff login and legacy account compatibility
         run: |
           node <<'NODE'
           const fs = require('node:fs');
           const html = fs.readFileSync('v2/index.html', 'utf8');
           const section = html.match(/<section id="tab-staffManagement"[\s\S]*?<\/section>/)?.[0] || '';
-          if (!section || !section.includes('id="createStaffBtn"') || !section.includes('id="staffPassword"')) throw new Error('Merchant Code staff form is missing');
-          if (section.includes('class="hidden"') && section.indexOf('class="hidden"') < section.indexOf('id="createStaffBtn"')) throw new Error('Merchant Code form is hidden');
+          if (!section || !section.includes('id="legacyMerchantStaffPanel" class="hidden"')) throw new Error('Legacy password-based staff panel must remain hidden');
+          if (!section.includes('<div class="card"><h3>Google Verify ဖြင့် ဝန်ထမ်းအသစ်ထည့်ရန်</h3>')) throw new Error('Google-only employee invitation panel is missing');
           if (!html.includes('async function createMerchantStaff') || !html.includes('accounts:signUp') || !html.includes('merchantCodeHash')) throw new Error('Direct Merchant Code account provisioning is incomplete');
           if (html.includes('staffGateway(') || html.includes('staffGateway(path')) throw new Error('Merchant Code staff flow still depends on Cloudflare Gateway');
           if (!html.includes('batch.set(db.collection("shopMembers")') || !html.includes('batch.set(db.collection("shopStaffSlots")')) throw new Error('Merchant Code Firestore membership transaction is missing');

@@ -58,6 +58,57 @@
     host.insertBefore(button, host.firstChild);
     host.insertBefore(label, button.nextSibling);
   }
+  function installRepairSettings() {
+    var root = document.getElementById("tab-printer");
+    if (!root || document.getElementById("akLiveRepairAuto")) return;
+    var panel = document.createElement("div");
+    panel.className = "card";
+    panel.style.margin = "10px 0";
+    panel.innerHTML = '<h3>Live Repair အလိုအလျောက် စောင့်ကြည့်မှု</h3><p class="muted">App ဖွင့်ထားချိန်တွင် ပြင်ဆင်ချက်အသစ်ကို အလိုအလျောက်စစ်ဆေးမည်။</p><label><input id="akLiveRepairAuto" type="checkbox" checked> အလိုအလျောက်စစ်ဆေးမှု ဖွင့်ထားရန်</label><label>စစ်ဆေးချိန်ကာလ <select id="akLiveRepairInterval"><option value="5">၅ မိနစ်</option><option value="15" selected>၁၅ မိနစ်</option><option value="30">၃၀ မိနစ်</option><option value="60">၆၀ မိနစ်</option></select></label><p id="akLiveRepairSettingsStatus" class="muted">Live Repair Settings</p>';
+    root.insertBefore(panel, root.firstChild);
+    var auto = document.getElementById("akLiveRepairAuto");
+    var interval = document.getElementById("akLiveRepairInterval");
+    var status = document.getElementById("akLiveRepairSettingsStatus");
+    var readAuto = function () { try { return localStorage.getItem("ak_live_repair_auto") !== "false"; } catch (_) { return true; } };
+    var readInterval = function () { try { var n = Number(localStorage.getItem("ak_live_repair_interval") || 15); return [5, 15, 30, 60].indexOf(n) >= 0 ? n : 15; } catch (_) { return 15; } };
+    var minutes = readInterval(), lastAuto = 0, timer = null;
+    var originalCheck = api.check.bind(api);
+    var nativeSettings = typeof api.setAutoEnabled === "function" && typeof api.setIntervalMinutes === "function";
+    if (!nativeSettings) {
+      api.check = function (force) {
+        if (!force) {
+          if (!readAuto()) return Promise.resolve({ ok: true, disabled: true });
+          var now = Date.now();
+          if (lastAuto && now - lastAuto < minutes * 60000) return Promise.resolve({ ok: true, throttled: true });
+          lastAuto = now;
+        }
+        return originalCheck(force);
+      };
+      var schedule = function () {
+        if (timer) clearInterval(timer);
+        timer = setInterval(function () { api.check(false); }, minutes * 60000);
+      };
+      api.setAutoEnabled = function (enabled) {
+        try { localStorage.setItem("ak_live_repair_auto", enabled ? "true" : "false"); } catch (_) {}
+        status.textContent = enabled ? "အလိုအလျောက် Live Repair ဖွင့်ထားသည်။" : "အလိုအလျောက် Live Repair ပိတ်ထားသည်။";
+        if (enabled) api.check(false);
+      };
+      api.setIntervalMinutes = function (value) {
+        var n = Number(value);
+        if ([5, 15, 30, 60].indexOf(n) < 0) return;
+        minutes = n;
+        try { localStorage.setItem("ak_live_repair_interval", String(n)); } catch (_) {}
+        schedule();
+        status.textContent = "Live Repair ကို " + n + " မိနစ်တစ်ကြိမ် စစ်ဆေးရန် သိမ်းပြီးပါပြီ။";
+      };
+      schedule();
+    }
+    auto.checked = readAuto();
+    interval.value = String(readInterval());
+    auto.addEventListener("change", function () { api.setAutoEnabled(auto.checked); });
+    interval.addEventListener("change", function () { api.setIntervalMinutes(interval.value); });
+    status.textContent = "Live Repair " + (auto.checked ? "အလိုအလျောက်ဖွင့်ထားသည်" : "ကိုယ်တိုင်စစ်ဆေးမှုသာ ဖွင့်ထားသည်") + " · " + interval.value + " မိနစ်";
+  }
   function applyLoginPolicy() {
     var type = document.getElementById("loginType");
     var mode = type ? type.value : "shop";
@@ -78,6 +129,7 @@
     });
   }
   installUpdateButton();
+  installRepairSettings();
   applyLoginPolicy();
   var type = document.getElementById("loginType");
   if (type) type.addEventListener("change", applyLoginPolicy);
@@ -88,7 +140,8 @@
       policy: "shop-owner-gmail-password; platform-owner-google; staff-merchant-code",
       shopPasswordLoginVisible: !!document.getElementById("shopPasswordLoginBtn") &&
         document.getElementById("shopPasswordLoginBtn").hidden === false,
-      apkUpdateButtonVisible: !!document.getElementById("akAppUpdateCheck")
+      apkUpdateButtonVisible: !!document.getElementById("akAppUpdateCheck"),
+      repairSettingsVisible: !!document.getElementById("akLiveRepairAuto")
     };
   });
   api.run("ak-login-policy-check").then(function (result) {

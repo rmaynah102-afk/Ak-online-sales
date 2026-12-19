@@ -2,7 +2,7 @@ name: Deploy AK Free Firebase Resources
 
 on:
   push:
-    branches: [main]
+    branches: [main, ak-sale-professional-repair-2026-12-19]
     paths:
       - 'index.html'
       - 'app.html'
@@ -35,7 +35,7 @@ permissions:
 
 jobs:
   deploy:
-    if: github.event_name != 'workflow_dispatch'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -78,7 +78,7 @@ jobs:
         run: firebase deploy --only hosting,firestore:rules,firestore:indexes --project ak-onlin-sales --non-interactive
 
   deploy-functions:
-    if: github.event_name == 'workflow_dispatch' && inputs.deploy_functions == true
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/ak-sale-professional-repair-2026-12-19') || (github.event_name == 'workflow_dispatch' && inputs.deploy_functions == true)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout

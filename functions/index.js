@@ -125,7 +125,6 @@ exports.createShopOwnerAccount = functions.https.onCall(async (data, context) =>
         updatedAt: admin.firestore.FieldValue.serverTimestamp()
       });
     });
-    await inviteRef.set({ status: "provisioned", provisionedUid: createdUser.uid, provisionedAt: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
   } catch (error) {
     if (createdUser?.uid) {
       await db.collection("licenses").doc(createdUser.uid).get().then(snap => {
@@ -136,6 +135,7 @@ exports.createShopOwnerAccount = functions.https.onCall(async (data, context) =>
     await inviteRef.delete().catch(() => {});
     throw error;
   }
+  await inviteRef.set({ status: "provisioned", provisionedUid: createdUser.uid, provisionedAt: admin.firestore.FieldValue.serverTimestamp() }, { merge: true }).catch(error => console.error("Owner invite status update failed:", error));
   await db.collection("platformAuditLogs").add({
     action: "shop_owner_account_created", targetUid: createdUser.uid,
     targetEmail: email, shopName, industryType, plan, expiresAt: licenseExpiry,

@@ -341,7 +341,7 @@ function friendlyAuthError(e){
 }
 function isPlatformOwner(u=user){return !!u&&String(u.email||"").trim().toLowerCase()===OWNER}
 $("loginType").onchange=()=>{
- const mode=$("loginType").value,staff=mode==="staff",owner=mode==="owner",shop=mode==="shop";$("shopLoginFields").classList.toggle("hidden",!shop);$("shopPasswordLoginBtn").classList.add("hidden");
+ const mode=$("loginType").value,staff=mode==="staff",owner=mode==="owner",shop=mode==="shop";$("shopLoginFields").classList.add("hidden");$("shopPasswordLoginBtn").classList.add("hidden");
  $("showLegacyMigrationBtn").classList.toggle("hidden",!shop);$("legacyMigrationPanel").classList.add("hidden");
  $("emailLoginFields").classList.toggle("hidden",!owner);
  $("staffInviteFields").classList.toggle("hidden",!staff);
@@ -1221,7 +1221,7 @@ $("testPrinter").onclick=async()=>{
  }
  const w=window.open("","_blank");if(w){w.document.write("<h2>AK POS Printer Test</h2><p>Android Print Service မှ Printer ရွေးပါ။</p>");w.document.close();setTimeout(()=>{try{w.focus();w.print()}catch(_){}},250)}
 };
-$("systemPrint").onclick=()=>window.print();
+$("systemPrint").onclick=async()=>{try{const api=window.Capacitor?.Plugins?.AkPrinter;if(window.Capacitor?.isNativePlatform?.()){if(!api?.printSystem)throw Error("Android Print Service Plugin မပါပါ။");const panel=document.querySelector("#tab-reports");const body=panel?panel.innerHTML:document.querySelector("#tab-printer")?.innerHTML||"";const html="<!doctype html><html lang=\"my\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><style>body{font-family:Arial,sans-serif;color:#172b49;padding:12px}table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid #ddd;padding:6px;text-align:left}button,input,select{display:none!important}</style></head><body>"+body+"</body></html>";await api.printSystem({html,jobName:"AK Sale Register"});status("Android Print Dialog ဖွင့်ပြီးပါပြီ။ Printer သို့မဟုတ် Save as PDF ကိုရွေးပါ။","printerStatus")}else window.print()}catch(e){status("System Print မအောင်မြင်ပါ: "+errText(e),"printerStatus")}};
 const savedPrinter=printerRead()[0];if(savedPrinter&&$("printerCopies"))$("printerCopies").value=String(savedPrinter.copies||1);if(savedPrinter&&$("printerPaper"))$("printerPaper").value=savedPrinter.paper||"80mm";printerTypeChanged();printerRender();printerRenderHistory();
 
 // Social advert image creator and native share-sheet handoff (no automatic posting).

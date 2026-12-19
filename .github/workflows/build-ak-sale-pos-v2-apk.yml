@@ -193,6 +193,10 @@ jobs:
           new vm.Script(repairPatch,{filename:'live-repair-patch.js'});
           if(!repairPatch.includes('showForMode("shopPasswordLoginBtn", shop)')||!repairPatch.includes('shop-owner-gmail-password')||!repairPatch.includes('installUpdateButton')||!repairPatch.includes('akAppUpdateCheck')) throw new Error('Live Repair patch hides login or omits the in-app APK update control');
           if(!html.includes('id="showLegacyMigrationBtn"')) throw new Error('Legacy shop account migration entry point is missing');
+          if(!html.includes('id="akAppUpdateCheck"')||!html.includes('async function checkAkAppUpdate')||!html.includes('window.AK_APP_VERSION')) throw new Error('In-app APK update checker is missing');
+          const buildWorkflow=fs.readFileSync('.github/workflows/build-ak-sale-pos-v2-apk.yml','utf8');
+          if(!buildWorkflow.includes('Inject Android app version for in-app update checks')||!buildWorkflow.includes('Publish signed APK release for in-app updates')||!buildWorkflow.includes('publish_release')) throw new Error('Manual signed APK release publishing is not configured');
+          if(!html.includes('receiptPrintHtml')||!html.includes('length:copies')||!html.includes('w.document.write(receiptPrintHtml)')) throw new Error('Receipt copy count is not applied to system/browser print');
           const exportBlock=html.slice(html.indexOf('const allHeader='),html.indexOf('const name="AK-Sale-"',html.indexOf('const allHeader=')));
           for(const contract of ['stockMovements.map','payments.map','returnStatus','allHeader']) if(!exportBlock.includes(contract)) throw new Error('CSV all-register export contract missing: '+contract);
           if(!html.includes('await akShareFile(akCsvBlob(rows),name,"text/csv"')) throw new Error('CSV file share/download handoff is missing');

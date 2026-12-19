@@ -690,8 +690,10 @@ async function createMerchantStaff(){
   if(response.ok&&payload.ok&&payload.code)return {uid:payload.uid,code:payload.code,name:payload.name||name,role:payload.role||role,slot:payload.slot,provider:"worker"};
   const reason=String(payload.error||"worker_staff_provision_failed");
   if(response.status===409)throw Error(reason==="staff_limit_3_reached"?"ဝန်ထမ်း ၃ ဦး ပြည့်နေပါပြီ။":reason.startsWith("role_already_filled_")?"ဤဝန်ထမ်းအမျိုးအစားကို ဖွင့်ထားပြီးဖြစ်သည်။":reason);
-  if(response.status===403)throw Error(reason==="active_shop_license_required"?"ဆိုင်သက်တမ်းကုန်နေပါသည်။ Owner ထံ ဆက်သွယ်ပါ။":reason);
-  if(response.status>=400&&response.status<500&&!["staff_membership_write_failed","staff_slot_read_failed","upstream_unavailable"].includes(reason))throw Error(reason==="OPERATION_NOT_ALLOWED"?"Firebase Authentication တွင် Email/Password ဝင်ခွင့်ကို ဖွင့်ရန်လိုသည်။":reason);
+  if(response.status===403&&reason==="active_shop_license_required")throw Error("ဆိုင်သက်တမ်းကုန်နေပါသည်။ Owner ထံ ဆက်သွယ်ပါ။");
+  const canFallback=response.status>=500||response.status===404||response.status===405||
+   ["staff_membership_write_failed","staff_slot_read_failed","upstream_unavailable","verified_shop_owner_required","active_shop_owner_membership_required","shop_owner_membership_check_failed"].includes(reason);
+  if(response.status>=400&&response.status<500&&!canFallback)throw Error(reason==="OPERATION_NOT_ALLOWED"?"Firebase Authentication တွင် Email/Password ဝင်ခွင့်ကို ဖွင့်ရန်လိုသည်။":reason);
   workerFailure=Error(reason);
  }catch(e){
   if(e?.message&&!/Failed to fetch|NetworkError|Load failed|AbortError/i.test(e.message)&&!workerFailure)throw e;

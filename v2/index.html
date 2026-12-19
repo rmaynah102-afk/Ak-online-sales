@@ -1029,6 +1029,7 @@ async function receivePurchaseOrder(orderId){
    const productRef=col("products").doc(order.productId),productSnap=await tx.get(productRef);if(!productSnap.exists)throw Error("ပစ္စည်းစာရင်း မတွေ့ပါ။");
    const product=productSnap.data(),qty=Number(order.qty||0);if(!Number.isInteger(qty)||qty<1)throw Error("မှာယူအရေအတွက် မမှန်ပါ။");
    tx.update(productRef,{stock:Number(product.stock||0)+qty});
+   if(order.cost!==undefined&&order.cost!==null)tx.set(col("productCosts").doc(order.productId),{cost:Number(order.cost)});
    tx.update(orderRef,{orderOnly:false,status:"RECEIVED",receivedAt:firebase.firestore.FieldValue.serverTimestamp(),receivedBy:user.uid,paid:0,due:order.total===null?null:Number(order.total||0)});
    tx.set(movementRef,{productId:order.productId,productName:order.productName,type:"PURCHASE_IN",quantity:qty,reason:"Purchase order received",createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid,referenceId:orderId});
    tx.set(auditRef,{action:"purchase_order.receive",details:{purchaseOrderId:orderId,productId:order.productId,quantity:qty},actorUid:user.uid,actorEmail:user.email||"",createdAt:firebase.firestore.FieldValue.serverTimestamp()});

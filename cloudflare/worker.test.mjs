@@ -74,7 +74,7 @@ test("provisions staff for owner-created password account even when email is unv
   try{
     const response=await worker.fetch(staffRequest("/staff/provision",{
       apiKey:"test-api-key",name:"Cashier One",role:"cashier",password:"strong-pass-123"
-    }),"Bearer "+testIdToken("password"));
+    }, "Bearer "+testIdToken("password")), {});
     const body=await response.json();
     assert.equal(response.status,200);
     assert.equal(body.ok,true);

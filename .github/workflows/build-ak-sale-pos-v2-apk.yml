@@ -29,8 +29,14 @@ on:
       - "package-lock.json"
       - ".github/workflows/build-ak-sale-pos-v2-apk.yml"
   workflow_dispatch:
+    inputs:
+      publish_release:
+        description: "Signed APK ကို Public GitHub Release အဖြစ် ထုတ်ရန် အတည်ပြုပါ"
+        required: true
+        type: boolean
+        default: false
 permissions:
-  contents: read
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -104,6 +110,20 @@ jobs:
             }
           }
           JSON
+      - name: Inject Android app version for in-app update checks
+        run: |
+          node - <<'NODE'
+          const fs=require('fs');
+          const run=Number(process.env.GITHUB_RUN_NUMBER||1);
+          const versionName='2.0.'+run;
+          const versionCode=1000000+run;
+          const file='www/index.html';
+          let html=fs.readFileSync(file,'utf8');
+          if(!html.includes('</head>'))throw new Error('Web app head element missing for version injection');
+          html=html.replace('</head>','<script>window.AK_APP_VERSION='+JSON.stringify(versionName)+';window.AK_APP_VERSION_CODE='+versionCode+';</script>\\n</head>');
+          fs.writeFileSync(file,html);
+          console.log('Injected AK POS app version',versionName,'code',versionCode);
+          NODE
       - name: Bundle local ZXing barcode scanner before Capacitor sync
         run: node scripts/copy-zxing.js
       - name: Bundle local Excel workbook library for offline export
@@ -344,6 +364,15 @@ jobs:
           path: android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 30
+      - name: Publish signed APK release for in-app updates
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_release == true && steps.signing.outputs.ready == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          VERSION_NAME="2.0.$GITHUB_RUN_NUMBER"
+          TAG="ak-sale-pos-$VERSION_NAME"
+          gh release create "$TAG" android/app/build/outputs/apk/release/app-release.apk#AK-Sale-POS.apk --title "AK Sale POS $VERSION_NAME" --notes "Signed AK Sale Professional Android APK. Install over the existing app; do not uninstall first." --latest
       - name: Build temporary debug APK when release key is unavailable (retry transient Maven HTTP 429)
         if: steps.signing.outputs.ready != 'true'
         working-directory: android

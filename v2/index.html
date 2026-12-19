@@ -931,7 +931,7 @@ $("exportLowStockCsv").onclick=()=>{
   const rows=[["name","sku","category","current_stock","alert_level","order_quantity"]];
   products.filter(p=>Number(p.stock||0)<=Number(p.alert||0)).forEach(p=>rows.push([p.name||"",p.sku||"",p.category||"",Number(p.stock||0),Number(p.alert||0),""]));
   if(rows.length===1)throw Error("ကုန်နည်းပစ္စည်း မရှိပါ။");
-  const csv="\\uFEFF"+rows.map(row=>row.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\\r\\n");
+  const csv="\uFEFF"+rows.map(row=>row.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\r\n");
   const blob=new Blob([csv],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");
   a.href=url;a.download="AK-Sale-low-stock-"+new Date().toISOString().slice(0,10)+".csv";a.click();setTimeout(()=>URL.revokeObjectURL(url),5000);
   $("productCsvStatus").textContent="ကုန်နည်းပစ္စည်း "+(rows.length-1)+" ခုကို CSV ထုတ်ပြီးပါပြီ။ Order Quantity ကို ဖြည့်ပြီး ပေးသွင်းသူထံ ပို့နိုင်သည်။";

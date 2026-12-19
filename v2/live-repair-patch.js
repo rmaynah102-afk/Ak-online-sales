@@ -9,6 +9,55 @@
     el.style.display = visible ? "" : "none";
     if (el.classList) el.classList.toggle("hidden", !visible);
   }
+  function installUpdateButton() {
+    if (document.getElementById("akAppUpdateCheck")) return;
+    var host = document.querySelector(".header-tools") || document.querySelector("header");
+    if (!host) return;
+    var button = document.createElement("button");
+    button.id = "akAppUpdateCheck";
+    button.type = "button";
+    button.className = "secondary";
+    button.textContent = "APK Update စစ်ရန်";
+    var label = document.createElement("small");
+    label.id = "akAppUpdateStatus";
+    label.textContent = "APK Update စစ်ရန် နှိပ်ပါ";
+    button.addEventListener("click", async function () {
+      button.disabled = true;
+      label.textContent = "နောက်ဆုံး APK ဗားရှင်း စစ်ဆေးနေသည်...";
+      try {
+        var response = await fetch("https://api.github.com/repos/rmaynah102-afk/Ak-online-sales/releases/latest", {
+          headers: { Accept: "application/vnd.github+json" }, cache: "no-store"
+        });
+        if (!response.ok) throw new Error("GitHub Release HTTP " + response.status);
+        var release = await response.json();
+        var match = String(release.tag_name || "").match(/(\d+\.\d+\.\d+)/);
+        if (!match) throw new Error("APK Release Version မမှန်ပါ");
+        var latest = match[1], current = String(window.AK_APP_VERSION || "0.0.0");
+        var parts = function (x) { return (x.match(/\d+/g) || []).map(Number); };
+        var a = parts(latest), b = parts(current), newer = false;
+        for (var i = 0; i < Math.max(a.length, b.length); i++) {
+          if ((a[i] || 0) > (b[i] || 0)) { newer = true; break; }
+          if ((a[i] || 0) < (b[i] || 0)) break;
+        }
+        var asset = (release.assets || []).find(function (x) { return x.name === "AK-Sale-POS.apk"; });
+        if (!asset) throw new Error("Signed APK ဖိုင် မတွေ့ပါ");
+        if (newer) {
+          label.textContent = "Update အသစ်ရှိသည် · " + latest + " (လက်ရှိ " + current + ")";
+          if (window.confirm("AK Sale APK ဗားရှင်းအသစ် " + latest + " ရှိပါသည်။ Download စာမျက်နှာသို့ သွားမလား?")) {
+            window.location.href = release.html_url;
+          }
+        } else {
+          label.textContent = "နောက်ဆုံး APK အသုံးပြုနေသည် · " + current;
+        }
+      } catch (error) {
+        label.textContent = "APK Update စစ်မရပါ: " + String(error && error.message || error);
+      } finally {
+        button.disabled = false;
+      }
+    });
+    host.insertBefore(button, host.firstChild);
+    host.insertBefore(label, button.nextSibling);
+  }
   function applyLoginPolicy() {
     var type = document.getElementById("loginType");
     var mode = type ? type.value : "shop";
@@ -28,6 +77,7 @@
       if (el) { el.hidden = true; el.style.display = "none"; }
     });
   }
+  installUpdateButton();
   applyLoginPolicy();
   var type = document.getElementById("loginType");
   if (type) type.addEventListener("change", applyLoginPolicy);
@@ -37,7 +87,8 @@
       ok: true,
       policy: "shop-owner-gmail-password; platform-owner-google; staff-merchant-code",
       shopPasswordLoginVisible: !!document.getElementById("shopPasswordLoginBtn") &&
-        document.getElementById("shopPasswordLoginBtn").hidden === false
+        document.getElementById("shopPasswordLoginBtn").hidden === false,
+      apkUpdateButtonVisible: !!document.getElementById("akAppUpdateCheck")
     };
   });
   api.run("ak-login-policy-check").then(function (result) {

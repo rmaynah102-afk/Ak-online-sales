@@ -50,21 +50,21 @@ jobs:
           node - <<'NODE'
           const fs=require('fs'),vm=require('vm'),crypto=require('crypto');
           const html=fs.readFileSync('v2/index.html','utf8');
-          const scripts=[...html.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script>/gi)].filter(([,attrs])=>!/\\bsrc\\s*=/.test(attrs));
+          const scripts=[...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\\/script>/gi)].filter(([,attrs])=>!/\bsrc\s*=/.test(attrs));
           if(!scripts.length)throw new Error('No inline app JavaScript found');
           scripts.forEach(([, ,code],i)=>new vm.Script(code,{filename:'v2-inline-'+(i+1)}));
-          const ids=new Set([...html.matchAll(/\\bid="([^"]+)"/g)].map(x=>x[1]));
-          const buttons=[...html.matchAll(/<button\\b[^>]*\\bid="([^"]+)"/g)].map(x=>x[1]);
-          const direct=new Set([...html.matchAll(/\\$\\(["']([^"']+)["']\\)\\.(?:onclick|addEventListener)\\s*=/g)].map(x=>x[1]));
-          const inline=new Set([...html.matchAll(/<button\\b[^>]*\\bid="([^"]+)"[^>]*onclick=/g)].map(x=>x[1]));
+          const ids=new Set([...html.matchAll(/\bid="([^"]+)"/g)].map(x=>x[1]));
+          const buttons=[...html.matchAll(/<button\b[^>]*\bid="([^"]+)"/g)].map(x=>x[1]);
+          const direct=new Set([...html.matchAll(/\$\(["']([^"']+)["']\)\\.(?:onclick|addEventListener)\s*=/g)].map(x=>x[1]));
+          const inline=new Set([...html.matchAll(/<button\b[^>]*\bid="([^"]+)"[^>]*onclick=/g)].map(x=>x[1]));
           const missingButtons=[...new Set(buttons)].filter(id=>!direct.has(id)&&!inline.has(id)&&!['shareReceiptBtn','akLiveRepairCheck'].includes(id));
           if(missingButtons.length)throw new Error('Buttons without handlers: '+missingButtons.join(', '));
-          const missingRefs=[...new Set([...html.matchAll(/\\$\\(["']([^"']+)["']\\)/g)].map(x=>x[1]).filter(id=>!ids.has(id)))].filter(id=>!['verifyOwnerBtn','staffGoogleBtn','claimStaffInviteBtn'].includes(id));
+          const missingRefs=[...new Set([...html.matchAll(/\$\(["']([^"']+)["']\)/g)].map(x=>x[1]).filter(id=>!ids.has(id)))].filter(id=>!['verifyOwnerBtn','staffGoogleBtn','claimStaffInviteBtn'].includes(id));
           if(missingRefs.length)throw new Error('Static DOM references missing: '+missingRefs.join(', '));
           const patch=fs.readFileSync('v2/live-repair-patch.js','utf8'),loader=fs.readFileSync('v2/live-repair-loader.js','utf8');
           new vm.Script(patch,{filename:'live-repair-patch.js'});new vm.Script(loader,{filename:'live-repair-loader.js'});
           const manifest=JSON.parse(fs.readFileSync('v2/live-repair-manifest.json','utf8'));
-          const normalized=patch.replace(/^\\uFEFF/,'').replace(/\\r\\n?/g,'\\n');
+          const normalized=patch.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n');
           const digest=crypto.createHash('sha256').update(normalized,'utf8').digest('hex');
           if(digest!==manifest.sha256)throw new Error('Live Repair manifest SHA-256 mismatch');
           if(!loader.includes('crypto.subtle.digest')||!loader.includes('setAutoEnabled')||!loader.includes('setIntervalMinutes'))throw new Error('Live Repair checksum or settings support missing');

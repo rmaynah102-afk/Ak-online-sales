@@ -492,7 +492,9 @@ $("createShopBtn").onclick=async()=>{
  const out=$("ownerStatus"),button=$("createShopBtn");
  try{
   const email=$("newEmail").value.trim().toLowerCase(),secondEmail=$("secondOwnerEmail").value.trim().toLowerCase(),shopName=$("shopName").value.trim(),plan=$("shopPlan").value,days=planDays(plan),expiryText=$("newExpiry").value;
-  if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)||email===OWNER)throw Error("မှန်ကန်သော ပထမဆိုင်ရှင် Gmail ထည့်ပါ။");if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(secondEmail)||secondEmail===email||secondEmail===OWNER)throw Error("ဆိုင်တစ်ဆိုင်လျှင် မတူညီသော ဆိုင်ရှင် Google Gmail ၂ ခုလုံး လိုအပ်ပါသည်။");
+  const emailPattern=/^[^ @]+@[^ @]+[.][^ @]+$/;
+  if(!emailPattern.test(email)||email===OWNER)throw Error("မှန်ကန်သော ပထမဆိုင်ရှင် Gmail ထည့်ပါ။");
+  if(!emailPattern.test(secondEmail)||secondEmail===email||secondEmail===OWNER)throw Error("ဆိုင်တစ်ဆိုင်လျှင် မတူညီသော ဆိုင်ရှင် Google Gmail ၂ ခုလုံး လိုအပ်ပါသည်။");
   if(shopName.length<2||shopName.length>100)throw Error("ဆိုင်အမည် ၂ လုံးမှ ၁၀၀ လုံးအတွင်း ဖြည့်ပါ။");
   if(!Number.isInteger(days)||days<1)throw Error("Package မမှန်ပါ။");
   const expiryDate=expiryText?new Date(expiryText+"T23:59:59.999+06:30"):new Date(Date.now()+days*86400000);

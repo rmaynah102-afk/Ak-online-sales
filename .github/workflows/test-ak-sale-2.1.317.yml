@@ -144,7 +144,7 @@ jobs:
             'async function sha256Hex',
             '30*24*60*60*1000',
             'if(!/^[a-f0-9]{48}$/.test(token))',
-            'if(!response.ok||!account?.localId||account.emailVerified!==true'
+            'if(!lookup.ok||!account?.localId||account.emailVerified!==true'
           ]) {
             if (!worker.includes(token)) throw new Error('Missing Worker invoice security: ' + token);
           }

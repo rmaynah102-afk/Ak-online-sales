@@ -86,7 +86,7 @@
       };
       var schedule = function () {
         if (timer) clearInterval(timer);
-        timer = setInterval(function () { api.check(false); }, minutes * 60000);
+        timer = setInterval(function () { if (document.visibilityState !== "hidden" && navigator.onLine && readAuto()) api.check(false); }, minutes * 60000);
       };
       api.setAutoEnabled = function (enabled) {
         try { localStorage.setItem("ak_live_repair_auto", enabled ? "true" : "false"); } catch (_) {}
@@ -103,6 +103,7 @@
       };
       schedule();
     }
+    document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible" && navigator.onLine && readAuto()) api.check(false); });
     auto.checked = readAuto();
     interval.value = String(readInterval());
     auto.addEventListener("change", function () { api.setAutoEnabled(auto.checked); });

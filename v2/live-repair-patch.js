@@ -116,10 +116,10 @@
     var shop = mode === "shop";
     var staff = mode === "staff";
     var owner = mode === "owner";
-    showForMode("shopLoginFields", shop);
-    showForMode("shopPasswordLoginBtn", shop);
+    showForMode("shopLoginFields", false);
+    showForMode("shopPasswordLoginBtn", false);
     showForMode("shopGoogleBtn", shop);
-    showForMode("showLegacyMigrationBtn", shop);
+    showForMode("showLegacyMigrationBtn", false);
     showForMode("emailLoginFields", owner);
     showForMode("ownerGoogleBtn", owner);
     showForMode("merchantStaffFields", staff);
@@ -138,9 +138,9 @@
     applyLoginPolicy();
     return {
       ok: true,
-      policy: "shop-owner-gmail-password; platform-owner-google; staff-merchant-code",
-      shopPasswordLoginVisible: !!document.getElementById("shopPasswordLoginBtn") &&
-        document.getElementById("shopPasswordLoginBtn").hidden === false,
+      policy: "shop-owner-google-only; platform-owner-google; staff-merchant-code",
+      shopGoogleLoginVisible: !!document.getElementById("shopGoogleBtn") &&
+        document.getElementById("shopGoogleBtn").hidden === false,
       apkUpdateButtonVisible: !!document.getElementById("akAppUpdateCheck"),
       repairSettingsVisible: !!document.getElementById("akLiveRepairAuto")
     };

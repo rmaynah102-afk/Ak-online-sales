@@ -711,7 +711,7 @@ $("saveSale").onclick=async()=>{
  let salePrintWindow=null;
  try{
   const selectedPrinter=printerRead().find(p=>p.default)||printerRead()[0];
-  const nativeDirect=window.Capacitor?.isNativePlatform?.()&&selectedPrinter&&["bluetooth","wifi"].includes(selectedPrinter.type);
+  const nativeDirect=window.Capacitor?.isNativePlatform?.()&&selectedPrinter&&["bluetooth","wifi"].includes(selectedPrinter.type)&&["58mm","80mm"].includes($("receiptPaper").value);
   if(!nativeDirect)salePrintWindow=window.open("","_blank");
   if(!saleCart.length)throw Error("အရောင်းခြင်းတောင်းထဲ ပစ္စည်းထည့်ပါ။");
   const items=saleCart.map(x=>({...x,unit:x.unit||"ခု",total:x.qty*x.price})),subtotal=items.reduce((n,x)=>n+x.total,0),qtyTotal=items.reduce((n,x)=>n+x.qty,0),payType=$("salePay").value;

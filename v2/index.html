@@ -390,7 +390,7 @@ async function boot(){
      let effectiveShopId=u.uid,effectiveRole="owner";
      if(signInProvider==="password")throw Error("ဆိုင်ရှင်အကောင့်သည် Google Login ဖြင့်သာ ဝင်ရောက်နိုင်ပါသည်။ ဝန်ထမ်းသည် Merchant Code ဖြင့် ဝင်ပါ။");
      else{
-      if(signInProvider!=="google.com"||u.emailVerified!==true)throw Error("ဆိုင်ရှင်သည် Owner သတ်မှတ်ပေးထားသော Gmail + Password ဖြင့် ဝင်ပါ။");
+      if(signInProvider!=="google.com"||u.emailVerified!==true)throw Error("ဆိုင်ရှင်သည် Platform Owner အတည်ပြုထားသော Google Account ဖြင့်သာ ဝင်ပါ။");
       if(navigator.onLine===false){
       const cachedClaims=await u.getIdTokenResult(),cachedShopId=String(cachedClaims?.claims?.shopId||u.uid);
       const cachedLicense=await db.collection("licenses").doc(cachedShopId).get(),license=cachedLicense.data()||{};
@@ -765,10 +765,6 @@ $("approveGoogleStaffBtn").onclick=async()=>{
    const slotSnaps=await Promise.all(slotRefs.map(ref=>tx.get(ref)));
    const slotIndex=slotSnaps.findIndex(x=>!x.exists),slot=slotIndex+1;
    if(!slot)throw Error("ဝန်ထမ်းနေရာ ၃ ခု ပြည့်နေပါပြီ။");
-   if(invite.role==="manager"){
-    const managerSnap=await tx.get(db.collection("shopMembers").where("shopId","==",shop).where("role","==","manager"));
-    if(managerSnap.docs.some(d=>d.data()?.status==="active"))throw Error("ဤဆိုင်တွင် မန်နေဂျာတစ်ဦး ရှိပြီးဖြစ်သည်။");
-   }
    tx.create(memberRef,{shopId:shop,role:invite.role,status:"active",email,createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:shop,inviteCode:code,slotId:shop+"_"+slot,canPrint:false});
    tx.create(slotRefs[slotIndex],{shopId:shop,uid:u.uid,slot,createdAt:firebase.firestore.FieldValue.serverTimestamp(),inviteCode:code});
    tx.update(inviteRef,{status:"claimed",claimedBy:u.uid,claimedAt:firebase.firestore.FieldValue.serverTimestamp()});

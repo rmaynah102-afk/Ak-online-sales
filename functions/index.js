@@ -77,6 +77,7 @@ exports.createShopOwnerAccount = functions.https.onCall(async (data, context) =>
   const allowedIndustryTypes = new Set(["general","grocery","hardware","electronics","mobile","gold","restaurant","cosmetics","fashion","auto_parts","pharmacy","construction","wholesale","beauty","hotel","laundry","stationery","online","other"]);
   const expiryDateText = String(data.expiresOn || "").trim();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email === OWNER_EMAIL) throw new functions.https.HttpsError("invalid-argument", "ဆိုင်ရှင် Gmail လိပ်စာ မမှန်ပါ။");
+  if (secondEmail && (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(secondEmail) || secondEmail === email || secondEmail === OWNER_EMAIL)) throw new functions.https.HttpsError("invalid-argument", "ဒုတိယဆိုင်ရှင် Gmail ကို မှန်ကန်စွာ သီးခြားထည့်ပါ။");
   if (shopName.length < 2) throw new functions.https.HttpsError("invalid-argument", "ဆိုင်အမည် အနည်းဆုံး ၂ လုံးထည့်ပါ။");
   if (!allowedIndustryTypes.has(industryType)) throw new functions.https.HttpsError("invalid-argument", "ဆိုင်အမျိုးအစား မမှန်ပါ။");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(expiryDateText)) throw new functions.https.HttpsError("invalid-argument", "သက်တမ်းကုန်မည့်ရက်ကို ရွေးပါ။");
@@ -97,20 +98,43 @@ exports.createShopOwnerAccount = functions.https.onCall(async (data, context) =>
     if (secondUser && (secondUser.uid === context.auth.uid || secondUser.customClaims?.platformAdmin === true || secondUser.customClaims?.shopId)) throw new functions.https.HttpsError("permission-denied", "ဒုတိယ Gmail သည် အခြားဆိုင် သို့မဟုတ် Platform Owner အကောင့်နှင့် ချိတ်ထားပြီးဖြစ်သည်။");
     if (secondUser) { const secondMember = await db.collection("shopMembers").doc(secondUser.uid).get(); if (secondMember.exists) throw new functions.https.HttpsError("failed-precondition", "ဒုတိယ Gmail သည် ဝန်ထမ်း သို့မဟုတ် အခြားဆိုင်အကောင့်ဖြစ်နေသည်။"); }
     const secondInviteSnap = await db.collection("pendingOwnerInvites").doc(secondEmail).get();
-    if (secondInviteSnap.exists && ["pending","claimed"].includes(String(secondInviteSnap.data()?.status || ""))) throw new functions.https.HttpsError("already-exists", "ဒုတိယ Gmail ကို အခြားဆိုင်နှင့် ချိတ်ထားပြီးဖြစ်သည်။");
+    if (secondInviteSnap.exists && ["pending","claimed","pending-secondary","claimed-secondary"].includes(String(secondInviteSnap.data()?.status || ""))) throw new functions.https.HttpsError("already-exists", "ဒုတိယ Gmail ကို အခြားဆိုင်နှင့် ချိတ်ထားပြီးဖြစ်သည်။");
   }
   const inviteRef = db.collection("pendingOwnerInvites").doc(email);
-  const priorInviteSnap = await inviteRef.get();
-  if (priorInviteSnap.exists && ["pending", "claimed"].includes(String(priorInviteSnap.data()?.status || ""))) {
-    throw new functions.https.HttpsError("already-exists", "ဤ Google Account ကို ဆိုင်တစ်ဆိုင်နှင့် ချိတ်ထားပြီးဖြစ်သည်။ ဆိုင်အသစ်မဖွင့်နိုင်ပါ။");
-  }
+  const secondaryRef = secondEmail ? db.collection("pendingOwnerInvites").doc(secondEmail) : null;
+  const legacySecondaryRef = secondEmail ? db.collection("pendingCoOwnerInvites").doc(secondEmail) : null;
   const invite = {
-    email, secondEmail, shopName, industryType, status: "pending",
+    email, secondEmail: secondEmail || "", shopName, industryType, status: "pending",
+    platformOwnerApproved: true,
     expiresAt: admin.firestore.Timestamp.fromDate(expiryDate),
     invitedBy: actor, updatedAt: admin.firestore.FieldValue.serverTimestamp()
   };
-  await inviteRef.set(invite, { merge: true });
-  if (secondEmail) await db.collection("pendingOwnerInvites").doc(secondEmail).set({email:secondEmail,primaryEmail:email,shopName,industryType,status:"pending-secondary",secondaryOwner:true,expiresAt:invite.expiresAt,invitedBy:actor,updatedAt:admin.firestore.FieldValue.serverTimestamp()},{merge:true});
+  await db.runTransaction(async tx => {
+    const refs = [inviteRef];
+    if (secondaryRef) refs.push(secondaryRef, legacySecondaryRef);
+    const snapshots = await Promise.all(refs.map(ref => tx.get(ref)));
+    const priorPrimary = snapshots[0];
+    const priorSecondary = secondEmail ? snapshots[1] : null;
+    const priorLegacySecondary = secondEmail ? snapshots[2] : null;
+    if (priorPrimary.exists && ["pending","claimed","pending-secondary","claimed-secondary"].includes(String(priorPrimary.data()?.status || ""))) {
+      throw new functions.https.HttpsError("already-exists", "ဤ Google Account ကို ဆိုင်တစ်ဆိုင်နှင့် ချိတ်ထားပြီးဖြစ်သည်။");
+    }
+    if (priorSecondary?.exists && ["pending","claimed","pending-secondary","claimed-secondary"].includes(String(priorSecondary.data()?.status || ""))) {
+      throw new functions.https.HttpsError("already-exists", "ဒုတိယ Gmail ကို အခြားဆိုင်နှင့် ချိတ်ထားပြီးဖြစ်သည်။");
+    }
+    if (priorLegacySecondary?.exists && priorLegacySecondary.data()?.status === "pending" &&
+        priorLegacySecondary.data()?.expiresAt?.toMillis?.() > Date.now()) {
+      throw new functions.https.HttpsError("already-exists", "ဒုတိယ Gmail ကို အခြားဆိုင်က ဖိတ်ထားပြီးဖြစ်သည်။");
+    }
+    tx.set(inviteRef, invite);
+    if (secondaryRef) tx.set(secondaryRef, {
+      email: secondEmail, primaryEmail: email, shopName, industryType,
+      status: "pending-secondary", secondaryOwner: true, platformOwnerApproved: true,
+      createdByPlatformOwner: actor,
+      expiresAt: invite.expiresAt, invitedBy: actor,
+      updatedAt: admin.firestore.FieldValue.serverTimestamp()
+    });
+  });
   await db.collection("platformAuditLogs").add({
     action: "shop_owner_email_invited", targetEmail: email, secondOwnerEmail: secondEmail || null, shopName, industryType,
     expiresAt: invite.expiresAt, actor, createdAt: admin.firestore.FieldValue.serverTimestamp()
@@ -128,21 +152,80 @@ exports.claimOwnerProvisioning = functions.https.onCall(async (data, context) =>
   if (inviteSnap.exists && inviteSnap.data()?.secondaryOwner === true) {
     const secondaryInvite = inviteSnap.data() || {};
     const shopId = String(secondaryInvite.shopId || "");
-    if (!shopId || secondaryInvite.status !== "pending-secondary" || !secondaryInvite.expiresAt || secondaryInvite.expiresAt.toMillis() <= Date.now()) {
-      throw new functions.https.HttpsError("failed-precondition", "ဒုတိယဆိုင်ရှင်အတွက် Platform Owner ခွင့်ပြုချက် မပြည့်စုံသေးပါ။ ပထမ Gmail ကို အရင် Google Login ဝင်စေပါ။");
+    if (!secondaryInvite.platformOwnerApproved || !secondaryInvite.createdByPlatformOwner ||
+        !shopId || !secondaryInvite.expiresAt || secondaryInvite.expiresAt.toMillis() <= Date.now()) {
+      throw new functions.https.HttpsError("failed-precondition", "ဒုတိယဆိုင်ရှင်အတွက် Platform Owner ခွင့်ပြုချက် သို့မဟုတ် ဆိုင်ချိတ်ဆက်မှု မပြည့်စုံသေးပါ။");
     }
-    const licenseSnap = await db.collection("licenses").doc(shopId).get();
-    const license = licenseSnap.data() || {};
-    if (!licenseSnap.exists || license.status !== "active" || !license.expiresAt || license.expiresAt.toMillis() <= Date.now()) throw new functions.https.HttpsError("permission-denied", "ဆိုင်သက်တမ်းကုန်နေသည် သို့မဟုတ် ပိတ်ထားသည်။");
+    const licenseRef = db.collection("licenses").doc(shopId);
     const memberRef = db.collection("shopMembers").doc(context.auth.uid);
-    const existingMember = await memberRef.get();
-    if (existingMember.exists && existingMember.data().shopId !== shopId) throw new functions.https.HttpsError("already-exists", "ဤ Gmail သည် အခြားဆိုင်နှင့် ချိတ်ထားပြီးဖြစ်သည်။");
-    const user = await admin.auth().getUser(context.auth.uid);
-    await admin.auth().setCustomUserClaims(context.auth.uid, {...(user.customClaims || {}), shopId, shopRole:"owner"});
-    await memberRef.set({shopId,role:"owner",status:"active",merchantStaff:false,email,displayName:user.displayName||"",createdBy:shopId,createdAt:admin.firestore.FieldValue.serverTimestamp()},{merge:true});
-    await inviteRef.update({status:"claimed-secondary",claimedUid:context.auth.uid,claimedAt:admin.firestore.FieldValue.serverTimestamp()});
-    await db.collection("platformAuditLogs").add({action:"secondary_shop_owner_google_verified",targetUid:context.auth.uid,targetEmail:email,shopId,actor:"platform-owner-approved-invite",createdAt:admin.firestore.FieldValue.serverTimestamp()});
-    return {ok:true,status:"active",shopId,role:"owner",secondaryOwner:true};
+    const [licenseSnap, memberSnap] = await Promise.all([licenseRef.get(), memberRef.get()]);
+    const license = licenseSnap.data() || {};
+    if (!licenseSnap.exists || license.status !== "active" || !license.expiresAt || license.expiresAt.toMillis() <= Date.now()) {
+      throw new functions.https.HttpsError("permission-denied", "ဆိုင်သက်တမ်းကုန်နေသည် သို့မဟုတ် ပိတ်ထားသည်။");
+    }
+    if (secondaryInvite.status === "claimed-secondary" && secondaryInvite.claimedUid === context.auth.uid) {
+      const member = memberSnap.data() || {};
+      if (!memberSnap.exists || member.shopId !== shopId || member.role !== "owner" || member.status !== "active") {
+        throw new functions.https.HttpsError("permission-denied", "ဒုတိယဆိုင်ရှင်အဖွဲ့ဝင် အခြေအနေ မမှန်ပါ။");
+      }
+      await setShopOwnerClaims(context.auth.uid);
+      return { ok: true, status: "active", shopId, role: "owner", secondaryOwner: true };
+    }
+    if (secondaryInvite.status !== "pending-secondary") {
+      throw new functions.https.HttpsError("permission-denied", "ဤဒုတိယ Gmail ဖိတ်ကြားချက်ကို အသုံးပြုပြီး သို့မဟုတ် ပိတ်ထားသည်။");
+    }
+    if (memberSnap.exists) {
+      const member = memberSnap.data() || {};
+      if (member.shopId !== shopId || member.role !== "owner" || member.status !== "active" || member.email !== email) {
+        throw new functions.https.HttpsError("already-exists", "ဤ Gmail သည် ဝန်ထမ်း သို့မဟုတ် အခြားဆိုင်အကောင့်နှင့် ချိတ်ထားပြီးဖြစ်သည်။");
+      }
+    }
+    const userRecord = await admin.auth().getUser(context.auth.uid);
+    await db.runTransaction(async tx => {
+      const [currentInvite, currentLicense, currentMember] = await Promise.all([
+        tx.get(inviteRef), tx.get(licenseRef), tx.get(memberRef)
+      ]);
+      const current = currentInvite.data() || {};
+      const currentLicenseData = currentLicense.data() || {};
+      if (!currentInvite.exists || current.status !== "pending-secondary" || current.email !== email ||
+          current.shopId !== shopId || !current.platformOwnerApproved || !current.createdByPlatformOwner ||
+          !current.expiresAt || current.expiresAt.toMillis() <= Date.now()) {
+        throw new functions.https.HttpsError("permission-denied", "Platform Owner ၏ ဒုတိယ Gmail ခွင့်ပြုချက် မရှိတော့ပါ။");
+      }
+      if (!currentLicense.exists || currentLicenseData.status !== "active" || !currentLicenseData.expiresAt ||
+          currentLicenseData.expiresAt.toMillis() <= Date.now()) {
+        throw new functions.https.HttpsError("permission-denied", "ဆိုင်သက်တမ်းကုန်နေသည် သို့မဟုတ် ပိတ်ထားသည်။");
+      }
+      if (currentMember.exists) {
+        const member = currentMember.data() || {};
+        if (member.shopId !== shopId || member.role !== "owner" || member.status !== "active" || member.email !== email) {
+          throw new functions.https.HttpsError("already-exists", "ဤ Gmail သည် ဝန်ထမ်း သို့မဟုတ် အခြားဆိုင်အကောင့်နှင့် ချိတ်ထားပြီးဖြစ်သည်။");
+        }
+      } else {
+        tx.create(memberRef, {
+          shopId, role: "owner", status: "active", merchantStaff: false,
+          email, displayName: userRecord.displayName || "",
+          createdBy: shopId, createdAt: admin.firestore.FieldValue.serverTimestamp()
+        });
+      }
+      tx.update(inviteRef, {
+        status: "claimed-secondary", claimedUid: context.auth.uid,
+        claimedAt: admin.firestore.FieldValue.serverTimestamp()
+      });
+      tx.update(licenseRef, {
+        secondEmail: email, secondaryOwnerUid: context.auth.uid,
+        secondaryOwnerVerified: true,
+        secondaryOwnerVerifiedAt: admin.firestore.FieldValue.serverTimestamp(),
+        updatedAt: admin.firestore.FieldValue.serverTimestamp()
+      });
+    });
+    await setShopOwnerClaims(context.auth.uid);
+    await db.collection("platformAuditLogs").add({
+      action: "secondary_shop_owner_google_verified", targetUid: context.auth.uid,
+      targetEmail: email, shopId, actor: "platform-owner-approved-invite",
+      createdAt: admin.firestore.FieldValue.serverTimestamp()
+    });
+    return { ok: true, status: "active", shopId, role: "owner", secondaryOwner: true };
   }
   if (inviteSnap.exists) {
     const invite = inviteSnap.data() || {};
@@ -176,7 +259,8 @@ exports.claimOwnerProvisioning = functions.https.onCall(async (data, context) =>
         throw new functions.https.HttpsError("permission-denied", "ဤ Firebase အကောင့်သည် အခြား Gmail ဆိုင်အကောင့်နှင့် ချိတ်ထားပြီးဖြစ်သည်။");
       }
       tx.set(licenseRef, {
-        uid: context.auth.uid, email, shopName: currentInvite.shopName, industryType: currentInvite.industryType,
+        uid: context.auth.uid, email, secondEmail: String(currentInvite.secondEmail || ""),
+        shopName: currentInvite.shopName, industryType: currentInvite.industryType,
         status: "active", plan: "owner-managed", expiresAt: currentInvite.expiresAt,
         provisionedBy: currentInvite.invitedBy, provisionedAt: admin.firestore.FieldValue.serverTimestamp(),
         updatedAt: admin.firestore.FieldValue.serverTimestamp()

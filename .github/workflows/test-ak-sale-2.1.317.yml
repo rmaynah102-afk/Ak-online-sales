@@ -51,14 +51,14 @@ jobs:
           node <<'NODE'
           const fs = require('node:fs');
           const html = fs.readFileSync('v2/index.html', 'utf8');
-          const section = html.match(/<section id="tab-staffManagement"[\\s\\S]*?<\\/section>/)?.[0] || '';
+          const section = html.match(/<section id="tab-staffManagement"[\s\S]*?<\/section>/)?.[0] || '';
           if (!section || !section.includes('id="createStaffBtn"') || !section.includes('id="staffPassword"')) throw new Error('Merchant Code staff form is missing');
           if (section.includes('class="hidden"') && section.indexOf('class="hidden"') < section.indexOf('id="createStaffBtn"')) throw new Error('Merchant Code form is hidden');
           if (!html.includes('async function createMerchantStaff') || !html.includes('accounts:signUp') || !html.includes('merchantCodeHash')) throw new Error('Direct Merchant Code account provisioning is incomplete');
           if (html.includes('staffGateway(') || html.includes('staffGateway(path')) throw new Error('Merchant Code staff flow still depends on Cloudflare Gateway');
           if (!html.includes('batch.set(db.collection("shopMembers")') || !html.includes('batch.set(db.collection("shopStaffSlots")')) throw new Error('Merchant Code Firestore membership transaction is missing');
           if (!html.includes('batch.update(memberRef,{status:"suspended"') || !html.includes('batch.delete(db.collection("shopStaffSlots")')) throw new Error('Merchant Code revoke flow is missing');
-          if (!/<option value="staff">ဝန်ထမ်း \\(Merchant Code\\)<\\/option>/.test(html)) throw new Error('Merchant Code login option is missing');
+          if (!/<option value="staff">ဝန်ထမ်း \(Merchant Code\)<\\/option>/.test(html)) throw new Error('Merchant Code login option is missing');
           if (/<option value="staffGoogle">/.test(html)) throw new Error('Gmail login must not replace Merchant Code login');
           console.log('Merchant Code staff creation, listing, revocation and login checks passed.');
           NODE

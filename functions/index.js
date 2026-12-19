@@ -77,7 +77,7 @@ exports.createShopOwnerAccount = functions.https.onCall(async (data, context) =>
   const allowedIndustryTypes = new Set(["general","grocery","hardware","electronics","mobile","gold","restaurant","cosmetics","fashion","auto_parts","pharmacy","construction","wholesale","beauty","hotel","laundry","stationery","online","other"]);
   const expiryDateText = String(data.expiresOn || "").trim();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email === OWNER_EMAIL) throw new functions.https.HttpsError("invalid-argument", "ဆိုင်ရှင် Gmail လိပ်စာ မမှန်ပါ။");
-  if (!secondEmail || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(secondEmail) || secondEmail === email || secondEmail === OWNER_EMAIL) throw new functions.https.HttpsError("invalid-argument", "ဆိုင်တစ်ဆိုင်လျှင် မတူညီသော ဆိုင်ရှင် Google Gmail ၂ ခုလုံး လိုအပ်ပါသည်။");
+  if (!secondEmail || !/^[^ @]+@[^ @]+[.][^ @]+$/.test(secondEmail) || secondEmail === email || secondEmail === OWNER_EMAIL) throw new functions.https.HttpsError("invalid-argument", "ဆိုင်တစ်ဆိုင်လျှင် မတူညီသော ဆိုင်ရှင် Google Gmail ၂ ခုလုံး လိုအပ်ပါသည်။");
   if (shopName.length < 2) throw new functions.https.HttpsError("invalid-argument", "ဆိုင်အမည် အနည်းဆုံး ၂ လုံးထည့်ပါ။");
   if (!allowedIndustryTypes.has(industryType)) throw new functions.https.HttpsError("invalid-argument", "ဆိုင်အမျိုးအစား မမှန်ပါ။");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(expiryDateText)) throw new functions.https.HttpsError("invalid-argument", "သက်တမ်းကုန်မည့်ရက်ကို ရွေးပါ။");

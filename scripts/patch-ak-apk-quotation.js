@@ -14,6 +14,19 @@ rep('$("adProduct").innerHTML=\'<option value="">ကိုယ်တိုင်�
 rep('if(d.printerProfiles!==undefined&&!Array.isArray(d.printerProfiles))throw Error("Printer profile ပုံစံ မမှန်ပါ။");','if(d.printerProfiles!==undefined&&!Array.isArray(d.printerProfiles))throw Error("Printer profile ပုံစံ မမှန်ပါ။");\n if(d.quotations!==undefined&&(!Array.isArray(d.quotations)||d.quotations.length>10000||d.quotations.some(q=>!q||typeof q!=="object"||!Array.isArray(q.items)||q.items.length>500)))throw Error("Quotation Backup ပုံစံ မမှန်ပါ။");','backup validation');
 rep('receiptSettings:receiptConfig(),printerProfiles:printerRead()};','receiptSettings:receiptConfig(),printerProfiles:printerRead(),quotations:window.akQuoteRead()};','backup export');
 rep('if(Array.isArray(d.printerProfiles))localStorage.setItem(printerKey(),JSON.stringify(d.printerProfiles));','if(Array.isArray(d.printerProfiles))localStorage.setItem(printerKey(),JSON.stringify(d.printerProfiles));\n  if(Array.isArray(d.quotations))localStorage.setItem(window.akQuoteKey(),JSON.stringify(d.quotations));','backup restore');
+
+rep('</div></div><div class="grid"><div><label>ပေးချေမှု</label>','</div></div><div class="grid"><div><label>လျှော့ဈေး (MMK)</label><input id="saleDiscount" type="number" min="0" value="0"></div><div><label>ပေးချေမှု</label>','sale discount input');
+rep('$("saleCartTotal").textContent=money(saleCart.reduce((n,x)=>n+x.price*x.qty,0));','$("saleCartTotal").textContent=money(Math.max(0,saleCart.reduce((n,x)=>n+x.price*x.qty,0)-Number($("saleDiscount")?.value||0)));','discounted cart total');
+rep('const items=saleCart.map(x=>({...x,unit:x.unit||"ခု",total:x.qty*x.price})),subtotal=items.reduce((n,x)=>n+x.total,0),qtyTotal=items.reduce((n,x)=>n+x.qty,0),payType=$("salePay").value;','const items=saleCart.map(x=>({...x,unit:x.unit||"ခု",total:x.qty*x.price})),subtotal=items.reduce((n,x)=>n+x.total,0),discount=Number($("saleDiscount").value||0),qtyTotal=items.reduce((n,x)=>n+x.qty,0),payType=$("salePay").value;if(!Number.isFinite(discount)||discount<0||discount>subtotal)throw Error("လျှော့ဈေးသည် ၀ မှ စုစုပေါင်းအထိသာ ဖြစ်ရမည်။");const total=subtotal-discount;','sale discount validation and total');
+rep('const paid=payType==="cash"?subtotal:payType==="credit"?0:Math.min(subtotal,Math.max(0,Number($("salePaid").value)||0));','const paid=payType==="cash"?total:payType==="credit"?0:Math.min(total,Math.max(0,Number($("salePaid").value)||0));','discount-aware paid amount');
+const oldPayload='subtotal,total:subtotal,paid,initialPaid:paid,due:subtotal-paid';
+const newPayload='subtotal,discount,total,paid,initialPaid:paid,due:total-paid';
+const payloadCount=h.split(oldPayload).length-1;
+if(payloadCount!==2)throw Error("Expected two sale payloads for online/offline discount update, found "+payloadCount);
+h=h.replaceAll(oldPayload,newPayload);
+rep('details:{items:items.map(x=>({productId:x.productId,quantity:x.qty,price:x.price})),quantity:qtyTotal,customer:$("saleCustomer").value.trim()}','details:{items:items.map(x=>({productId:x.productId,quantity:x.qty,price:x.price})),quantity:qtyTotal,subtotal,discount,total,customer:$("saleCustomer").value.trim()}','sale audit discount details');
+rep('$("salePaid").value="0";$("saleCustomer").value="";','$("salePaid").value="0";$("saleDiscount").value="0";$("saleCustomer").value="";','clear sale discount');
+rep('$("clearSaleCart").onclick=()=>{saleCart=[];renderSaleCart()};','$("clearSaleCart").onclick=()=>{saleCart=[];renderSaleCart()};$("saleDiscount").oninput=renderSaleCart;','sale discount preview handler');
 const lines=[
 '<script>',
 '/* AK_APK_QUOTATION_V1 · per-shop local drafts; never changes stock or sales */',

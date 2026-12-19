@@ -386,7 +386,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          VERSION_NAME="2.0.$GITHUB_RUN_NUMBER"
+          VERSION_NAME="2.1.$GITHUB_RUN_NUMBER"
           TAG="ak-sale-pos-$VERSION_NAME"
           gh release create "$TAG" android/app/build/outputs/apk/release/app-release.apk#AK-Sale-POS.apk --title "AK Sale POS $VERSION_NAME" --notes "Signed AK Sale Professional Android APK. Install over the existing app; do not uninstall first." --latest
       - name: Build temporary debug APK when release key is unavailable (retry transient Maven HTTP 429)

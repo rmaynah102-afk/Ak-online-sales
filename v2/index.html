@@ -1589,11 +1589,10 @@ $("printSelectedSale").onclick=()=>{const saleId=$("printSaleSelect").value,sele
  $("previewReceipt").onclick=()=>{try{const c=receiptReadForm(),sample={id:"SAMPLE-001",createdAt:new Date(),productName:"နမူနာ ကုန်ပစ္စည်း",qty:2,price:5000,total:10000,paid:10000,due:0,customer:"နမူနာဖောက်သည်"},w=window.open("","_blank");if(!w)throw Error("Pop-up ခွင့်ပြုပါ။");w.document.open();w.document.write(receiptMarkup(sample,c));w.document.close()}catch(e){$("receiptSettingsStatus").textContent=errText(e)}};
 receiptLoadForm();
 
-$("testPrinter").onclick=async()=>{
- const p=printerRead().find(x=>x.default)||printerRead()[0];if(!p){status("Printer အရင်သိမ်းပါ။","printerStatus");return}
- if(["bluetooth","wifi"].includes(p.type)&&window.Capacitor?.isNativePlatform?.()){
-  try{await window.akPrintRawToDefault(await buildReceiptEscPos({id:"TEST",createdAt:new Date(),productName:"AK Sale Printer Test",qty:1,price:0,total:0,paid:0,due:0}));status("Test data ပို့ပြီးပါပြီ။ Printer စစ်ပါ။","printerStatus")}catch(e){status(errText(e),"printerStatus")}
- }else{const w=window.open("","_blank");if(w){w.document.write("<h2>AK Sale Printer Test</h2><p>Android Print Service မှ Printer ရွေးပါ။</p><script>window.onload=()=>window.print()<\/script>");w.document.close()}}
+$("testPrinter").onclick=()=>{
+ const quick=$("quickConnectPrinter");
+ if(!quick){status("Printer စမ်းသပ်ခလုတ် မတွေ့ပါ။ App ကို ပြန်ဖွင့်ပါ။","printerStatus");return}
+ quick.click();
 };
 $("systemPrint").onclick=()=>window.print();
 printerTypeChanged();printerRender();
@@ -1688,7 +1687,7 @@ function exportExcelWorkbook(){
  const blob=new Blob(["\uFEFF",xml],{type:"application/vnd.ms-excel;charset=utf-8"}),fileName="AK-Sale-စာရင်း-"+new Date().toISOString().slice(0,10)+".xls",file=new File([blob],fileName,{type:"application/vnd.ms-excel"}),api=window.Capacitor?.isNativePlatform?.()&&window.Capacitor?.Plugins?.AkPrinter;
  if(api?.shareFile){const reader=new FileReader();reader.onload=async()=>{try{await api.shareFile({data:String(reader.result).split(",")[1],fileName,mimeType:"application/vnd.ms-excel",title:"AK Sale Excel စာရင်း"});status("Excel ဖိုင်မျှဝေရန် ဖွင့်ထားပါသည်။ Save/Download ကိုရွေးပါ။")}catch(e){status("Excel ဖိုင်မျှဝေမရပါ: "+errText(e))}};reader.readAsDataURL(blob);return}
  if(navigator.canShare?.({files:[file]})&&navigator.share){navigator.share({files:[file],title:"AK Sale Excel စာရင်း"}).catch(e=>{if(e.name!=="AbortError")alert("Excel မျှဝေမရပါ: "+errText(e))});return}
- const url=URL.createObjectURL(blobData),a=document.createElement("a");a.href=url;a.download=fileName;a.target="_blank";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);
+ const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=fileName;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);
 }
 async function shareTextPayload(title,body){
  const api=window.Capacitor?.isNativePlatform?.()&&window.Capacitor?.Plugins?.AkPrinter;

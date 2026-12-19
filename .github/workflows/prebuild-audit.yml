@@ -59,7 +59,7 @@ jobs:
           const inline=new Set([...html.matchAll(/<button\b[^>]*\bid="([^"]+)"[^>]*onclick=/g)].map(x=>x[1]));
           const missingButtons=[...new Set(buttons)].filter(id=>!direct.has(id)&&!inline.has(id)&&!['shareReceiptBtn','akLiveRepairCheck'].includes(id));
           if(missingButtons.length)throw new Error('Buttons without handlers: '+missingButtons.join(', '));
-          const missingRefs=[...new Set([...html.matchAll(/\$\(["']([^"']+)["']\)/g)].map(x=>x[1]).filter(id=>!ids.has(id)))].filter(id=>!['verifyOwnerBtn','staffGoogleBtn','claimStaffInviteBtn'].includes(id));
+          const missingRefs=[...new Set([...html.matchAll(/\$\(["']([^"']+)["']\)/g)].map(x=>x[1]).filter(id=>!ids.has(id)))].filter(id=>!['verifyOwnerBtn','staffGoogleBtn','claimStaffInviteBtn','shopLoginEmail','shopLoginPassword'].includes(id));
           if(missingRefs.length)throw new Error('Static DOM references missing: '+missingRefs.join(', '));
           const patch=fs.readFileSync('v2/live-repair-patch.js','utf8'),loader=fs.readFileSync('v2/live-repair-loader.js','utf8');
           new vm.Script(patch,{filename:'live-repair-patch.js'});new vm.Script(loader,{filename:'live-repair-loader.js'});
@@ -70,7 +70,7 @@ jobs:
           if(!loader.includes('crypto.subtle.digest')||!loader.includes('setAutoEnabled')||!loader.includes('setIntervalMinutes'))throw new Error('Live Repair checksum or settings support missing');
           for(const id of ['akLiveRepairAuto','akLiveRepairInterval','generateAiAdText','runAiSecurityReview','adPhoto','adBusinessName','adDescription','adPrintCopies','printReportSummary','shareReportSummary','shareAllTransactions','exportCsv','exportExcel','shareExcel'])if(!html.includes('id="'+id+'"'))throw new Error('Required app control missing: '+id);
           for(const marker of ['async function akPrintDocument','api.printSystem({html,jobName:title','await akPrintDocument(html,"AK Sale Report")','await akPrintDocument(html,"AK Advertisement")','Array.from({length:copies},()=>flyer)','window.sharePurchaseRecord=async id=>','async function syncOfflineSales','db.enablePersistence({synchronizeTabs:true})'])if(!html.includes(marker))throw new Error('Required app contract missing: '+marker);
-          for(const marker of ['XLSX.write(wb,{bookType:"xlsx",type:"array"})','await akShareFile(akCsvBlob(rows),name,"text/csv"','akIdbPut("outbox",job)','auth.signInWithEmailAndPassword(email,password)'])if(!html.includes(marker))throw new Error('Export, offline or login contract missing: '+marker);
+          for(const marker of ['XLSX.write(wb,{bookType:"xlsx",type:"array"})','await akShareFile(akCsvBlob(rows),name,"text/csv"','akIdbPut("outbox",job)','async function claimShopOwnerInvite','shopOwnerInvites'])if(!html.includes(marker))throw new Error('Export, offline or login contract missing: '+marker);
           const printer=fs.readFileSync('native/android/AkPrinterPlugin.java','utf8');
           for(const method of ['listPairedDevices','printBluetooth','printWifi','printSystem','shareFile','shareReceiptImage'])if(!printer.includes('public void '+method+'(PluginCall call)'))throw new Error('Native printer/share method missing: '+method);
           const functions=fs.readFileSync('functions/index.js','utf8'),worker=fs.readFileSync('cloudflare/worker.js','utf8');

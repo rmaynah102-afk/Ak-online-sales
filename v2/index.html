@@ -427,7 +427,7 @@ $("ownerControlBtn").onclick=async()=>{try{show("ownerPanel");$("userBadge").tex
 $("loginType").onchange();
 $("loginBtn").onclick=()=>status("Password နှင့် Merchant Code Login ကို ပိတ်ထားပါသည်။ Google Account ဖြင့်သာ ဝင်ပါ။");
 $("resetBtn").onclick=()=>status("Password Reset ကို ပိတ်ထားပါသည်။ Google Account Password ကို Google Account မှ စီမံပါ။");
-$("verifyOwnerBtn").onclick=async()=>{try{const current=auth.currentUser;if(!current||current.email.toLowerCase()!==OWNER)throw Error("Owner အကောင့်ဖြင့် အရင်ဝင်ပါ");await current.reload();if(current.emailVerified){$("ownerStatus").textContent="Owner Gmail အတည်ပြုပြီးပါပြီ။";$("verifyOwnerBtn").classList.add("hidden");return}await current.sendEmailVerification();$("ownerStatus").textContent="Verification Link ပို့ပြီးပါပြီ။ "+OWNER+" Gmail Inbox/Spam ထဲက Link ကိုဖွင့်ပြီး ပြန် Login ဝင်ပါ။"}catch(e){$("ownerStatus").textContent="Verification မပို့နိုင်ပါ: "+friendlyAuthError(e)}};
+// Removed obsolete verification handler: verifyOwnerBtn is not present in the current login/owner UI.
 $("logoutOwner").onclick=$("logoutShop").onclick=()=>auth.signOut();
 async function nativeShopGoogleCredential(){const cap=window.Capacitor,nativeAuth=cap&&cap.Plugins&&cap.Plugins.FirebaseAuthentication;if(!cap||!cap.isNativePlatform||!cap.isNativePlatform()||!nativeAuth||typeof nativeAuth.signInWithGoogle!=="function")throw Error("ဒီလုပ်ဆောင်ချက်အတွက် APK ၏ Google Login Plugin လိုအပ်သည်။");const result=await nativeAuth.signInWithGoogle({skipNativeAuth:true}),token=result&&result.credential&&result.credential.idToken;if(!token)throw Error("Google ID Token မရပါ။ Firebase SHA-1 / Google Provider ကိုစစ်ပါ။");return firebase.auth.GoogleAuthProvider.credential(token)}
 function akGoogleClaims(credential){

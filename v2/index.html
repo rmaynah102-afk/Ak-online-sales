@@ -341,17 +341,21 @@ function friendlyAuthError(e){
 }
 function isPlatformOwner(u=user){return !!u&&String(u.email||"").trim().toLowerCase()===OWNER}
 $("loginType").onchange=()=>{
- const mode=$("loginType").value,staff=mode==="staff",owner=mode==="owner",shop=mode==="shop";$("shopLoginFields").classList.add("hidden");$("shopPasswordLoginBtn").classList.add("hidden");
- $("showLegacyMigrationBtn").classList.toggle("hidden",!shop);$("legacyMigrationPanel").classList.add("hidden");
- $("emailLoginFields").classList.toggle("hidden",!owner);
- $("staffInviteFields").classList.toggle("hidden",!staff);
- $("merchantStaffFields").classList.toggle("hidden",!staff);
- $("shopGoogleBtn").classList.toggle("hidden",!shop);
- $("ownerGoogleBtn").classList.toggle("hidden",!owner);
- $("staffGoogleBtn").classList.toggle("hidden",!staff);
- $("staffMerchantCodeBtn").classList.toggle("hidden",!staff);
- $("claimStaffInviteBtn").classList.toggle("hidden",!staff);
- $("email").value=OWNER;
+ const mode=$("loginType").value,staff=mode==="staff",owner=mode==="owner",shop=mode==="shop";
+ const setHidden=(id,hidden)=>{const el=$(id);if(el)el.classList.toggle("hidden",hidden);};
+ setHidden("shopLoginFields",true);
+ setHidden("shopPasswordLoginBtn",true);
+ setHidden("showLegacyMigrationBtn",!shop);
+ setHidden("legacyMigrationPanel",true);
+ setHidden("emailLoginFields",!owner);
+ setHidden("staffInviteFields",!staff);
+ setHidden("merchantStaffFields",!staff);
+ setHidden("shopGoogleBtn",!shop);
+ setHidden("ownerGoogleBtn",!owner);
+ setHidden("staffGoogleBtn",!staff);
+ setHidden("staffMerchantCodeBtn",!staff);
+ setHidden("claimStaffInviteBtn",!staff);
+ const email=$("email");if(email)email.value=OWNER;
  status(owner?"Platform Owner Google Account ဖြင့် ဝင်ပါ။":staff?"Merchant Code နှင့် Password ဖြင့် ဝင်ပါ။ Gmail မလိုပါ။":"မိမိ Gmail ဖြင့် Google အတည်ပြုပြီး ဝင်ပါ။");
 };
 $("loginType").onchange();

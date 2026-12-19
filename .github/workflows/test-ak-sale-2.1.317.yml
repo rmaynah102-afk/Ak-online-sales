@@ -89,7 +89,7 @@ jobs:
             'const [productRows,saleRows,purchaseRows,peopleRows,expenseRows]=await Promise.all',
             'const items=Array.isArray(x.items)?x.items:[]',
             'x.method||"cash"',
-            'const refundPaymentMethod',
+            'method=$("refundPaymentMethod").value',
             'orderOnly:true,status:"ORDERED"',
             'tx.update(orderRef,{orderOnly:false,status:"RECEIVED"',
             'type:"PURCHASE_IN"',

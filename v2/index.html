@@ -634,7 +634,11 @@ async function ensureCapacity(){
  if(actualCount>100)throw Error("အသက်ဝင်ပြီး သက်တမ်းမကုန်သေးသော ဆိုင်အကောင့် ၁၀၀ ကျော်နေပါသည်။ Platform Owner မှ စစ်ဆေးရန်လိုသည်။");
  if(!snap.exists){await ref.set({activeShopCount:actualCount,updatedAt:firebase.firestore.FieldValue.serverTimestamp()});return actualCount;}
  const count=Number(snap.data()?.activeShopCount);
- if(!Number.isInteger(count)||count<0||count>100||count!==actualCount)throw Error("အသက်ဝင်ဆိုင် Capacity စာရင်း မကိုက်ညီပါ။ အကောင့်အသစ် မဖန်တီးမီ Platform Owner မှ စစ်ဆေးပြင်ဆင်ရန်လိုသည်။ လက်ရှိအသက်ဝင်ဆိုင်: "+actualCount+" / Capacity: "+count);
+ if(!Number.isInteger(count)||count<0||count>100||count!==actualCount){
+  // Expired subscriptions naturally leave the active set; reconcile the owner counter before issuing a new invite.
+  await ref.set({activeShopCount:actualCount,updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
+  return actualCount;
+ }
  return count;
 }
 $("createShopBtn").onclick=async()=>{

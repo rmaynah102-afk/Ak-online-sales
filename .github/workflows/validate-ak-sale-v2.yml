@@ -1,4 +1,4 @@
-name: Validate AK Sale POS 2.1.318
+name: Validate AK Sale POS 2.1.317
 on:
   push:
     branches: [ak-pos-2.1.317-professional-base, ak-pos-2.1.317-account-printer-refactor]

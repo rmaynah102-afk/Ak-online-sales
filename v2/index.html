@@ -1357,6 +1357,26 @@ $("importExcelProducts").onclick=async()=>{
  finally{button.disabled=false}
 };
 $("autoExcelNow").onclick=()=>$("exportExcel").click();
+ // Lazy-load the bundled Excel library. It must work offline inside the native APK.
+let akXlsxLoadPromise=null;
+async function ensureXlsx(){
+ if(window.XLSX&&window.XLSX.utils&&typeof window.XLSX.utils.book_new==="function"&&typeof window.XLSX.write==="function")return window.XLSX;
+ if(akXlsxLoadPromise)return akXlsxLoadPromise;
+ akXlsxLoadPromise=new Promise((resolve,reject)=>{
+  const src=new URL("./vendor/xlsx.full.min.js",document.baseURI).href;
+  let script=[...document.scripts].find(x=>x.src===src);
+  if(script&&script.dataset.akXlsxLoaded==="true"&&window.XLSX){resolve(window.XLSX);return}
+  if(script)script.remove();
+  script=document.createElement("script");script.src=src;script.async=true;script.dataset.akXlsxLoader="true";
+  let settled=false,timer;
+  const finish=(fn,value)=>{if(settled)return;settled=true;clearTimeout(timer);script.onload=null;script.onerror=null;fn(value)};
+  script.onload=()=>{script.dataset.akXlsxLoaded="true";if(window.XLSX&&window.XLSX.utils&&typeof window.XLSX.utils.book_new==="function"&&typeof window.XLSX.write==="function")finish(resolve,window.XLSX);else finish(reject,new Error("Excel Library တင်ပြီးသော်လည်း XLSX API မရရှိပါ။"))};
+  script.onerror=()=>finish(reject,new Error("Excel Library ဖိုင် မဖတ်နိုင်ပါ။ APK ထဲရှိ vendor/xlsx.full.min.js ကို စစ်ဆေးရန်လိုသည်။"));
+  timer=setTimeout(()=>finish(reject,new Error("Excel Library တင်ရန် အချိန်ကျော်သွားသည်။")),12000);
+  document.head.appendChild(script);
+ });
+ try{return await akXlsxLoadPromise}catch(e){akXlsxLoadPromise=null;throw e}
+}
  // CSV export and PDF via Android/System Print dialog.
 async function akShareFile(blob,fileName,mimeType,title){
  const api=window.Capacitor?.Plugins?.AkPrinter;

@@ -1680,9 +1680,9 @@ $("reportPrint").onclick=async()=>{
  const w=window.open("","_blank");if(!w){alert("Print စာမျက်နှာဖွင့်ရန် Browser ခွင့်ပြုချက်လိုသည်။");return}w.document.open();w.document.write(html);w.document.close()
 };
 $("exportExcel").onclick=()=>{try{exportExcelWorkbook()}catch(e){alert("Excel စာရင်းထုတ်မရပါ: "+errText(e))}};
-$("shareReport").onclick=()=>shareTextPayload("AK Sale စာရင်းချုပ်",["AK Sale စာရင်းချုပ်","အရောင်းစုစုပေါင်း: "+money(sales.reduce((a,x)=>a+Number(x.total||0),0)),"အဝယ်စုစုပေါင်း: "+money(purchases.reduce((a,x)=>a+Number(x.total||0),0)),"အသုံးစရိတ်: "+money(expenses.reduce((a,x)=>a+Number(x.amount||0),0)),"အမြတ်ခန့်မှန်း: "+money(sales.reduce((a,x)=>a+Number(x.total||0)-Number(x.costTotal||0),0)-expenses.reduce((a,x)=>a+Number(x.amount||0),0)),"ရရန်အကြွေး: "+money(sales.reduce((a,x)=>a+Number(x.due||0),0)),"ပေးရန်ကျန်ငွေ: "+money(purchases.reduce((a,x)=>a+Number(x.due||0),0))].join("\n"));
+$("shareReport").onclick=()=>shareTextPayload("AK Sale စာရင်းချုပ်",["AK Sale စာရင်းချုပ်","အရောင်းစုစုပေါင်း: "+money(sales.reduce((a,x)=>a+Number(x.total||0),0)),"အဝယ်စုစုပေါင်း: "+money(purchases.filter(x=>!x.orderOnly).reduce((a,x)=>a+Number(x.total||0),0)),"အသုံးစရိတ်: "+money(expenses.reduce((a,x)=>a+Number(x.amount||0),0)),"အမြတ်ခန့်မှန်း: "+money(sales.reduce((a,x)=>a+Number(x.total||0)-Number(x.costTotal||0),0)-expenses.reduce((a,x)=>a+Number(x.amount||0),0)),"ရရန်အကြွေး: "+money(sales.reduce((a,x)=>a+Number(x.due||0),0)),"ပေးရန်ကျန်ငွေ: "+money(purchases.filter(x=>!x.orderOnly).reduce((a,x)=>a+Number(x.due||0),0))].join("\n"));
 function shareTransactionLedger(kind){
- const rows=(kind==="sales"?sales:purchases).slice().sort((a,b)=>new Date(b.createdAt?.toDate?.()||b.createdAt||0)-new Date(a.createdAt?.toDate?.()||a.createdAt||0));
+ const rows=(kind==="sales"?sales:purchases.filter(x=>!x.orderOnly)).slice().sort((a,b)=>new Date(b.createdAt?.toDate?.()||b.createdAt||0)-new Date(a.createdAt?.toDate?.()||a.createdAt||0));
  if(!rows.length){alert(kind==="sales"?"အရောင်းစာရင်း မရှိသေးပါ။":"အဝယ်စာရင်း မရှိသေးပါ။");return}
  const heading=kind==="sales"?"AK Sale · အရောင်းမှတ်တမ်း အပြည့်အစုံ":"AK Sale · အဝယ်မှတ်တမ်း အပြည့်အစုံ";
  const lines=[heading,"ဆိုင်: "+String(shopId||""),"မှတ်တမ်းအရေအတွက်: "+rows.length,"ထုတ်ယူသည့်နေ့: "+new Date().toLocaleString(),"--------------------------------"];
@@ -1704,7 +1704,7 @@ $("exportCsv").onclick=()=>{
  const rows=[["Type","Name","Category","SKU","Qty","Price","Cost","Total","Paid","Due","Date","Contact"]];
  products.forEach(x=>rows.push(["Product",x.name||"",x.category||"",x.sku||"",Number(x.stock||0),Number(x.retail||0),x.costKnown===false?"":(x.cost??""),"","","","",""]));
  sales.forEach(x=>rows.push(["Sale",x.productName||"","","",Number(x.qty||0),Number(x.price||0),"",Number(x.total||0),Number(x.paid||0),Number(x.due||0),dateText(x.createdAt),[x.customer||"",x.customerPhone||""].filter(Boolean).join(" / ")]));
- purchases.forEach(x=>rows.push(["Purchase",x.productName||"","","",Number(x.qty||0),"",x.costKnown===false?"":(x.cost??""),x.total??"",x.paid??"",x.due??"",dateText(x.createdAt),[x.supplier||"",x.supplierPhone||""].filter(Boolean).join(" / ")]));
+ purchases.forEach(x=>rows.push([x.orderOnly?"Purchase Order":"Purchase",x.productName||"","","",Number(x.qty||0),"",x.costKnown===false?"":(x.cost??""),x.total??"",x.paid??"",x.due??"",dateText(x.createdAt),[x.supplier||"",x.supplierPhone||""].filter(Boolean).join(" / ")]));
  expenses.forEach(x=>rows.push(["Expense",x.name||"","","","","","",Number(x.amount||0),"","",dateText(x.createdAt),""]));
  people.forEach(x=>rows.push(["Person",x.name||"",x.type||"","","","","","","","", "",x.phone||""]));
  payments.forEach(x=>rows.push(["Payment",x.customer||x.supplier||"",x.type||"",x.saleId||x.purchaseId||"","","","",Number(x.amount||0),"","",dateText(x.createdAt),x.note||""]));

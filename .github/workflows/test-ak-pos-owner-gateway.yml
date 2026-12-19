@@ -1,7 +1,7 @@
 name: Test AK POS owner provisioning gateway
 on:
   push:
-    branches: [ak-pos-professional-audit-2026-12, main]
+    branches: [ak-sale-professional-repair-2026-12-19, ak-pos-professional-audit-2026-12, main]
     paths:
       - "v2/index.html"
       - "cloudflare/**"

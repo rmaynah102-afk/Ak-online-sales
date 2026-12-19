@@ -65,7 +65,8 @@ Owner sign-in is available directly on the login screen through the always-visib
 - Web/desktop printing continues through the browser print dialog.
 
 ### Online invoices
-- Sales history can create a shareable read-only invoice URL through Firebase Cloud Functions.
-- Public invoice tokens are random, stored only as SHA-256 hashes, expire after 30 days, and are revoked when a replacement link is issued for the same sale.
+- Sales history can create a shareable read-only invoice URL through the Cloudflare Worker; it does not require paid Firebase Cloud Functions.
+- Public invoice tokens are random 192-bit values; only their SHA-256 hashes are stored in Firestore. Links expire after 30 days.
+- Firestore rules allow a single token-document read only, deny collection listing, and require the invoice snapshot to match a real sale in the same active shop.
 - Public invoices show shop details, item lines, totals, paid amount and balance; customer phone numbers and internal purchase costs are not exposed.
-- The public page supports browser Print / Save as PDF. Cloud Functions must be deployed before this feature works in production.
+- The public Worker page supports browser Print / Save as PDF. Cloudflare Worker and Firestore rules must be deployed before this feature works in production.

@@ -111,7 +111,7 @@ body[data-theme="dark"] th{background:#26364b}
 <div class="notice">ဆိုင်ရှင်သည် Platform Owner သတ်မှတ်ပေးသော Gmail + Password ဖြင့် ဝင်ပါ။ ယခင် Google ဖြင့်ဖွင့်ထားသော ဆိုင်အကောင့်များလည်း Google Login ဖြင့် ဝင်နိုင်သည်။ Platform Owner သည် Google Account ဖြင့် ဝင်ပါ။ ဝန်ထမ်းသည် Merchant Code + Password ဖြင့် ဝင်ပါ။</div>
 <label>Login အမျိုးအစား</label><select id="loginType"><option value="shop">ဆိုင်ရှင်</option><option value="owner">Platform Owner</option><option value="staff">ဝန်ထမ်း</option></select>
 <div class="grid"><div id="emailLoginFields"><label>Platform Owner Gmail</label><input id="email" type="email" autocomplete="username" placeholder="Owner Gmail" readonly></div><div id="shopLoginFields" class="hidden"></div><div id="staffInviteFields" class="hidden"><label>Google ဝန်ထမ်းဖိတ်ကြား Code (အဟောင်း)</label><input id="staffInviteCode" autocomplete="one-time-code" maxlength="32" placeholder="အက္ခရာ/ဂဏန်း ၃၂ လုံး"></div><div id="merchantStaffFields" class="hidden"><label>ဝန်ထမ်း Merchant Code</label><input id="merchantCode" autocomplete="username" maxlength="12" placeholder="အက္ခရာ/ဂဏန်း ၁၂ လုံး"><label>ဝန်ထမ်း Password</label><input id="merchantPassword" type="password" autocomplete="current-password" maxlength="128" placeholder="ဆိုင်ရှင်ပေးထားသော Password"></div></div>
-<div class="row" style="margin-top:12px"><button id="shopGoogleBtn" class="secondary">Google ဖြင့် ဆိုင်ရှင်ဝင်မည်</button><button id="ownerGoogleBtn" class="secondary">Google ဖြင့် Platform Owner ဝင်မည်</button><button id="staffMerchantCodeBtn" class="secondary">Merchant Code ဖြင့် ဝင်မည်</button></div><div class="row"></div><section id="legacyMigrationPanel" class="card hidden"><h3>အကောင့်ဟောင်း တစ်ကြိမ်ပြောင်းရွှေ့ခြင်း</h3><p class="muted">ယခင် AK POS Email/Password အကောင့်ကို မူလ Gmail နှင့် ကိုက်ညီသော Google Account သို့ ချိတ်ဆက်မည်။ Firebase UID နှင့် ဆိုင်ဒေတာ မပြောင်းပါ။ ပြောင်းရွှေ့ပြီးနောက် Google ဖြင့်သာ ဝင်နိုင်ရန် Password Provider ကို ဖြုတ်ရန် ကြိုးစားမည်။</p><label>အကောင့်ဟောင်း Gmail</label><input id="legacyEmail" type="email" autocomplete="username" placeholder="မူလ Gmail"><label>အကောင့်ဟောင်း Password</label><input id="legacyPassword" type="password" autocomplete="current-password" placeholder="အကောင့်ဟောင်း Password"><div class="row"><button id="migrateLegacyBtn">Google သို့ ပြောင်းရွှေ့မည်</button><button id="cancelLegacyMigrationBtn" class="secondary">မလုပ်တော့ပါ</button></div></section><button id="loginBtn" class="hidden" type="button">Disabled</button><button id="resetBtn" class="hidden" type="button">Disabled</button>
+<div class="row" style="margin-top:12px"><button id="shopGoogleBtn" type="button" class="secondary">Google ဖြင့် ဆိုင်ရှင်ဝင်မည်</button><button id="ownerGoogleBtn" type="button" class="secondary">Google ဖြင့် Platform Owner ဝင်မည်</button><button id="staffMerchantCodeBtn" type="button" class="secondary">Merchant Code ဖြင့် ဝင်မည်</button></div><div class="row"></div><section id="legacyMigrationPanel" class="card hidden"><h3>အကောင့်ဟောင်း တစ်ကြိမ်ပြောင်းရွှေ့ခြင်း</h3><p class="muted">ယခင် AK POS Email/Password အကောင့်ကို မူလ Gmail နှင့် ကိုက်ညီသော Google Account သို့ ချိတ်ဆက်မည်။ Firebase UID နှင့် ဆိုင်ဒေတာ မပြောင်းပါ။ ပြောင်းရွှေ့ပြီးနောက် Google ဖြင့်သာ ဝင်နိုင်ရန် Password Provider ကို ဖြုတ်ရန် ကြိုးစားမည်။</p><label>အကောင့်ဟောင်း Gmail</label><input id="legacyEmail" type="email" autocomplete="username" placeholder="မူလ Gmail"><label>အကောင့်ဟောင်း Password</label><input id="legacyPassword" type="password" autocomplete="current-password" placeholder="အကောင့်ဟောင်း Password"><div class="row"><button id="migrateLegacyBtn">Google သို့ ပြောင်းရွှေ့မည်</button><button id="cancelLegacyMigrationBtn" class="secondary">မလုပ်တော့ပါ</button></div></section><button id="loginBtn" class="hidden" type="button">Disabled</button><button id="resetBtn" class="hidden" type="button">Disabled</button>
 <div id="status"></div>
 </section>
 <section id="ownerPanel" class="hidden">
@@ -1429,82 +1429,6 @@ $("shareExcel").onclick=()=>$("exportExcel").click();
 firebaseReadyPromise=boot();
 firebaseReadyPromise.catch(e=>{ firebaseBootError=(e&&e.message)||friendlyAuthError(e);window.AK_FIREBASE_READY=false;$("loginBtn").disabled=true;$("ownerGoogleBtn").disabled=false;status("Firebase စတင်မရပါ: "+firebaseBootError);console.error("AK POS Firebase startup failed:",e); });
 if("serviceWorker" in navigator)navigator.serviceWorker.register("./sw.js").catch(()=>{});
-</script>
-<script>
-/* Login safety binding: keep native APK login controls responsive even if the main UI initializer fails. */
-(function(){
- const byId=id=>document.getElementById(id);
- const say=msg=>{const el=byId("status");if(el)el.textContent=msg;};
- const setVisible=(id,visible)=>{const el=byId(id);if(el)el.style.display=visible?"":"none";};
- const sync=()=>{
-  const mode=byId("loginType")?.value||"shop";
-  const owner=mode==="owner",staff=mode==="staff",shop=mode==="shop";
-  setVisible("emailLoginFields",owner);
-  setVisible("staffInviteFields",staff);
-  setVisible("merchantStaffFields",staff);
-  setVisible("shopGoogleBtn",shop);
-  setVisible("ownerGoogleBtn",owner);
-  setVisible("staffMerchantCodeBtn",staff);
-  setVisible("legacyMigrationPanel",false);
-  say(owner?"Platform Owner Google Account ဖြင့် ဝင်ပါ။":staff?"Merchant Code နှင့် Password ဖြင့် ဝင်ပါ။":"ဆိုင်ရှင် Gmail ဖြင့် Google Login ဝင်ပါ။");
- };
- const type=byId("loginType");
- if(type){type.addEventListener("change",sync);sync();}
- const ownerButton=byId("ownerGoogleBtn");
- if(ownerButton){
-  ownerButton.type="button";
-  ownerButton.onclick=async()=>{
-   ownerButton.disabled=true;say("Platform Owner Google Login စတင်နေသည်...");
-   try{
-    await ensureFirebaseAuthReady();
-    await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
-    const credential=await nativeShopGoogleCredential();
-    const signed=await auth.signInWithCredential(credential);
-    const actual=String(signed?.user?.email||"").trim().toLowerCase();
-    if(actual!==OWNER){await auth.signOut();throw Error("Platform Owner Gmail မဟုတ်ပါ။ "+OWNER+" ဖြင့် ဝင်ပါ။");}
-    await signed.user.reload();
-    if(signed.user.emailVerified!==true){await auth.signOut();throw Error("Google Gmail အတည်ပြုမှု မအောင်မြင်ပါ။");}
-    say("Owner အတည်ပြုပြီးပါပြီ။ Dashboard ဖွင့်နေသည်...");
-   }catch(e){say("Owner Login မအောင်မြင်: "+(e?.message||String(e)));}
-   finally{ownerButton.disabled=false;}
-  };
- }
- const shopButton=byId("shopGoogleBtn");
- if(shopButton){
-  shopButton.type="button";
-  shopButton.onclick=async()=>{
-   shopButton.disabled=true;say("ဆိုင်ရှင် Google Login စတင်နေသည်...");
-   try{
-    await ensureFirebaseAuthReady();
-    await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
-    const signed=await auth.signInWithCredential(await nativeShopGoogleCredential());
-    if(String(signed?.user?.email||"").trim().toLowerCase()===OWNER){await auth.signOut();throw Error("Platform Owner Login ကို ရွေးပါ။");}
-    say("Google Login အောင်မြင်ပါပြီ။ ဆိုင်လိုင်စင်စစ်ဆေးနေသည်...");
-   }catch(e){say("ဆိုင်ရှင် Login မအောင်မြင်: "+(e?.message||String(e)));}
-   finally{shopButton.disabled=false;}
-  };
- }
- const staffButton=byId("staffMerchantCodeBtn");
- if(staffButton){
-  staffButton.type="button";
-  staffButton.onclick=async()=>{
-   staffButton.disabled=true;say("Merchant Code စစ်ဆေးနေသည်...");
-   try{
-    await ensureFirebaseAuthReady();
-    const code=String(byId("merchantCode")?.value||"").trim().toUpperCase();
-    const password=String(byId("merchantPassword")?.value||"");
-    if(!/^[A-F0-9]{12}$/.test(code))throw Error("Merchant Code အက္ခရာ/ဂဏန်း ၁၂ လုံး ဖြည့်ပါ။");
-    if(password.length<8||password.length>128)throw Error("Password ၈ လုံးမှ ၁၂၈ လုံးအတွင်း ဖြည့်ပါ။");
-    await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
-    const signed=await auth.signInWithEmailAndPassword("staff."+code.toLowerCase()+"@akstaff.app",password);
-    if(!signed?.user||signed.user.emailVerified!==true){await auth.signOut();throw Error("Merchant Code အကောင့်ကို အတည်မပြုနိုင်ပါ။");}
-    byId("merchantPassword").value="";
-    say("Merchant Code အတည်ပြုပြီးပါပြီ။ POS ဖွင့်နေသည်...");
-   }catch(e){say("Merchant Code Login မအောင်မြင်: "+(e?.message||String(e)));}
-   finally{staffButton.disabled=false;}
-  };
- }
-})();
 </script>
 <script src="./live-repair-loader.js"></script>
 </body></html>

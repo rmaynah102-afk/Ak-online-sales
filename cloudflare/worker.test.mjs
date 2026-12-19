@@ -96,6 +96,34 @@ test("provisions a Merchant Code staff account through Firebase Auth REST and at
   }finally{globalThis.fetch=originalFetch}
 });
 
+test("allows Platform Owner POS to provision Merchant Code staff without a shop license", async () => {
+  const originalFetch=globalThis.fetch;
+  const calls=[];
+  globalThis.fetch=async(url,options={})=>{
+    const u=String(url);calls.push({url:u,options});
+    if(u.includes("accounts:lookup"))return new Response(JSON.stringify({users:[{localId:"platform-owner-uid",email:"painglin102@gmail.com",emailVerified:true}]}),{status:200});
+    if(u.includes("/documents/shopStaffSlots/"))return new Response(JSON.stringify({error:{status:"NOT_FOUND"}}),{status:404});
+    if(u.includes("accounts:signUp"))return new Response(JSON.stringify({localId:"staff-user-uid-456",idToken:"staff-created-id-token"}),{status:200});
+    if(u.includes("accounts:update"))return new Response(JSON.stringify({emailVerified:true}),{status:200});
+    if(u.includes("documents:commit"))return new Response(JSON.stringify({writeResults:[{},{}]}),{status:200});
+    throw new Error("Unexpected Firebase request: "+u);
+  };
+  try{
+    const response=await worker.fetch(staffRequest("/staff/provision",{
+      apiKey:"test-api-key",name:"Owner POS Cashier",role:"cashier",password:"strong-pass-123"
+    }, "Bearer "+testIdToken("google.com")), {});
+    const body=await response.json();
+    assert.equal(response.status,200);
+    assert.equal(body.ok,true);
+    assert.equal(body.uid,"staff-user-uid-456");
+    assert.equal(body.slot,1);
+    assert.equal(calls.some(x=>x.url.includes("/documents/licenses/")),false);
+    assert.equal(calls.some(x=>x.url.includes("/documents/shopMembers/platform-owner-uid")),false);
+    const commit=calls.find(x=>x.url.includes("documents:commit"));
+    assert.equal(JSON.parse(commit.options.body).writes[0].update.fields.shopId.stringValue,"platform-owner-uid");
+  }finally{globalThis.fetch=originalFetch}
+});
+
 test("refuses Merchant Code staff creation when the shop license is inactive", async () => {
   const originalFetch=globalThis.fetch;
   const calls=[];

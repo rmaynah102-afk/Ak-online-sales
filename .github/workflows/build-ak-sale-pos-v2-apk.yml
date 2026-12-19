@@ -200,6 +200,8 @@ jobs:
           if(!html.includes('async function akPrintDocument')||!html.includes('api.printSystem({html,jobName:title')||!html.includes('await akPrintDocument(html,"AK Sale Report")')||!html.includes('await akPrintDocument(html,"AK Advertisement")')) throw new Error('Android native print path for reports and advertisements is missing');
           if(!html.includes('id="adPrintCopies"')||!html.includes('Array.from({length:copies},()=>flyer)')) throw new Error('Advertisement duplicate print count is missing');
           if(!html.includes('$("shareReportSummary").onclick=')||!html.includes('$("shareAllTransactions").onclick=')||!html.includes('api.shareReceiptImage')) throw new Error('Report, full transaction and advertisement Viber share handlers are missing');
+          if(!html.includes('window.sharePurchaseRecord')||!html.includes('async function sharePurchaseRecord')) throw new Error('Individual purchase record Viber share action is missing');
+          if(!functionSource.includes('exports.akAiGenerateAd')||!functionSource.includes('exports.akAiSecurityReview')||!wokerSource.includes('akAiGenerateAd')||!wokerSource.includes('akAiSecurityReview')) throw new Error('AI Cloud Function exports or Worker allowlist entries are missing');
           if(!html.includes('async function makeSocialAd')||!html.includes('id="adPhoto"')||!html.includes('id="adBusinessName"')||!html.includes('id="adDescription"')||!html.includes('id="adBusinessPhone"')) throw new Error('Advertisement image and shop identity inputs are missing');
           if(!html.includes('id="akLiveRepairAuto"')||!html.includes('id="akLiveRepairInterval"')||!html.includes('async function runAutoSystemDiagnostics')) throw new Error('Configurable Live Repair settings or automatic local diagnostics are missing');
           if(!html.includes('id="generateAiAdText"')||!html.includes('callablePost("akAiGenerateAd"')||!html.includes('id="adAiCaption"')||!html.includes('id="runAiSecurityReview"')||!html.includes('callablePost("akAiSecurityReview"')) throw new Error('AI ad caption or AI security review UI is not connected to Firebase Functions');
@@ -211,6 +213,7 @@ jobs:
           for(const contract of ['stockMovements.map','payments.map','returnStatus','allHeader']) if(!exportBlock.includes(contract)) throw new Error('CSV all-register export contract missing: '+contract);
           if(!html.includes('await akShareFile(akCsvBlob(rows),name,"text/csv"')) throw new Error('CSV file share/download handoff is missing');
           const functionSource=fs.readFileSync('functions/index.js','utf8');
+          const wokerSource=fs.readFileSync('cloudflare/worker.js','utf8');
           new vm.Script(functionSource,{filename:'functions/index.js'});
           for(const contract of ['exports.createShopOwnerAccount','admin.auth().createUser','tx.create(licenseRef','exports.migrateLegacyPosData','batch.create(item.ref']) if(!functionSource.includes(contract)) throw new Error('Firebase account/license/migration safety contract missing: '+contract);
           if(!functionSource.includes('password.length < 8')||!functionSource.includes('const actor = requireAdmin(context)')) throw new Error('Owner-only shop account provisioning guard is missing');

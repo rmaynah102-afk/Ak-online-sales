@@ -118,8 +118,8 @@ th{background:linear-gradient(180deg,#e8edf2,#cbd5df);color:#183451}
 </section>
 <section id="tab-refunds" class="card hidden">
 <h2>အရောင်းပြန်အမ်းခြင်း</h2>
-<p class="muted">လက်ရှိစနစ်တွင် ဘောင်ချာတစ်စောင်လုံးကိုသာ ပြန်အမ်းနိုင်သည်။ တစ်စိတ်တစ်ပိုင်းပြန်အမ်းခြင်း မပါသေးပါ။ ပြန်အမ်းမှုတစ်ခုကို ဘောင်ချာတစ်စောင်လျှင် တစ်ကြိမ်သာ လက်ခံမည်။</p>
-<div class="grid"><div><label>ပြန်အမ်းမည့် ဘောင်ချာ</label><select id="refundSale"></select></div><div><label>အကြောင်းပြချက်</label><input id="refundReason" placeholder="ပြန်အမ်းရသည့်အကြောင်း"></div></div>
+<p class="muted">လက်ရှိစနစ်တွင် ဘောင်ချာတစ်စောင်လုံးကိုသာ ပြန်အမ်းနိုင်သည်။ တစ်စိတ်တစ်ပိုင်းပြန်အမ်းခြင်း မပါသေးပါ။ ပြန်ပေးငွေကို ငွေသား၊ KPay၊ WavePay၊ MMQR သို့မဟုတ် ဘဏ်လွှဲအဖြစ် သတ်မှတ်ပြီး Cash Closing တွင် သီးခြားတွက်မည်။</p>
+<div class="grid"><div><label>ပြန်အမ်းမည့် ဘောင်ချာ</label><select id="refundSale"></select></div><div><label>ပြန်ပေးငွေနည်းလမ်း</label><select id="refundPaymentMethod"><option value="cash">ငွေသား</option><option value="kpay">KPay</option><option value="wavepay">WavePay</option><option value="mmqr">MMQR</option><option value="bank">ဘဏ်လွှဲ</option></select></div><div><label>အကြောင်းပြချက်</label><input id="refundReason" placeholder="ပြန်အမ်းရသည့်အကြောင်း"></div></div>
 <button id="saveRefund" class="danger" style="margin-top:10px">ဘောင်ချာအပြည့် ပြန်အမ်းမည်</button><div id="refundStatus" class="muted"></div>
 <div class="tablewrap"><table><thead><tr><th>ရက်စွဲ</th><th>ဘောင်ချာ</th><th>ပစ္စည်း</th><th>အရေအတွက်</th><th>ပြန်အမ်းငွေ</th><th>အကြောင်းပြချက်</th></tr></thead><tbody id="refundRows"></tbody></table></div>
 </section>
@@ -132,7 +132,7 @@ th{background:linear-gradient(180deg,#e8edf2,#cbd5df);color:#183451}
 </section>
 <section id="tab-cashclosing" class="card hidden">
 <h2>နေ့စဉ် ငွေစာရင်းပိတ်သိမ်းခြင်း</h2>
-<p class="muted">ငွေသားနှင့် KPay/WavePay/MMQR/ဘဏ်လွှဲတို့ကို သီးခြားတွက်ချက်မည်။ Refund ကို ငွေသားပြန်အမ်းမှုအဖြစ်တွက်မည်။ ပိတ်သိမ်းချိန်တွင် ငွေသားကိုသာ ရေတွက်ထည့်ပါ။</p>
+<p class="muted">ငွေသားနှင့် KPay/WavePay/MMQR/ဘဏ်လွှဲတို့ကို သီးခြားတွက်ချက်မည်။ Refund ပြန်ပေးငွေကို ရွေးထားသော နည်းလမ်းအတိုင်း ငွေသား/ဒစ်ဂျစ်တယ် သီးခြားတွက်မည်။ ပိတ်သိမ်းချိန်တွင် လက်တွေ့ရှိသော ငွေသားကိုသာ ရေတွက်ထည့်ပါ။</p>
 <div class="grid"><div><label>အဖွင့်ငွေ (MMK)</label><input id="cashOpening" type="number" min="0" value="0"></div><div><label>လက်တွေ့ရေတွက်ငွေ (MMK)</label><input id="cashCounted" type="number" min="0" value="0"></div><div><label>မှတ်ချက်</label><input id="cashCloseNote" placeholder="နေ့စဉ်ငွေစာရင်းပိတ်"></div></div>
 <div class="stats"><div class="stat">ငွေသားဝင်<b id="cashReceived">0 ကျပ်</b></div><div class="stat">ဒစ်ဂျစ်တယ်ဝင်<b id="digitalReceived">0 ကျပ်</b></div><div class="stat">ငွေသားထွက်<b id="cashExpenses">0 ကျပ်</b></div><div class="stat">ဒစ်ဂျစ်တယ်ထွက်<b id="digitalExpenses">0 ကျပ်</b></div><div class="stat">မျှော်မှန်းငွေသား<b id="cashExpected">0 ကျပ်</b></div><div class="stat">ငွေသားကွာဟချက်<b id="cashDifference">0 ကျပ်</b></div></div>
 <button id="saveCashClosing" style="margin-top:10px">ယနေ့စာရင်းပိတ်သိမ်းမည်</button><div id="cashClosingStatus" class="muted"></div>
@@ -1136,7 +1136,7 @@ $("saveRefund").onclick=async()=>{
  const button=$("saveRefund");button.disabled=true;
  try{
   const isOffline=navigator.onLine===false;
-  const saleId=$("refundSale").value,reason=$("refundReason").value.trim();
+  const saleId=$("refundSale").value,reason=$("refundReason").value.trim(),method=$("refundPaymentMethod").value;
   if(!saleId)throw Error("ပြန်အမ်းမည့် ဘောင်ချာကို ရွေးပါ။");
   if(!confirm("ရွေးထားသော ဘောင်ချာတစ်စောင်လုံးကို ပြန်အမ်းပြီး ပစ္စည်းအားလုံး၏ လက်ကျန်သို့ ပြန်ပေါင်းမည်။ ဆက်လုပ်မလား?"))return;
   const saleRef=col("sales").doc(saleId),refundRef=col("refunds").doc(saleId),auditRef=col("auditLogs").doc();
@@ -1152,7 +1152,7 @@ $("saveRefund").onclick=async()=>{
    const batch=db.batch();
    snaps.forEach((snap,i)=>{const x=refs[i];if(!snap.exists)throw Error("ပြန်အမ်းမည့်ပစ္စည်း Cache မရှိပါ: "+x.id);const qty=grouped.get(x.id),name=items.find(y=>y.productId===x.id)?.name||snap.data().name||"";batch.update(x.ref,{stock:firebase.firestore.FieldValue.increment(qty)});batch.set(col("stockMovements").doc(saleId+"_"+x.id+"_refund"),{productId:x.id,productName:name,type:"REFUND_IN",quantity:qty,reason:reason||"Full sale refund (offline queued)",offlineQueued:true,createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid,referenceId:saleId});});
    batch.update(saleRef,{refunded:true,refundedAt:firebase.firestore.FieldValue.serverTimestamp(),refundReason:reason,offlineQueued:true});
-   batch.set(refundRef,{saleId,items,amount:Number(sale.paid||0),total:Number(sale.total||0),reason,offlineQueued:true,createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid});
+   batch.set(refundRef,{saleId,items,amount:Number(sale.paid||0),total:Number(sale.total||0),reason,method,offlineQueued:true,createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid});
    batch.set(auditRef,{action:"sale.refund.full",actorUid:user.uid,actorEmail:user.email||"",details:{saleId,items:items.map(x=>({productId:x.productId,qty:x.qty})),amount:sale.total,reason},offlineQueued:true,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
    await batch.commit();
   }else await db.runTransaction(async tx=>{
@@ -1168,7 +1168,7 @@ $("saveRefund").onclick=async()=>{
    snaps.forEach((snap,i)=>{const x=productRefs[i];if(!snap.exists)throw Error("ပြန်အမ်းမည့်ပစ္စည်း မတွေ့ပါ: "+x.id);const qty=grouped.get(x.id),p=snap.data();restored.push({id:x.id,ref:x.ref,name:items.find(y=>y.productId===x.id)?.name||p.name||"",qty,stock:Number(p.stock||0)})});
    restored.forEach(x=>{tx.update(x.ref,{stock:x.stock+x.qty});tx.set(col("stockMovements").doc(),{productId:x.id,productName:x.name,type:"REFUND_IN",quantity:x.qty,reason:reason||"Full sale refund",createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid,referenceId:saleId})});
    tx.update(saleRef,{refunded:true,refundedAt:firebase.firestore.FieldValue.serverTimestamp(),refundReason:reason});
-   tx.set(refundRef,{saleId,items,amount:Number(sale.paid||0),total:Number(sale.total||0),reason,createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid});
+   tx.set(refundRef,{saleId,items,amount:Number(sale.paid||0),total:Number(sale.total||0),reason,method,createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid});
    tx.set(auditRef,{action:"sale.refund.full",actorUid:user.uid,actorEmail:user.email||"",details:{saleId,items:items.map(x=>({productId:x.productId,qty:x.qty})),amount:sale.total,reason},createdAt:firebase.firestore.FieldValue.serverTimestamp()});
   });
   $("refundReason").value="";await reloadAll();$("refundStatus").textContent=isOffline?"Offline တွင် Refund ကို သိမ်းထားပါပြီ။ Internet ပြန်ရလျှင် Cloud သို့ Sync လုပ်မည်။":"ဘောင်ချာအပြည့် ပြန်အမ်းပြီး ပစ္စည်းအားလုံး၏ လက်ကျန်သို့ ပြန်ပေါင်းပြီးပါပြီ။";
@@ -1181,10 +1181,10 @@ function updateCashPreview(){
  const cashDebt=sum(payments,x=>x.type==="customer-debt"&&!isDigital(x.method)?x.amount:0),digitalDebt=sum(payments,x=>x.type==="customer-debt"&&isDigital(x.method)?x.amount:0);
  const cashSupplier=sum(payments,x=>x.type==="supplier-debt"&&!isDigital(x.method)?x.amount:0),digitalSupplier=sum(payments,x=>x.type==="supplier-debt"&&isDigital(x.method)?x.amount:0);
  const cashPurchases=sum(purchases,x=>!x.orderOnly&&!isDigital(x.paidMethod)?x.paid:0),digitalPurchases=sum(purchases,x=>!x.orderOnly&&isDigital(x.paidMethod)?x.paid:0);
- const cashExpenses=sum(expenses,x=>!isDigital(x.paymentMethod)?x.amount:0),digitalExpenses=sum(expenses,x=>isDigital(x.paymentMethod)?x.amount:0),refundPayouts=sum(refunds,x=>x.amount);
- const cashReceived=cashSales+cashDebt,digitalReceived=digitalSales+digitalDebt,cashSpent=cashSupplier+cashPurchases+cashExpenses,digitalSpent=digitalSupplier+digitalPurchases+digitalExpenses,opening=Number($("cashOpening")?.value||0),counted=Number($("cashCounted")?.value||0),expected=opening+cashReceived-cashSpent-refundPayouts;
- $("cashReceived").textContent=money(cashReceived);$("digitalReceived").textContent=money(digitalReceived);$("cashExpenses").textContent=money(cashSpent+refundPayouts);$("digitalExpenses").textContent=money(digitalSpent);$("cashExpected").textContent=money(expected);$("cashDifference").textContent=money(counted-expected);
- return {received:cashReceived+digitalReceived,spent:cashSpent+digitalSpent,refundPayouts,opening,counted,expected,difference:counted-expected,cashReceived,digitalReceived,cashSpent,digitalSpent};
+ const cashExpenses=sum(expenses,x=>!isDigital(x.paymentMethod)?x.amount:0),digitalExpenses=sum(expenses,x=>isDigital(x.paymentMethod)?x.amount:0),cashRefunds=sum(refunds,x=>!isDigital(x.method)?x.amount:0),digitalRefunds=sum(refunds,x=>isDigital(x.method)?x.amount:0),refundPayouts=cashRefunds+digitalRefunds;
+ const cashReceived=cashSales+cashDebt,digitalReceived=digitalSales+digitalDebt,cashSpent=cashSupplier+cashPurchases+cashExpenses,digitalSpent=digitalSupplier+digitalPurchases+digitalExpenses,opening=Number($("cashOpening")?.value||0),counted=Number($("cashCounted")?.value||0),expected=opening+cashReceived-cashSpent-cashRefunds;
+ $("cashReceived").textContent=money(cashReceived);$("digitalReceived").textContent=money(digitalReceived);$("cashExpenses").textContent=money(cashSpent+cashRefunds);$("digitalExpenses").textContent=money(digitalSpent+digitalRefunds);$("cashExpected").textContent=money(expected);$("cashDifference").textContent=money(counted-expected);
+ return {received:cashReceived+digitalReceived,spent:cashSpent+digitalSpent+refundPayouts,refundPayouts,cashRefunds,digitalRefunds,opening,counted,expected,difference:counted-expected,cashReceived,digitalReceived,cashSpent,digitalSpent};
 }
 ["cashOpening","cashCounted"].forEach(id=>$(id).addEventListener("input",updateCashPreview));
 $("saveDebtPayment").onclick=async()=>{

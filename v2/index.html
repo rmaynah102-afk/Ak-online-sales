@@ -1413,13 +1413,23 @@ $("exportCsv").onclick=async()=>{
  try{
   const type=$("csvRegister").value,sets={
    products:[["ID","ပစ္စည်း","အမျိုးအစား","SKU","လက်ကျန်","လက်လီဈေး","လက်ကားဈေး","ဝယ်ဈေး"],...products.map(x=>[x.id,x.name,x.category,x.sku,x.stock,x.retail,x.wholesale,x.cost])],
-   sales:[["ID","ရက်စွဲ","ပစ္စည်း","အရေအတွက်","ရောင်းဈေး","စုစုပေါင်း","ပေးငွေ","ကျန်ငွေ","ဖောက်သည်"],...sales.map(x=>[x.id,dateText(x.createdAt),x.productName,x.qty,x.price,x.total,x.paid,x.due,x.customer])],
-   purchases:[["ID","ရက်စွဲ","ပစ္စည်း","အရေအတွက်","ဝယ်ဈေး","စုစုပေါင်း","ပေးပြီး","ကျန်ငွေ","ပေးသွင်းသူ"],...purchases.map(x=>[x.id,dateText(x.createdAt),x.productName,x.qty,x.cost,x.total,x.paid,x.due,x.supplier])],
-   expenses:[["ID","ရက်စွဲ","အကြောင်းအရာ","အမျိုးအစား","ငွေပမာဏ"],...expenses.map(x=>[x.id,dateText(x.createdAt),x.name,x.category,x.amount])],
-   people:[["ID","အမည်","ဖုန်း","အမျိုးအစား"],...people.map(x=>[x.id,x.name,x.phone,x.type])],
-   ledger:[["ရက်စွဲ","အမျိုးအစား","အကြောင်းအရာ","ဝင်ငွေ","ထွက်ငွေ","အကြွေး"],...sales.map(x=>[dateText(x.createdAt),"အရောင်း",x.productName+" × "+x.qty,x.paid,0,x.due]),...purchases.map(x=>[dateText(x.createdAt),"အဝယ်",x.productName+" × "+x.qty,0,x.total,x.due]),...expenses.map(x=>[dateText(x.createdAt),"အသုံးစရိတ်",x.name,0,x.amount,0])]
+   sales:[["ID","ရက်စွဲ","ပစ္စည်း","အမျိုးအစား","SKU","အရေအတွက်","ရောင်းဈေး","စုစုပေါင်း","ပေးငွေ","ကျန်ငွေ","ဖောက်သည်","ပြန်အမ်းအခြေအနေ"],...sales.map(x=>[x.id,dateText(x.createdAt),x.productName,x.category||"",x.sku||"",x.qty,x.price,x.total,x.paid,x.due,x.customer,x.returnStatus||"ပုံမှန်"])],
+   purchases:[["ID","ရက်စွဲ","ပစ္စည်း","အမျိုးအစား","အရေအတွက်","ဝယ်ဈေး","စုစုပေါင်း","ပေးပြီး","ကျန်ငွေ","ပေးသွင်းသူ"],...purchases.map(x=>[x.id,dateText(x.createdAt),x.productName,x.category||"",x.qty,x.cost,x.total,x.paid,x.due,x.supplier])],
+   expenses:[["ID","ရက်စွဲ","အကြောင်းအရာ","အမျိုးအစား","ငွေပမာဏ","မှတ်ချက်"],...expenses.map(x=>[x.id,dateText(x.createdAt),x.name,x.category,x.amount,x.note||""])],
+   people:[["ID","အမည်","ဖုန်း","အမျိုးအစား","လိပ်စာ","မှတ်ချက်"],...people.map(x=>[x.id,x.name,x.phone,x.type,x.address||"",x.note||""])],
+   ledger:[["ရက်စွဲ","အမျိုးအစား","အကြောင်းအရာ","ဝင်ငွေ","ထွက်ငွေ","အကြွေး","Record ID"],...sales.map(x=>[dateText(x.createdAt),"အရောင်း",x.productName+" × "+x.qty,x.paid,0,x.due,x.id]),...purchases.map(x=>[dateText(x.createdAt),"အဝယ်",x.productName+" × "+x.qty,0,x.total,x.due,x.id]),...expenses.map(x=>[dateText(x.createdAt),"အသုံးစရိတ်",x.name,0,x.amount,0,x.id]),...payments.map(x=>[dateText(x.createdAt),x.type==="supplier"?"ပေးသွင်းသူပေးချေ":"ဖောက်သည်ပေးချေ",x.supplier||x.customer||"",x.type==="customer"?x.amount:0,x.type==="supplier"?x.amount:0,0,x.id])]
   };
-  const rows=type==="all"?[["စာရင်းအမျိုးအစား","ID","ရက်စွဲ","အမည်","အမျိုးအစား","အရေအတွက်","ဈေးနှုန်း","စုစုပေါင်း","ပေးငွေ","ကျန်ငွေ"],...sets.products.slice(1).map(x=>["ပစ္စည်း",...x]),...sets.sales.slice(1).map(x=>["အရောင်း",...x]),...sets.purchases.slice(1).map(x=>["အဝယ်",...x]),...sets.expenses.slice(1).map(x=>["အသုံးစရိတ်",...x]),...sets.people.slice(1).map(x=>["ဆက်သွယ်ရန်",...x])]:sets[type];
+  const allHeader=["စာရင်းအမျိုးအစား","ID","ရက်စွဲ","အမည်/အကြောင်းအရာ","အမျိုးအစား","SKU/ဖုန်း","အရေအတွက်","တစ်ခုဈေး","စုစုပေါင်း","ပေးငွေ","ကျန်ငွေ","မှတ်ချက်"];
+  const rows=type==="all"?[
+   allHeader,
+   ...products.map(x=>["ပစ္စည်း",x.id,"",x.name,x.category||"",x.sku||"",x.stock,x.retail,Number(x.stock||0)*Number(x.retail||0),"","", "လက်ကားဈေး: "+(x.wholesale||0)+" · ဝယ်ဈေး: "+(x.cost||0)]),
+   ...sales.map(x=>["အရောင်း",x.id,dateText(x.createdAt),x.productName,x.category||"",x.sku||"",x.qty,x.price,x.total,x.paid,x.due,x.returnStatus||"ပုံမှန် · "+(x.customer||"")]),
+   ...purchases.map(x=>["အဝယ်",x.id,dateText(x.createdAt),x.productName,x.category||"",x.supplier||"",x.qty,x.cost,x.total,x.paid,x.due,x.note||""]),
+   ...expenses.map(x=>["အသုံးစရိတ်",x.id,dateText(x.createdAt),x.name,x.category||"","","","",x.amount,"","",x.note||""]),
+   ...people.map(x=>["ဆက်သွယ်ရန်",x.id,"",x.name,x.type||"",x.phone||"","","","","","",x.address||""]),
+   ...payments.map(x=>["ငွေပေးချေမှု",x.id,dateText(x.createdAt),x.supplier||x.customer||"",x.type||"",x.method||"","","",x.amount,x.type==="customer"?x.amount:"", "",x.purchaseId||x.receiptGroupId||""]),
+   ...stockMovements.map(x=>["ကုန်ဝင်/ထွက်",x.id,dateText(x.createdAt),x.productName||"",x.type||"",x.referenceId||"",x.delta||0,"", "", "", "",(x.reason||"")+" "+(x.note||"")])
+  ]:sets[type];
   const name="AK-Sale-"+type+"-"+new Date().toISOString().slice(0,10)+".csv";
   await akShareFile(akCsvBlob(rows),name,"text/csv","AK Sale "+type);
   $("accountStatus").textContent="CSV "+type+" စာရင်းကို မျှဝေရန်/သိမ်းရန် ပြင်ဆင်ပြီးပါပြီ။";

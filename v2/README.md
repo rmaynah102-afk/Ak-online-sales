@@ -64,6 +64,13 @@ Owner sign-in is available directly on the login screen through the always-visib
 - Android system printing uses the native Android Print Service and passes the selected paper dimensions; direct Bluetooth ESC/POS and Wi-Fi TCP 9100 remain available for supported printers.
 - Web/desktop printing continues through the browser print dialog.
 
+### Daily cash and digital payment reconciliation
+- Checkout and partial payments record the actual collection channel: cash, KPay, WavePay, MMQR or bank transfer.
+- Customer debt repayments and supplier payments record their collection/payment channel.
+- Purchase payments and expenses record whether they were cash or digital.
+- Daily closing separates cash received/spent from digital received/spent; the counted-cash difference is calculated against expected physical cash.
+- Legacy records without a payment channel are treated as cash for backward compatibility. Refunds are currently counted as cash payouts because the existing full-refund flow does not yet capture a refund channel.
+
 ### Online invoices
 - Sales history can create a shareable read-only invoice URL through the Cloudflare Worker; it does not require paid Firebase Cloud Functions.
 - Public invoice tokens are random 192-bit values; only their SHA-256 hashes are stored in Firestore. Links expire after 30 days.

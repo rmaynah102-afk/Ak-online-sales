@@ -374,8 +374,17 @@ async function boot(){
  try{await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL)}catch(persistenceError){console.warn("Auth persistence unavailable:",persistenceError?.code||persistenceError?.message||persistenceError)}
  refreshNetworkStatus();
  $("loginBtn").disabled=false;$("ownerGoogleBtn").disabled=false;$("shopGoogleBtn").disabled=false;
+ function resetSignedOutState(){
+  if(shopLicenseExpiryInterval){clearInterval(shopLicenseExpiryInterval);shopLicenseExpiryInterval=null}
+  user=null;shopId="";staffRole="owner";pendingStaffInviteCode="";
+  products=[];sales=[];purchases=[];people=[];expenses=[];stocktakes=[];stockMovements=[];refunds=[];payments=[];cashClosings=[];auditLogs=[];
+  editingProduct=null;licenses=[];licensePageIndex=0;licensePageEnds=[];
+  $("userBadge").textContent="";
+  $("ownerControlBtn").classList.add("hidden");
+  show("loginPanel");
+ }
  auth.onAuthStateChanged(async u=>{
-  user=u;if(!u){show("loginPanel");$("userBadge").textContent="";return}
+  user=u;if(!u){resetSignedOutState();return}
   try{
    const email=(u.email||"").toLowerCase();
    if(email===OWNER){
@@ -500,7 +509,13 @@ $("loginBtn").onclick=async()=>{
   }else throw Error("Platform Owner သည် Google Login ကိုသာ အသုံးပြုပါ။")
  }catch(e){status("Login မအောင်မြင်: "+friendlyAuthError(e))}
 };
-$("logoutOwner").onclick=$("logoutShop").onclick=()=>auth.signOut();
+async function performLogout(){
+ const buttons=[$("logoutOwner"),$("logoutShop")];buttons.forEach(b=>{if(b)b.disabled=true});
+ try{await auth.signOut();resetSignedOutState();status("အကောင့်မှ ထွက်ပြီးပါပြီ။")}
+ catch(e){status("Logout မအောင်မြင်ပါ: "+friendlyAuthError(e))}
+ finally{buttons.forEach(b=>{if(b)b.disabled=false})}
+}
+$("logoutOwner").onclick=$("logoutShop").onclick=performLogout;
 function planDays(p){return p==="trial-5-days"?5:Number(p.split("-")[0])}
 async function ownerToken(){const t=await user.getIdToken(true);return t}
 async function ensureCapacity(){const ref=db.collection("platformMeta").doc("shopCapacity"),snap=await ref.get();if(!snap.exists){const all=await db.collection("licenses").get(),now=Date.now(),actualCount=all.docs.filter(d=>{const x=d.data()||{},expiry=x.expiresAt?.toDate?.().getTime?.()||0;return x.status==="active"&&expiry>now}).length;if(actualCount>10000)throw Error("လက်ရှိဆိုင်အကောင့် ၁၀,၀၀၀ ထက်ကျော်နေပါသည်။");await ref.set({activeShopCount:actualCount,updatedAt:firebase.firestore.FieldValue.serverTimestamp()});return actualCount}let count=Number(snap.data()?.activeShopCount);if(!Number.isInteger(count)||count<0||count>10000)throw Error("ဆိုင်အကောင့် Capacity စာရင်း မမှန်ပါ။ Owner စစ်ဆေးရန်လိုသည်။");if(count>=10000){const active=await db.collection("licenses").where("status","==","active").where("expiresAt",">",firebase.firestore.Timestamp.now()).get(),actualCount=active.size;if(actualCount<10000){await ref.update({activeShopCount:actualCount,updatedAt:firebase.firestore.FieldValue.serverTimestamp()});count=actualCount}}if(count>=10000)throw Error("အသက်ဝင်နေသော ဆိုင်အကောင့် ၁၀,၀၀၀ ပြည့်နေပါပြီ");return count}

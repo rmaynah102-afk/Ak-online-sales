@@ -57,12 +57,12 @@ function staffRequest(path, body, authorization = "Bearer " + testIdToken()) {
   });
 }
 
-test("provisions a Merchant Code staff account through Firebase Auth REST and atomic Firestore membership", async () => {
+test("provisions staff for owner-created password account even when email is unverified", async () => {
   const originalFetch=globalThis.fetch;
   const calls=[];
   globalThis.fetch=async(url,options={})=>{
     const u=String(url);calls.push({url:u,options});
-    if(u.includes("accounts:lookup"))return new Response(JSON.stringify({users:[{localId:"shop-owner-uid-123",email:"shop@example.com",emailVerified:true}]}),{status:200});
+    if(u.includes("accounts:lookup"))return new Response(JSON.stringify({users:[{localId:"shop-owner-uid-123",email:"shop@example.com",emailVerified:false}]}),{status:200});
     if(u.includes("/documents/shopMembers/"))return new Response(JSON.stringify({error:{status:"NOT_FOUND"}}),{status:404});
     if(u.includes("/documents/licenses/"))return new Response(JSON.stringify({fields:{status:{stringValue:"active"},expiresAt:{timestampValue:"2099-01-01T00:00:00.000Z"}}}),{status:200});
     if(u.includes("/documents/shopStaffSlots/"))return new Response(JSON.stringify({error:{status:"NOT_FOUND"}}),{status:404});
@@ -74,7 +74,7 @@ test("provisions a Merchant Code staff account through Firebase Auth REST and at
   try{
     const response=await worker.fetch(staffRequest("/staff/provision",{
       apiKey:"test-api-key",name:"Cashier One",role:"cashier",password:"strong-pass-123"
-    }),"Bearer "+testIdToken("password"));
+    }, "Bearer "+testIdToken("password")), {});
     const body=await response.json();
     assert.equal(response.status,200);
     assert.equal(body.ok,true);
@@ -93,6 +93,34 @@ test("provisions a Merchant Code staff account through Firebase Auth REST and at
     assert.equal(writes[0].update.fields.createdBy.stringValue,"shop-owner-uid-123");
     assert.equal(writes[1].update.fields.uid.stringValue,"staff-user-uid-123");
     assert.equal(writes[1].update.fields.role.stringValue,"cashier");
+  }finally{globalThis.fetch=originalFetch}
+});
+
+test("allows Platform Owner POS to provision Merchant Code staff without a shop license", async () => {
+  const originalFetch=globalThis.fetch;
+  const calls=[];
+  globalThis.fetch=async(url,options={})=>{
+    const u=String(url);calls.push({url:u,options});
+    if(u.includes("accounts:lookup"))return new Response(JSON.stringify({users:[{localId:"platform-owner-uid",email:"painglin102@gmail.com",emailVerified:true}]}),{status:200});
+    if(u.includes("/documents/shopStaffSlots/"))return new Response(JSON.stringify({error:{status:"NOT_FOUND"}}),{status:404});
+    if(u.includes("accounts:signUp"))return new Response(JSON.stringify({localId:"staff-user-uid-456",idToken:"staff-created-id-token"}),{status:200});
+    if(u.includes("accounts:update"))return new Response(JSON.stringify({emailVerified:true}),{status:200});
+    if(u.includes("documents:commit"))return new Response(JSON.stringify({writeResults:[{},{}]}),{status:200});
+    throw new Error("Unexpected Firebase request: "+u);
+  };
+  try{
+    const response=await worker.fetch(staffRequest("/staff/provision",{
+      apiKey:"test-api-key",name:"Owner POS Cashier",role:"cashier",password:"strong-pass-123"
+    }, "Bearer "+testIdToken("google.com")), {});
+    const body=await response.json();
+    assert.equal(response.status,200);
+    assert.equal(body.ok,true);
+    assert.equal(body.uid,"staff-user-uid-456");
+    assert.equal(body.slot,1);
+    assert.equal(calls.some(x=>x.url.includes("/documents/licenses/")),false);
+    assert.equal(calls.some(x=>x.url.includes("/documents/shopMembers/platform-owner-uid")),false);
+    const commit=calls.find(x=>x.url.includes("documents:commit"));
+    assert.equal(JSON.parse(commit.options.body).writes[0].update.fields.shopId.stringValue,"platform-owner-uid");
   }finally{globalThis.fetch=originalFetch}
 });
 

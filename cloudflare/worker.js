@@ -67,28 +67,37 @@ async function verifyShopOwner(request, body, origin) {
   const payload = await response.json().catch(()=>({}));
   const user = payload.users && payload.users[0];
   const provider=firebaseSignInProvider(idToken);
-  if (!response.ok || !user || user.emailVerified !== true || !user.localId ||
-      !String(user.email||"").includes("@") || String(user.email).toLowerCase() === "painglin102@gmail.com" ||
-      !["google.com","password"].includes(provider)) {
+  const email=String(user?.email||"").trim().toLowerCase();
+  const platformOwner=email==="painglin102@gmail.com";
+  // Platform Owner must use the configured Google account. Shop owners may use
+  // the owner-created Gmail/password credentials even when Firebase has not
+  // marked that email as verified; active license + owner UID/membership below
+  // remain the authorization boundary. Merchant staff are rejected by role.
+  const validProvider=platformOwner
+    ? provider==="google.com" && user?.emailVerified===true
+    : ["google.com","password"].includes(provider) &&
+      (provider==="password" || user?.emailVerified===true);
+  if (!response.ok || !user || !user.localId ||
+      !email.includes("@") || !validProvider) {
     return { response: json({ok:false,error:"verified_shop_owner_required"},403,origin) };
   }
-  // A secondary shop owner has a different Firebase UID. Resolve the shared
-  // tenant from their active owner membership; primary owners keep their UID path.
+  // Platform Owner POS is license-exempt only at the owner's own UID.
+  // Other shop owners must resolve to their own active shop or owner membership.
   let shopId=user.localId;
-  const membership=await firestoreGet("shopMembers/"+encodeURIComponent(user.localId),idToken);
-  if(membership.response.ok){
-    const member=membership.data?.fields||{};
-    if(member.role?.stringValue==="owner"&&member.status?.stringValue==="active"&&member.shopId?.stringValue){
-      shopId=member.shopId.stringValue;
-    }else{
-      return {response:json({ok:false,error:"active_shop_owner_membership_required"},403,origin)};
+  if(!platformOwner){
+    const membership=await firestoreGet("shopMembers/"+encodeURIComponent(user.localId),idToken);
+    if(membership.response.ok){
+      const member=membership.data?.fields||{};
+      if(member.role?.stringValue==="owner"&&member.status?.stringValue==="active"&&member.shopId?.stringValue){
+        shopId=member.shopId.stringValue;
+      }else{
+        return {response:json({ok:false,error:"active_shop_owner_membership_required"},403,origin)};
+      }
+    }else if(membership.response.status!==404){
+      return {response:json({ok:false,error:"shop_owner_membership_check_failed"},403,origin)};
     }
-  }else if(membership.response.status!==404){
-    return {response:json({ok:false,error:"shop_owner_membership_check_failed"},403,origin)};
   }
-  // Accounts without a secondary-owner membership are scoped to their own UID;
-  // the active license check below still gates every staff operation.
-  return { idToken, apiKey, shopId, uid:user.localId, email:String(user.email).toLowerCase() };
+  return { idToken, apiKey, shopId, uid:user.localId, email, platformOwner };
 }
 function firestoreDocUrl(path) {
   return "https://firestore.googleapis.com/v1/projects/"+PROJECT_ID+"/databases/(default)/documents/"+path;
@@ -144,7 +153,7 @@ async function staffProvision(request,origin) {
   if(name.length<2)return json({ok:false,error:"staff_name_required"},400,origin);
   if(!["manager","cashier","employee"].includes(role))return json({ok:false,error:"invalid_staff_role"},400,origin);
   if(password.length<8||password.length>128)return json({ok:false,error:"password_must_be_8_to_128_characters"},400,origin);
-  if(!await verifyActiveShopLicense(owner.shopId,owner.idToken))return json({ok:false,error:"active_shop_license_required"},403,origin);
+  if(!owner.platformOwner&&!await verifyActiveShopLicense(owner.shopId,owner.idToken))return json({ok:false,error:"active_shop_license_required"},403,origin);
   const roleSlots=await Promise.all([1,2,3].map(async slot=>{
     const r=await firestoreGet("shopStaffSlots/"+encodeURIComponent(owner.shopId+"_"+slot),owner.idToken);
     if(r.response.status===404)return null;
@@ -209,7 +218,7 @@ async function staffProvision(request,origin) {
 async function staffList(request,origin) {
   let body;try{body=await request.json()}catch{return json({ok:false,error:"invalid_json"},400,origin)}
   const owner=await verifyShopOwner(request,body,origin);if(owner.response)return owner.response;
-  if(!await verifyActiveShopLicense(owner.shopId,owner.idToken))return json({ok:false,error:"active_shop_license_required"},403,origin);
+  if(!owner.platformOwner&&!await verifyActiveShopLicense(owner.shopId,owner.idToken))return json({ok:false,error:"active_shop_license_required"},403,origin);
   const response=await fetch("https://firestore.googleapis.com/v1/projects/"+PROJECT_ID+"/databases/(default)/documents:runQuery",{
     method:"POST",headers:{"Authorization":"Bearer "+owner.idToken,"Content-Type":"application/json"},
     body:JSON.stringify({structuredQuery:{from:[{collectionId:"shopMembers"}],where:{fieldFilter:{
@@ -228,7 +237,7 @@ async function staffList(request,origin) {
 async function staffRevoke(request,origin) {
   let body;try{body=await request.json()}catch{return json({ok:false,error:"invalid_json"},400,origin)}
   const owner=await verifyShopOwner(request,body,origin);if(owner.response)return owner.response;
-  if(!await verifyActiveShopLicense(owner.shopId,owner.idToken))return json({ok:false,error:"active_shop_license_required"},403,origin);
+  if(!owner.platformOwner&&!await verifyActiveShopLicense(owner.shopId,owner.idToken))return json({ok:false,error:"active_shop_license_required"},403,origin);
   const uid=String(body.memberUid||"").trim();
   if(!/^[A-Za-z0-9_-]{10,128}$/.test(uid)||uid===owner.shopId)return json({ok:false,error:"invalid_staff_uid"},400,origin);
   const {response,data}=await firestoreGet("shopMembers/"+encodeURIComponent(uid),owner.idToken);
@@ -268,7 +277,7 @@ async function brandedDownloadPage() {
   const button = release ? '<a class="download" href="/download/latest.apk">APK ကို တိုက်ရိုက် Download လုပ်ရန်</a>' : '<button disabled>APK မထုတ်ဝေရသေးပါ</button>';
   const size = release ? (release.size/1048576).toFixed(1)+" MB" : "မထုတ်ဝေရသေး";
   const html = '<!doctype html><html lang="my"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#10233f"><title>AK POS & Wholesale Company Software</title><style>*{box-sizing:border-box}body{margin:0;background:#eef2f7;color:#17263d;font:16px system-ui,"Noto Sans Myanmar",sans-serif}.wrap{max-width:720px;margin:7vh auto;padding:20px}.card{background:#fff;border:1px solid #d7dfeb;border-radius:20px;padding:28px;box-shadow:0 12px 36px #17263d12}.brand{font-size:13px;letter-spacing:2px;color:#a77b22;font-weight:800}.logo{font-size:34px;font-weight:900;margin:12px 0 4px;color:#122b4d}.sub{color:#53647a;line-height:1.7}.version{display:inline-block;background:#edf2f8;padding:8px 12px;border-radius:9px;margin:16px 0;font-weight:700}.download,button{display:block;text-align:center;background:#173d68;color:white;text-decoration:none;border:0;border-radius:12px;padding:16px;font-weight:800;font-size:17px;width:100%;margin:12px 0}.download:active{opacity:.85}.meta{font-size:13px;color:#65748a;line-height:1.8}.steps{background:#f6f8fb;padding:14px 18px;border-radius:12px;line-height:1.9;margin-top:20px}footer{font-size:12px;color:#738196;text-align:center;margin:18px}</style></head><body><main class="wrap"><section class="card"><div class="brand">AK POS & WHOLESALE COMPANY</div><div class="logo">AK Sale Professional</div><div class="sub">ကုန်မာနှင့် လက်ကား/လက်လီ အရောင်းအဝယ် စီမံခန့်ခွဲမှု Software</div><div class="version">Version '+version+'</div><p>'+status+'</p>'+button+'<div class="meta">APK ဖိုင်အရွယ်အစား: '+size+'<br>Android Application · Signed Release APK</div><div class="steps"><b>တပ်ဆင်နည်း</b><br>၁။ Download ကိုနှိပ်ပါ။<br>၂။ Download ပြီးလျှင် APK ဖိုင်ကိုဖွင့်ပါ။<br>၃။ Android က ခွင့်ပြုချက်တောင်းပါက ဒီ Browser မှ Install ခွင့်ပြုပါ။<br>၄။ Install ကိုနှိပ်ပြီး AK Sale ကိုဖွင့်ပါ။</div></section><footer>AK POS & Wholesale Company Software · Official Download</footer></main></body></html>';
-  return new Response(html,{status:200,headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"public, max-age=120","X-Content-Type-Options":"nosniff"}});
+  return new Response(html,{status:200,headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
 }
 async function proxyLatestApk() {
   const release = await latestPublicApk();

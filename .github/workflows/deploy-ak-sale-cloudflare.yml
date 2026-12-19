@@ -2,7 +2,7 @@ name: Deploy AK Sale Cloudflare Worker
 
 on:
   push:
-    branches: [ak-pos-2.1.317-professional-base]
+    branches: [ak-pos-2.1.317-professional-base, ak-pos-2.1.317-printer-staff-fix]
     paths:
       - "cloudflare/**"
       - ".github/workflows/deploy-ak-sale-cloudflare.yml"
@@ -54,12 +54,12 @@ jobs:
           fi
           grep -Fq "AK Sale Professional" "$PAGE_FILE" || { echo "Landing page branding missing"; head -c 800 "$PAGE_FILE"; exit 1; }
 
-          if grep -Fq 'href="/download/latest.apk"' "$PAGE_FILE"; then
-            echo "A public APK release is published; validating the APK stream."
-            APK_STATUS="$(curl --silent --show-error --location --retry 3 --retry-all-errors -o "$APK" -w '%{http_code}' "$BASE/download/latest.apk")"
-            APK_BYTES="$(wc -c < "$APK")"
-            echo "APK stream HTTP status: $APK_STATUS; bytes: $APK_BYTES"
-            if [ "$APK_STATUS" != "200" ] || [ "$APK_BYTES" -le 1000000 ]; then
+          APK_STATUS="$(curl --silent --show-error --location --retry 3 --retry-all-errors -o "$APK" -w '%{http_code}' "$BASE/download/latest.apk")"
+          APK_BYTES="$(wc -c < "$APK")"
+          echo "APK stream HTTP status: $APK_STATUS; bytes: $APK_BYTES"
+          if [ "$APK_STATUS" = "200" ]; then
+            if [ "$APK_BYTES" -le 1000000 ]; then
+              echo "APK stream is unexpectedly small."
               head -c 600 "$APK" || true
               exit 1
             fi
@@ -69,16 +69,14 @@ jobs:
               exit 1
             fi
             echo "Public APK download smoke test passed; APK bytes: $APK_BYTES"
-          else
-            echo "No public GitHub APK release exists yet; checking that the page clearly reports this."
+          elif [ "$APK_STATUS" = "404" ]; then
+            echo "No public APK release is available; checking the pending-release message."
             grep -Fq "Public Release APK ကို ပြင်ဆင်နေဆဲဖြစ်သည်။" "$PAGE_FILE" || { echo "Missing-release status message absent"; exit 1; }
-            APK_STATUS="$(curl --silent --show-error --location --retry 2 -o "$APK" -w '%{http_code}' "$BASE/download/latest.apk")"
-            if [ "$APK_STATUS" != "404" ]; then
-              echo "Expected 404 for an unpublished APK, got $APK_STATUS"
-              head -c 600 "$APK" || true
-              exit 1
-            fi
             echo "Worker correctly reports that no public APK release is available yet."
+          else
+            echo "Unexpected APK endpoint HTTP status: $APK_STATUS"
+            head -c 600 "$APK" || true
+            exit 1
           fi
       - name: Report missing Cloudflare credentials without exposing secrets
         if: ${{ env.CF_API_TOKEN == '' || env.CF_ACCOUNT_ID == '' }}

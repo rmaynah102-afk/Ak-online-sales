@@ -69,7 +69,8 @@ Owner sign-in is available directly on the login screen through the always-visib
 - Customer debt repayments and supplier payments record their collection/payment channel.
 - Purchase payments and expenses record whether they were cash or digital.
 - Daily closing separates cash received/spent from digital received/spent; the counted-cash difference is calculated against expected physical cash.
-- Legacy records without a payment channel are treated as cash for backward compatibility. Refunds are currently counted as cash payouts because the existing full-refund flow does not yet capture a refund channel.
+- Legacy records without a payment channel are treated as cash for backward compatibility. Full refunds record the actual payout method (cash, KPay, WavePay, MMQR or bank transfer); daily closing separates cash refunds from digital refunds and subtracts only cash refunds from expected physical cash.
+- Products support a shop-defined unit (for example pcs, kg, g, litre, metre, feet, roll, bottle or pack). Fractional quantities are supported to three decimal places for sales, purchases, stocktake and refund inventory restoration. CSV import/export carries the unit field.
 
 ### Online invoices
 - Sales history can create a shareable read-only invoice URL through the Cloudflare Worker; it does not require paid Firebase Cloud Functions.
@@ -77,3 +78,9 @@ Owner sign-in is available directly on the login screen through the always-visib
 - Firestore rules allow a single token-document read only, deny collection listing, and require the invoice snapshot to match a real sale in the same active shop.
 - Public invoices show shop details, item lines, totals, paid amount and balance; customer phone numbers and internal purchase costs are not exposed.
 - The public Worker page supports browser Print / Save as PDF. Cloudflare Worker and Firestore rules must be deployed before this feature works in production.
+
+
+### Passwordless Google account rollout
+- New shop owner accounts use two Platform Owner-approved Google accounts attached to the same shop: primary owner Gmail and secondary owner Gmail. Both are verified through Google sign-in and receive the same shop owner role and tenant-scoped shop data.
+- New employee invitations use a Google email plus a one-time invitation code; employees sign in with Google and do not set a separate password. Legacy Merchant Code accounts remain in the data for compatibility, but the password-based staff panel is hidden in the new interface.
+- The Platform Owner controls both owner Gmail approvals from the shop creation form. Shop owners cannot self-approve a second owner Gmail.

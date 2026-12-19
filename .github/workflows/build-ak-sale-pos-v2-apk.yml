@@ -200,7 +200,7 @@ jobs:
           if(!html.includes('async function akPrintDocument')||!html.includes('api.printSystem({html,jobName:title')||!html.includes('await akPrintDocument(html,"AK Sale Report")')||!html.includes('await akPrintDocument(html,"AK Advertisement")')) throw new Error('Android native print path for reports and advertisements is missing');
           if(!html.includes('id="adPrintCopies"')||!html.includes('Array.from({length:copies},()=>flyer)')) throw new Error('Advertisement duplicate print count is missing');
           if(!html.includes('$("shareReportSummary").onclick=')||!html.includes('$("shareAllTransactions").onclick=')||!html.includes('api.shareReceiptImage')) throw new Error('Report, full transaction and advertisement Viber share handlers are missing');
-          if(!html.includes('window.sharePurchaseRecord')||!html.includes('async function sharePurchaseRecord')) throw new Error('Individual purchase record Viber share action is missing');
+          if(!html.includes('window.sharePurchaseRecord=async id=>')) throw new Error('Individual purchase record Viber share action is missing');
           if(!fs.readFileSync('functions/index.js','utf8').includes('exports.akAiGenerateAd')||!fs.readFileSync('functions/index.js','utf8').includes('exports.akAiSecurityReview')||!fs.readFileSync('cloudflare/worker.js','utf8').includes('akAiGenerateAd')||!fs.readFileSync('cloudflare/worker.js','utf8').includes('akAiSecurityReview')) throw new Error('AI Cloud Function exports or Worker allowlist entries are missing');
           if(!html.includes('async function makeSocialAd')||!html.includes('id="adPhoto"')||!html.includes('id="adBusinessName"')||!html.includes('id="adDescription"')||!html.includes('id="adBusinessPhone"')) throw new Error('Advertisement image and shop identity inputs are missing');
           if(!html.includes('id="akLiveRepairAuto"')||!html.includes('id="akLiveRepairInterval"')||!html.includes('async function runAutoSystemDiagnostics')) throw new Error('Configurable Live Repair settings or automatic local diagnostics are missing');
@@ -221,8 +221,8 @@ jobs:
           if(!html.includes('async function syncOfflineSales')||!html.includes('akIdbPut("outbox",job)')||!html.includes('akCachedRows(name)')) throw new Error('Offline sales outbox or cached register fallback is missing');
           if(!printerSource.includes('SPP_UUID')||!printerSource.includes('createRfcommSocketToServiceRecord')||!printerSource.includes('new InetSocketAddress(address, port)')||!printerSource.includes('ak-receipt-share')||!printerSource.includes('decodePayload')||!printerSource.includes('Base64.decode')) throw new Error('Bluetooth/Wi-Fi/FileProvider printer transport validation failed');
           if(!html.includes('const head=Uint8Array.from([27,64,29,118,48,0')||!html.includes('Uint8Array.from([10,10,10,29,86,0])')) throw new Error('ESC/POS raster receipt or auto-cut command is missing');
-          const allHtmlIds=new Set([...html.matchAll(/\\bid="([^"]+)"/g)].map(x=>x[1]));
-          const missingRefs=[...new Set([...html.matchAll(/\\$\\(["']([^"']+)["']\\)/g)].map(x=>x[1]).filter(id=>!allHtmlIds.has(id)))].filter(id=>!['verifyOwnerBtn','staffGoogleBtn','claimStaffInviteBtn'].includes(id));
+          const allHtmlIds=new Set([...html.matchAll(/\bid="([^"]+)"/g)].map(x=>x[1]));
+          const missingRefs=[...new Set([...html.matchAll(/\$\(["']([^"']+)["']\)/g)].map(x=>x[1]).filter(id=>!allHtmlIds.has(id)))].filter(id=>!['verifyOwnerBtn','staffGoogleBtn','claimStaffInviteBtn'].includes(id));
           if(missingRefs.length) throw new Error('Static DOM element references missing: '+missingRefs.join(', '));
           console.log('Validated',scripts.length,'inline script block(s),',buttonIds.length,'button IDs, Google login bridge, Owner POS, Live Repair loader, manifest and patch SHA-256');
 

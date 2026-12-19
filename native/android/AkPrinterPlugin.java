@@ -119,11 +119,11 @@ public class AkPrinterPlugin extends Plugin {
         catch (IllegalArgumentException e) { call.reject("ဖိုင် Base64 မမှန်ပါ။"); return; }
         if (bytes.length == 0 || bytes.length > 20 * 1024 * 1024) { call.reject("ဖိုင်အရွယ်အစား မမှန်ပါ။ 20MB အောက်ထားပါ။"); return; }
         String safeName = requestedName.replaceAll("[^A-Za-z0-9._-]", "_");
-        if (safeName.isEmpty()) safeName = "AK-Sale-Export";
+        final String finalName = safeName.isEmpty() ? "AK-Sale-Export" : safeName;
         try {
             File directory = new File(getContext().getCacheDir(), "ak-receipt-share");
             if (!directory.exists() && !directory.mkdirs()) throw new IOException("ဖိုင်သိမ်းရန် Folder မဖန်တီးနိုင်ပါ။");
-            File file = new File(directory, safeName);
+            File file = new File(directory, finalName);
             try (FileOutputStream output = new FileOutputStream(file)) { output.write(bytes); output.flush(); }
             Uri uri = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", file);
             Intent send = new Intent(Intent.ACTION_SEND);
@@ -136,7 +136,7 @@ public class AkPrinterPlugin extends Plugin {
                 try {
                     Intent chooser = Intent.createChooser(send, "Viber / အခြား App သို့ စာရင်းမျှဝေရန်");
                     chooser.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION); getActivity().startActivity(chooser);
-                    JSObject result = new JSObject(); result.put("ok", true); result.put("fileName", safeName); result.put("bytesSent", bytes.length);
+                    JSObject result = new JSObject(); result.put("ok", true); result.put("fileName", finalName); result.put("bytesSent", bytes.length);
                     call.resolve(result);
                 } catch (Exception e) { call.reject("ဖိုင်မျှဝေရန် မရပါ: " + e.getMessage()); }
             });

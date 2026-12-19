@@ -64,6 +64,71 @@ describe('AK Sale Firestore security baseline', function () {
     await testEnv.clearFirestore();
   });
 
+  it('allows a licensed shop owner to create a sale-bound public invoice and anonymous token get only', async () => {
+    await seedLicense('shop-a');
+    const sale = {
+      items: [{ productId: 'p1', name: 'Wire', qty: 2, priceType: 'retail', unit: 'လိပ်', price: 5000, total: 10000 }],
+      subtotal: 10000, total: 10000, paid: 5000, due: 5000,
+      customer: 'Customer One', payment: 'partial', createdAt: Timestamp.now(),
+    };
+    await testEnv.withSecurityRulesDisabled(async context => {
+      await setDoc(doc(context.firestore(), 'shops/shop-a/pos/sales/records/sale-1'), sale);
+    });
+    const ownerDb = testEnv.authenticatedContext('shop-a', {
+      email: 'shop-a@example.com', email_verified: true,
+    }).firestore();
+    const tokenHash = 'a'.repeat(64);
+    const invoice = {
+      tokenHash, shopId: 'shop-a', saleId: 'sale-1',
+      shopName: 'AK Hardware', shopAddress: 'Mandalay', shopPhone: '09999999999',
+      customer: 'Customer One', cashier: 'Cashier', payment: 'partial',
+      items: sale.items, subtotal: 10000, discount: 0, total: 10000,
+      paid: 5000, due: 5000, createdAt: sale.createdAt,
+      expiresAt: futureTimestamp(29), revoked: false,
+    };
+    await assertSucceeds(setDoc(doc(ownerDb, 'publicInvoices', tokenHash), invoice));
+    const anonymous = testEnv.unauthenticatedContext().firestore();
+    await assertSucceeds(getDoc(doc(anonymous, 'publicInvoices', tokenHash)));
+    await assertFails(getDocs(collection(anonymous, 'publicInvoices')));
+  });
+
+  it('rejects forged public invoices that do not match the stored sale', async () => {
+    await seedLicense('shop-a');
+    await testEnv.withSecurityRulesDisabled(async context => {
+      await setDoc(doc(context.firestore(), 'shops/shop-a/pos/sales/records/sale-1'), {
+        items: [{ productId: 'p1', name: 'Wire', qty: 2, priceType: 'retail', unit: 'လိပ်', price: 5000, total: 10000 }],
+        subtotal: 10000, total: 10000, paid: 10000, due: 0, createdAt: Timestamp.now(),
+      });
+    });
+    const ownerDb = testEnv.authenticatedContext('shop-a', {
+      email: 'shop-a@example.com', email_verified: true,
+    }).firestore();
+    await assertFails(setDoc(doc(ownerDb, 'publicInvoices', 'b'.repeat(64)), {
+      tokenHash: 'b'.repeat(64), shopId: 'shop-a', saleId: 'sale-1',
+      shopName: 'AK Hardware', shopAddress: '', shopPhone: '', customer: 'Customer',
+      cashier: 'Cashier', payment: 'cash',
+      items: [{ productId: 'p1', name: 'Fake item', qty: 2, priceType: 'retail', unit: 'လိပ်', price: 5000, total: 10000 }],
+      subtotal: 10000, discount: 0, total: 10000, paid: 10000, due: 0,
+      createdAt: Timestamp.now(), expiresAt: futureTimestamp(29), revoked: false,
+    }));
+  });
+
+  it('denies anonymous reads of expired or revoked public invoices', async () => {
+    await testEnv.withSecurityRulesDisabled(async context => {
+      await setDoc(doc(context.firestore(), 'publicInvoices', 'c'.repeat(64)), {
+        tokenHash: 'c'.repeat(64), shopId: 'shop-a', saleId: 'sale-1',
+        expiresAt: Timestamp.fromMillis(Date.now() - 60000), revoked: false,
+      });
+      await setDoc(doc(context.firestore(), 'publicInvoices', 'd'.repeat(64)), {
+        tokenHash: 'd'.repeat(64), shopId: 'shop-a', saleId: 'sale-2',
+        expiresAt: futureTimestamp(29), revoked: true,
+      });
+    });
+    const anonymous = testEnv.unauthenticatedContext().firestore();
+    await assertFails(getDoc(doc(anonymous, 'publicInvoices', 'c'.repeat(64))));
+    await assertFails(getDoc(doc(anonymous, 'publicInvoices', 'd'.repeat(64))));
+  });
+
   it('allows an authenticated user to check their own missing staff membership', async () => {
     const db = testEnv.authenticatedContext('new-user', {
       email: 'new-user@example.com', email_verified: true,

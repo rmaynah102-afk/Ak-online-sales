@@ -768,6 +768,7 @@ async function loadShop(){
   }
  }
  await reloadAll();
+ if(navigator.onLine!==false)setTimeout(()=>void runAutoSystemDiagnostics(),1200);
 }
 async function reloadAll(){
  const manager=staffRole==="owner"||staffRole==="manager",cashier=manager||staffRole==="cashier"||staffRole==="employee";
@@ -1114,6 +1115,17 @@ async function runSystemDiagnostics(){
  const failed=rows.filter(x=>!x.ok).length;if(root)root.innerHTML='<div class="tablewrap"><table><thead><tr><th>စစ်ဆေးချက်</th><th>အခြေအနေ</th><th>အသေးစိတ်</th></tr></thead><tbody>'+rows.map(x=>'<tr><td>'+esc(x.n)+'</td><td>'+(x.ok?"OK":"စစ်ဆေးရန်")+'</td><td>'+esc(x.d)+'</td></tr>').join("")+'</tbody></table></div>';if(summary)summary.textContent="စစ်ပြီး "+rows.length+" ချက် · စစ်ဆေးရန် "+failed+" ချက် · "+Math.round(performance.now()-start)+" ms";if(button)button.disabled=false;return {rows,failed};
 }
 $("runSystemDiagnostics").onclick=()=>runSystemDiagnostics().catch(e=>status(errText(e),"systemDiagSummary"));
+let akLastAutoDiagnostic=0,akAutoDiagnosticPromise=null;
+async function runAutoSystemDiagnostics(){
+ if(!user||!shopId||navigator.onLine===false||document.visibilityState==="hidden")return false;
+ if(Date.now()-akLastAutoDiagnostic<5*60*1000)return false;
+ if(akAutoDiagnosticPromise)return akAutoDiagnosticPromise;
+ akLastAutoDiagnostic=Date.now();
+ akAutoDiagnosticPromise=runSystemDiagnostics().catch(e=>{console.warn("AK POS automatic diagnostics paused:",e);return false}).finally(()=>{akAutoDiagnosticPromise=null});
+ return akAutoDiagnosticPromise;
+}
+window.addEventListener("online",()=>setTimeout(()=>void runAutoSystemDiagnostics(),1500));
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)setTimeout(()=>void runAutoSystemDiagnostics(),1200)});
 // Printer profiles are isolated per shop on this device.
 const printerKey=()=> "ak_pos_printer_profiles_"+(shopId||user?.uid||"local");
 function printerRead(){try{const x=JSON.parse(localStorage.getItem(printerKey())||"[]");return Array.isArray(x)?x:[]}catch(_){return[]}}

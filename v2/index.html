@@ -293,9 +293,32 @@ async function boot(){
  $("loginBtn").disabled=false;
  async function claimShopOwnerInvite(u){
  const email=String(u?.email||"").trim().toLowerCase();
- if(!email||u.emailVerified!==true||(u.providerData||[]).every(p=>p.providerId!=="google.com"))return false;
- const result=await callablePost("claimOwnerProvisioning",{},await u.getIdToken(true));
- return !!result?.ok&&result.status==="active";
+ if(!email||u.emailVerified!==true||!(u.providerData||[]).some(p=>p.providerId==="google.com"))return false;
+ const inviteRef=db.collection("shopOwnerInvites").doc(email);
+ const capacityRef=db.collection("platformMeta").doc("shopCapacity");
+ const licenseRef=db.collection("licenses").doc(u.uid);
+ await db.runTransaction(async tx=>{
+  const inviteSnap=await tx.get(inviteRef);
+  if(!inviteSnap.exists)throw Error("ဤ Gmail အတွက် Owner ဖိတ်ကြားချက် မရှိပါ။");
+  const invite=inviteSnap.data()||{};
+  if(invite.status==="claimed"&&invite.claimedBy===u.uid){
+   const existing=await tx.get(licenseRef);
+   if(existing.exists&&existing.data()?.status==="active")return;
+   throw Error("ဖိတ်ကြားချက်ကို အသုံးပြုပြီးဖြစ်သော်လည်း License မတွေ့ပါ။ Owner ထံ ဆက်သွယ်ပါ။");
+  }
+  if(invite.email!==email||invite.status!=="pending"||!invite.expiresAt?.toDate||invite.expiresAt.toDate().getTime()<=Date.now())throw Error("ဖိတ်ကြားချက် သက်တမ်းကုန်နေသည် သို့မဟုတ် အသုံးပြုပြီးဖြစ်သည်။");
+  const [capacitySnap,licenseSnap]=await Promise.all([tx.get(capacityRef),tx.get(licenseRef)]);
+  if(!capacitySnap.exists)throw Error("Shop Capacity ကို Owner က အရင်စတင်သတ်မှတ်ရန်လိုသည်။");
+  const capacity=Number(capacitySnap.data()?.activeShopCount);
+  if(!Number.isInteger(capacity)||capacity<0||capacity>=100)throw Error("ဆိုင်အကောင့် ၁၀၀ ပြည့်နေပါသည်။ Owner ထံ ဆက်သွယ်ပါ။");
+  if(licenseSnap.exists&&licenseSnap.data()?.status!=="pending_payment")throw Error("ဤ Gmail အတွက် License ရှိပြီးသားဖြစ်သည်။ Owner ထံ စစ်ဆေးခိုင်းပါ။");
+  const stamp=firebase.firestore.FieldValue.serverTimestamp();
+  const license={uid:u.uid,email,shopName:invite.shopName,industryType:invite.industryType||"hardware",plan:invite.plan,expiresAt:invite.expiresAt,status:"active",updatedAt:stamp};
+  if(licenseSnap.exists)tx.set(licenseRef,license,{merge:true});else tx.set(licenseRef,{...license,createdAt:stamp});
+  tx.update(capacityRef,{activeShopCount:capacity+1,updatedAt:stamp,lastIssuedUid:u.uid});
+  tx.update(inviteRef,{status:"claimed",claimedBy:u.uid,claimedAt:stamp});
+ });
+ return true;
 }
 auth.onAuthStateChanged(async u=>{
   user=u;if(akLegacyMigrationInProgress)return;if(!u){show("loginPanel");$("userBadge").textContent="";return}
@@ -620,11 +643,13 @@ $("createShopBtn").onclick=async()=>{
   if(email===OWNER)throw Error("Owner Gmail ကို ဆိုင်ရှင်အဖြစ် မသုံးနိုင်ပါ");
   
   button.disabled=true;out.textContent="ဆိုင်ရှင် Google Gmail အတွက် အတည်ပြုဖိတ်ကြားချက် ဖန်တီးနေသည်...";
-  // Server-side callable enforces the 100-shop capacity atomically; avoid client-side Firestore writes here.
-  const days=planDays(plan),expiry=new Date(Date.now()+days*86400000),expiresOn=[expiry.getFullYear(),String(expiry.getMonth()+1).padStart(2,"0"),String(expiry.getDate()).padStart(2,"0")].join("-");
-  const result=await callablePost("createShopOwnerAccount",{email,shopName,industryType:"hardware",plan,expiresOn},await ownerToken());
-  if(!result?.ok||!result.invitationCreated)throw Error("ဆိုင်ရှင် Google ဖိတ်ကြားချက်ကို Backend မှ အတည်မပြုနိုင်ပါ။");
-  out.textContent="Google ဖိတ်ကြားချက် ဖန်တီးပြီးပါပြီ။ Gmail: "+email+" · ဆိုင်: "+shopName+" · သက်တမ်း: "+dateText(new Date(expiresOn+"T23:59:59+06:30"))+". ဆိုင်ရှင်သည် မိမိ Google Account ဖြင့် ဝင်ပြီး အတည်ပြုနိုင်ပါပြီ။";
+  const activeCount=await ensureCapacity();
+  if(activeCount>=100)throw Error("ဆိုင်အကောင့် ၁၀၀ ပြည့်နေပါသည်။ အကောင့်အသစ် ဖိတ်ကြား၍မရပါ။");
+  const days=planDays(plan),expiry=new Date(Date.now()+days*86400000);
+  const inviteRef=db.collection("shopOwnerInvites").doc(email),existing=await inviteRef.get();
+  if(existing.exists)throw Error("ဤ Gmail အတွက် ဖိတ်ကြားချက်/အကောင့် ရှိပြီးသားဖြစ်သည်။ Owner စာရင်းမှ စစ်ဆေးပါ။");
+  await inviteRef.set({email,shopName,industryType:"hardware",plan,expiresAt:firebase.firestore.Timestamp.fromDate(expiry),status:"pending",invitedBy:user.uid,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+  out.textContent="Google ဖိတ်ကြားချက် ဖန်တီးပြီးပါပြီ။ Gmail: "+email+" · ဆိုင်: "+shopName+" · သက်တမ်း: "+dateText(expiry)+". ဆိုင်ရှင်သည် မိမိ Google Account ဖြင့် ဝင်ပြီး အတည်ပြုနိုင်ပါပြီ။";
   $("newEmail").value="";$("shopName").value="";await loadLicenses().catch(e=>{out.textContent+=" Owner စာရင်းကို ပြန်ဖတ်မရပါ: "+errText(e)});
  }catch(e){out.textContent="ဆိုင်ရှင်အကောင့် မဖန်တီးနိုင်ပါ: "+friendlyAuthError(e)+" · "+errText(e)}
  finally{button.disabled=false}

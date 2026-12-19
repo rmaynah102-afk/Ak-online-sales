@@ -58,7 +58,7 @@ jobs:
           if (html.includes('staffGateway(') || html.includes('staffGateway(path')) throw new Error('Merchant Code staff flow still depends on Cloudflare Gateway');
           if (!html.includes('batch.set(db.collection("shopMembers")') || !html.includes('batch.set(db.collection("shopStaffSlots")')) throw new Error('Merchant Code Firestore membership transaction is missing');
           if (!html.includes('batch.update(memberRef,{status:"suspended"') || !html.includes('batch.delete(db.collection("shopStaffSlots")')) throw new Error('Merchant Code revoke flow is missing');
-          if (!html.includes('<option value="staff">ဝန်ထမ်း (Merchant Code)</option>')) throw new Error('Merchant Code login option is missing');
+          if (!html.includes('<option value="staff" hidden>Legacy ဝန်ထမ်း (Merchant Code)</option>')) throw new Error('Legacy Merchant Code login must be retained but hidden for passwordless release');
           if (!html.includes('<option value="staffGoogle">ဝန်ထမ်း (Google Verify)</option>') || !html.includes('id="staffGoogleFields"') || !html.includes('id="approveGoogleStaffBtn"')) throw new Error('Passwordless Google-verified employee invitation and login are missing');
           if (!html.includes('<div class="card"><h3>Google Verify ဖြင့် ဝန်ထမ်းအသစ်ထည့်ရန်</h3>')) throw new Error('Google employee invitation panel must be visible to shop owners');
           if (!html.includes('async function claimGoogleStaffInvite') || !html.includes('await db.runTransaction(async tx=>') || !html.includes('tx.set(memberRef,{shopId:shop,role:invite.role')) throw new Error('Google staff claim must atomically reserve a slot and create membership');

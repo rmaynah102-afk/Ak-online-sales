@@ -233,6 +233,7 @@ exports.provisionShopOwnerAccount = functions.https.onCall(async (data, context)
   const previousLicense = await licenseRef.get();
   const previousData = previousLicense.exists ? previousLicense.data() : null;
   const expiresOn = String(data.expiresOn || "").trim();
+  if (expiresOn && !/^\\d{4}-\\d{2}-\\d{2}$/.test(expiresOn)) throw new functions.https.HttpsError("invalid-argument", "သက်တမ်းကုန်ရက်ပုံစံ မမှန်ပါ။");
   const expiryDate = expiresOn
     ? new Date(expiresOn + "T23:59:59.999+06:30")
     : new Date(Date.now() + days * 86400000);

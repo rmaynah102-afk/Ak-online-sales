@@ -449,7 +449,7 @@ public class AkPrinterPlugin extends Plugin {
                         }
                     }
                 });
-                webView.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null);
+                webView.loadDataWithBaseURL("https://localhost/", html, "text/html", "UTF-8", null);
             } catch (Exception e) {
                 call.reject("Android Print ဖွင့်မရပါ: " + e.getMessage());
             }

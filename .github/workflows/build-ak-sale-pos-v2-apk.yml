@@ -191,7 +191,7 @@ jobs:
           if(actualRepairHash!==String(repairManifest.sha256||'').toLowerCase()) throw new Error('Live Repair checksum mismatch: manifest='+repairManifest.sha256+' actual='+actualRepairHash);
           if(repairPatch.length>300000) throw new Error('Live Repair patch exceeds the safe size limit');
           new vm.Script(repairPatch,{filename:'live-repair-patch.js'});
-          if(!repairPatch.includes('showForMode("shopPasswordLoginBtn", shop)')||!repairPatch.includes('shop-owner-gmail-password')) throw new Error('Live Repair patch hides or omits the shop-owner Gmail/password login policy');
+          if(!repairPatch.includes('showForMode("shopPasswordLoginBtn", shop)')||!repairPatch.includes('shop-owner-gmail-password')||!repairPatch.includes('installUpdateButton')||!repairPatch.includes('akAppUpdateCheck')) throw new Error('Live Repair patch hides login or omits the in-app APK update control');
           if(!html.includes('id="showLegacyMigrationBtn"')) throw new Error('Legacy shop account migration entry point is missing');
           const exportBlock=html.slice(html.indexOf('const allHeader='),html.indexOf('const name="AK-Sale-"',html.indexOf('const allHeader=')));
           for(const contract of ['stockMovements.map','payments.map','returnStatus','allHeader']) if(!exportBlock.includes(contract)) throw new Error('CSV all-register export contract missing: '+contract);

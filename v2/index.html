@@ -396,7 +396,7 @@ async function ensureFirebaseAuthReady(){
   const latest=match[1],current=String(window.AK_APP_VERSION||"0.0.0");
   const parts=x=>(x.match(/\d+/g)||[]).map(Number),a=parts(latest),b=parts(current);
   let newer=false;for(let i=0;i<Math.max(a.length,b.length);i++){if((a[i]||0)>(b[i]||0)){newer=true;break}if((a[i]||0)<(b[i]||0))break}
-  const asset=(release.assets||[]).find(x=>x.name==="AK-Sale-POS.apk");
+  const asset=(release.assets||[]).find(x=>["AK-Sale-POS.apk","app-release.apk"].includes(x.name));
   if(!asset)throw Error("Release ထဲတွင် Signed APK ဖိုင် မတွေ့ပါ");
   if(newer){
    label.textContent="Update အသစ်ရှိသည် · "+latest+" (လက်ရှိ "+current+")";
@@ -660,7 +660,8 @@ $("createShopBtn").onclick=async()=>{
  }catch(e){out.textContent="ဆိုင်ရှင်အကောင့် မဖန်တီးနိုင်ပါ: "+friendlyAuthError(e)+" · "+errText(e)}
  finally{button.disabled=false}
 };
-async function loadLicenses(){const snap=await db.collection("licenses").get();licenses=snap.docs.map(d=>({id:d.id,...d.data()}));const active=licenses.filter(x=>x.status==="active"&&x.expiresAt?.toDate?.()>new Date()).length,suspended=licenses.filter(x=>x.status==="suspended").length,expired=licenses.length-active-suspended;$("shopCount").textContent=licenses.length;$("activeShopCount").textContent=active;$("suspendedShopCount").textContent=suspended;$("expiredShopCount").textContent=expired;$("licenseRows").innerHTML=licenses.map(x=>'<tr><td><b>'+esc(x.shopName||"ဆိုင်")+'</b><br>'+esc(x.email||x.id)+'</td><td>'+esc(x.plan||"-")+'</td><td>'+dateText(x.expiresAt)+'</td><td>'+esc(x.status||"-")+'</td><td><button class="secondary" onclick="renewLicense(\''+x.id+'\')">သက်တမ်းတိုး</button> <button class="danger" onclick="toggleLicense(\''+x.id+'\')">'+(x.status==="suspended"?"ပြန်ဖွင့်":"ပိတ်")+'</button></td></tr>').join("")||'<tr><td colspan="5">ဆိုင်အကောင့် မရှိသေးပါ</td></tr>'}
+$("licenseRows").onclick=e=>{const renew=e.target.closest("[data-license-renew]"),toggle=e.target.closest("[data-license-toggle]");if(renew)window.renewLicense(renew.dataset.licenseRenew);else if(toggle)window.toggleLicense(toggle.dataset.licenseToggle)};
+async function loadLicenses(){const snap=await db.collection("licenses").get();licenses=snap.docs.map(d=>({id:d.id,...d.data()}));const active=licenses.filter(x=>x.status==="active"&&x.expiresAt?.toDate?.()>new Date()).length,suspended=licenses.filter(x=>x.status==="suspended").length,expired=licenses.length-active-suspended;$("shopCount").textContent=licenses.length;$("activeShopCount").textContent=active;$("suspendedShopCount").textContent=suspended;$("expiredShopCount").textContent=expired;$("licenseRows").innerHTML=licenses.map(x=>'<tr><td><b>'+esc(x.shopName||"ဆိုင်")+'</b><br>'+esc(x.email||x.id)+'</td><td>'+esc(x.plan||"-")+'</td><td>'+dateText(x.expiresAt)+'</td><td>'+esc(x.status||"-")+'</td><td><button type="button" class="secondary" data-license-renew="'+esc(x.id)+'">သက်တမ်းတိုး</button> <button type="button" class="danger" data-license-toggle="'+esc(x.id)+'">'+(x.status==="suspended"?"ပြန်ဖွင့်":"ပိတ်")+'</button></td></tr>').join("")||'<tr><td colspan="5">ဆိုင်အကောင့် မရှိသေးပါ</td></tr>'}
 // Spark-compatible owner subscription controls: Firestore transactions only; no Cloud Functions/Blaze.
 window.renewLicense=async id=>{
  try{

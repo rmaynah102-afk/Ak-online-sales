@@ -275,7 +275,7 @@ service cloud.firestore {
         && activeShopLicense(request.resource.data.shopId)
         && request.resource.data.keys().hasOnly(['shopId','role','email','status','createdAt','expiresAt','createdBy'])
         && request.resource.data.email is string
-        && request.resource.data.email.matches('^[^\\s@]+@gmail\\.com$')
+        && request.resource.data.email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$')
         && request.resource.data.role in ['manager','cashier','employee']
         && request.resource.data.status == 'open'
         && request.resource.data.createdAt == request.time

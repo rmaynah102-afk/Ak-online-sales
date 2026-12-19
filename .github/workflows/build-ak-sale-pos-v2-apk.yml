@@ -139,6 +139,9 @@ jobs:
           const unhandled=[...new Set(buttonIds)].filter(id=>!directHandlers.has(id)&&!inlineHandlers.has(id)&&!dynamicHandlers.has(id));
           if(unhandled.length) throw new Error('Buttons without a registered handler: '+unhandled.join(', '));
           if(!html.includes('shareButton.addEventListener("click"')) throw new Error('Receipt share button click handler is missing');
+          const delegatedContracts=['$("tabs").onclick=','$("quickActions").onclick=','$("saleCartRows").onclick=','$("heldSalesRows").onclick=','$("staffRows").querySelectorAll("[data-remove-staff]")','$("printerRows").querySelectorAll("[data-printer-remove]")'];
+          const missingDelegated=delegatedContracts.filter(contract=>!html.includes(contract));
+          if(missingDelegated.length) throw new Error('Dynamic button handler contract missing: '+missingDelegated.join(' | '));
           const repairLoader=fs.readFileSync('www/live-repair-loader.js','utf8');
           if(!repairLoader.includes('crypto.subtle.digest')||!repairLoader.includes('akLiveRepairCheck')||!repairLoader.includes('live-repair-manifest.json')) throw new Error('Live repair checksum, manual control or manifest polling is missing');
           new vm.Script(repairLoader,{filename:'live-repair-loader.js'});

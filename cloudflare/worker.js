@@ -67,28 +67,30 @@ async function verifyShopOwner(request, body, origin) {
   const payload = await response.json().catch(()=>({}));
   const user = payload.users && payload.users[0];
   const provider=firebaseSignInProvider(idToken);
+  const email=String(user?.email||"").trim().toLowerCase();
+  const platformOwner=email==="painglin102@gmail.com";
   if (!response.ok || !user || user.emailVerified !== true || !user.localId ||
-      !String(user.email||"").includes("@") || String(user.email).toLowerCase() === "painglin102@gmail.com" ||
-      !["google.com","password"].includes(provider)) {
+      !email.includes("@") ||
+      (platformOwner ? provider!=="google.com" : !["google.com","password"].includes(provider))) {
     return { response: json({ok:false,error:"verified_shop_owner_required"},403,origin) };
   }
-  // A secondary shop owner has a different Firebase UID. Resolve the shared
-  // tenant from their active owner membership; primary owners keep their UID path.
+  // Platform Owner POS is license-exempt only at the owner's own UID.
+  // Other shop owners must resolve to their own active shop or owner membership.
   let shopId=user.localId;
-  const membership=await firestoreGet("shopMembers/"+encodeURIComponent(user.localId),idToken);
-  if(membership.response.ok){
-    const member=membership.data?.fields||{};
-    if(member.role?.stringValue==="owner"&&member.status?.stringValue==="active"&&member.shopId?.stringValue){
-      shopId=member.shopId.stringValue;
-    }else{
-      return {response:json({ok:false,error:"active_shop_owner_membership_required"},403,origin)};
+  if(!platformOwner){
+    const membership=await firestoreGet("shopMembers/"+encodeURIComponent(user.localId),idToken);
+    if(membership.response.ok){
+      const member=membership.data?.fields||{};
+      if(member.role?.stringValue==="owner"&&member.status?.stringValue==="active"&&member.shopId?.stringValue){
+        shopId=member.shopId.stringValue;
+      }else{
+        return {response:json({ok:false,error:"active_shop_owner_membership_required"},403,origin)};
+      }
+    }else if(membership.response.status!==404){
+      return {response:json({ok:false,error:"shop_owner_membership_check_failed"},403,origin)};
     }
-  }else if(membership.response.status!==404){
-    return {response:json({ok:false,error:"shop_owner_membership_check_failed"},403,origin)};
   }
-  // Accounts without a secondary-owner membership are scoped to their own UID;
-  // the active license check below still gates every staff operation.
-  return { idToken, apiKey, shopId, uid:user.localId, email:String(user.email).toLowerCase() };
+  return { idToken, apiKey, shopId, uid:user.localId, email, platformOwner };
 }
 function firestoreDocUrl(path) {
   return "https://firestore.googleapis.com/v1/projects/"+PROJECT_ID+"/databases/(default)/documents/"+path;
@@ -144,7 +146,7 @@ async function staffProvision(request,origin) {
   if(name.length<2)return json({ok:false,error:"staff_name_required"},400,origin);
   if(!["manager","cashier","employee"].includes(role))return json({ok:false,error:"invalid_staff_role"},400,origin);
   if(password.length<8||password.length>128)return json({ok:false,error:"password_must_be_8_to_128_characters"},400,origin);
-  if(!await verifyActiveShopLicense(owner.shopId,owner.idToken))return json({ok:false,error:"active_shop_license_required"},403,origin);
+  if(!owner.platformOwner&&!await verifyActiveShopLicense(owner.shopId,owner.idToken))return json({ok:false,error:"active_shop_license_required"},403,origin);
   const roleSlots=await Promise.all([1,2,3].map(async slot=>{
     const r=await firestoreGet("shopStaffSlots/"+encodeURIComponent(owner.shopId+"_"+slot),owner.idToken);
     if(r.response.status===404)return null;
@@ -209,7 +211,7 @@ async function staffProvision(request,origin) {
 async function staffList(request,origin) {
   let body;try{body=await request.json()}catch{return json({ok:false,error:"invalid_json"},400,origin)}
   const owner=await verifyShopOwner(request,body,origin);if(owner.response)return owner.response;
-  if(!await verifyActiveShopLicense(owner.shopId,owner.idToken))return json({ok:false,error:"active_shop_license_required"},403,origin);
+  if(!owner.platformOwner&&!await verifyActiveShopLicense(owner.shopId,owner.idToken))return json({ok:false,error:"active_shop_license_required"},403,origin);
   const response=await fetch("https://firestore.googleapis.com/v1/projects/"+PROJECT_ID+"/databases/(default)/documents:runQuery",{
     method:"POST",headers:{"Authorization":"Bearer "+owner.idToken,"Content-Type":"application/json"},
     body:JSON.stringify({structuredQuery:{from:[{collectionId:"shopMembers"}],where:{fieldFilter:{
@@ -228,7 +230,7 @@ async function staffList(request,origin) {
 async function staffRevoke(request,origin) {
   let body;try{body=await request.json()}catch{return json({ok:false,error:"invalid_json"},400,origin)}
   const owner=await verifyShopOwner(request,body,origin);if(owner.response)return owner.response;
-  if(!await verifyActiveShopLicense(owner.shopId,owner.idToken))return json({ok:false,error:"active_shop_license_required"},403,origin);
+  if(!owner.platformOwner&&!await verifyActiveShopLicense(owner.shopId,owner.idToken))return json({ok:false,error:"active_shop_license_required"},403,origin);
   const uid=String(body.memberUid||"").trim();
   if(!/^[A-Za-z0-9_-]{10,128}$/.test(uid)||uid===owner.shopId)return json({ok:false,error:"invalid_staff_uid"},400,origin);
   const {response,data}=await firestoreGet("shopMembers/"+encodeURIComponent(uid),owner.idToken);

@@ -92,6 +92,8 @@ jobs:
           node-version: 20
       - name: Install Firebase CLI
         run: npm install --global firebase-tools
+      - name: Install Functions dependencies
+        run: npm install --prefix functions --no-audit --no-fund
       - name: Validate Functions JavaScript
         run: node --check functions/index.js
       - name: Deploy Firebase Functions only

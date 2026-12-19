@@ -667,8 +667,7 @@ service cloud.firestore {
           && get(/databases/$(database)/documents/platformMeta/shopCapacity).data.activeShopCount < 10000
           && getAfter(/databases/$(database)/documents/platformMeta/shopCapacity).data.activeShopCount
             == get(/databases/$(database)/documents/platformMeta/shopCapacity).data.activeShopCount + 1
-          && getAfter(/databases/$(database)/documents/platformMeta/shopCapacity).data.lastIssuedUid == userId);
-
+          && getAfter(/databases/$(database)/documents/platformMeta/shopCapacity).data.lastIssuedUid == userId)
         || (request.auth != null
           && request.auth.token.email_verified == true
           && request.auth.token.firebase.sign_in_provider == 'google.com'
@@ -688,7 +687,9 @@ service cloud.firestore {
           && existsAfter(/databases/$(database)/documents/shopMembers/$(request.auth.uid))
           && getAfter(/databases/$(database)/documents/shopMembers/$(request.auth.uid)).data.shopId == userId
           && getAfter(/databases/$(database)/documents/shopMembers/$(request.auth.uid)).data.role == 'owner'
-          && getAfter(/databases/$(database)/documents/shopMembers/$(request.auth.uid)).data.status == 'active')
+          && getAfter(/databases/$(database)/documents/shopMembers/$(request.auth.uid)).data.status == 'active'
+          && getAfter(/databases/$(database)/documents/pendingOwnerInvites/$(request.auth.token.email)).data.status == 'claimed-secondary'
+          && getAfter(/databases/$(database)/documents/pendingOwnerInvites/$(request.auth.token.email)).data.claimedUid == request.auth.uid);
       allow delete: if false;
     }
 

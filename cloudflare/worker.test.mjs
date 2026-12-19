@@ -74,7 +74,7 @@ test("provisions a Merchant Code staff account through Firebase Auth REST and at
   try{
     const response=await worker.fetch(staffRequest("/staff/provision",{
       apiKey:"test-api-key",name:"Cashier One",role:"cashier",password:"strong-pass-123"
-    }),{});
+    }),"Bearer "+testIdToken("password"));
     const body=await response.json();
     assert.equal(response.status,200);
     assert.equal(body.ok,true);

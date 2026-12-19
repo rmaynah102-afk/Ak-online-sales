@@ -16,7 +16,7 @@ on:
       - "package-lock.json"
       - ".github/workflows/build-ak-sale-pos-v2-apk.yml"
   push:
-    branches: [ak-sale-pos-v2-main, main, ak-pos-professional-audit-2026-12, ak-sale-professional-repair-2026-12-19]
+    branches: [ak-sale-pos-v2-main, main, ak-pos-professional-audit-2026-12]
     paths:
       - "v2/**"
       - "scripts/**"

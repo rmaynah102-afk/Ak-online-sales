@@ -1304,12 +1304,14 @@ async function makeSocialAd(){
 $("makeAd").onclick=async()=>{try{await makeSocialAd()}catch(e){status(errText(e),"adStatus")}};
 $("downloadAd").onclick=async()=>{try{if(!adReady)await makeSocialAd();const a=document.createElement("a");a.download="AK-POS-Ad.png";a.href=$("adCanvas").toDataURL("image/png");a.click()}catch(e){status(errText(e),"adStatus")}};
 $("printAd").onclick=async()=>{
- const w=window.open("about:blank","_blank");if(!w){status("Print Window ပိတ်ထားသည်။ Pop-up ခွင့်ပြုပါ။","adStatus");return}
  try{
   if(!adReady)await makeSocialAd();
   const b=adBusiness(),image=$("adCanvas").toDataURL("image/png"),name=$("adName").value.trim(),price=$("adPrice").value;
-  const copies=Math.max(1,Math.min(5,Number($("adPrintCopies")?.value)||1)),doc=w.document;const flyer='<section class="flyer"><img src="'+image+'"><div class="details"><h1>'+esc(b.name)+'</h1><p>'+esc(name)+' · '+esc(price?Number(price).toLocaleString()+" MMK":"")+'</p><p>'+esc(b.description)+'</p><p>'+esc(b.address)+' · '+esc(b.phone)+' · '+esc(b.website)+'</p><strong>'+esc(b.cta)+'</strong></div></section>';doc.open();doc.write('<!doctype html><html><head><meta charset="utf-8"><title>Advertisement</title><style>@page{size:A4;margin:10mm}body{font-family:Arial,sans-serif;color:#14233b;margin:0}.flyer{page-break-after:always;text-align:center}.flyer:last-child{page-break-after:auto}img{width:100%;max-height:185mm;object-fit:contain}.details{padding:8px;font-size:12pt}h1{margin:4px}p{margin:5px}</style></head><body>'+Array.from({length:copies},()=>flyer).join("")+'</body></html>');doc.close();setTimeout(()=>{w.focus();w.print()},350);status("ကြော်ငြာစာရွက် မိတ္တူ "+copies+" စောင် Print / PDF အတွက် ပြင်ဆင်ပြီးပါပြီ။","adStatus");
- }catch(e){w.close();status("ကြော်ငြာ Print မအောင်မြင်: "+errText(e),"adStatus")}
+  const copies=Math.max(1,Math.min(5,Number($("adPrintCopies")?.value)||1)),flyer='<section class="flyer"><img src="'+image+'"><div class="details"><h1>'+esc(b.name)+'</h1><p>'+esc(name)+' · '+esc(price?Number(price).toLocaleString()+" MMK":"")+'</p><p>'+esc(b.description)+'</p><p>'+esc(b.address)+' · '+esc(b.phone)+' · '+esc(b.website)+'</p><strong>'+esc(b.cta)+'</strong></div></section>';
+  const html='<!doctype html><html><head><meta charset="utf-8"><title>Advertisement</title><style>@page{size:A4;margin:10mm}body{font-family:Arial,sans-serif;color:#14233b;margin:0}.flyer{page-break-after:always;break-after:page;text-align:center}.flyer:last-child{page-break-after:auto;break-after:auto}img{width:100%;max-height:185mm;object-fit:contain}.details{padding:8px;font-size:12pt}h1{margin:4px}p{margin:5px}</style></head><body>'+Array.from({length:copies},()=>flyer).join("")+'</body></html>';
+  await akPrintDocument(html,"AK Advertisement");
+  status("ကြော်ငြာစာရွက် မိတ္တူ "+copies+" စောင် Print စနစ်သို့ ပို့ပြီးပါပြီ။","adStatus");
+ }catch(e){status("ကြော်ငြာ Print မအောင်မြင်: "+errText(e),"adStatus")}
 };
 $("shareAd").onclick=async()=>{
  try{
@@ -1326,14 +1328,21 @@ $("shareAd").onclick=async()=>{
 
 // Excel workbook: separate sheets for operational registers.
 function accountDate(v){const d=v?.toDate?v.toDate():new Date(v||0);return Number.isNaN(d.getTime())?"":d.toISOString().slice(0,10)}
-$("printReportSummary").onclick=()=>{
- const w=window.open("about:blank","_blank");if(!w){status("Print Window ဖွင့်မရပါ။ Pop-up ခွင့်ပြုပါ။","accountStatus");return}
+async function akPrintDocument(html,title){
+ const api=window.Capacitor?.isNativePlatform?.()&&window.Capacitor?.Plugins?.AkPrinter;
+ if(api?.printSystem)return api.printSystem({html,jobName:title||"AK Sale"});
+ const w=window.open("about:blank","_blank");if(!w)throw Error("Print Window ဖွင့်မရပါ။ Pop-up ခွင့်ပြုပါ။");
+ w.document.open();w.document.write(html);w.document.close();setTimeout(()=>{w.focus();w.print()},350);return {ok:true,method:"browser"};
+}
+$("printReportSummary").onclick=async()=>{
  try{
   const section=$("tab-reports"),copies=Math.max(1,Math.min(5,Number($("reportPrintCopies").value)||1)),clone=section.cloneNode(true);
   clone.querySelectorAll("button,select,input,.muted#excelImportStatus,.muted#accountStatus").forEach(x=>x.remove());
   const body=clone.innerHTML,heading='<header><h1>'+esc(shopProfile.shopName||shopDisplayName||"AK Sale")+'</h1><p>'+esc(shopProfile.address||"")+' · '+esc(shopProfile.phone||"")+'</p><h2>အစီရင်ခံစာ / စာရင်းချုပ်</h2><p>ထုတ်ယူသည့်နေ့: '+esc(new Date().toLocaleString())+'</p></header>';
-  w.document.open();w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>AK Sale Report</title><style>body{font-family:Arial,sans-serif;color:#15263d;margin:16px}h1,h2,h3{margin:8px 0}table{width:100%;border-collapse:collapse;font-size:10pt;margin:8px 0}th,td{border:1px solid #9aa9bb;padding:5px;text-align:left}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.stat{border:1px solid #9aa9bb;padding:8px}.stat b{display:block}section{page-break-after:always}section:last-child{page-break-after:auto}@media print{button{display:none}}</style></head><body>'+Array.from({length:copies},()=>'<section>'+heading+body+'</section>').join("")+'</body></html>');w.document.close();setTimeout(()=>{w.focus();w.print()},350);status("အစီရင်ခံစာ မိတ္တူ "+copies+" စောင် Print / PDF အတွက် ပြင်ဆင်ပြီးပါပြီ။","accountStatus");
- }catch(e){w.close();status("အစီရင်ခံစာ Print မအောင်မြင်: "+errText(e),"accountStatus")}
+  const html='<!doctype html><html><head><meta charset="utf-8"><title>AK Sale Report</title><style>body{font-family:Arial,sans-serif;color:#15263d;margin:16px}h1,h2,h3{margin:8px 0}table{width:100%;border-collapse:collapse;font-size:10pt;margin:8px 0}th,td{border:1px solid #9aa9bb;padding:5px;text-align:left}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.stat{border:1px solid #9aa9bb;padding:8px}.stat b{display:block}section{page-break-after:always;break-after:page}section:last-child{page-break-after:auto;break-after:auto}@media print{button{display:none}}</style></head><body>'+Array.from({length:copies},()=>'<section>'+heading+body+'</section>').join("")+'</body></html>';
+  await akPrintDocument(html,"AK Sale Report");
+  status("အစီရင်ခံစာ မိတ္တူ "+copies+" စောင် Print စနစ်သို့ ပို့ပြီးပါပြီ။","accountStatus");
+ }catch(e){status("အစီရင်ခံစာ Print မအောင်မြင်: "+errText(e),"accountStatus")}
 };
 async function akShareText(textValue,title){
  const text=String(textValue||"");if(!text.trim())throw Error("မျှဝေရန် စာသားမရှိပါ။");

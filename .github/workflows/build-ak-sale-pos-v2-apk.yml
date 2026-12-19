@@ -185,7 +185,8 @@ jobs:
           if(!html.includes('async function syncOfflineSales')||!html.includes('akIdbPut("outbox",job)')||!html.includes('akCachedRows(name)')) throw new Error('Offline sales outbox or cached register fallback is missing');
           if(!printerSource.includes('SPP_UUID')||!printerSource.includes('createRfcommSocketToServiceRecord')||!printerSource.includes('new InetSocketAddress(address, port)')||!printerSource.includes('ak-receipt-share')||!printerSource.includes('new byte[]') && !printerSource.includes('Uint8Array')) throw new Error('Bluetooth/Wi-Fi/FileProvider printer transport validation failed');
           if(!html.includes('const head=Uint8Array.from([27,64,29,118,48,0')||!html.includes('Uint8Array.from([10,10,10,29,86,0])')) throw new Error('ESC/POS raster receipt or auto-cut command is missing');
-          const missingRefs=[...new Set([...html.matchAll(/\\$\\(["']([^"']+)["']\\)/g)].map(x=>x[1]).filter(id=>!new RegExp('\\\\bid=["\\\\']'+id+'["\\\\']').test(html)))].filter(id=>!['verifyOwnerBtn','staffGoogleBtn','claimStaffInviteBtn'].includes(id));
+          const allHtmlIds=new Set([...html.matchAll(/\\bid="([^"]+)"/g)].map(x=>x[1]));
+          const missingRefs=[...new Set([...html.matchAll(/\\$\\(["']([^"']+)["']\\)/g)].map(x=>x[1]).filter(id=>!allHtmlIds.has(id)))].filter(id=>!['verifyOwnerBtn','staffGoogleBtn','claimStaffInviteBtn'].includes(id));
           if(missingRefs.length) throw new Error('Static DOM element references missing: '+missingRefs.join(', '));
           console.log('Validated',scripts.length,'inline script block(s),',buttonIds.length,'button IDs, Google login bridge, Owner POS, Live Repair loader, manifest and patch SHA-256');
 

@@ -908,9 +908,9 @@ function parseProductCsv(text){
   const name=String(obj.name||"").trim(),sku=String(obj.sku||"").trim();
   if(!name||!sku)throw Error("အတန်း "+(index+2)+": name နှင့် sku ဖြည့်ပါ။");
   if(name.length>180||sku.length>100)throw Error("အတန်း "+(index+2)+": အမည် သို့မဟုတ် SKU အရှည်လွန်နေသည်။");
-  const out={name,sku,category:String(obj.category||"ကုန်မာ").trim()||"ကုန်မာ"};
+  const out={name,sku,category:String(obj.category||"ကုန်မာ").trim()||"ကုန်မာ",unit:String(obj.unit||"ခု").trim()||"ခု"};
   for(const key of numeric){const raw=String(obj[key]??"").trim();const value=raw===""?(key==="alert"?5:0):Number(raw);
-   if(!Number.isFinite(value)||value<0||(["stock","alert"].includes(key)&&!Number.isInteger(value)))throw Error("အတန်း "+(index+2)+": "+key+" တန်ဖိုး မမှန်ပါ။");
+   if(!Number.isFinite(value)||value<0||(["stock","alert"].includes(key)&&Math.abs(value*1000-Math.round(value*1000))>1e-7))throw Error("အတန်း "+(index+2)+": "+key+" တန်ဖိုး မမှန်ပါ။");
    out[key]=value;
   }
   if(out.category.length>80)throw Error("အတန်း "+(index+2)+": အမျိုးအစားအမည် ရှည်လွန်းသည်။");
@@ -929,7 +929,7 @@ $("exportLowStockCsv").onclick=()=>{
  }catch(e){$("productCsvStatus").textContent=errText(e)}
 };
 $("downloadProductCsvTemplate").onclick=()=>{
- const csv="\uFEFFname,sku,category,cost,retail,wholesale,stock,alert\r\nဥပမာပစ္စည်း,AK-0001,ကုန်မာ,1000,1500,1300,20,5\r\n";
+ const csv="\uFEFFname,sku,category,unit,cost,retail,wholesale,stock,alert\r\nဥပမာပစ္စည်း,AK-0001,ကုန်မာ,ခု,1000,1500,1300,20,5\r\n";
  const blob=new Blob([csv],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");
  a.href=url;a.download="AK-Sale-product-import-template.csv";a.click();setTimeout(()=>URL.revokeObjectURL(url),5000);
 };
@@ -950,7 +950,7 @@ $("importProductCsv").onclick=async()=>{
    const batch=db.batch(),chunk=items.slice(start,start+100);
    for(const item of chunk){
     const id=col("products").doc().id,productRef=col("products").doc(id);
-    batch.set(productRef,{name:item.name,sku:item.sku,category:item.category,retail:item.retail,wholesale:item.wholesale,stock:item.stock,alert:item.alert});
+    batch.set(productRef,{name:item.name,sku:item.sku,category:item.category,unit:item.unit||"ခု",retail:item.retail,wholesale:item.wholesale,stock:item.stock,alert:item.alert});
     batch.set(col("productCosts").doc(id),{cost:item.cost});
     if(item.stock>0)batch.set(col("stockMovements").doc(),{productId:id,productName:item.name,type:"OPENING_STOCK",quantity:item.stock,reason:"CSV product import opening stock",createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid});
     batch.set(col("auditLogs").doc(),{action:"product.csv_import",details:{productId:id,sku:item.sku,name:item.name,openingStock:item.stock},actorUid:user.uid,actorEmail:user.email||"",createdAt:firebase.firestore.FieldValue.serverTimestamp()});
@@ -1030,7 +1030,7 @@ async function receivePurchaseOrder(orderId){
    const orderSnap=await tx.get(orderRef);if(!orderSnap.exists)throw Error("မှာယူစာရင်း မတွေ့ပါ။");
    const order=orderSnap.data();if(!order.orderOnly||order.status!=="ORDERED")throw Error("ဤမှာယူမှုကို ယခင်က လက်ခံပြီး သို့မဟုတ် ပြောင်းလဲပြီးဖြစ်သည်။");
    const productRef=col("products").doc(order.productId),productSnap=await tx.get(productRef);if(!productSnap.exists)throw Error("ပစ္စည်းစာရင်း မတွေ့ပါ။");
-   const product=productSnap.data(),qty=Number(order.qty||0);if(!Number.isInteger(qty)||qty<1)throw Error("မှာယူအရေအတွက် မမှန်ပါ။");
+   const product=productSnap.data(),qty=Number(order.qty||0);if(!Number.isFinite(qty)||qty<=0||Math.abs(qty*1000-Math.round(qty*1000))>1e-7)throw Error("မှာယူအရေအတွက် မမှန်ပါ။");
    tx.update(productRef,{stock:Number(product.stock||0)+qty});
    if(order.cost!==undefined&&order.cost!==null)tx.set(col("productCosts").doc(order.productId),{cost:Number(order.cost)});
    tx.update(orderRef,{orderOnly:false,status:"RECEIVED",receivedAt:firebase.firestore.FieldValue.serverTimestamp(),receivedBy:user.uid,paid:0,due:order.total===null?null:Number(order.total||0)});
@@ -1047,7 +1047,7 @@ $("savePurchaseOrder").onclick=async()=>{
   if(!(staffRole==="owner"||staffRole==="manager"))throw Error("ဆိုင်ရှင် သို့မဟုတ် မန်နေဂျာသာ မှာယူစာရင်းသိမ်းနိုင်သည်။");
   if(navigator.onLine===false)throw Error("မှာယူစာရင်းကို Internet ရှိချိန်တွင် သိမ်းပါ။");
   const productId=$("buyProduct").value,qty=Number($("buyQty").value),costRaw=$("buyCost").value.trim(),cost=costRaw===""?null:Number(costRaw),supplier=$("buySupplier").value.trim(),supplierPhone=$("buySupplierPhone").value.trim(),total=cost===null?null:cost*qty;
-  if(!productId||!Number.isInteger(qty)||qty<1||(cost!==null&&(!Number.isFinite(cost)||cost<0)))throw Error("ပစ္စည်း၊ အရေအတွက်နှင့် ခန့်မှန်းဝယ်ဈေးကို စစ်ဆေးပါ။");
+  if(!productId||!Number.isFinite(qty)||qty<=0||Math.abs(qty*1000-Math.round(qty*1000))>1e-7||(cost!==null&&(!Number.isFinite(cost)||cost<0)))throw Error("ပစ္စည်း၊ အရေအတွက်နှင့် ခန့်မှန်းဝယ်ဈေးကို စစ်ဆေးပါ။");
   const product=products.find(x=>x.id===productId);if(!product)throw Error("ပစ္စည်းမတွေ့ပါ။");
   const ref=col("purchases").doc();
   await ref.set({orderOnly:true,status:"ORDERED",productId,productName:product.name,qty,...(cost===null?{}:{cost}),total,paid:0,due:total,supplier,supplierPhone,createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid});
@@ -1061,7 +1061,7 @@ $("savePurchase").onclick=async()=>{
  const button=$("savePurchase");if(button.disabled)return;button.disabled=true;
  try{
   const selectedId=$("buyProduct").value,qty=Number($("buyQty").value),costRaw=$("buyCost").value.trim(),cost=costRaw===""?null:Number(costRaw),supplier=$("buySupplier").value.trim(),supplierPhone=$("buySupplierPhone").value.trim(),paid=Number($("buyPaid").value||0),total=cost===null?null:qty*cost;
-  if(!selectedId||!Number.isInteger(qty)||qty<1||(cost!==null&&(!Number.isFinite(cost)||cost<0))||!Number.isFinite(paid)||paid<0||(cost===null&&paid>0)||(cost!==null&&paid>total))throw Error("အဝယ်အချက်အလက် သို့မဟုတ် ပေးချေငွေ မမှန်ပါ");
+  if(!selectedId||!Number.isFinite(qty)||qty<=0||Math.abs(qty*1000-Math.round(qty*1000))>1e-7||(cost!==null&&(!Number.isFinite(cost)||cost<0))||!Number.isFinite(paid)||paid<0||(cost===null&&paid>0)||(cost!==null&&paid>total))throw Error("အဝယ်အချက်အလက် သို့မဟုတ် ပေးချေငွေ မမှန်ပါ");
   const purchaseRef=col("purchases").doc(),productRef=col("products").doc(selectedId),costRef=col("productCosts").doc(selectedId),auditRef=col("auditLogs").doc(purchaseRef.id);
   try{
    await db.runTransaction(async tx=>{
@@ -1117,7 +1117,7 @@ $("saveStocktake").onclick=async()=>{
  const button=$("saveStocktake");button.disabled=true;
  try{
   const productId=$("stocktakeProduct").value,actual=Number($("stocktakeActual").value),note=$("stocktakeNote").value.trim();
-  if(!productId||!Number.isInteger(actual)||actual<0)throw Error("ပစ္စည်းနှင့် အမှန်တကယ်အရေအတွက်ကို မှန်ကန်စွာဖြည့်ပါ။");
+  if(!productId||!Number.isFinite(actual)||actual<0||Math.abs(actual*1000-Math.round(actual*1000))>1e-7)throw Error("ပစ္စည်းနှင့် အမှန်တကယ်အရေအတွက်ကို 0.001 ယူနစ်အဆင့်အထိ မှန်ကန်စွာဖြည့်ပါ။");
   const p=products.find(x=>x.id===productId);if(!p)throw Error("ပစ္စည်း Cache မရှိပါ။ အင်တာနက်ရှိချိန် ပစ္စည်းစာရင်းကို အရင်ဖွင့်ပါ။");
   const previous=Number(p.stock||0),difference=actual-previous,operationId=db.collection("_ids").doc().id;
   const stocktakeRef=col("stocktakes").doc(operationId),movementRef=col("stockMovements").doc(operationId),auditRef=col("auditLogs").doc(operationId);
@@ -1145,7 +1145,7 @@ $("saveRefund").onclick=async()=>{
    if(!sSnap.exists)throw Error("Offline Refund အတွက် ဘောင်ချာ Cache မရှိပါ။ Online ဖြစ်စဉ် ဘောင်ချာစာရင်းကို ဖွင့်ထားပါ။");
    if(rSnap.exists||sSnap.data().refunded)throw Error("ဤဘောင်ချာကို ပြန်အမ်းပြီးဖြစ်သည်။");
    const sale=sSnap.data(),items=Array.isArray(sale.items)&&sale.items.length?sale.items:[{productId:sale.productId,name:sale.productName,qty:sale.qty}];
-   if(items.some(x=>!x.productId||x.productId==="multi"||!Number.isInteger(Number(x.qty))||Number(x.qty)<1))throw Error("ဘောင်ချာထဲရှိ ပစ္စည်းအချက်အလက် မပြည့်စုံပါ။");
+   if(items.some(x=>!x.productId||x.productId==="multi"||!Number.isFinite(Number(x.qty))||Number(x.qty)<=0||Math.abs(Number(x.qty)*1000-Math.round(Number(x.qty)*1000))>1e-7))throw Error("ဘောင်ချာထဲရှိ ပစ္စည်းအချက်အလက် မပြည့်စုံပါ။");
    const grouped=new Map();items.forEach(x=>grouped.set(x.productId,(grouped.get(x.productId)||0)+Number(x.qty)));
    const refs=[...grouped.keys()].map(id=>({id,ref:col("products").doc(id)}));
    const snaps=await Promise.all(refs.map(x=>x.ref.get()));

@@ -102,6 +102,47 @@ public class AkPrinterPlugin extends Plugin {
         }
     }
 
+
+    @PluginMethod
+    public void shareFile(PluginCall call) {
+        String encoded = call.getString("data", "");
+        String requestedName = call.getString("fileName", "AK-Sale-Export.csv");
+        String mimeType = call.getString("mimeType", "application/octet-stream");
+        String shareText = call.getString("text", "");
+        if (encoded.isEmpty()) { call.reject("မျှဝေရန် ဖိုင် Data မရှိပါ။"); return; }
+        if (!mimeType.equals("text/csv") &&
+            !mimeType.equals("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")) {
+            call.reject("မျှဝေမည့် ဖိုင်အမျိုးအစားကို ခွင့်မပြုပါ။"); return;
+        }
+        final byte[] bytes;
+        try { bytes = Base64.decode(encoded, Base64.DEFAULT); }
+        catch (IllegalArgumentException e) { call.reject("ဖိုင် Base64 မမှန်ပါ။"); return; }
+        if (bytes.length == 0 || bytes.length > 20 * 1024 * 1024) { call.reject("ဖိုင်အရွယ်အစား မမှန်ပါ။ 20MB အောက်ထားပါ။"); return; }
+        String safeName = requestedName.replaceAll("[^A-Za-z0-9._-]", "_");
+        if (safeName.isEmpty()) safeName = "AK-Sale-Export";
+        try {
+            File directory = new File(getContext().getCacheDir(), "ak-receipt-share");
+            if (!directory.exists() && !directory.mkdirs()) throw new IOException("ဖိုင်သိမ်းရန် Folder မဖန်တီးနိုင်ပါ။");
+            File file = new File(directory, safeName);
+            try (FileOutputStream output = new FileOutputStream(file)) { output.write(bytes); output.flush(); }
+            Uri uri = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", file);
+            Intent send = new Intent(Intent.ACTION_SEND);
+            send.setType(mimeType); send.putExtra(Intent.EXTRA_STREAM, uri);
+            send.putExtra(Intent.EXTRA_SUBJECT, "AK Sale စာရင်း");
+            if (shareText != null && !shareText.trim().isEmpty()) send.putExtra(Intent.EXTRA_TEXT, shareText);
+            send.setClipData(ClipData.newUri(getContext().getContentResolver(), "AK Sale Export", uri));
+            send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            getActivity().runOnUiThread(() -> {
+                try {
+                    Intent chooser = Intent.createChooser(send, "Viber / အခြား App သို့ စာရင်းမျှဝေရန်");
+                    chooser.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION); getActivity().startActivity(chooser);
+                    JSObject result = new JSObject(); result.put("ok", true); result.put("fileName", safeName); result.put("bytesSent", bytes.length);
+                    call.resolve(result);
+                } catch (Exception e) { call.reject("ဖိုင်မျှဝေရန် မရပါ: " + e.getMessage()); }
+            });
+        } catch (Exception e) { call.reject("ဖိုင်ပြင်ဆင်မရပါ: " + e.getMessage()); }
+    }
+
     @PluginMethod
     public void printBluetooth(PluginCall call) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&

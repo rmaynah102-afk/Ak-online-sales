@@ -69,9 +69,16 @@ async function verifyShopOwner(request, body, origin) {
   const provider=firebaseSignInProvider(idToken);
   const email=String(user?.email||"").trim().toLowerCase();
   const platformOwner=email==="painglin102@gmail.com";
-  if (!response.ok || !user || user.emailVerified !== true || !user.localId ||
-      !email.includes("@") ||
-      (platformOwner ? provider!=="google.com" : !["google.com","password"].includes(provider))) {
+  // Platform Owner must use the configured Google account. Shop owners may use
+  // the owner-created Gmail/password credentials even when Firebase has not
+  // marked that email as verified; active license + owner UID/membership below
+  // remain the authorization boundary. Merchant staff are rejected by role.
+  const validProvider=platformOwner
+    ? provider==="google.com" && user?.emailVerified===true
+    : ["google.com","password"].includes(provider) &&
+      (provider==="password" || user?.emailVerified===true);
+  if (!response.ok || !user || !user.localId ||
+      !email.includes("@") || !validProvider) {
     return { response: json({ok:false,error:"verified_shop_owner_required"},403,origin) };
   }
   // Platform Owner POS is license-exempt only at the owner's own UID.

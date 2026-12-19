@@ -750,7 +750,7 @@ async function reloadAll(){
  renderAll();
  if(navigator.onLine!==false&&pending.length)void syncOfflineSales();
 }
-const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function auditStockLedger(productRows,movementRows){
  const byProduct=new Map(),time=x=>{const v=x?.createdAt;const d=v?.toDate?v.toDate():new Date(v||0);return Number.isFinite(d.getTime())?d.getTime():0};
  for(const movement of movementRows||[]){const id=String(movement.productId||"");if(!id)continue;if(!byProduct.has(id))byProduct.set(id,[]);byProduct.get(id).push(movement)}

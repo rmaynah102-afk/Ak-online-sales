@@ -60,10 +60,10 @@ jobs:
           if (!html.includes('batch.update(memberRef,{status:"suspended"') || !html.includes('batch.delete(db.collection("shopStaffSlots")')) throw new Error('Merchant Code revoke flow is missing');
           if (!html.includes('<option value="staff">ဝန်ထမ်း (Merchant Code)</option>')) throw new Error('Merchant Code login option is missing');
           if (/<option value="staffGoogle">/.test(html)) throw new Error('Gmail login must not replace Merchant Code login');
-          if (!html.includes('id="newPassword"') || !html.includes('id="newExpiry"') || !html.includes('signInWithEmailAndPassword(email,password)') || !html.includes('if(signInProvider==="password")')) throw new Error('Owner-set password account creation and login are missing');
+          if (html.includes('id="newPassword"') || !html.includes('id="newExpiry"') || !html.includes('httpsCallable("createShopOwnerAccount")') || !html.includes('Google Account ဖိတ်ကြားချက်')) throw new Error('Google-only shop owner invitation flow is missing');
           const functions = fs.readFileSync('functions/index.js', 'utf8');
-          if (!functions.includes('exports.provisionShopOwnerAccount') || !functions.includes('const expiresOn = String(data.expiresOn || "").trim()')) throw new Error('Owner password provisioning or manual expiry support is missing');
-          console.log('Owner-set Gmail/password account creation and manual expiry checks passed.');
+          if (!functions.includes('exports.createShopOwnerAccount') || !functions.includes('exports.claimOwnerProvisioning') || !functions.includes('sign_in_provider !== "google.com"')) throw new Error('Google-only owner provisioning and claim flow is missing');
+          console.log('Google-only Gmail owner invitation and manual expiry checks passed.');
           console.log('Merchant Code staff creation, listing, revocation and login checks passed.');
           NODE
       - name: Verify purchase order, stock receiving, CSV and logout repairs

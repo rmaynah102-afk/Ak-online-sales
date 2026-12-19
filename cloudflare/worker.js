@@ -220,7 +220,10 @@ async function createPublicInvoice(request,origin) {
     expiresAt:expiresAt.toISOString(),revoked:false
   };
   const endpoint="https://firestore.googleapis.com/v1/projects/"+PROJECT_ID+"/databases/(default)/documents/publicInvoices?documentId="+tokenHash;
-  const created=await fetch(endpoint,{method:"POST",headers:{Authorization:"Bearer "+identity.idToken,"Content-Type":"application/json"},body:JSON.stringify({fields:encodeFirestoreFields(invoice)})});
+  const invoiceFields=encodeFirestoreFields(invoice);
+  invoiceFields.createdAt={timestampValue:new Date(invoice.createdAt).toISOString()};
+  invoiceFields.expiresAt={timestampValue:expiresAt.toISOString()};
+  const created=await fetch(endpoint,{method:"POST",headers:{Authorization:"Bearer "+identity.idToken,"Content-Type":"application/json"},body:JSON.stringify({fields:invoiceFields})});
   if(!created.ok) {
     const error=await created.json().catch(()=>({}));
     return json({ok:false,error:"public_invoice_save_failed",detail:String(error.error?.status||"firestore_error")},403,origin);

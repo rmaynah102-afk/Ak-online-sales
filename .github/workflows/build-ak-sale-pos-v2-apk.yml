@@ -171,6 +171,22 @@ jobs:
           if(actualRepairHash!==String(repairManifest.sha256||'').toLowerCase()) throw new Error('Live Repair checksum mismatch: manifest='+repairManifest.sha256+' actual='+actualRepairHash);
           if(repairPatch.length>300000) throw new Error('Live Repair patch exceeds the safe size limit');
           new vm.Script(repairPatch,{filename:'live-repair-patch.js'});
+          if(!repairPatch.includes('showForMode("shopPasswordLoginBtn", shop)')||!repairPatch.includes('shop-owner-gmail-password')) throw new Error('Live Repair patch hides or omits the shop-owner Gmail/password login policy');
+          if(!html.includes('id="showLegacyMigrationBtn"')) throw new Error('Legacy shop account migration entry point is missing');
+          const exportBlock=html.slice(html.indexOf('const allHeader='),html.indexOf('const name="AK-Sale-"',html.indexOf('const allHeader=')));
+          for(const contract of ['stockMovements.map','payments.map','returnStatus','allHeader']) if(!exportBlock.includes(contract)) throw new Error('CSV all-register export contract missing: '+contract);
+          if(!html.includes('await akShareFile(akCsvBlob(rows),name,"text/csv"')) throw new Error('CSV file share/download handoff is missing');
+          const functionSource=fs.readFileSync('functions/index.js','utf8');
+          new vm.Script(functionSource,{filename:'functions/index.js'});
+          for(const contract of ['exports.createShopOwnerAccount','admin.auth().createUser','tx.create(licenseRef','exports.migrateLegacyPosData','batch.create(item.ref']) if(!functionSource.includes(contract)) throw new Error('Firebase account/license/migration safety contract missing: '+contract);
+          if(!functionSource.includes('password.length < 8')||!functionSource.includes('const actor = requireAdmin(context)')) throw new Error('Owner-only shop account provisioning guard is missing');
+          const rules=fs.readFileSync('firestore.rules','utf8');
+          for(const contract of ["match /shops/{shopId}/pos/{collection}/records/{documentId}","collection in ['productCosts','saleCosts']","hasShopMemberRole(shopId, ['manager','cashier','employee'])"]) if(!rules.includes(contract)) throw new Error('Tenant or staff Firestore permission contract missing: '+contract);
+          if(!html.includes('async function syncOfflineSales')||!html.includes('akIdbPut("outbox",job)')||!html.includes('akCachedRows(name)')) throw new Error('Offline sales outbox or cached register fallback is missing');
+          if(!printerSource.includes('SPP_UUID')||!printerSource.includes('createRfcommSocketToServiceRecord')||!printerSource.includes('new InetSocketAddress(address, port)')||!printerSource.includes('ak-receipt-share')||!printerSource.includes('new byte[]') && !printerSource.includes('Uint8Array')) throw new Error('Bluetooth/Wi-Fi/FileProvider printer transport validation failed');
+          if(!html.includes('const head=Uint8Array.from([27,64,29,118,48,0')||!html.includes('Uint8Array.from([10,10,10,29,86,0])')) throw new Error('ESC/POS raster receipt or auto-cut command is missing');
+          const missingRefs=[...new Set([...html.matchAll(/\\$\\(["']([^"']+)["']\\)/g)].map(x=>x[1]).filter(id=>!new RegExp('\\\\bid=["\\\\']'+id+'["\\\\']').test(html)))].filter(id=>!['verifyOwnerBtn','staffGoogleBtn','claimStaffInviteBtn'].includes(id));
+          if(missingRefs.length) throw new Error('Static DOM element references missing: '+missingRefs.join(', '));
           console.log('Validated',scripts.length,'inline script block(s),',buttonIds.length,'button IDs, Google login bridge, Owner POS, Live Repair loader, manifest and patch SHA-256');
 
           NODE

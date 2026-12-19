@@ -660,6 +660,28 @@ async function createMerchantStaff(){
  if(name.length<2||name.length>80)throw Error("ဝန်ထမ်းအမည် ၂ လုံးမှ ၈၀ လုံးအတွင်း ဖြည့်ပါ။");
  if(!["manager","cashier","employee"].includes(role))throw Error("ဝန်ထမ်းအမျိုးအစား မမှန်ပါ။");
  if(password.length<8||password.length>128)throw Error("Password သည် ၈ လုံးမှ ၁၂၈ လုံးအတွင်း ဖြစ်ရမည်။");
+ // Primary path: the Cloudflare Worker provisions Auth + Firestore atomically.
+ // Keep the direct Firebase path below as a fallback for Worker outages only.
+ let workerFailure=null;
+ try{
+  const idToken=await user.getIdToken(true);
+  const response=await fetch(GATEWAY+"/staff/provision",{
+   method:"POST",
+   headers:{"Content-Type":"application/json","Authorization":"Bearer "+idToken},
+   body:JSON.stringify({apiKey:PROJECT.apiKey,name,role,password})
+  });
+  const payload=await response.json().catch(()=>({}));
+  if(response.ok&&payload.ok&&payload.code)return {uid:payload.uid,code:payload.code,name:payload.name||name,role:payload.role||role,slot:payload.slot,provider:"worker"};
+  const reason=String(payload.error||"worker_staff_provision_failed");
+  if(response.status===409)throw Error(reason==="staff_limit_3_reached"?"ဝန်ထမ်း ၃ ဦး ပြည့်နေပါပြီ။":reason.startsWith("role_already_filled_")?"ဤဝန်ထမ်းအမျိုးအစားကို ဖွင့်ထားပြီးဖြစ်သည်။":reason);
+  if(response.status===403)throw Error(reason==="active_shop_license_required"?"ဆိုင်သက်တမ်းကုန်နေပါသည်။ Owner ထံ ဆက်သွယ်ပါ။":reason);
+  if(response.status>=400&&response.status<500&&!["staff_membership_write_failed","staff_slot_read_failed","upstream_unavailable"].includes(reason))throw Error(reason==="OPERATION_NOT_ALLOWED"?"Firebase Authentication တွင် Email/Password ဝင်ခွင့်ကို ဖွင့်ရန်လိုသည်။":reason);
+  workerFailure=Error(reason);
+ }catch(e){
+  if(e?.message&&!/Failed to fetch|NetworkError|Load failed|AbortError/i.test(e.message)&&!workerFailure)throw e;
+  workerFailure=e;
+ }
+ if(workerFailure)console.warn("AK staff Worker unavailable; trying direct Firebase fallback:",workerFailure.message);
  const slots=await Promise.all([1,2,3].map(slot=>db.collection("shopStaffSlots").doc(shopId+"_"+slot).get()));
  const roleMembers=await db.collection("shopMembers").where("shopId","==",shopId).get();
  if(roleMembers.docs.some(d=>{const x=d.data()||{};return x.merchantStaff===true&&x.status==="active"&&x.role===role;}))throw Error("ဤဝန်ထမ်းအမျိုးအစားကို ဖွင့်ထားပြီးဖြစ်သည်။");

@@ -151,8 +151,9 @@ jobs:
           new vm.Script(repairLoader,{filename:'live-repair-loader.js'});
           const repairManifest=JSON.parse(fs.readFileSync('v2/live-repair-manifest.json','utf8'));
           const repairPatch=fs.readFileSync('v2/live-repair-patch.js','utf8');
-          if(!/^\\d+\\.\\d+\\.\\d+$/.test(repairManifest.version)||!/^https:\\/\\/raw\\.githubusercontent\\.com\\/rmaynah102-afk\\/Ak-online-sales\\/ak-sale-professional-repair-2026-12-19\\/v2\\/live-repair-patch\\.js$/.test(repairManifest.script)) throw new Error('Live Repair manifest version or pinned patch URL is invalid');
-          const normalizedPatch=repairPatch.replace(/^\\uFEFF/,'').replace(/\\r\\n?/g,'\\n');
+          if(!/^[0-9]+\.[0-9]+\.[0-9]+$/.test(repairManifest.version)||repairManifest.script!=='https://raw.githubusercontent.com/rmaynah102-afk/Ak-online-sales/ak-sale-professional-repair-2026-12-19/v2/live-repair-patch.js') throw new Error('Live Repair manifest version or pinned patch URL is invalid');
+          const patchWithoutBom=repairPatch.charCodeAt(0)===0xFEFF?repairPatch.slice(1):repairPatch;
+          const normalizedPatch=patchWithoutBom.replace(/\r\n?/g,'\n');
           const actualRepairHash=require('crypto').createHash('sha256').update(normalizedPatch,'utf8').digest('hex');
           if(actualRepairHash!==String(repairManifest.sha256||'').toLowerCase()) throw new Error('Live Repair checksum mismatch: manifest='+repairManifest.sha256+' actual='+actualRepairHash);
           if(repairPatch.length>300000) throw new Error('Live Repair patch exceeds the safe size limit');

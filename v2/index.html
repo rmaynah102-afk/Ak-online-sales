@@ -898,18 +898,18 @@ function renderAll(){ $("productCount").textContent=products.length;$("todaySale
 $("saveProduct").onclick=async()=>{try{const name=$("pName").value.trim();if(!name)throw Error("ပစ္စည်းအမည် ဖြည့်ပါ");const id=editingProduct||db.collection("_ids").doc().id, data={name,sku:$("pSku").value.trim(),category:$("pCategory").value,retail:+$("pRetail").value||0,wholesale:+$("pWholesale").value||0,stock:+$("pStock").value||0,alert:+$("pAlert").value||0};const batch=db.batch();batch.set(col("products").doc(id),data);batch.set(col("productCosts").doc(id),{cost:+$("pCost").value||0});const previous=products.find(x=>x.id===id),previousStock=Number(previous?.stock||0),stockDelta=data.stock-previousStock;if(stockDelta){const movementRef=col("stockMovements").doc(),movementType=previous?"MANUAL_ADJUSTMENT":"OPENING_STOCK";batch.set(movementRef,{productId:id,productName:name,type:movementType,quantity:stockDelta,reason:previous?"Product edit stock correction":"Opening stock",createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid});const stockAuditRef=col("auditLogs").doc();batch.set(stockAuditRef,{action:previous?"stock.manual_adjustment":"stock.opening_balance",actorUid:user.uid,actorEmail:user.email||"",details:{productId:id,productName:name,previousStock,newStock:data.stock,delta:stockDelta},createdAt:firebase.firestore.FieldValue.serverTimestamp()})}await batch.commit();await writeAudit("product.save",{productId:id,name});editingProduct=null;["pName","pSku","pCost","pRetail","pWholesale","pStock"].forEach(id=>$ (id).value="");await reloadAll()}catch(e){alert(errText(e))}};
 function parseProductCsv(text){
  const rows=[];let row=[],field="",quoted=false;
- text=String(text||"").replace(/^\\uFEFF/,"");
+ text=String(text||"").replace(/^\uFEFF/,"");
  for(let i=0;i<text.length;i++){const ch=text[i],next=text[i+1];
   if(quoted){if(ch==='"'&&next==='"'){field+='"';i++}else if(ch==='"')quoted=false;else field+=ch}
   else if(ch==='"')quoted=true;
   else if(ch===","){row.push(field.trim());field=""}
-  else if(ch==="\\n"||ch==="\\r"){if(ch==="\\r"&&next==="\\n")i++;row.push(field.trim());field="";if(row.some(v=>v!==""))rows.push(row);row=[]}
+  else if(ch==="\n"||ch==="\r"){if(ch==="\r"&&next==="\n")i++;row.push(field.trim());field="";if(row.some(v=>v!==""))rows.push(row);row=[]}
   else field+=ch;
  }
  if(quoted)throw Error("CSV ထဲတွင် ပိတ်မထားသော quotation mark ရှိနေသည်။");
  row.push(field.trim());if(row.some(v=>v!==""))rows.push(row);
  if(rows.length<2)throw Error("CSV ထဲတွင် Header နှင့် ပစ္စည်းအနည်းဆုံး ၁ ခု ပါရမည်။");
- const headers=rows.shift().map(x=>x.toLowerCase().replace(/^\\s+|\\s+$/g,""));
+ const headers=rows.shift().map(x=>x.toLowerCase().replace(/^\s+|\s+$/g,""));
  const required=["name","sku"];for(const h of required)if(!headers.includes(h))throw Error("CSV Header တွင် name နှင့် sku မဖြစ်မနေ ပါရမည်။");
  const numeric=["cost","retail","wholesale","stock","alert"];
  return rows.map((cells,index)=>{const obj={};headers.forEach((h,i)=>obj[h]=cells[i]??"");
@@ -926,7 +926,7 @@ function parseProductCsv(text){
  });
 }
 $("downloadProductCsvTemplate").onclick=()=>{
- const csv="\\uFEFFname,sku,category,cost,retail,wholesale,stock,alert\\r\\nဥပမာပစ္စည်း,AK-0001,ကုန်မာ,1000,1500,1300,20,5\\r\\n";
+ const csv="\uFEFFname,sku,category,cost,retail,wholesale,stock,alert\r\nဥပမာပစ္စည်း,AK-0001,ကုန်မာ,1000,1500,1300,20,5\r\n";
  const blob=new Blob([csv],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");
  a.href=url;a.download="AK-Sale-product-import-template.csv";a.click();setTimeout(()=>URL.revokeObjectURL(url),5000);
 };

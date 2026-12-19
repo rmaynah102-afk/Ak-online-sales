@@ -275,36 +275,7 @@ service cloud.firestore {
         && activeShopLicense(request.resource.data.shopId)
         && request.resource.data.keys().hasOnly(['shopId','role','email','status','createdAt','expiresAt','createdBy'])
         && request.resource.data.email is string
-        && request.resource.data.email.matches('^[^\\s@]+@gmail\\.com
-        && request.resource.data.role in ['manager','cashier','employee']
-        && request.resource.data.status == 'open'
-        && request.resource.data.createdAt == request.time
-        && request.resource.data.createdBy == request.auth.uid
-        && request.resource.data.expiresAt is timestamp
-        && request.resource.data.expiresAt > request.time
-        && request.resource.data.expiresAt <= request.time + duration.value(24, 'h')
-        && code.size() == 32
-        && !code.matches('.*[^A-F0-9].*')
-        && !exists(/databases/$(database)/documents/shopInvites/$(code))
-        && (!exists(/databases/$(database)/documents/shopStaffSlots/$(request.auth.uid + '_1'))
-          || !exists(/databases/$(database)/documents/shopStaffSlots/$(request.auth.uid + '_2'))
-          || !exists(/databases/$(database)/documents/shopStaffSlots/$(request.auth.uid + '_3')));
-      allow update: if request.auth != null
-        && resource.data.status == 'open'
-        && resource.data.expiresAt is timestamp
-        && resource.data.expiresAt > request.time
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','claimedBy','claimedAt'])
-        && request.resource.data.status == 'claimed'
-        && request.resource.data.claimedBy == request.auth.uid
-        && request.resource.data.claimedAt == request.time
-        && existsAfter(/databases/$(database)/documents/shopMembers/$(request.auth.uid))
-        && getAfter(/databases/$(database)/documents/shopMembers/$(request.auth.uid)).data.shopId == resource.data.shopId
-        && getAfter(/databases/$(database)/documents/shopMembers/$(request.auth.uid)).data.inviteCode == code;
-      allow delete: if request.auth != null
-        && isPosShopOwner(resource.data.shopId);
-    }
-
-    )
+        && request.resource.data.email.matches('^[^\\s@]+@gmail\\.com$')
         && request.resource.data.role in ['manager','cashier','employee']
         && request.resource.data.status == 'open'
         && request.resource.data.createdAt == request.time

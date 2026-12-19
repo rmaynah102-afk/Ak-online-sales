@@ -24,7 +24,7 @@ const api=window.AKLiveRepair={
    const mr=await fetch(MANIFEST+"?t="+Date.now(),{cache:"no-store",credentials:"omit",mode:"cors",referrerPolicy:"no-referrer"});
    if(!mr.ok)throw new Error("Repair manifest HTTP "+mr.status);
    const manifest=await mr.json();
-   if(typeof manifest.version!=="string"||!/^[0-9]+\\.[0-9]+\\.[0-9]+$/.test(manifest.version))throw new Error("Repair version မမှန်ပါ");
+   if(typeof manifest.version!=="string"||!/^[0-9]+\.[0-9]+\.[0-9]+$/.test(manifest.version))throw new Error("Repair version မမှန်ပါ");
    if(manifest.script!==ROOT+"live-repair-patch.js")throw new Error("Repair source ခွင့်ပြုထားသောနေရာမဟုတ်ပါ");
    if(typeof manifest.sha256!=="string"||!/^[a-f0-9]{64}$/i.test(manifest.sha256))throw new Error("Repair checksum မမှန်ပါ");
    if(appliedVersion===manifest.version&&!force){
@@ -40,7 +40,7 @@ const api=window.AKLiveRepair={
    const actual=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");
    if(actual.toLowerCase()!==manifest.sha256.toLowerCase())throw new Error("Repair checksum မကိုက်ညီပါ");
    const node=document.createElement("script");
-   node.textContent=source+"\\n//# sourceURL=ak-sale-live-repair-"+manifest.version+".js";
+   node.textContent=source+"\n//# sourceURL=ak-sale-live-repair-"+manifest.version+".js";
    (document.head||document.documentElement).appendChild(node);node.remove();
    appliedVersion=manifest.version;this.version=manifest.version;this.status="applied";lastCheck=new Date().toISOString();lastError=null;
    report({type:"patch_applied",version:manifest.version});

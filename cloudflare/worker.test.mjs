@@ -174,7 +174,7 @@ test("creates a short-lived public invoice from an authenticated tenant sale wit
     if(u.includes("/documents/shopMembers/"))return new Response(JSON.stringify({error:{status:"NOT_FOUND"}}),{status:404});
     if(u.includes("/documents/licenses/"))return new Response(JSON.stringify({fields:{status:{stringValue:"active"},expiresAt:{timestampValue:"2099-01-01T00:00:00.000Z"}}}),{status:200});
     if(u.includes("/pos/sales/records/sale-123"))return new Response(JSON.stringify({fields:firestoreFields({
-      items:[{name:"Wire",qty:2,unit:"လိပ်",price:5000,total:10000}],
+      items:[{productId:"p1",name:"Wire",qty:2,priceType:"retail",unit:"လိပ်",price:5000,total:10000}],
       subtotal:10000,discount:0,total:10000,paid:10000,due:0,
       customer:"Customer One",customerPhone:"09123456789",cashier:"Cashier",payment:"cash",
       createdAt:"2026-12-19T12:00:00.000Z",refunded:false

@@ -41,12 +41,12 @@ test("rejects malformed shop-owner email before contacting Firebase", async () =
   } finally { globalThis.fetch = originalFetch; }
 });
 
-test("creates a shop owner after Platform Owner lookup even if the Owner Gmail is unverified", async () => {
+test("creates a shop owner only after verified Platform Owner lookup", async () => {
   const originalFetch = globalThis.fetch;
   const calls = [];
   globalThis.fetch = async (url, options) => {
     calls.push({ url: String(url), options });
-    if (calls.length === 1) return new Response(JSON.stringify({ users: [{ email: "painglin102@gmail.com", emailVerified: false }] }), { status: 200 });
+    if (calls.length === 1) return new Response(JSON.stringify({ users: [{ email: "painglin102@gmail.com", emailVerified: true }] }), { status: 200 });
     if (calls.length === 2) return new Response(JSON.stringify({ localId: "shop-uid-123", idToken: "new-shop-token" }), { status: 200 });
     if (calls.length === 3) return new Response(JSON.stringify({ email: "shop@example.com" }), { status: 200 });
     throw new Error("Unexpected Firebase request");
@@ -109,6 +109,21 @@ test("sends password recovery for an existing account when the entered password 
     assert.equal(body.passwordResetSent, true);
     const reset = calls.find(x => x.url.includes("accounts:sendOobCode"));
     assert.equal(JSON.parse(reset.options.body).requestType, "PASSWORD_RESET");
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test("rejects the correct Platform Owner email when its Firebase email is unverified", async () => {
+  const originalFetch = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls++;
+    return new Response(JSON.stringify({ users: [{ email: "painglin102@gmail.com", emailVerified: false }] }), { status: 200 });
+  };
+  try {
+    const response = await worker.fetch(request({ email: "shop@example.com", password: "password123", apiKey: "test-api-key" }), {});
+    assert.equal(response.status, 403);
+    assert.equal((await response.json()).error, "platform_owner_verification_failed");
+    assert.equal(calls, 1);
   } finally { globalThis.fetch = originalFetch; }
 });
 

@@ -463,6 +463,13 @@ service cloud.firestore {
         && (isVerifiedOwner() || pendingShopOwnerInvite(request.resource.data.lastIssuedUid)))
         || (isVerifiedOwner()
           && documentId == 'shopCapacity'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['activeShopCount','updatedAt'])
+          && request.resource.data.activeShopCount is int
+          && request.resource.data.activeShopCount >= 0
+          && request.resource.data.activeShopCount <= 100
+          && request.resource.data.updatedAt == request.time)
+        || (isVerifiedOwner()
+          && documentId == 'shopCapacity'
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['activeShopCount','updatedAt','lastIssuedUid','lastReleasedUid'])
           && resource.data.activeShopCount is int
           && request.resource.data.activeShopCount is int

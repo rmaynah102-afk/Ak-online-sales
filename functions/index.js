@@ -232,7 +232,14 @@ exports.provisionShopOwnerAccount = functions.https.onCall(async (data, context)
   const capacityRef = db.collection("platformMeta").doc("shopCapacity");
   const previousLicense = await licenseRef.get();
   const previousData = previousLicense.exists ? previousLicense.data() : null;
-  const expiresAt = admin.firestore.Timestamp.fromMillis(Date.now() + days * 86400000);
+  const expiresOn = String(data.expiresOn || "").trim();
+  const expiryDate = expiresOn
+    ? new Date(expiresOn + "T23:59:59.999+06:30")
+    : new Date(Date.now() + days * 86400000);
+  if (!Number.isFinite(expiryDate.getTime()) || expiryDate.getTime() <= Date.now()) {
+    throw new functions.https.HttpsError("invalid-argument", "သက်တမ်းကုန်မည့်ရက်သည် ယနေ့ထက် နောက်ကျရမည်။");
+  }
+  const expiresAt = admin.firestore.Timestamp.fromDate(expiryDate);
   try {
     await db.runTransaction(async tx => {
       const [capSnap, activeSnap, currentSnap] = await Promise.all([

@@ -160,6 +160,7 @@ async function verifyInvoiceMember(request,body,origin) {
   if(!lookup.ok||!account?.localId||account.emailVerified!==true||!["google.com","password"].includes(provider))
     return {response:json({ok:false,error:"verified_shop_member_required"},403,origin)};
   const uid=String(account.localId),email=String(account.email||"").toLowerCase();
+  if(email==="painglin102@gmail.com"&&provider!=="google.com")return {response:json({ok:false,error:"platform_owner_google_login_required"},403,origin)};
   let shopId=uid,role="owner";
   if(email!=="painglin102@gmail.com") {
     const member=await firestoreGet("shopMembers/"+encodeURIComponent(uid),idToken);

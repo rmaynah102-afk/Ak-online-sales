@@ -3,7 +3,12 @@
 const ROOT="https://raw.githubusercontent.com/rmaynah102-afk/Ak-online-sales/ak-sale-professional-repair-2026-12-19/v2/";
 const MANIFEST=ROOT+"live-repair-manifest.json";
 const fixes=new Map(),reports=[];
-let checking=false,lastCheck=null,lastError=null,appliedVersion="";
+let checking=false,lastCheck=null,lastError=null,appliedVersion="",intervalTimer=null;
+const AUTO_KEY="ak_live_repair_auto",INTERVAL_KEY="ak_live_repair_interval";
+function autoEnabled(){try{return localStorage.getItem(AUTO_KEY)!=="false"}catch(_){return true}}
+function intervalMinutes(){try{const n=Number(localStorage.getItem(INTERVAL_KEY)||15);return [5,15,30,60].includes(n)?n:15}catch(_){return 15}}
+function settingsStatus(value){const el=document.getElementById("akLiveRepairSettingsStatus");if(el)el.textContent=value}
+function scheduleAutoCheck(){if(intervalTimer)clearInterval(intervalTimer);intervalTimer=setInterval(()=>api.check(false),intervalMinutes()*60*1000);}
 const statusEl=()=>document.getElementById("akLiveRepairStatus");
 const buttonEl=()=>document.getElementById("akLiveRepairCheck");
 function setStatus(value){const el=statusEl();if(el)el.textContent="Live Repair: "+value;}
@@ -14,12 +19,15 @@ const api=window.AKLiveRepair={
  report,
  register(name,fn){if(typeof name!=="string"||typeof fn!=="function")throw new Error("Invalid live repair registration");fixes.set(name,fn);},
  async run(name,payload){const fn=fixes.get(name);if(!fn)throw new Error("Live repair fix not found: "+name);return await fn(payload);},
- getDiagnostics(){return {status:this.status,version:this.version,appliedVersion,lastCheck,lastError,online:navigator.onLine,registeredFixes:[...fixes.keys()],recentReports:reports.slice(-12)};},
+ getDiagnostics(){return {status:this.status,version:this.version,appliedVersion,lastCheck,lastError,online:navigator.onLine,autoEnabled:autoEnabled(),intervalMinutes:intervalMinutes(),registeredFixes:[...fixes.keys()],recentReports:reports.slice(-12)};},
+ setAutoEnabled(enabled){try{localStorage.setItem(AUTO_KEY,enabled?"true":"false")}catch(_){}settingsStatus(enabled?"အလိုအလျောက် Live Repair ဖွင့်ထားသည်။":"အလိုအလျောက် Live Repair ပိတ်ထားသည်။ ကိုယ်တိုင်စစ်ဆေးမှု ဆက်လက်အသုံးပြုနိုင်သည်။");if(enabled)this.check(false);},
+ setIntervalMinutes(value){const n=Number(value);if(![5,15,30,60].includes(n))return;try{localStorage.setItem(INTERVAL_KEY,String(n))}catch(_){}scheduleAutoCheck();settingsStatus("Live Repair ကို "+n+" မိနစ်တစ်ကြိမ် စစ်ဆေးရန် သိမ်းပြီးပါပြီ။");},
  async check(force){
   if(checking)return {ok:false,busy:true};
   checking=true;const btn=buttonEl();if(btn)btn.disabled=true;
   this.status="checking";setStatus("စစ်ဆေးနေသည်");
   try{
+   if(!force&&!autoEnabled()){this.status="auto-disabled";setStatus("အလိုအလျောက် စစ်ဆေးမှု ပိတ်ထားသည်");return {ok:true,disabled:true};}
    if(!navigator.onLine)throw new Error("အင်တာနက်ချိတ်ဆက်မှုမရှိပါ");
    const mr=await fetch(MANIFEST+"?t="+Date.now(),{cache:"no-store",credentials:"omit",mode:"cors",referrerPolicy:"no-referrer"});
    if(!mr.ok)throw new Error("Repair manifest HTTP "+mr.status);
@@ -55,8 +63,12 @@ const api=window.AKLiveRepair={
  }
 };
 const btn=buttonEl();if(btn)btn.addEventListener("click",()=>api.check(true));
+const autoToggle=document.getElementById("akLiveRepairAuto"),intervalSelect=document.getElementById("akLiveRepairInterval");
+if(autoToggle){autoToggle.checked=autoEnabled();autoToggle.addEventListener("change",()=>api.setAutoEnabled(autoToggle.checked));}
+if(intervalSelect){intervalSelect.value=String(intervalMinutes());intervalSelect.addEventListener("change",()=>api.setIntervalMinutes(intervalSelect.value));}
+settingsStatus("Live Repair "+(autoEnabled()?"အလိုအလျောက်ဖွင့်ထားသည်":"ကိုယ်တိုင်စစ်ဆေးမှုသာ ဖွင့်ထားသည်")+" · "+intervalMinutes()+" မိနစ်");
+scheduleAutoCheck();
 window.addEventListener("online",()=>api.check(false));
 window.addEventListener("focus",()=>api.check(false));
 api.check(false);
-setInterval(()=>api.check(false),15*60*1000);
 })();

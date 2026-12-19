@@ -415,7 +415,7 @@ service cloud.firestore {
         && request.resource.data.email == email
         && request.resource.data.status == 'pending'
         && request.resource.data.shopName is string
-        && request.resource.data.plan in ['30-days','90-days','180-days','365-days']
+        && request.resource.data.plan in ['5-days','30-days','90-days','180-days','365-days']
         && request.resource.data.expiresAt is timestamp
         && request.resource.data.expiresAt > request.time;
       allow update: if request.auth != null
@@ -479,7 +479,12 @@ service cloud.firestore {
       allow create: if request.resource.data.uid == userId
         && request.resource.data.status == 'active'
         && request.resource.data.expiresAt is timestamp
-        && request.resource.data.plan in ['30-days','90-days','180-days','365-days']
+        && request.resource.data.plan in ['5-days','30-days','90-days','180-days','365-days']
+        && request.resource.data.email == request.auth.token.email
+        && pendingShopOwnerInvite(userId)
+        && request.resource.data.shopName == get(/databases/$(database)/documents/shopOwnerInvites/$(request.auth.token.email)).data.shopName
+        && request.resource.data.plan == get(/databases/$(database)/documents/shopOwnerInvites/$(request.auth.token.email)).data.plan
+        && request.resource.data.expiresAt == get(/databases/$(database)/documents/shopOwnerInvites/$(request.auth.token.email)).data.expiresAt
         && exists(/databases/$(database)/documents/platformMeta/shopCapacity)
         && get(/databases/$(database)/documents/platformMeta/shopCapacity).data.activeShopCount is int
         && get(/databases/$(database)/documents/platformMeta/shopCapacity).data.activeShopCount < 100
@@ -492,7 +497,7 @@ service cloud.firestore {
           && request.resource.data.uid == userId
           && request.resource.data.status in ['active','suspended']
           && request.resource.data.expiresAt is timestamp
-          && request.resource.data.plan in ['30-days','90-days','180-days','365-days'])
+          && request.resource.data.plan in ['5-days','30-days','90-days','180-days','365-days'])
         || (request.auth != null
           && request.auth.uid == userId
           && resource.data.status == 'pending_payment'
@@ -501,7 +506,7 @@ service cloud.firestore {
           && request.resource.data.status == 'active'
           && request.resource.data.expiresAt is timestamp
           && request.resource.data.expiresAt > request.time
-          && request.resource.data.plan in ['30-days','90-days','180-days','365-days']
+          && request.resource.data.plan in ['5-days','30-days','90-days','180-days','365-days']
           && exists(/databases/$(database)/documents/platformMeta/shopCapacity)
           && get(/databases/$(database)/documents/platformMeta/shopCapacity).data.activeShopCount is int
           && get(/databases/$(database)/documents/platformMeta/shopCapacity).data.activeShopCount < 100

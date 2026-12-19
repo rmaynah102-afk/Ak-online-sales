@@ -1060,6 +1060,7 @@ async function runSystemDiagnostics(){
  const button=$("runSystemDiagnostics"),root=$("systemDiagRows"),summary=$("systemDiagSummary");if(button)button.disabled=true;
  const rows=[],add=(n,ok,d)=>rows.push({n,ok:!!ok,d:String(d||"")}),start=performance.now();
  add("Internet",navigator.onLine!==false,navigator.onLine===false?"Offline":"Online");
+ const repair=window.AKLiveRepair?.getDiagnostics?.();add("Live Repair",!!repair&&["applied","up-to-date"].includes(repair.status),repair?"v"+repair.version+" · "+repair.status+" · "+(repair.lastError||"အမှားမရှိ"):"Loader မတင်ရသေးပါ");
  add("Firebase SDK",!!auth&&!!db,"Auth / Firestore "+(auth&&db?"အသင့်":"မရ"));
  add("Login Session",!!user&&!!auth?.currentUser,user?.email||"မဝင်ရသေး");
  if(user&&db){try{const lic=await db.collection("licenses").doc(shopId).get();add(isPlatformOwner()?"Owner UID":"Shop License",isPlatformOwner()?String(user.email||"").toLowerCase()===OWNER:lic.exists&&lic.data()?.status==="active",isPlatformOwner()?shopId:(lic.exists?lic.data()?.status:"License မတွေ့"));const prof=await db.collection("shops").doc(shopId).collection("settings").doc("profile").get();add("Shop Firestore Permission",true,prof.exists?"Profile ဖတ်နိုင်":"Profile မရှိသေး")}catch(e){add("Account / Firestore Permission",false,errText(e))}}else add("Account / Firestore Permission",false,"Login မရှိ");

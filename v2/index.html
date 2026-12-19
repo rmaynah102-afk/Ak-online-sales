@@ -1359,7 +1359,7 @@ $("shareAd").onclick=async()=>{
  try{
   if(!adReady)await makeSocialAd();
   const canvas=$("adCanvas"),blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/png"));if(!blob)throw Error("ကြော်ငြာပုံ မရပါ");
-  const name=$("adName").value.trim(),b=adBusiness(),caption=[b.name,name,$("adPrice").value?Number($("adPrice").value).toLocaleString()+" MMK":"",b.description,b.address,b.phone,b.website,b.cta].filter(Boolean).join("\\n");
+  const name=$("adName").value.trim(),b=adBusiness(),caption=[b.name,name,$("adPrice").value?Number($("adPrice").value).toLocaleString()+" MMK":"",b.description,b.address,b.phone,b.website,b.cta,$("adAiCaption")?.value].filter(Boolean).join("\\n");
   const api=window.Capacitor?.isNativePlatform?.()&&window.Capacitor?.Plugins?.AkPrinter;
   if(api?.shareReceiptImage){const data=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result).split(",")[1]);r.onerror=reject;r.readAsDataURL(blob)});await api.shareReceiptImage({data,fileName:"AK-POS-Ad.png",text:caption,title:name});return}
   const file=new File([blob],"AK-POS-Ad.png",{type:"image/png"});

@@ -81,38 +81,70 @@ async function enforceCustomerShopCapacity(tx, uid, currentLicenseSnap, targetAc
 exports.createShopOwnerAccount = functions.https.onCall(async (data, context) => {
   const actor = requireAdmin(context);
   const email = String(data.email || "").trim().toLowerCase();
+  const password = String(data.password || "");
   const shopName = String(data.shopName || "").trim().slice(0, 100);
   const industryType = String(data.industryType || "general").trim().toLowerCase();
   const allowedIndustryTypes = new Set(["general","grocery","hardware","electronics","mobile","gold","restaurant","cosmetics","fashion","auto_parts","pharmacy","construction","wholesale","beauty","hotel","laundry","stationery","online","other"]);
+  const plans = new Map([["5-days",5],["30-days",30],["90-days",90],["180-days",180],["365-days",365]]);
+  const plan = String(data.plan || "30-days");
   const expiryDateText = String(data.expiresOn || "").trim();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email === OWNER_EMAIL) throw new functions.https.HttpsError("invalid-argument", "ဆိုင်ရှင် Gmail လိပ်စာ မမှန်ပါ။");
+  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || email === OWNER_EMAIL) throw new functions.https.HttpsError("invalid-argument", "ဆိုင်ရှင် Gmail လိပ်စာ မမှန်ပါ။");
+  if (password.length < 8 || password.length > 128) throw new functions.https.HttpsError("invalid-argument", "ဆိုင်ရှင် Password ကို အနည်းဆုံး ၈ လုံးနှင့် အများဆုံး ၁၂၈ လုံး ထည့်ပါ။");
   if (shopName.length < 2) throw new functions.https.HttpsError("invalid-argument", "ဆိုင်အမည် အနည်းဆုံး ၂ လုံးထည့်ပါ။");
   if (!allowedIndustryTypes.has(industryType)) throw new functions.https.HttpsError("invalid-argument", "ဆိုင်အမျိုးအစား မမှန်ပါ။");
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(expiryDateText)) throw new functions.https.HttpsError("invalid-argument", "သက်တမ်းကုန်မည့်ရက်ကို ရွေးပါ။");
+  if (!plans.has(plan)) throw new functions.https.HttpsError("invalid-argument", "Package မမှန်ပါ။");
+  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(expiryDateText)) throw new functions.https.HttpsError("invalid-argument", "သက်တမ်းကုန်မည့်ရက်ကို ရွေးပါ။");
   const expiryDate = new Date(expiryDateText + "T23:59:59.999+06:30");
   if (!Number.isFinite(expiryDate.getTime()) || expiryDate.getTime() <= Date.now()) throw new functions.https.HttpsError("invalid-argument", "သက်တမ်းကုန်မည့်ရက်သည် ယနေ့ထက် နောက်ကျရမည်။");
   let existing = null;
   try { existing = await admin.auth().getUserByEmail(email); } catch (e) { if (e.code !== "auth/user-not-found") throw e; }
-  if (existing && (existing.uid === context.auth.uid || existing.customClaims?.platformAdmin === true || existing.customClaims?.shopId)) {
-    throw new functions.https.HttpsError("permission-denied", "ဤ Gmail ကို ဆိုင်ရှင်အကောင့်အဖြစ် မသတ်မှတ်နိုင်ပါ။");
-  }
-  if (existing) {
-    const member = await db.collection("shopMembers").doc(existing.uid).get();
-    if (member.exists) throw new functions.https.HttpsError("failed-precondition", "ဤ Gmail သည် ဝန်ထမ်းအကောင့်ဖြစ်နေသည်။");
-  }
+  if (existing) throw new functions.https.HttpsError("already-exists", "ဤ Gmail ဖြင့် Firebase အကောင့် ရှိပြီးသားဖြစ်သည်။ အကောင့်ဟောင်းကို မထပ်ရေးပါ။");
   const emailKey = crypto.createHash("sha256").update(email).digest("hex");
   const inviteRef = db.collection("pendingOwnerInvites").doc(emailKey);
-  const invite = {
+  const licenseExpiry = admin.firestore.Timestamp.fromDate(expiryDate);
+  let createdUser = null;
+  await inviteRef.set({
     email, shopName, industryType, status: "pending",
-    expiresAt: admin.firestore.Timestamp.fromDate(expiryDate),
-    invitedBy: actor, updatedAt: admin.firestore.FieldValue.serverTimestamp()
-  };
-  await inviteRef.set(invite, { merge: true });
+    expiresAt: licenseExpiry, invitedBy: actor,
+    updatedAt: admin.firestore.FieldValue.serverTimestamp()
+  }, { merge: true });
+  try {
+    createdUser = await admin.auth().createUser({
+      email, password, displayName: shopName, emailVerified: false, disabled: false
+    });
+    const licenseRef = db.collection("licenses").doc(createdUser.uid);
+    await db.runTransaction(async tx => {
+      const current = await tx.get(licenseRef);
+      if (current.exists) throw new functions.https.HttpsError("already-exists", "ဤ Firebase UID အတွက် ဆိုင်လိုင်စင် ရှိပြီးသားဖြစ်သည်။");
+      await enforceCustomerShopCapacity(tx, createdUser.uid, current, true);
+      tx.create(licenseRef, {
+        uid: createdUser.uid, email, shopName, industryType,
+        status: "active", plan, expiresAt: licenseExpiry,
+        provisionedBy: actor, provisionedAt: admin.firestore.FieldValue.serverTimestamp(),
+        createdAt: admin.firestore.FieldValue.serverTimestamp(),
+        updatedAt: admin.firestore.FieldValue.serverTimestamp()
+      });
+    });
+    await inviteRef.set({ status: "provisioned", provisionedUid: createdUser.uid, provisionedAt: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
+  } catch (error) {
+    if (createdUser?.uid) {
+      await db.collection("licenses").doc(createdUser.uid).get().then(snap => {
+        if (snap.exists && String(snap.data()?.email || "").toLowerCase() === email) return snap.ref.delete();
+      }).catch(() => {});
+      await admin.auth().deleteUser(createdUser.uid).catch(() => {});
+    }
+    await inviteRef.delete().catch(() => {});
+    throw error;
+  }
   await db.collection("platformAuditLogs").add({
-    action: "shop_owner_email_invited", targetEmail: email, shopName, industryType,
-    expiresAt: invite.expiresAt, actor, createdAt: admin.firestore.FieldValue.serverTimestamp()
-  });
-  return { ok: true, email, shopName, industryType, expiresAt: expiryDate.toISOString(), invitationPending: true };
+    action: "shop_owner_account_created", targetUid: createdUser.uid,
+    targetEmail: email, shopName, industryType, plan, expiresAt: licenseExpiry,
+    actor, createdAt: admin.firestore.FieldValue.serverTimestamp()
+  }).catch(error => console.error("Owner account audit log write failed:", error));
+  return {
+    ok: true, accountCreated: true, uid: createdUser.uid, email, shopName,
+    industryType, plan, expiresAt: expiryDate.toISOString()
+  };
 });
 
 // Called only after Firebase Email Link sign-in has verified the exact invited Gmail.

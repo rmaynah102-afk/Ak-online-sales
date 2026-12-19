@@ -100,7 +100,7 @@ body[data-theme="dark"] th{background:#26364b}
 </style>
 </head>
 <body>
-<header><div class="brand"><img src="./icon.svg" alt="AK POS Logo"><div><h1>AK POS</h1></div></div><div id="userBadge" class="muted" style="color:#fff"></div></header>
+<header><div class="brand"><img src="./icon.svg" alt="AK POS Logo"><div><h1>AK POS</h1></div></div><div class="header-tools"><button id="akLiveRepairCheck" class="secondary" type="button">ပြင်ဆင်မှုစစ်ရန်</button><small id="akLiveRepairStatus">Live Repair စစ်ဆေးနေသည်</small><div id="userBadge" class="muted" style="color:#fff"></div></div></header>
 <main>
 <section id="loginPanel" class="card">
 <h2>အကောင့်ဝင်ရန်</h2>
@@ -1377,4 +1377,6 @@ $("exportCsv").onclick=()=>{
 firebaseReadyPromise=boot();
 firebaseReadyPromise.catch(e=>{ firebaseBootError=(e&&e.message)||friendlyAuthError(e);window.AK_FIREBASE_READY=false;$("loginBtn").disabled=true;$("ownerGoogleBtn").disabled=false;status("Firebase စတင်မရပါ: "+firebaseBootError);console.error("AK POS Firebase startup failed:",e); });
 if("serviceWorker" in navigator)navigator.serviceWorker.register("./sw.js").catch(()=>{});
-</script></body></html>
+</script>
+<script src="./live-repair-loader.js"></script>
+</body></html>

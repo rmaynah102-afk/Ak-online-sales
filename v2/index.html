@@ -495,15 +495,19 @@ async function boot(){
        effectiveShopId=String(tokenInfo.claims.shopId);
        effectiveRole=["owner","manager","cashier","employee"].includes(tokenInfo.claims.shopRole)?tokenInfo.claims.shopRole:"employee";
       }else{
-       const directLicense=await db.collection("licenses").doc(u.uid).get(),directData=directLicense.data()||{},directExpiry=directData.expiresAt?.toDate?.();
-       if(directLicense.exists&&String(directData.email||"").toLowerCase()===email&&directData.status==="active"&&directExpiry&&directExpiry>new Date()){
-        effectiveShopId=u.uid;effectiveRole="owner";
+       const ownerInvite=await db.collection("pendingOwnerInvites").doc(email).get();
+       const ownerInviteData=ownerInvite.data()||{};
+       if(ownerInvite.exists&&ownerInviteData.secondaryOwner===true){
+        const secondaryClaim=await claimSecondaryOwnerInvite(u);
+        effectiveShopId=secondaryClaim.shopId;effectiveRole="owner";
        }else{
-        const primaryInvite=await db.collection("pendingOwnerInvites").doc(email).get();
-        if(primaryInvite.exists){const ownerClaim=await claimOwnerInvite(u);effectiveShopId=ownerClaim.shopId;effectiveRole=ownerClaim.role}
-        else{
-         const secondaryClaim=await claimSecondaryOwnerInvite(u);
-         effectiveShopId=secondaryClaim.shopId;effectiveRole="owner";
+        const directLicense=await db.collection("licenses").doc(u.uid).get(),directData=directLicense.data()||{},directExpiry=directData.expiresAt?.toDate?.();
+        if(directLicense.exists&&String(directData.email||"").toLowerCase()===email&&directData.status==="active"&&directExpiry&&directExpiry>new Date()){
+         effectiveShopId=u.uid;effectiveRole="owner";
+        }else{
+         if(!ownerInvite.exists)throw Error("ဤ Gmail ကို Platform Owner က ခွင့်ပြုမထားသေးပါ။");
+         const ownerClaim=await claimOwnerInvite(u);
+         effectiveShopId=ownerClaim.shopId;effectiveRole=ownerClaim.role;
         }
        }
       }

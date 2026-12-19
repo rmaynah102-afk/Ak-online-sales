@@ -50,12 +50,12 @@ jobs:
           node - <<'NODE'
           const fs=require('fs'),vm=require('vm'),crypto=require('crypto');
           const html=fs.readFileSync('v2/index.html','utf8');
-          const scripts=[...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\\/script>/gi)].filter(([,attrs])=>!/\bsrc\s*=/.test(attrs));
+          const scripts=[...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)].filter(([,attrs])=>!/\bsrc\s*=/.test(attrs));
           if(!scripts.length)throw new Error('No inline app JavaScript found');
           scripts.forEach(([, ,code],i)=>new vm.Script(code,{filename:'v2-inline-'+(i+1)}));
           const ids=new Set([...html.matchAll(/\bid="([^"]+)"/g)].map(x=>x[1]));
           const buttons=[...html.matchAll(/<button\b[^>]*\bid="([^"]+)"/g)].map(x=>x[1]);
-          const direct=new Set([...html.matchAll(/\$\(["']([^"']+)["']\)\\.(?:onclick|addEventListener)\s*=/g)].map(x=>x[1]));
+          const direct=new Set([...html.matchAll(/\$\(["']([^"']+)["']\)\.(?:onclick|addEventListener)\s*=/g)].map(x=>x[1]));
           const inline=new Set([...html.matchAll(/<button\b[^>]*\bid="([^"]+)"[^>]*onclick=/g)].map(x=>x[1]));
           const missingButtons=[...new Set(buttons)].filter(id=>!direct.has(id)&&!inline.has(id)&&!['shareReceiptBtn','akLiveRepairCheck'].includes(id));
           if(missingButtons.length)throw new Error('Buttons without handlers: '+missingButtons.join(', '));

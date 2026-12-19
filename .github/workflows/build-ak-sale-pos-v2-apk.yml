@@ -85,6 +85,8 @@ jobs:
           cp v2/manifest.webmanifest www/manifest.webmanifest
           cp v2/sw.js www/sw.js
           cp v2/icon.svg www/icon.svg
+          cp v2/live-repair-loader.js www/live-repair-loader.js
+          test -s www/live-repair-loader.js
           sed -i 's#../firebase-config.js#./firebase-config.js#g' www/index.html
           cat > capacitor.config.json <<'JSON'
           {
@@ -123,6 +125,8 @@ jobs:
           if(!html.includes('async function akStartBarcodeScanner')||!html.includes('window.akPrintRawToDefault')||!html.includes('shareReceiptImage')||!html.includes('id="adCanvas"')||!html.includes('id="exportCsv"')) throw new Error('Barcode, native printer, social advertising or CSV/PDF modules are missing');
           const firebaseBundle='www/vendor/firebase-compat.js';
           if(!fs.existsSync(firebaseBundle)||fs.statSync(firebaseBundle).size<100000) throw new Error('Local Firebase SDK bundle is missing');
+          if(!fs.existsSync('www/live-repair-loader.js')||!fs.readFileSync('www/live-repair-loader.js','utf8').includes('live-repair-manifest.json')) throw new Error('Live repair loader is missing');
+          if(!html.includes('id=\"akLiveRepairCheck\"')||!html.includes('id=\"akLiveRepairStatus\"')||!html.includes('./live-repair-loader.js')) throw new Error('Live repair controls are missing');
           if(!html.includes('./vendor/firebase-compat.js')||!html.includes('https://www.gstatic.com/firebasejs/10.12.2/')||!html.includes('firebase-app-compat.js')||!html.includes('firebase-auth-compat.js')||!html.includes('firebase-firestore-compat.js')) throw new Error('APK must include the proven Firebase 10.12.2 CDN loader with bundled local fallback');
           if(!fs.existsSync('www/firebase-config.js')) throw new Error('Firebase web config was not copied into APK assets');
           if(!fs.existsSync('www/vendor/xlsx.full.min.js')||!html.includes('ensureXlsx()')) throw new Error('Offline Excel workbook library or Excel loader contract is missing from APK assets');

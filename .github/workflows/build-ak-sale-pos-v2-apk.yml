@@ -115,7 +115,7 @@ jobs:
           node - <<'NODE'
           const fs=require('fs');
           const run=Number(process.env.GITHUB_RUN_NUMBER||1);
-          const versionName='2.0.'+run;
+          const versionName='2.1.'+run;
           const versionCode=1000000+run;
           const file='www/index.html';
           let html=fs.readFileSync(file,'utf8');

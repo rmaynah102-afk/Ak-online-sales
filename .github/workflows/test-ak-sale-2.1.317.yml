@@ -8,7 +8,6 @@ on:
       - "scripts/**"
       - "functions/**"
       - "firebase-config.js"
-      - "cloudflare/**"
       - "firestore.rules"
       - "tests/firestore/**"
       - ".github/workflows/test-ak-sale-2.1.317.yml"
@@ -73,5 +72,3 @@ jobs:
           ./tests/firestore/node_modules/.bin/firebase emulators:exec \
             --project demo-ak-sale-rules --only firestore \
             "./tests/firestore/node_modules/.bin/mocha tests/firestore/firestore.rules.test.js"
-      - name: Run Cloudflare Worker authentication and provisioning tests
-        run: node --test cloudflare/worker.test.mjs

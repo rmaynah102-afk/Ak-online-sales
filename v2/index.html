@@ -169,9 +169,25 @@ th{background:linear-gradient(180deg,#e8edf2,#cbd5df);color:#183451}
 </div>
 </section>
 <section id="tab-ads" class="card hidden">
-<h2>လူမှုကွန်ရက် ကြော်ငြာဖန်တီးရန်</h2><p class="muted">ကုန်ပစ္စည်းအမည်၊ ဈေးနှုန်း၊ ဆက်သွယ်ရန်နှင့် ဓာတ်ပုံဖြင့် 1080×1080 ကြော်ငြာပုံဖန်တီးပြီး Android Share Menu မှ Viber၊ TikTok၊ Facebook စသည်သို့ မျှဝေနိုင်သည်။</p>
-<div class="grid"><div><label>ပစ္စည်းရွေးရန်</label><select id="adProduct"><option value="">ကိုယ်တိုင်ဖြည့်မည်</option></select></div><div><label>ပစ္စည်းအမည်</label><input id="adName"></div><div><label>ဈေးနှုန်း (MMK)</label><input id="adPrice" type="number" min="0"></div><div><label>ဆက်သွယ်ရန်</label><input id="adContact" placeholder="ဖုန်း / Viber"></div><div><label>ပစ္စည်းဓာတ်ပုံ</label><input id="adPhoto" type="file" accept="image/*"></div></div>
-<div class="row"><button id="makeAd">ကြော်ငြာပုံဖန်တီးမည်</button><button id="shareAd" class="secondary">Viber / TikTok / Social Share</button><button id="downloadAd" class="secondary">ပုံဒေါင်းလုဒ်</button></div><canvas id="adCanvas" width="1080" height="1080" style="width:100%;max-width:560px;border-radius:12px;border:1px solid #dce4ef;background:#fff"></canvas><div id="adStatus" class="muted"></div>
+<h2>နိုင်ငံတကာစံနှုန်း ကြော်ငြာဖန်တီးရေး</h2>
+<p class="muted">ဆိုင်အမှတ်တံဆိပ်၊ ဆိုင်အချက်အလက်၊ ထုတ်ကုန်ဓာတ်ပုံ၊ ကြော်ငြာခေါင်းစဉ်၊ အကျိုးကျေးဇူး၊ ဈေးနှုန်းနှင့် ဆက်သွယ်ရန်ကို စနစ်တကျ စီစဉ်ပြီး Social Media ပုံနှင့် A4 ကြော်ငြာစာရွက် ထုတ်နိုင်သည်။</p>
+<div class="grid">
+ <div><label>ဆိုင်အမည်</label><input id="adShopName" maxlength="100" placeholder="ဆိုင်အမည်"></div>
+ <div><label>ဆိုင်လိပ်စာ</label><input id="adAddress" maxlength="180" placeholder="လိပ်စာ / မြို့"></div>
+ <div><label>ဆိုင်ဖုန်း / Viber</label><input id="adContact" maxlength="80" placeholder="09xxxxxxxxx"></div>
+ <div><label>ပစ္စည်းရွေးရန်</label><select id="adProduct"><option value="">ကိုယ်တိုင်ဖြည့်မည်</option></select></div>
+ <div><label>ပစ္စည်း / ဝန်ဆောင်မှုအမည်</label><input id="adName" maxlength="100"></div>
+ <div><label>ကြော်ငြာခေါင်းစဉ်</label><input id="adHeadline" maxlength="100" placeholder="အထူးကမ်းလှမ်းမှု"></div>
+ <div><label>ဈေးနှုန်း (MMK)</label><input id="adPrice" type="number" min="0"></div>
+ <div><label>အထူးကမ်းလှမ်းချက်</label><input id="adOffer" maxlength="100" placeholder="လက်ကားဈေး / အထူးလျှော့ဈေး"></div>
+ <div><label>ကြော်ငြာစာသား / အကျိုးကျေးဇူး</label><textarea id="adDescription" maxlength="500" rows="3" placeholder="ပစ္စည်းအကြောင်း၊ အားသာချက်၊ ဝယ်ယူရန်အကြောင်းရင်း"></textarea></div>
+ <div><label>လုပ်ဆောင်ရန် စာသား</label><input id="adCta" maxlength="50" value="ယခုပင် ဆက်သွယ်ဝယ်ယူပါ"></div>
+ <div><label>သက်တမ်း / နောက်ဆုံးရက်</label><input id="adValidUntil" type="date"></div>
+ <div><label>ထုတ်ကုန်ဓာတ်ပုံ</label><input id="adPhoto" type="file" accept="image/*"></div>
+</div>
+<div class="row"><button id="makeAd">ကြော်ငြာပုံဖန်တီးမည်</button><button id="shareAd" class="secondary">Viber / Social Share</button><button id="downloadAd" class="secondary">ပုံဒေါင်းလုဒ်</button><button id="printAd" class="secondary">ကြော်ငြာစာရွက် Print</button></div>
+<div class="row"><label>Print မိတ္တူအရေအတွက် <input id="adCopies" type="number" min="1" max="20" value="1"></label></div>
+<canvas id="adCanvas" width="1080" height="1350" style="width:100%;max-width:560px;border-radius:12px;border:1px solid #dce4ef;background:#fff"></canvas><div id="adStatus" class="muted"></div>
 </section>
 <section id="tab-backup" class="card hidden"><h2>ဒေတာအရန်သိမ်းဆည်းခြင်း / ပြန်လည်ရယူခြင်း</h2><p class="muted">ဆိုင်ဒေတာကို JSON ဖိုင်အဖြစ် သိမ်းနိုင်သည်။ Restore လုပ်ရာတွင် Backup ထဲရှိ ID များကို Update လုပ်ပြီး မပါသောအဟောင်းဒေတာများကို မဖျက်ပါ။</p><div class="row"><button id="exportData">ဒေတာအရန်ဖိုင် သိမ်းရန်</button><input id="importFile" type="file" accept="application/json"></div><button id="restoreData" class="danger">အရန်ဖိုင်မှ ဒေတာပြန်ယူရန်</button></section>
 </section>
@@ -1442,37 +1458,75 @@ $("testPrinter").onclick=async()=>{
 $("systemPrint").onclick=()=>window.print();
 printerTypeChanged();printerRender();
 
-// Social advert image creator and native share-sheet handoff (no automatic posting).
+// International-style advert composer with a social 4:5 layout and printable A4 flyer.
 let adImage=null,adReady=false;
 $("adProduct").onchange=()=>{const p=products.find(x=>x.id===$("adProduct").value);if(p){$("adName").value=p.name;$("adPrice").value=p.retail||""}};
-async function makeSocialAd(){
- const name=$("adName").value.trim(),price=$("adPrice").value,contact=$("adContact").value.trim(),file=$("adPhoto").files[0],canvas=$("adCanvas"),ctx=canvas.getContext("2d");
- if(!name)throw Error("ပစ္စည်းအမည် ဖြည့်ပါ။");
- const gradient=ctx.createLinearGradient(0,0,1080,1080);gradient.addColorStop(0,"#071b42");gradient.addColorStop(.55,"#1454a5");gradient.addColorStop(1,"#07122f");ctx.fillStyle=gradient;ctx.fillRect(0,0,1080,1080);
- ctx.strokeStyle="#e9b84e";ctx.lineWidth=18;ctx.strokeRect(22,22,1036,1036);
- ctx.fillStyle="#fff";ctx.textAlign="center";ctx.font="bold 48px system-ui";ctx.fillText("AK HARDWARE & ELECTRICAL",540,105);
- ctx.fillStyle="#f4c65e";ctx.font="bold 70px system-ui";ctx.fillText("အထူးရောင်းချမှု",540,205);
- if(file){adImage=await new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>resolve(im);im.onerror=()=>reject(Error("ဓာတ်ပုံဖွင့်မရပါ"));im.src=URL.createObjectURL(file)});const maxW=820,maxH=480,scale=Math.min(maxW/adImage.width,maxH/adImage.height),w=adImage.width*scale,h=adImage.height*scale;ctx.fillStyle="#fff";ctx.fillRect(130,250,820,500);ctx.drawImage(adImage,(1080-w)/2,260+(480-h)/2,w,h)}else{ctx.fillStyle="#fff";ctx.fillRect(130,250,820,500);ctx.fillStyle="#102c55";ctx.font="bold 96px system-ui";ctx.fillText("AK",540,540);ctx.font="bold 38px system-ui";ctx.fillText("Hardware & Electrical",540,610)}
- ctx.fillStyle="#fff";ctx.font="bold 58px system-ui";ctx.fillText(name.slice(0,32),540,830);
- if(price){ctx.fillStyle="#f4c65e";ctx.font="bold 58px system-ui";ctx.fillText(Number(price).toLocaleString()+" MMK",540,915)}
- ctx.fillStyle="#fff";ctx.font="32px system-ui";ctx.fillText(contact||"ဆက်သွယ်ရန် · AK Hardware & Electrical",540,985);
- adReady=true;status("1080×1080 ကြော်ငြာပုံ ဖန်တီးပြီးပါပြီ။","adStatus");return canvas;
+function adText(id,fallback=""){return String($(id)?.value||fallback).trim()}
+function drawAdWrap(ctx,text,x,y,maxWidth,lineHeight,maxLines,font,color,align="left"){
+ ctx.font=font;ctx.fillStyle=color;ctx.textAlign=align;
+ const chars=Array.from(String(text||""));let line="",lines=[];
+ for(const ch of chars){const next=line+ch;if(ctx.measureText(next).width>maxWidth&&line){lines.push(line);line=ch;if(lines.length>=maxLines)break}else line=next}
+ if(line&&lines.length<maxLines)lines.push(line);
+ if(chars.length&&lines.length===maxLines&&lines[lines.length-1]!==chars.slice(0).join("")&&ctx.measureText(lines[lines.length-1]+"…").width<=maxWidth)lines[lines.length-1]+="…";
+ lines.forEach((v,i)=>ctx.fillText(v,x,y+i*lineHeight));
+ return y+lines.length*lineHeight;
 }
-$("makeAd").onclick=async()=>{try{await makeSocialAd()}catch(e){status(errText(e),"adStatus")}};
-$("downloadAd").onclick=async()=>{try{if(!adReady)await makeSocialAd();const a=document.createElement("a");a.download="AK-Hardware-Ad.png";a.href=$("adCanvas").toDataURL("image/png");a.click()}catch(e){status(errText(e),"adStatus")}};
+async function loadAdPhoto(){
+ const file=$("adPhoto").files[0];if(!file)return null;
+ if(!file.type.startsWith("image/")||file.size>8*1024*1024)throw Error("ဓာတ်ပုံသည် Image ဖြစ်ရမည်၊ 8 MB ထက်မကြီးရပါ။");
+ return await new Promise((resolve,reject)=>{const url=URL.createObjectURL(file),im=new Image();im.onload=()=>{URL.revokeObjectURL(url);resolve(im)};im.onerror=()=>{URL.revokeObjectURL(url);reject(Error("ဓာတ်ပုံဖွင့်မရပါ"))};im.src=url});
+}
+async function makeSocialAd(){
+ const name=adText("adName"),shop=adText("adShopName",adText("profileShopName","AK Sale ဆိုင်")),headline=adText("adHeadline","အထူးကမ်းလှမ်းမှု"),price=adText("adPrice"),offer=adText("adOffer"),description=adText("adDescription"),contact=adText("adContact"),address=adText("adAddress"),cta=adText("adCta","ယခုပင် ဆက်သွယ်ဝယ်ယူပါ"),valid=adText("adValidUntil");
+ if(!name)throw Error("ပစ္စည်း / ဝန်ဆောင်မှုအမည် ဖြည့်ပါ။");
+ if(!shop)throw Error("ဆိုင်အမည် ဖြည့်ပါ။");
+ const canvas=$("adCanvas"),ctx=canvas.getContext("2d");canvas.width=1080;canvas.height=1350;
+ ctx.fillStyle="#f4f6fa";ctx.fillRect(0,0,1080,1350);
+ ctx.fillStyle="#09264a";ctx.fillRect(0,0,1080,280);
+ ctx.fillStyle="#e9b84e";ctx.fillRect(0,270,1080,12);
+ drawAdWrap(ctx,shop,76,92,920,56,1,"bold 48px system-ui, 'Noto Sans Myanmar'","#ffffff");
+ drawAdWrap(ctx,headline,76,178,920,76,2,"bold 64px system-ui, 'Noto Sans Myanmar'","#f5c85d");
+ const im=await loadAdPhoto();
+ ctx.fillStyle="#ffffff";ctx.fillRect(64,320,952,570);
+ if(im){const scale=Math.min(912/im.width,530/im.height),w=im.width*scale,h=im.height*scale;ctx.drawImage(im,540-w/2,605-h/2,w,h)}
+ else{ctx.fillStyle="#dbe4ee";ctx.fillRect(64,320,952,570);ctx.fillStyle="#284a70";drawAdWrap(ctx,name,540,560,820,58,3,"bold 56px system-ui, 'Noto Sans Myanmar'","#284a70","center")}
+ let y=940;
+ drawAdWrap(ctx,name,78,y,920,58,2,"bold 54px system-ui, 'Noto Sans Myanmar'","#102744");y+=116;
+ if(description)y=drawAdWrap(ctx,description,80,y,920,42,3,"32px system-ui, 'Noto Sans Myanmar'","#354d68")+10;
+ if(price){ctx.fillStyle="#e9b84e";ctx.fillRect(70,y+6,940,100);drawAdWrap(ctx,Number(price).toLocaleString("en-US")+" MMK",540,y+76,880,60,1,"bold 56px system-ui","#09264a","center");y+=128}
+ if(offer){drawAdWrap(ctx,offer,80,y,920,40,2,"bold 34px system-ui, 'Noto Sans Myanmar'","#a35c00");y+=76}
+ ctx.fillStyle="#09264a";ctx.fillRect(64,1180,952,112);
+ drawAdWrap(ctx,cta,540,1230,880,48,1,"bold 38px system-ui, 'Noto Sans Myanmar'","#ffffff","center");
+ drawAdWrap(ctx,[contact,address,valid?"နောက်ဆုံးရက်: "+valid:""].filter(Boolean).join("  ·  "),540,1330,1000,28,1,"24px system-ui, 'Noto Sans Myanmar'","#263b55","center");
+ adReady=true;status("1080 × 1350 ကြော်ငြာပုံ ဖန်တီးပြီးပါပြီ။","adStatus");return canvas;
+}
+$("makeAd").onclick=async()=>{const b=$("makeAd");b.disabled=true;try{await makeSocialAd()}catch(e){status(errText(e),"adStatus")}finally{b.disabled=false}};
+$("downloadAd").onclick=async()=>{try{if(!adReady)await makeSocialAd();const a=document.createElement("a");a.download="AK-Sale-Advertisement.png";a.href=$("adCanvas").toDataURL("image/png");a.click()}catch(e){status(errText(e),"adStatus")}};
 $("shareAd").onclick=async()=>{
  try{
   if(!adReady)await makeSocialAd();
   const canvas=$("adCanvas"),blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/png"));if(!blob)throw Error("ကြော်ငြာပုံ မရပါ");
-  const name=$("adName").value.trim(),caption=name+" · "+($("adPrice").value?$("adPrice").value+" MMK · ":"")+($("adContact").value||"AK Hardware & Electrical");
+  const caption=[adText("adShopName"),adText("adHeadline"),adText("adName"),adText("adPrice")?adText("adPrice")+" MMK":"",adText("adDescription"),adText("adContact"),adText("adAddress")].filter(Boolean).join("\n");
   const api=window.Capacitor?.isNativePlatform?.()&&window.Capacitor?.Plugins?.AkPrinter;
-  if(api?.shareReceiptImage){const data=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result).split(",")[1]);r.onerror=reject;r.readAsDataURL(blob)});await api.shareReceiptImage({data,fileName:"AK-Hardware-Ad.png",text:caption,title:name});return}
-  const file=new File([blob],"AK-Hardware-Ad.png",{type:"image/png"});
-  if(navigator.canShare?.({files:[file]})){await navigator.share({files:[file],title:name,text:caption});return}
-  await $("downloadAd").click();try{await navigator.clipboard.writeText(caption)}catch(_){}status("ပုံဒေါင်းလုဒ်လုပ်ပြီး စာသား Copy လုပ်ထားသည်။ Viber/TikTok တွင် ကိုယ်တိုင်တင်ပါ။","adStatus");
+  if(api?.shareReceiptImage){const data=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result).split(",")[1]);r.onerror=reject;r.readAsDataURL(blob)});await api.shareReceiptImage({data,fileName:"AK-Sale-Advertisement.png",text:caption,title:adText("adHeadline")});return}
+  const file=new File([blob],"AK-Sale-Advertisement.png",{type:"image/png"});
+  if(navigator.canShare?.({files:[file]})){await navigator.share({files:[file],title:adText("adHeadline"),text:caption});return}
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000);
+  await shareTextPayload("AK Sale ကြော်ငြာစာသား",caption);
  }catch(e){if(e.name!=="AbortError")status(errText(e),"adStatus")}
 };
-
+$("printAd").onclick=async()=>{
+ try{
+  if(!adReady)await makeSocialAd();
+  const copies=Math.max(1,Math.min(20,Number($("adCopies").value)||1)),canvas=$("adCanvas"),image=canvas.toDataURL("image/png");
+  const details=[adText("adContact"),adText("adAddress"),adText("adValidUntil")?"နောက်ဆုံးရက်: "+adText("adValidUntil"):""].filter(Boolean).join(" · ");
+  const page='<article class="flyer"><img src="'+image+'"><p>'+esc(details)+'</p></article>';
+  const html='<!doctype html><html lang="my"><meta charset="utf-8"><title>AK Sale Advertisement</title><style>@page{size:A4;margin:10mm}body{font-family:system-ui,"Noto Sans Myanmar",sans-serif;margin:0}.flyer{page-break-after:always;break-after:page;text-align:center}.flyer:last-child{page-break-after:auto;break-after:auto}.flyer img{width:100%;height:auto;max-height:265mm;object-fit:contain}.flyer p{font-size:10pt}</style>'+Array.from({length:copies},()=>page).join("")+'<script>window.onload=()=>setTimeout(()=>window.print(),300)<\/script></html>';
+  const api=window.Capacitor?.isNativePlatform?.()&&window.Capacitor?.Plugins?.AkPrinter;
+  if(api?.printHtml){await api.printHtml({html,title:"AK Sale Advertisement"});return}
+  const w=window.open("","_blank");if(!w)throw Error("Print စာမျက်နှာဖွင့်ရန် Browser ခွင့်ပြုချက်လိုသည်။");w.document.open();w.document.write(html);w.document.close();
+ }catch(e){status(errText(e),"adStatus")}
+};
 // CSV/Excel export and receipt printing via native ESC/POS or Android Print dialog.
 function xmlEscape(v){return String(v??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&apos;")}
 function excelCell(v){if(typeof v==="number")return '<Cell><Data ss:Type="Number">'+v+'</Data></Cell>';return '<Cell><Data ss:Type="String">'+xmlEscape(v??"")+'</Data></Cell>'}

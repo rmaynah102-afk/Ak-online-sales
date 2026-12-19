@@ -132,7 +132,7 @@ jobs:
           if(!html.includes('id=\"akLiveRepairCheck\"')||!html.includes('id=\"akLiveRepairStatus\"')||!html.includes('./live-repair-loader.js')) throw new Error('Live repair controls are missing');
           if(!html.includes('./vendor/firebase-compat.js')||!html.includes('https://www.gstatic.com/firebasejs/10.12.2/')||!html.includes('firebase-app-compat.js')||!html.includes('firebase-auth-compat.js')||!html.includes('firebase-firestore-compat.js')) throw new Error('APK must include the proven Firebase 10.12.2 CDN loader with bundled local fallback');
           if(!fs.existsSync('www/firebase-config.js')) throw new Error('Firebase web config was not copied into APK assets');
-          if(!fs.existsSync('www/vendor/xlsx.full.min.js')||!html.includes('ensureXlsx()')||!/async function ensureXlsx\\s*\\(/.test(html)||!html.includes('./vendor/xlsx.full.min.js')) throw new Error('Offline Excel workbook library or working lazy-loader is missing from APK assets');
+          if(!fs.existsSync('www/vendor/xlsx.full.min.js')||!html.includes('ensureXlsx()')||!/async function ensureXlsx\s*\\(/.test(html)||!html.includes('./vendor/xlsx.full.min.js')) throw new Error('Offline Excel workbook library or working lazy-loader is missing from APK assets');
           if(!fs.readFileSync('native/android/AkPrinterPlugin.java','utf8').includes('public void shareFile(PluginCall call)')) throw new Error('Native CSV / Excel file sharing bridge is missing');
           const config=JSON.parse(fs.readFileSync('capacitor.config.json','utf8'));
           if(config.appId!=='com.ak.hardware.sales'||config.plugins?.FirebaseAuthentication?.providers?.includes('google.com')!==true) throw new Error('Capacitor Android package or Google provider config is invalid');

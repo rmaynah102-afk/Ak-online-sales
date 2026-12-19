@@ -33,6 +33,9 @@ rep('$("salePaid").value="0";$("saleCustomer").value="";','$("salePaid").value="
 rep('$("clearSaleCart").onclick=()=>{saleCart=[];renderSaleCart()};','$("clearSaleCart").onclick=()=>{saleCart=[];renderSaleCart()};$("saleDiscount").oninput=renderSaleCart;','sale discount preview handler');
 
 rep('async function getRecentRows(name,limit=500){const snap=await col(name).orderBy("createdAt","desc").limit(limit).get();return snap.docs.map(d=>({id:d.id,...d.data()}))}','async function getRecentRows(name,limit=500){const rows=[],pageSize=Math.max(1,Math.min(500,Number(limit)||500));let last=null;while(true){let query=col(name).orderBy("createdAt","desc").limit(pageSize);if(last)query=query.startAfter(last);const snap=await query.get();rows.push(...snap.docs.map(d=>({id:d.id,...d.data()})));if(snap.size<pageSize)break;last=snap.docs[snap.docs.length-1]}return rows}','paginate all audit and history records');
+
+rep('items.forEach((item,i)=>{const cost=Number(costSnaps[i]?.data()?.cost||0);costTotal+=cost*item.qty;profitTotal+=(item.price-cost)*item.qty});','items.forEach((item,i)=>{const cost=Number(costSnaps[i]?.data()?.cost||0);costTotal+=cost*item.qty;profitTotal+=(item.price-cost)*item.qty});profitTotal-=discount;','deduct invoice discount from online profit');
+rep('profitTotal+=(item.price-Number(p.cost||0))*item.qty}\\n   for(const [id,qty] of groupedQty)','profitTotal+=(item.price-Number(p.cost||0))*item.qty}\\n   profitTotal-=discount;\\n   for(const [id,qty] of groupedQty)','deduct invoice discount from offline profit');
 const lines=[
 '<script>',
 '/* AK_APK_QUOTATION_V1 · per-shop local drafts; never changes stock or sales */',

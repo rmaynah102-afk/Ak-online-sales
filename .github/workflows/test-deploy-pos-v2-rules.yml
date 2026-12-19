@@ -1,7 +1,7 @@
 name: Test AK Sale POS 2.0 Firestore rules
 on:
   push:
-    branches: [ak-sale-pos-v2-main, ak-pos-professional-audit-2026-12, main]
+    branches: [ak-sale-pos-v2-main, ak-pos-professional-audit-2026-12, ak-sale-professional-repair-2026-12-19, main]
     paths:
       - "firestore.rules"
       - "tests/firestore/**"

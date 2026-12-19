@@ -36,9 +36,10 @@ const api=window.AKLiveRepair={
    const source=await pr.text();
    if(source.length>300000)throw new Error("Repair patch အရွယ်အစားကန့်သတ်ချက်ကျော်နေသည်");
    if(!crypto?.subtle)throw new Error("ဤ Android WebView တွင် checksum စစ်ဆေးမှု မရပါ");
-   const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(source));
+   const normalized=source.replace(/^\\uFEFF/,"").replace(/\\r\\n?/g,"\\n");
+   const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(normalized));
    const actual=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");
-   if(actual.toLowerCase()!==manifest.sha256.toLowerCase())throw new Error("Repair checksum မကိုက်ညီပါ");
+   if(actual.toLowerCase()!==manifest.sha256.toLowerCase())throw new Error("Repair checksum မကိုက်ညီပါ · expected "+manifest.sha256.slice(0,12)+" / actual "+actual.slice(0,12));
    const node=document.createElement("script");
    node.textContent=source+"\n//# sourceURL=ak-sale-live-repair-"+manifest.version+".js";
    (document.head||document.documentElement).appendChild(node);node.remove();

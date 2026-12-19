@@ -731,7 +731,7 @@ describe('AK Sale Firestore security baseline', function () {
     }, { merge: true }));
   });
 
-  it('allows a secondary shop owner to manage the two staff slots', async () => {
+  it('allows a secondary shop owner to manage staff and issue Google employee invites for the same shop', async () => {
     await seedLicense('shop-a');
     await testEnv.withSecurityRulesDisabled(async (context) => {
       await setDoc(doc(context.firestore(), 'shopMembers', 'co-owner-uid'), {
@@ -742,6 +742,11 @@ describe('AK Sale Firestore security baseline', function () {
     const ownerDb = testEnv.authenticatedContext('co-owner-uid', {
       email: 'co-owner@example.com', email_verified: true,
     }).firestore();
+    await assertSucceeds(setDoc(doc(ownerDb, 'shopInvites', 'ACACACACACACACACACACACACACACACAC'), {
+      shopId: 'shop-a', role: 'cashier', email: 'staff-co-owner@example.com',
+      status: 'open', createdAt: serverTimestamp(), expiresAt: futureTimestamp(1),
+      createdBy: 'co-owner-uid',
+    }));
     const createdAt = Timestamp.now();
     const batch = writeBatch(ownerDb);
     batch.set(doc(ownerDb, 'shopMembers', 'staff-co-owner-001'), {

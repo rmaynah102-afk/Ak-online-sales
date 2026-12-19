@@ -1571,9 +1571,18 @@ window.printSaleReceipt=async(id,preopenedWindow=null)=>{
   if(preopenedWindow&&!preopenedWindow.closed)preopenedWindow.close();
   return {mode:"direct",printer:printer.name};
  }
+ const full=receiptMarkup(sale,c),nativeApi=window.Capacitor?.isNativePlatform?.()&&window.Capacitor?.Plugins?.AkPrinter;
+ if(nativeApi?.printHtml){
+  if(preopenedWindow&&!preopenedWindow.closed)preopenedWindow.close();
+  const paperWidthMm=c.paper==="58mm"?58:c.paper==="80mm"?80:c.paper==="A5"?148:c.paper==="A4"?210:c.width;
+  const paperHeightMm=c.paper==="A5"?210:c.paper==="A4"?297:(c.height||297);
+  await nativeApi.printHtml({html:full,title:"AK Sale ဘောင်ချာ "+String(id).slice(-10),paperWidthMm,paperHeightMm,landscape:c.orientation==="landscape"});
+  await writeAudit("sale.receipt_print",{saleId:id,printer:printer?.name||"Android Print Service",printerType:"system",mode:"android-system-print",copies:c.copies,paper:c.paper});
+  return {mode:"android-system"};
+ }
  const w=preopenedWindow&&!preopenedWindow.closed?preopenedWindow:window.open("","_blank");
  if(!w)throw Error("Print စာမျက်နှာ မဖွင့်နိုင်ပါ။ Pop-up ခွင့်ပြုပါ သို့မဟုတ် Printer Menu မှ ပြန်ထုတ်ပါ။");
- const full=receiptMarkup(sale,c),style=full.slice(full.indexOf("<style>"),full.indexOf("</style>")+8),article=full.slice(full.indexOf("<article"),full.indexOf("</article>")+10),tail=full.slice(full.indexOf("</article>")+10,full.indexOf("</body>")),pages=Array.from({length:c.copies},()=>article).join('<div class="copy-break"></div>');
+ const style=full.slice(full.indexOf("<style>"),full.indexOf("</style>")+8),article=full.slice(full.indexOf("<article"),full.indexOf("</article>")+10),tail=full.slice(full.indexOf("</article>")+10,full.indexOf("</body>")),pages=Array.from({length:c.copies},()=>article).join('<div class="copy-break"></div>');
  w.onload=()=>{try{w.focus();w.print()}catch(e){status("Print Menu ဖွင့်မရပါ: "+errText(e),"printerStatus")}};
  w.document.open();w.document.write('<!doctype html><html lang="my"><head><meta charset="utf-8">'+style+'<style>.copy-break{page-break-after:always}</style></head><body>'+pages+tail+'</body></html>');w.document.close();
  await writeAudit("sale.receipt_print",{saleId:id,printer:printer?.name||"System / Browser",printerType:printer?.type||"system",mode:"system-print",copies:c.copies,paper:c.paper});

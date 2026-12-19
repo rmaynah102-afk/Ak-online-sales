@@ -31,6 +31,8 @@ if(saleAuditCount!==2)throw Error('Expected two sale audit payloads, found '+sal
 h=h.replaceAll(oldSaleAudit,newSaleAudit);
 rep('$("salePaid").value="0";$("saleCustomer").value="";','$("salePaid").value="0";$("saleDiscount").value="0";$("saleCustomer").value="";','clear sale discount');
 rep('$("clearSaleCart").onclick=()=>{saleCart=[];renderSaleCart()};','$("clearSaleCart").onclick=()=>{saleCart=[];renderSaleCart()};$("saleDiscount").oninput=renderSaleCart;','sale discount preview handler');
+
+rep('async function getRecentRows(name,limit=500){const snap=await col(name).orderBy("createdAt","desc").limit(limit).get();return snap.docs.map(d=>({id:d.id,...d.data()}))}','async function getRecentRows(name,limit=500){const rows=[],pageSize=Math.max(1,Math.min(500,Number(limit)||500));let last=null;while(true){let query=col(name).orderBy("createdAt","desc").limit(pageSize);if(last)query=query.startAfter(last);const snap=await query.get();rows.push(...snap.docs.map(d=>({id:d.id,...d.data()})));if(snap.size<pageSize)break;last=snap.docs[snap.docs.length-1]}return rows}','paginate all audit and history records');
 const lines=[
 '<script>',
 '/* AK_APK_QUOTATION_V1 · per-shop local drafts; never changes stock or sales */',

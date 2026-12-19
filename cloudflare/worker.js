@@ -193,10 +193,12 @@ async function createPublicInvoice(request,origin) {
   const rawItems=Array.isArray(sale.items)?sale.items:[{name:sale.productName||"ပစ္စည်း",qty:sale.qty||0,unit:"ခု",price:sale.price||0,total:sale.total||0}];
   if(rawItems.length>500)return json({ok:false,error:"invoice_item_limit_exceeded"},400,origin);
   const items=rawItems.map(item=>({
+    productId:String(item.productId||""),
     name:String(item.name||item.productName||"ပစ္စည်း").slice(0,180),
     qty:Math.max(0,Number(item.qty||0)),
-    unit:String(item.unit||"ခု").slice(0,30),
     price:Math.max(0,Number(item.price||0)),
+    priceType:String(item.priceType||"retail"),
+    unit:String(item.unit||"ခု").slice(0,30),
     total:Math.max(0,Number(item.total??(Number(item.qty||0)*Number(item.price||0))))
   }));
   const random=new Uint8Array(24);crypto.getRandomValues(random);

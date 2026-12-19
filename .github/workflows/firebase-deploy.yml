@@ -5,6 +5,7 @@ on:
     branches: [main, ak-sale-professional-repair-2026-12-19]
     paths:
       - 'index.html'
+      - 'v2/index.html'
       - 'app.html'
       - 'global.html'
       - 'community.html'
@@ -35,7 +36,7 @@ permissions:
 
 jobs:
   deploy:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/ak-sale-professional-repair-2026-12-19')
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -59,7 +60,7 @@ jobs:
           node - <<'NODE'
           const fs = require('fs');
           const vm = require('vm');
-          const pages = ['index.html', 'app.html', 'global.html', 'community.html'];
+          const pages = ['index.html', 'app.html', 'global.html', 'community.html', 'v2/index.html'];
           let checked = 0;
           for (const page of pages) {
             const html = fs.readFileSync(page, 'utf8');
@@ -74,11 +75,16 @@ jobs:
           console.log('JavaScript syntax OK:', checked, 'inline script block(s) across', pages.length, 'pages');
           NODE
 
-      - name: Deploy Hosting and Firestore rules/indexes (Spark-plan compatible)
+      - name: Deploy Hosting and Firestore rules/indexes on main
+        if: github.ref == 'refs/heads/main'
         run: firebase deploy --only hosting,firestore:rules,firestore:indexes --project ak-onlin-sales --non-interactive
 
+      - name: Deploy Firestore rules only on repair branch (Spark-plan compatible)
+        if: github.ref == 'refs/heads/ak-sale-professional-repair-2026-12-19'
+        run: firebase deploy --only firestore:rules --project ak-onlin-sales --non-interactive
+
   deploy-functions:
-    if: (github.event_name == 'push' && github.ref == 'refs/heads/ak-sale-professional-repair-2026-12-19') || (github.event_name == 'workflow_dispatch' && inputs.deploy_functions == true)
+    if: github.event_name == 'workflow_dispatch' && inputs.deploy_functions == true
     runs-on: ubuntu-latest
     steps:
       - name: Checkout

@@ -673,9 +673,12 @@ function applyRoleUI(){
 async function createMerchantStaff(){
  if(!user||!db||!shopId)throw Error("ဆိုင်အကောင့် Login အခြေအနေ မမှန်ပါ။");
  if(staffRole!=="owner")throw Error("ဆိုင်ရှင်သာ ဝန်ထမ်းအကောင့် ဖန်တီးနိုင်သည်။");
- const licenseSnap=await db.collection("licenses").doc(shopId).get();
- const license=licenseSnap.data()||{},expiry=license.expiresAt?.toDate?.().getTime?.()||0;
- if(!licenseSnap.exists||license.status!=="active"||expiry<=Date.now())throw Error("ဆိုင်သက်တမ်းကုန်နေပါသည်။ Owner ထံ ဆက်သွယ်ပါ။");
+ const platformOwner=isPlatformOwner()&&shopId===user.uid;
+ if(!platformOwner){
+  const licenseSnap=await db.collection("licenses").doc(shopId).get();
+  const license=licenseSnap.data()||{},expiry=license.expiresAt?.toDate?.().getTime?.()||0;
+  if(!licenseSnap.exists||license.status!=="active"||expiry<=Date.now())throw Error("ဆိုင်သက်တမ်းကုန်နေပါသည်။ Owner ထံ ဆက်သွယ်ပါ။");
+ }
  const name=$("staffName").value.trim(),role=$("staffRole").value,password=$("staffPassword").value;
  if(name.length<2||name.length>80)throw Error("ဝန်ထမ်းအမည် ၂ လုံးမှ ၈၀ လုံးအတွင်း ဖြည့်ပါ။");
  if(!["manager","cashier","employee"].includes(role))throw Error("ဝန်ထမ်းအမျိုးအစား မမှန်ပါ။");

@@ -324,40 +324,15 @@ function show(id){$("loginPanel").classList.toggle("hidden",id!=="loginPanel");$
 async function claimOwnerInvite(u){
  const email=String(u?.email||"").trim().toLowerCase();
  const googleProvider=(u?.providerData||[]).some(p=>p.providerId==="google.com");
- if(!u||!u.emailVerified||!googleProvider||!email||email===OWNER)throw Error("Platform Owner အတည်ပြုထားသော Google Gmail မဟုတ်ပါ");
- const inviteRef=db.collection("pendingOwnerInvites").doc(email),licenseRef=db.collection("licenses").doc(u.uid),capacityRef=db.collection("platformMeta").doc("shopCapacity");
- await db.runTransaction(async tx=>{
-  // Read the caller-owned invitation and license first. A previously claimed
-  // shop must be able to sign in again without reading the owner-only capacity
-  // counter (whose rules intentionally require a pending invitation).
-  const inviteSnap=await tx.get(inviteRef);
-  const licenseSnap=await tx.get(licenseRef);
-  const existing=licenseSnap.data()||{};
-  if(!inviteSnap.exists){
-   if(licenseSnap.exists&&String(existing.email||"").toLowerCase()===email&&existing.status==="active"&&existing.expiresAt?.toDate?.()>new Date())return;
-   throw Error("ဤ Gmail ကို Platform Owner က ခွင့်ပြုမထားသေးပါ");
-  }
-  const invite=inviteSnap.data()||{};
-  if(invite.email!==email)throw Error("Google Gmail Invitation မကိုက်ညီပါ");
-  if(invite.status==="claimed"&&invite.claimedUid===u.uid&&licenseSnap.exists&&existing.status==="active"&&existing.expiresAt?.toDate?.()>new Date())return;
-  if(invite.status!=="pending")throw Error("ဤ Invitation ကို အသုံးပြုပြီး သို့မဟုတ် ပိတ်ထားသည်");
-  if(!invite.expiresAt||invite.expiresAt.toDate()<=new Date())throw Error("ဆိုင်အကောင့် သက်တမ်းကုန်နေပါသည်။ Owner ထံ ဆက်သွယ်ပါ");
-  if(licenseSnap.exists){
-   const priorEmail=String(existing.email||"").trim().toLowerCase();
-   // Firebase Auth onCreate may have already created a pending_payment placeholder.
-   // Permit only that exact same-Gmail placeholder to be upgraded by its matching invitation.
-   if(priorEmail!==email||existing.status!=="pending_payment"||existing.plan!=="awaiting-owner-approval")throw Error("ဤ Google Account တွင် အသုံးပြုနေသော သို့မဟုတ် မကိုက်ညီသော License ရှိပြီးသားဖြစ်သည်။ Owner ထံ ဆက်သွယ်ပါ");
-  }
-  // Only first-time invitation claims need the capacity counter.
-  const capacitySnap=await tx.get(capacityRef);
-  if(!capacitySnap.exists)throw Error("Owner Control Center ကို အရင်ဖွင့်ပြီး ဆိုင်အကောင့်အရေအတွက် စစ်ဆေးပါ");
-  const count=Number(capacitySnap.data().activeShopCount);
-  if(!Number.isInteger(count)||count<0||count>=10000)throw Error("ဆိုင်အကောင့် ၁၀,၀၀၀ ပြည့်နေပါပြီ");
-  const now=firebase.firestore.FieldValue.serverTimestamp();
-  tx.set(licenseRef,{uid:u.uid,email,shopName:invite.shopName,industryType:invite.industryType||"general",status:"active",plan:"owner-managed",expiresAt:invite.expiresAt,provisionedBy:invite.invitedBy||OWNER,provisionedAt:now,updatedAt:now},{merge:true});
-  tx.update(inviteRef,{status:"claimed",claimedUid:u.uid,claimedAt:now});
-  tx.update(capacityRef,{activeShopCount:count+1,lastIssuedUid:u.uid,updatedAt:now});
- });
+ if(!u||!u.emailVerified||!googleProvider||!email||email===OWNER)throw Error("ဆိုင်ရှင်သည် Platform Owner ခွင့်ပြုထားသော Google Gmail ဖြင့်သာ ဝင်ရပါမည်။");
+ const result=await firebase.functions().httpsCallable("claimOwnerProvisioning")({});
+ const data=result?.data||{};
+ if(data.ok!==true||data.status!=="active"||!data.shopId)throw Error("Platform Owner အတည်ပြုချက် မရရှိသေးပါ။");
+ await u.getIdToken(true);
+ const token=await u.getIdTokenResult(true);
+ const shopId=String(data.shopId||token?.claims?.shopId||"");
+ if(!shopId||String(token?.claims?.shopId||"")!==shopId||token?.claims?.shopRole!=="owner")throw Error("ဆိုင်ရှင် Google Account ချိတ်ဆက်မှု မပြည့်စုံပါ။ ထပ်မံ Login ဝင်ပါ။");
+ return {shopId,role:"owner",secondaryOwner:data.secondaryOwner===true};
 }
 async function loadLocalFirebaseScript(path){await new Promise((resolve,reject)=>{const x=document.createElement("script");if(path==="./vendor/firebase-app-compat.js")x.src="./vendor/firebase-app-compat.js";else x.src=path;x.onload=resolve;x.onerror=()=>reject(Error("Firebase SDK ဖိုင်ဖွင့်မရပါ: "+path));document.head.appendChild(x)});}
 async function boot(){
@@ -413,10 +388,8 @@ async function boot(){
      const authInfo=await u.getIdTokenResult(true);
      const signInProvider=authInfo?.claims?.firebase?.sign_in_provider;
      let effectiveShopId=u.uid,effectiveRole="owner";
-     if(signInProvider==="password"){
-      const directLicense=await db.collection("licenses").doc(u.uid).get(),directData=directLicense.data()||{},directExpiry=directData.expiresAt?.toDate?.();
-      if(!directLicense.exists||String(directData.email||"").toLowerCase()!==email||directData.status!=="active"||!directExpiry||directExpiry<=new Date())throw Error("ဆိုင်အကောင့် မရှိပါ၊ သက်တမ်းကုန်နေပါသည် သို့မဟုတ် Owner က ပိတ်ထားသည်။");
-     }else{
+     if(signInProvider==="password")throw Error("ဆိုင်ရှင်အကောင့်သည် Google Login ဖြင့်သာ ဝင်ရောက်နိုင်ပါသည်။ ဝန်ထမ်းသည် Merchant Code ဖြင့် ဝင်ပါ။");
+     else{
       if(signInProvider!=="google.com"||u.emailVerified!==true)throw Error("ဆိုင်ရှင်သည် Owner သတ်မှတ်ပေးထားသော Gmail + Password ဖြင့် ဝင်ပါ။");
       if(navigator.onLine===false){
       const cachedClaims=await u.getIdTokenResult(),cachedShopId=String(cachedClaims?.claims?.shopId||u.uid);
@@ -434,7 +407,7 @@ async function boot(){
         effectiveShopId=u.uid;effectiveRole="owner";
        }else{
         const primaryInvite=await db.collection("pendingOwnerInvites").doc(email).get();
-        if(primaryInvite.exists){await claimOwnerInvite(u);effectiveShopId=u.uid;effectiveRole="owner"}
+        if(primaryInvite.exists){const ownerClaim=await claimOwnerInvite(u);effectiveShopId=ownerClaim.shopId;effectiveRole=ownerClaim.role}
         else{
          try{
           await firebase.functions().httpsCallable("claimSecondaryShopOwnerInvite")({});
@@ -485,7 +458,7 @@ function friendlyAuthError(e){
  return map[code]||e?.message||String(e);
 }
 function isPlatformOwner(u=user){return !!u&&String(u.email||"").trim().toLowerCase()===OWNER}
-$("loginType").onchange=()=>{const m=$("loginType").value,st=m==="staff",gst=m==="staffGoogle",ow=m==="owner",sh=m==="shop";$("emailLoginFields").classList.toggle("hidden",!sh);$("staffLoginFields").classList.toggle("hidden",!st);$("staffGoogleFields").classList.toggle("hidden",!gst);$("passwordLoginFields").classList.toggle("hidden",!(st||sh));$("loginBtn").classList.toggle("hidden",ow||gst);$("staffGoogleBtn").classList.toggle("hidden",!gst);$("loginBtn").textContent=sh?"ဆိုင်ရှင် Login":"ဝန်ထမ်း Login";$("shopGoogleBtn").classList.toggle("hidden",!sh);$("ownerGoogleBtn").classList.toggle("hidden",!ow);status(st?"Merchant Code နှင့် Password ဖြင့် ဝင်ပါ။":gst?"ဖိတ်ကြားကုဒ်နှင့် ကိုက်ညီသော Google Gmail ဖြင့် ဝင်ပါ။":ow?"Platform Owner သည် Google Account ဖြင့်ဝင်ပါ။":"Owner သတ်မှတ်ပေးထားသော Gmail + Password ဖြင့် ဆိုင်ရှင် Login ဝင်ပါ။")};
+$("loginType").onchange=()=>{const m=$("loginType").value,st=m==="staff",gst=m==="staffGoogle",ow=m==="owner",sh=m==="shop";$("emailLoginFields").classList.toggle("hidden",!sh);$("staffLoginFields").classList.toggle("hidden",!st);$("staffGoogleFields").classList.toggle("hidden",!gst);$("passwordLoginFields").classList.toggle("hidden",!st);$("loginBtn").classList.toggle("hidden",ow||gst||sh);$("staffGoogleBtn").classList.toggle("hidden",!gst);$("loginBtn").textContent="ဝန်ထမ်း Login";$("shopGoogleBtn").classList.toggle("hidden",!sh);$("ownerGoogleBtn").classList.toggle("hidden",!ow);status(st?"Merchant Code နှင့် Password ဖြင့် ဝင်ပါ။":gst?"Platform Owner ခွင့်ပြုထားသော Gmail နှင့် ဖိတ်ကြားကုဒ်ဖြင့် Google Login ဝင်ပါ။":ow?"Platform Owner သည် Google Account ဖြင့်ဝင်ပါ။":"ဆိုင်ရှင် Gmail ၂ ခုလုံးကို Platform Owner က Verify လုပ်ထားရမည်။ Google Login ကိုသာ အသုံးပြုပါ။")};
 async function googleSignIn(button,ownerOnly){try{if(!auth)throw Error(firebaseInitError||"Firebase မစတင်ရသေးပါ။ App စတင်မှုကို စစ်ဆေးပါ။");button.disabled=true;try{await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL)}catch(persistenceError){console.warn("Auth persistence unavailable:",persistenceError?.code||persistenceError?.message||persistenceError)}let signed;const cap=window.Capacitor,nativeAuth=cap&&cap.Plugins&&cap.Plugins.FirebaseAuthentication;if(cap&&typeof cap.isNativePlatform==="function"&&cap.isNativePlatform()){if(!nativeAuth||typeof nativeAuth.signInWithGoogle!=="function")throw Error("Native Google Login Plugin မပါပါ");try{await nativeAuth.signOut?.()}catch(_){}const result=await nativeAuth.signInWithGoogle({skipNativeAuth:true,useCredentialManager:false});const idToken=result&&result.credential&&result.credential.idToken;if(!idToken)throw Error("Google ID Token မရပါ");signed=await auth.signInWithCredential(firebase.auth.GoogleAuthProvider.credential(idToken))}else{const p=new firebase.auth.GoogleAuthProvider();p.setCustomParameters({prompt:"select_account"});signed=await auth.signInWithPopup(p)}const email=String(signed?.user?.email||"").trim().toLowerCase();if(!signed?.user||signed.user.emailVerified!==true||(ownerOnly?email!==OWNER:email===OWNER)){await auth.signOut();throw Error("ရွေးချယ်ထားသော Google Account မမှန်ပါ")}status("Google အတည်ပြုပြီးပါပြီ။ ခွင့်ပြုချက်နှင့် သက်တမ်းစစ်ဆေးနေသည်...")}catch(e){if(button.id==="staffGoogleBtn")pendingStaffInviteCode="";status("Google Login မအောင်မြင်: "+errText(e))}finally{button.disabled=false;button.textContent=ownerOnly?"Google ဖြင့် Platform Owner ဝင်မည်":button.id==="staffGoogleBtn"?"Google ဖြင့် ဝန်ထမ်း Login ဝင်မည်":"Google ဖြင့် ဆိုင်ရှင် Login ဝင်မည်"}}
 $("shopGoogleBtn").onclick=()=>googleSignIn($("shopGoogleBtn"),false);$("ownerGoogleBtn").onclick=()=>googleSignIn($("ownerGoogleBtn"),true);$("staffGoogleBtn").onclick=()=>{const code=$("staffInviteCode").value.trim().toUpperCase();if(!/^[A-F0-9]{32}$/.test(code)){status("ဝန်ထမ်းဖိတ်ကြားကုဒ် ၃၂ လုံး မှန်ကန်စွာ ထည့်ပါ။");return}pendingStaffInviteCode=code;googleSignIn($("staffGoogleBtn"),false)};
 $("ownerPOSBtn").onclick=async()=>{try{shopId=user.uid;staffRole="owner";await loadShop()}catch(e){status("Owner POS မဖွင့်နိုင်ပါ: "+errText(e),"ownerStatus")}};
@@ -496,12 +469,8 @@ $("loginBtn").onclick=async()=>{
   const mode=$("loginType").value,password=$("password").value;
   if(!auth)throw Error(firebaseInitError||"Firebase မစတင်ရသေးပါ။");
   if(!password)throw Error("Password ဖြည့်ပါ");
-  if(mode==="shop"){
-   const email=$("email").value.trim().toLowerCase();
-   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw Error("ဆိုင်ရှင် Gmail ပုံစံ မမှန်ပါ။");
-   status("ဆိုင်ရှင် Login စစ်ဆေးနေသည်...");
-   await auth.signInWithEmailAndPassword(email,password);
-  }else if(mode==="staff"){
+  if(mode==="shop")throw Error("ဆိုင်ရှင်သည် Password မသုံးပါ။ Google Login ကိုနှိပ်ပါ。");
+  if(mode==="staff"){
    status("ဝန်ထမ်း Login စစ်ဆေးနေသည်...");
    const code=$("merchantCode").value.trim().toUpperCase();
    if(!/^[A-F0-9]{12}$/.test(code))throw Error("Merchant Code ၁၂ လုံး မှန်ကန်စွာထည့်ပါ");
@@ -523,7 +492,7 @@ $("createShopBtn").onclick=async()=>{
  const out=$("ownerStatus"),button=$("createShopBtn");
  try{
   const email=$("newEmail").value.trim().toLowerCase(),secondEmail=$("secondOwnerEmail").value.trim().toLowerCase(),shopName=$("shopName").value.trim(),plan=$("shopPlan").value,days=planDays(plan),expiryText=$("newExpiry").value;
-  if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)||email===OWNER)throw Error("မှန်ကန်သော ဆိုင်ရှင် Gmail ထည့်ပါ။");if(secondEmail&&(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(secondEmail)||secondEmail===email||secondEmail===OWNER))throw Error("ဒုတိယဆိုင်ရှင် Gmail ကို မှန်ကန်စွာ သီးခြားထည့်ပါ။");
+  if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)||email===OWNER)throw Error("မှန်ကန်သော ပထမဆိုင်ရှင် Gmail ထည့်ပါ။");if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(secondEmail)||secondEmail===email||secondEmail===OWNER)throw Error("ဆိုင်တစ်ဆိုင်လျှင် မတူညီသော ဆိုင်ရှင် Google Gmail ၂ ခုလုံး လိုအပ်ပါသည်။");
   if(shopName.length<2||shopName.length>100)throw Error("ဆိုင်အမည် ၂ လုံးမှ ၁၀၀ လုံးအတွင်း ဖြည့်ပါ။");
   if(!Number.isInteger(days)||days<1)throw Error("Package မမှန်ပါ။");
   const expiryDate=expiryText?new Date(expiryText+"T23:59:59.999+06:30"):new Date(Date.now()+days*86400000);
@@ -531,7 +500,7 @@ $("createShopBtn").onclick=async()=>{
   button.disabled=true;out.textContent="Google Account ဖိတ်ကြားချက် ဖန်တီးနေသည်...";
   const invite=await firebase.functions().httpsCallable("createShopOwnerAccount")({email,secondEmail,shopName,industryType:"hardware",expiresOn:(expiryText||new Date(Date.now()+days*86400000).toISOString().slice(0,10))});
   if(!invite.data?.ok||!invite.data?.invitationPending)throw Error("Google ဖိတ်ကြားချက် အတည်ပြုချက် မရပါ။");
-  out.textContent="Google ဖိတ်ကြားချက် ဖန်တီးပြီးပါပြီ။ Gmail: "+email+" · ဆိုင်: "+shopName+" · Package: "+plan+" · သက်တမ်းကုန်: "+expiryDate.toLocaleDateString()+". ဆိုင်ရှင်သည် ဒီ Gmail ဖြင့် Google Login ဝင်ရပါမည်။";
+  out.textContent="ဆိုင်ရှင် Gmail ၂ ခုလုံးကို Platform Owner က Verify လုပ်ပြီးပါပြီ။ "+email+" နှင့် "+secondEmail+" တို့သည် Google Login ဝင်ပြီး ဆိုင်တစ်ဆိုင်တည်း၏ Owner ဖြစ်လာမည်။ ပထမ Gmail ကို အရင်ဝင်ပါ၊ ထို့နောက် ဒုတိယ Gmail ဖြင့် ဝင်ပါ။ သက်တမ်းကုန်: "+expiryDate.toLocaleDateString();
   $("newEmail").value="";$("secondOwnerEmail").value="";$("shopName").value="";$("newExpiry").value="";
   await loadLicenses();
  }catch(e){out.textContent="ဆိုင်ရှင် Google အကောင့် ဖိတ်ကြားမရပါ: "+errText(e)}

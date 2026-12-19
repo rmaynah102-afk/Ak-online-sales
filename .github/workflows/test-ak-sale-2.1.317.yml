@@ -66,6 +66,34 @@ jobs:
           console.log('Owner-set Gmail/password account creation and manual expiry checks passed.');
           console.log('Merchant Code staff creation, listing, revocation and login checks passed.');
           NODE
+      - name: Verify purchase order, stock receiving, CSV and logout repairs
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const html = fs.readFileSync('v2/index.html', 'utf8');
+          const required = [
+            'id="savePurchaseOrder"',
+            'id="purchaseOrderRows"',
+            'async function receivePurchaseOrder',
+            'orderOnly:true,status:"ORDERED"',
+            'tx.update(orderRef,{orderOnly:false,status:"RECEIVED"',
+            'type:"PURCHASE_IN"',
+            'data-receive-purchase-order',
+            'function parseProductCsv',
+            'id="importProductCsv"',
+            'id="exportLowStockCsv"',
+            'function resetSignedOutState',
+            'async function performLogout',
+            'resetSignedOutState();status("အကောင့်မှ ထွက်ပြီးပါပြီ။")'
+          ];
+          for (const token of required) {
+            if (!html.includes(token)) throw new Error('Missing repair feature: ' + token);
+          }
+          if (!html.includes('purchases.filter(x=>!x.orderOnly)')) throw new Error('Pending orders must be excluded from received-purchase totals.');
+          if (!html.includes('purchases.filter(x=>!x.orderOnly&&isToday(x))')) throw new Error('Pending orders must be excluded from daily cash totals.');
+          if (!html.includes('existing.has(key)')) throw new Error('CSV import must reject duplicate existing SKUs.');
+          console.log('Purchase-order receiving, accounting separation, bulk CSV and logout checks passed.');
+          NODE
       - name: Install isolated Firestore test dependencies
         run: npm --prefix tests/firestore install
       - name: Run Firestore Security Rules emulator tests

@@ -379,42 +379,42 @@ auth.onAuthStateChanged(async u=>{
   }
  });
 }
+async function checkAkAppUpdate(){
+ const button=$("akAppUpdateCheck"),label=$("akAppUpdateStatus");
+ if(!button||button.disabled)return;
+ button.disabled=true;if(label)label.textContent="နောက်ဆုံး APK ဗားရှင်း စစ်ဆေးနေသည်...";
+ try{
+  if(navigator.onLine===false)throw Error("အင်တာနက်ချိတ်ဆက်မှု မရှိပါ။");
+  const url="https://api.github.com/repos/rmaynah102-afk/Ak-online-sales/releases/latest";
+  const response=await fetch(url,{headers:{Accept:"application/vnd.github+json"},cache:"no-store",credentials:"omit",mode:"cors"});
+  if(!response.ok)throw Error("GitHub Release စစ်ဆေးမှု HTTP "+response.status);
+  const release=await response.json(),match=String(release.tag_name||"").match(/(\\d+\\.\\d+\\.\\d+)/);
+  if(!match)throw Error("နောက်ဆုံး APK Release Version မမှန်ပါ");
+  const latest=match[1],current=String(window.AK_APP_VERSION||"0.0.0");
+  const parts=x=>(x.match(/\\d+/g)||[]).map(Number),a=parts(latest),b=parts(current);
+  let newer=false;for(let i=0;i<Math.max(a.length,b.length);i++){if((a[i]||0)>(b[i]||0)){newer=true;break}if((a[i]||0)<(b[i]||0))break}
+  const asset=(release.assets||[]).find(x=>["AK-Sale-POS.apk","app-release.apk"].includes(x.name));
+  if(!asset)throw Error("Release ထဲတွင် Signed APK ဖိုင် မတွေ့ပါ");
+  if(newer){
+   if(label)label.textContent="Update အသစ်ရှိသည် · "+latest+" (လက်ရှိ "+current+")";
+   button.textContent="APK Update ရယူရန်";
+   if(confirm("AK Sale APK ဗားရှင်းအသစ် "+latest+" ရှိပါသည်။ Release စာမျက်နှာသို့ သွားပြီး APK ကို Download လုပ်မလား?"))window.location.href=release.html_url;
+  }else{
+   if(label)label.textContent="နောက်ဆုံး APK ဗားရှင်း အသုံးပြုနေသည် · "+current;
+   button.textContent="APK Update စစ်ရန်";
+  }
+ }catch(e){if(label)label.textContent="APK Update စစ်မရပါ: "+errText(e);button.textContent="APK Update ပြန်စစ်ရန်"}
+ finally{button.disabled=false}
+}
+const akUpdateButton=$("akAppUpdateCheck");if(akUpdateButton)akUpdateButton.onclick=checkAkAppUpdate;
 async function ensureFirebaseAuthReady(){
  if(auth)return auth;
  let firstError=null;
  try{
   if(firebaseReadyPromise)await firebaseReadyPromise;
-  else{async function checkAkAppUpdate(){
- const button=$("akAppUpdateCheck"),label=$("akAppUpdateStatus");
- if(!button||button.disabled)return;
- button.disabled=true;label.textContent="နောက်ဆုံး APK ဗားရှင်း စစ်ဆေးနေသည်...";
- try{
-  const response=await fetch("https://api.github.com/repos/rmaynah102-afk/Ak-online-sales/releases/latest",{headers:{Accept:"application/vnd.github+json"},cache:"no-store"});
-  if(!response.ok)throw Error("GitHub Release စစ်ဆေးမှု HTTP "+response.status);
-  const release=await response.json(),match=String(release.tag_name||"").match(/(\d+\.\d+\.\d+)/);
-  if(!match)throw Error("နောက်ဆုံး APK Release Version မမှန်ပါ");
-  const latest=match[1],current=String(window.AK_APP_VERSION||"0.0.0");
-  const parts=x=>(x.match(/\d+/g)||[]).map(Number),a=parts(latest),b=parts(current);
-  let newer=false;for(let i=0;i<Math.max(a.length,b.length);i++){if((a[i]||0)>(b[i]||0)){newer=true;break}if((a[i]||0)<(b[i]||0))break}
-  const asset=(release.assets||[]).find(x=>["AK-Sale-POS.apk","app-release.apk"].includes(x.name));
-  if(!asset)throw Error("Release ထဲတွင် Signed APK ဖိုင် မတွေ့ပါ");
-  if(newer){
-   label.textContent="Update အသစ်ရှိသည် · "+latest+" (လက်ရှိ "+current+")";
-   button.textContent="APK Update ရယူရန်";
-   if(confirm("AK Sale APK ဗားရှင်းအသစ် "+latest+" ရှိပါသည်။ Release စာမျက်နှာသို့ သွားပြီး APK ကို Download လုပ်မလား?"))window.location.href=release.html_url;
-  }else{
-   label.textContent="နောက်ဆုံး APK ဗားရှင်း အသုံးပြုနေသည် · "+current;
-   button.textContent="APK Update စစ်ရန်";
-  }
- }catch(e){label.textContent="APK Update စစ်မရပါ: "+errText(e);button.textContent="APK Update ပြန်စစ်ရန်"}
- finally{button.disabled=false}
-}
-$("akAppUpdateCheck").onclick=checkAkAppUpdate;
-firebaseReadyPromise=boot();await firebaseReadyPromise}
+  else{firebaseReadyPromise=boot();await firebaseReadyPromise}
  }catch(e){firstError=e}
  if(auth)return auth;
- // Retry initialization once instead of leaving Owner Login permanently stranded
- // behind a rejected startup promise.
  firebaseBootError="";
  firebaseReadyPromise=boot();
  try{await firebaseReadyPromise}

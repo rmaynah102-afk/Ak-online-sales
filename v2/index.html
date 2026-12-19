@@ -718,6 +718,17 @@ async function loadShop(){
  $("linkShopGoogleBtn").classList.toggle("hidden",platformOwner||staffRole!=="owner"||googleLinked);
  printerRender();applyRoleUI();
  if(staffRole==="owner"&&!platformOwner)await loadMerchantStaff();
+ // Restore legacy cloud registers into the current tenant-scoped collections before reading them.
+ // The callable is idempotent and never overwrites records already present in the new schema.
+ if(staffRole==="owner"&&navigator.onLine!==false){
+  try{
+   const migration=await callablePost("migrateLegacyPosData",{},await user.getIdToken(true));
+   if(migration?.migrated&&Number(migration.created||0)>0)status("ယခင်စာရင်းများကို လုံခြုံစွာ ပြန်ချိတ်ပြီးပါပြီ။ စာရင်း "+Number(migration.created)+" ခု ပြန်တင်ထားသည်။");
+  }catch(migrationError){
+   console.warn("AK POS legacy register migration unavailable:",migrationError);
+   status("ယခင်စာရင်း ပြန်ချိတ်ဆက်မှု မပြီးသေးပါ။ Backend Migration Function ကို Deploy လုပ်ပြီး Online ပြန်စစ်ရန်လိုသည်။");
+  }
+ }
  await reloadAll();
 }
 async function reloadAll(){

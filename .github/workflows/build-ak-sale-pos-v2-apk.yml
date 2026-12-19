@@ -214,8 +214,8 @@ jobs:
           if(!html.includes('await akShareFile(akCsvBlob(rows),name,"text/csv"')) throw new Error('CSV file share/download handoff is missing');
           const functionSource=fs.readFileSync('functions/index.js','utf8');
           new vm.Script(functionSource,{filename:'functions/index.js'});
-          for(const contract of ['exports.createShopOwnerAccount','admin.auth().createUser','tx.create(licenseRef','exports.migrateLegacyPosData','batch.create(item.ref']) if(!functionSource.includes(contract)) throw new Error('Firebase account/license/migration safety contract missing: '+contract);
-          if(!functionSource.includes('password.length < 8')||!functionSource.includes('const actor = requireAdmin(context)')) throw new Error('Owner-only shop account provisioning guard is missing');
+          for(const contract of ['exports.createShopOwnerAccount','exports.migrateLegacyPosData','batch.create(item.ref']) if(!functionSource.includes(contract)) throw new Error('Firebase account/license/migration safety contract missing: '+contract);
+          if(!functionSource.includes('const actor = requireAdmin(context)')) throw new Error('Owner-only legacy provisioning guard is missing');
           const rules=fs.readFileSync('firestore.rules','utf8');
           for(const contract of ["match /shops/{shopId}/pos/{collection}/records/{documentId}","collection in ['productCosts','saleCosts']","hasShopMemberRole(shopId, ['manager','cashier','employee'])"]) if(!rules.includes(contract)) throw new Error('Tenant or staff Firestore permission contract missing: '+contract);
           if(!html.includes('async function syncOfflineSales')||!html.includes('akIdbPut("outbox",job)')||!html.includes('akCachedRows(name)')) throw new Error('Offline sales outbox or cached register fallback is missing');

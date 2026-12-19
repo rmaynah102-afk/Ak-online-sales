@@ -201,6 +201,10 @@ jobs:
           if(!html.includes('id="adPrintCopies"')||!html.includes('Array.from({length:copies},()=>flyer)')) throw new Error('Advertisement duplicate print count is missing');
           if(!html.includes('$("shareReportSummary").onclick=')||!html.includes('$("shareAllTransactions").onclick=')||!html.includes('api.shareReceiptImage')) throw new Error('Report, full transaction and advertisement Viber share handlers are missing');
           if(!html.includes('async function makeSocialAd')||!html.includes('id="adPhoto"')||!html.includes('id="adBusinessName"')||!html.includes('id="adDescription"')||!html.includes('id="adBusinessPhone"')) throw new Error('Advertisement image and shop identity inputs are missing');
+          if(!html.includes('id="akLiveRepairAuto"')||!html.includes('id="akLiveRepairInterval"')||!html.includes('async function runAutoSystemDiagnostics')) throw new Error('Configurable Live Repair settings or automatic local diagnostics are missing');
+          const loaderSource=fs.readFileSync('v2/live-repair-loader.js','utf8');
+          for(const contract of ['setAutoEnabled(enabled)','setIntervalMinutes(value)','scheduleAutoCheck()','autoEnabled()']) if(!loaderSource.includes(contract)) throw new Error('Live Repair automatic settings contract missing: '+contract);
+          if(!html.includes('type:"ကုန်ဝယ်တန်ဖိုး (စာရင်းတင်)"')||!html.includes('out:0,due:x.paymentTracked===true?Number(x.due||0):0')) throw new Error('Accounting ledger may double count supplier purchase payments');
           const exportBlock=html.slice(html.indexOf('const allHeader='),html.indexOf('const name="AK-Sale-"',html.indexOf('const allHeader=')));
           for(const contract of ['stockMovements.map','payments.map','returnStatus','allHeader']) if(!exportBlock.includes(contract)) throw new Error('CSV all-register export contract missing: '+contract);
           if(!html.includes('await akShareFile(akCsvBlob(rows),name,"text/csv"')) throw new Error('CSV file share/download handoff is missing');

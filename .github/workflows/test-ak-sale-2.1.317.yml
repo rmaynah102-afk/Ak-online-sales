@@ -90,7 +90,10 @@ jobs:
             if (!html.includes(token)) throw new Error('Missing repair feature: ' + token);
           }
           if (!html.includes('purchases.filter(x=>!x.orderOnly)')) throw new Error('Pending orders must be excluded from received-purchase totals.');
-          if (!html.includes('purchases.filter(x=>!x.orderOnly&&isToday(x))')) throw new Error('Pending orders must be excluded from daily cash totals.');
+          if (!html.includes('sum(purchases,x=>!x.orderOnly&&!isDigital(x.paidMethod)?x.paid:0)') || !html.includes('sum(purchases,x=>!x.orderOnly&&isDigital(x.paidMethod)?x.paid:0)')) throw new Error('Pending orders must be excluded from both cash and digital purchase totals.');
+          for (const token of ['id="salePaidMethod"','id="buyPaymentMethod"','id="debtPaymentMethod"','id="supplierPaymentMethod"','id="expensePaymentMethod"','paidMethod','digitalReceived','digitalExpenses','cashReceived:totals.cashReceived']) {
+            if (!html.includes(token)) throw new Error('Missing cash/digital reconciliation field: ' + token);
+          }
           if (!html.includes('existing.has(key)')) throw new Error('CSV import must reject duplicate existing SKUs.');
           console.log('Purchase-order receiving, accounting separation, bulk CSV and logout checks passed.');
           NODE

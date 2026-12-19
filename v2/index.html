@@ -566,15 +566,29 @@ $("licenseNext").onclick=async()=>{if(!$("licenseNext").disabled){licensePageInd
 window.cancelOwnerInvite=async email=>{if(!confirm("ဤ Gmail ၏ ဆိုင်ဖိတ်ကြားချက်ကို ပယ်ဖျက်မလား?"))return;try{await db.collection("pendingOwnerInvites").doc(email).delete();await loadLicenses()}catch(e){alert(errText(e))}};
 window.renewLicense=async id=>{
  try{
-  const p=prompt("သက်တမ်းတိုးမည့်ရက် (30 / 90 / 180 / 365)");
-  if(!["30","90","180","365"].includes(p))return;
-  const days=Number(p),licenseRef=db.collection("licenses").doc(id),capacityRef=db.collection("platformMeta").doc("shopCapacity");
+  const licenseRef=db.collection("licenses").doc(id),capacityRef=db.collection("platformMeta").doc("shopCapacity");
+  const cached=licenses.find(x=>x.id===id),currentExpiry=cached?.expiresAt?.toDate?.();
+  const defaultDate=currentExpiry?new Date(currentExpiry.getTime()+390*60000).toISOString().slice(0,10):"";
+  const choice=prompt("သက်တမ်းတိုးရန် ရက်အရေအတွက် (30 / 90 / 180 / 365) သို့မဟုတ် ကုန်ဆုံးမည့်ရက် YYYY-MM-DD ထည့်ပါ။\nဥပမာ 30 သို့မဟုတ် 2027-01-31",defaultDate);
+  if(choice===null||!choice.trim())return;
+  const value=choice.trim(),days=Number(value),isDays=["30","90","180","365"].includes(value);
+  let expires;
+  if(isDays){
+   const old=currentExpiry?.getTime?.()||0;
+   expires=new Date(Math.max(Date.now(),old)+days*86400000);
+  }else{
+   if(!/^\d{4}-\d{2}-\d{2}$/.test(value))throw Error("ရက်စွဲကို YYYY-MM-DD ပုံစံဖြင့် ထည့်ပါ။");
+   expires=new Date(value+"T23:59:59.999+06:30");
+   const myanmarDate=new Date(expires.getTime()+390*60000).toISOString().slice(0,10);
+   if(!Number.isFinite(expires.getTime())||myanmarDate!==value)throw Error("ရက်စွဲအမှန်ကို YYYY-MM-DD ပုံစံဖြင့် ထည့်ပါ။");
+   if(expires.getTime()<=Date.now())throw Error("သက်တမ်းကုန်ရက်သည် ယနေ့ထက် နောက်ကျရမည်။");
+  }
   await db.runTransaction(async tx=>{
    const licenseSnap=await tx.get(licenseRef),capacitySnap=await tx.get(capacityRef);
    if(!licenseSnap.exists)throw Error("ဆိုင်အကောင့် မတွေ့ပါ။");
    const current=licenseSnap.data()||{},now=Date.now(),oldExpiry=current.expiresAt?.toDate?.().getTime?.()||0;
    if(!["active","suspended"].includes(current.status))throw Error("ဤအကောင့်အခြေအနေကို သက်တမ်းတိုး၍မရပါ။");
-   const base=Math.max(now,oldExpiry),expires=new Date(base+days*86400000),wasCounted=current.status==="active"&&oldExpiry>now;
+   const wasCounted=current.status==="active"&&oldExpiry>now;
    if(!wasCounted){
     let count;
     if(capacitySnap.exists)count=Number(capacitySnap.data()?.activeShopCount);
@@ -584,10 +598,11 @@ window.renewLicense=async id=>{
     if(capacitySnap.exists)tx.update(capacityRef,{activeShopCount:next,updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
     else tx.set(capacityRef,{activeShopCount:next,updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
    }
-   tx.update(licenseRef,{status:"active",plan:days+"-days",expiresAt:firebase.firestore.Timestamp.fromDate(expires),updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
+   tx.update(licenseRef,{status:"active",plan:isDays?days+"-days":(current.plan||"owner-managed"),expiresAt:firebase.firestore.Timestamp.fromDate(expires),updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
   });
   await loadLicenses();
- }catch(e){alert(errText(e))}
+  alert("သက်တမ်းတိုးပြီးပါပြီ။ ကုန်ဆုံးမည့်ရက်: "+expires.toLocaleDateString("en-CA"));
+ }catch(e){alert("သက်တမ်းတိုးမအောင်မြင်ပါ: "+errText(e))}
 };
 window.toggleLicense=async id=>{
  const cached=licenses.find(a=>a.id===id);

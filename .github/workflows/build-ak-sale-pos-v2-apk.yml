@@ -187,6 +187,19 @@ jobs:
           NODE
       - name: Install AK native Bluetooth / Wi-Fi printer bridge
         run: node scripts/install-native-printer.js
+      - name: Verify native printer plugin registration and Android permissions
+        run: |
+          set -euo pipefail
+          JAVA_DIR="android/app/src/main/java/com/ak/hardware/sales"
+          test -s "$JAVA_DIR/AkPrinterPlugin.java"
+          grep -Eq 'registerPlugin\\(AkPrinterPlugin.class\\)|registerPlugin\\(AkPrinterPlugin::class.java\\)' "$JAVA_DIR/MainActivity.java" "$JAVA_DIR/MainActivity.kt" 2>/dev/null
+          grep -q 'BLUETOOTH_CONNECT' android/app/src/main/AndroidManifest.xml
+          grep -q 'android.permission.INTERNET' android/app/src/main/AndroidManifest.xml
+          grep -q 'androidx.core.content.FileProvider' android/app/src/main/AndroidManifest.xml
+          grep -q 'void listPairedDevices' "$JAVA_DIR/AkPrinterPlugin.java"
+          grep -q 'void printBluetooth' "$JAVA_DIR/AkPrinterPlugin.java"
+          grep -q 'void printWifi' "$JAVA_DIR/AkPrinterPlugin.java"
+          echo "AK Bluetooth/Wi-Fi native printer plugin, registration and manifest permissions verified."
       - name: Generate AK Sale Android launcher icons
         run: node scripts/generate-android-icons.js
       - name: Check release signing secrets

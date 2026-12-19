@@ -405,6 +405,9 @@ public class AkPrinterPlugin extends Plugin {
     public void printHtml(PluginCall call) {
         String html = call.getString("html", "");
         String title = call.getString("title", "AK Sale စာရင်း");
+        Integer requestedWidthMm = call.getInt("paperWidthMm");
+        Integer requestedHeightMm = call.getInt("paperHeightMm");
+        boolean landscape = call.getBoolean("landscape", false);
         if (html == null || html.trim().isEmpty()) {
             call.reject("ပုံနှိပ်ရန် စာရင်းမရှိပါ။");
             return;
@@ -421,8 +424,21 @@ public class AkPrinterPlugin extends Plugin {
                     public void onPageFinished(WebView view, String url) {
                         try {
                             String jobName = title == null || title.trim().isEmpty() ? "AK Sale Report" : title;
+                            int widthMm = requestedWidthMm == null ? 210 : Math.max(30, Math.min(300, requestedWidthMm));
+                            int heightMm = requestedHeightMm == null ? 297 : Math.max(50, Math.min(1000, requestedHeightMm));
+                            if (landscape) { int swap = widthMm; widthMm = heightMm; heightMm = swap; }
+                            PrintAttributes.MediaSize mediaSize;
+                            if (widthMm == 210 && heightMm == 297) {
+                                mediaSize = PrintAttributes.MediaSize.ISO_A4;
+                            } else if (widthMm == 148 && heightMm == 210) {
+                                mediaSize = PrintAttributes.MediaSize.ISO_A5;
+                            } else {
+                                int widthMils = Math.round(widthMm * 1000f / 25.4f);
+                                int heightMils = Math.round(heightMm * 1000f / 25.4f);
+                                mediaSize = new PrintAttributes.MediaSize("ak_sale_custom", "AK Sale " + widthMm + " x " + heightMm + " mm", widthMils, heightMils);
+                            }
                             PrintAttributes attributes = new PrintAttributes.Builder()
-                                .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
+                                .setMediaSize(mediaSize)
                                 .setResolution(new PrintAttributes.Resolution("ak_sale", "AK Sale", 300, 300))
                                 .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
                                 .build();
@@ -433,7 +449,7 @@ public class AkPrinterPlugin extends Plugin {
                         }
                     }
                 });
-                webView.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null);
+                webView.loadDataWithBaseURL("https://localhost/", html, "text/html", "UTF-8", null);
             } catch (Exception e) {
                 call.reject("Android Print ဖွင့်မရပါ: " + e.getMessage());
             }

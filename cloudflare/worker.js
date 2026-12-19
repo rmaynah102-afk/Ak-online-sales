@@ -94,7 +94,8 @@ function firestoreDocUrl(path) {
   return "https://firestore.googleapis.com/v1/projects/"+PROJECT_ID+"/databases/(default)/documents/"+path;
 }
 async function firestoreGet(path, idToken) {
-  const response=await fetch(firestoreDocUrl(path),{headers:{Authorization:"Bearer "+idToken}});
+  const headers=idToken?{Authorization:"Bearer "+idToken}:{};
+  const response=await fetch(firestoreDocUrl(path),{headers});
   const data=await response.json().catch(()=>({}));
   return {response,data};
 }
@@ -109,6 +110,154 @@ function randomMerchantCode() {
   const bytes=new Uint8Array(6);crypto.getRandomValues(bytes);
   return Array.from(bytes,x=>x.toString(16).padStart(2,"0")).join("").toUpperCase();
 }
+
+function decodeFirestoreValue(value) {
+  if (!value || typeof value !== "object") return null;
+  if ("stringValue" in value) return value.stringValue;
+  if ("integerValue" in value) return Number(value.integerValue);
+  if ("doubleValue" in value) return Number(value.doubleValue);
+  if ("booleanValue" in value) return value.booleanValue;
+  if ("timestampValue" in value) return value.timestampValue;
+  if ("nullValue" in value) return null;
+  if (value.arrayValue) return (value.arrayValue.values || []).map(decodeFirestoreValue);
+  if (value.mapValue) return decodeFirestoreFields(value.mapValue.fields || {});
+  return null;
+}
+function decodeFirestoreFields(fields) {
+  return Object.fromEntries(Object.entries(fields || {}).map(([key,value]) => [key,decodeFirestoreValue(value)]));
+}
+function encodeFirestoreValue(value) {
+  if (value === null || value === undefined) return {nullValue:null};
+  if (typeof value === "string") return {stringValue:value};
+  if (typeof value === "boolean") return {booleanValue:value};
+  if (typeof value === "number") return Number.isInteger(value) ? {integerValue:String(value)} : {doubleValue:value};
+  if (Array.isArray(value)) return {arrayValue:{values:value.map(encodeFirestoreValue)}};
+  if (typeof value === "object") return {mapValue:{fields:encodeFirestoreFields(value)}};
+  return {stringValue:String(value)};
+}
+function encodeFirestoreFields(fields) {
+  return Object.fromEntries(Object.entries(fields || {}).filter(([,value])=>value!==undefined).map(([key,value])=>[key,encodeFirestoreValue(value)]));
+}
+async function sha256Hex(value) {
+  const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(String(value)));
+  return Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");
+}
+function invoiceMoney(value) {
+  const n=Number(value||0);
+  return (Number.isFinite(n)?n:0).toLocaleString("en-US",{maximumFractionDigits:0})+" ကျပ်";
+}
+function invoiceEscape(value) {
+  return String(value??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+}
+async function verifyInvoiceMember(request,body,origin) {
+  const idToken=bearerToken(request),apiKey=String(body.apiKey||"");
+  if(!idToken)return {response:json({ok:false,error:"unauthenticated"},401,origin)};
+  if(!apiKey||apiKey.length>200)return {response:json({ok:false,error:"firebase_api_key_required"},400,origin)};
+  const lookup=await fetch("https://identitytoolkit.googleapis.com/v1/accounts:lookup?key="+encodeURIComponent(apiKey),{
+    method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({idToken})
+  });
+  const payload=await lookup.json().catch(()=>({})),account=payload.users?.[0],provider=firebaseSignInProvider(idToken);
+  if(!lookup.ok||!account?.localId||account.emailVerified!==true||!["google.com","password"].includes(provider))
+    return {response:json({ok:false,error:"verified_shop_member_required"},403,origin)};
+  const uid=String(account.localId),email=String(account.email||"").toLowerCase();
+  if(email==="painglin102@gmail.com"&&provider!=="google.com")return {response:json({ok:false,error:"platform_owner_google_login_required"},403,origin)};
+  let shopId=uid,role="owner";
+  if(email!=="painglin102@gmail.com") {
+    const member=await firestoreGet("shopMembers/"+encodeURIComponent(uid),idToken);
+    if(member.response.ok) {
+      const fields=decodeFirestoreFields(member.data.fields||{});
+      if(fields.status!=="active"||!fields.shopId||!["owner","manager","cashier"].includes(fields.role))
+        return {response:json({ok:false,error:"invoice_permission_denied"},403,origin)};
+      shopId=String(fields.shopId);role=String(fields.role);
+    } else if(member.response.status!==404) {
+      return {response:json({ok:false,error:"shop_membership_check_failed"},403,origin)};
+    }
+    if(!await verifyActiveShopLicense(shopId,idToken))
+      return {response:json({ok:false,error:"active_shop_license_required"},403,origin)};
+  }
+  return {idToken,apiKey,uid,email,shopId,role};
+}
+async function createPublicInvoice(request,origin) {
+  let body;try{body=await request.json()}catch{return json({ok:false,error:"invalid_json"},400,origin)}
+  const identity=await verifyInvoiceMember(request,body,origin);if(identity.response)return identity.response;
+  const saleId=String(body.saleId||"").trim();
+  if(!/^[A-Za-z0-9_-]{1,128}$/.test(saleId))return json({ok:false,error:"invalid_sale_id"},400,origin);
+  const salePath="shops/"+encodeURIComponent(identity.shopId)+"/pos/sales/records/"+encodeURIComponent(saleId);
+  const profilePath="shops/"+encodeURIComponent(identity.shopId)+"/pos/settings/records/shopProfile";
+  const [saleResult,profileResult]=await Promise.all([
+    firestoreGet(salePath,identity.idToken),firestoreGet(profilePath,identity.idToken)
+  ]);
+  if(!saleResult.response.ok)return json({ok:false,error:saleResult.response.status===404?"sale_not_found":"sale_read_failed"},saleResult.response.status===404?404:403,origin);
+  const sale=decodeFirestoreFields(saleResult.data.fields||{});
+  if(sale.refunded===true)return json({ok:false,error:"refunded_sale_not_shareable"},409,origin);
+  const profile=profileResult.response.ok?decodeFirestoreFields(profileResult.data.fields||{}):{};
+  const rawItems=Array.isArray(sale.items)?sale.items:[{name:sale.productName||"ပစ္စည်း",qty:sale.qty||0,unit:"ခု",price:sale.price||0,total:sale.total||0}];
+  if(rawItems.length>500)return json({ok:false,error:"invoice_item_limit_exceeded"},400,origin);
+  const items=rawItems.map(item=>({
+    productId:String(item.productId||""),
+    name:String(item.name||item.productName||"ပစ္စည်း").slice(0,180),
+    qty:Math.max(0,Number(item.qty||0)),
+    price:Math.max(0,Number(item.price||0)),
+    priceType:String(item.priceType||"retail"),
+    unit:String(item.unit||"ခု").slice(0,30),
+    total:Math.max(0,Number(item.total??(Number(item.qty||0)*Number(item.price||0))))
+  }));
+  const random=new Uint8Array(24);crypto.getRandomValues(random);
+  const token=Array.from(random,b=>b.toString(16).padStart(2,"0")).join("");
+  const tokenHash=await sha256Hex(token),now=new Date(),expiresAt=new Date(now.getTime()+30*24*60*60*1000);
+  const invoice={
+    tokenHash,shopId:identity.shopId,saleId,
+    shopName:String(profile.shopName||"ဆိုင်အမည်").slice(0,120),
+    shopAddress:String(profile.address||"").slice(0,240),
+    shopPhone:String(profile.phone||"").slice(0,60),
+    customer:String(sale.customer||"လက်ငင်းဝယ်သူ").slice(0,120),
+    cashier:String(sale.cashier||"").slice(0,80),
+    payment:String(sale.payment||"").slice(0,40),
+    items,
+    subtotal:Math.max(0,Number(sale.subtotal??sale.total??0)),
+    discount:Math.max(0,Number(sale.discount||0)),
+    total:Math.max(0,Number(sale.total||0)),
+    paid:Math.max(0,Number(sale.paid||0)),
+    due:Math.max(0,Number(sale.due||0)),
+    createdAt:typeof sale.createdAt==="string"?sale.createdAt:now.toISOString(),
+    expiresAt:expiresAt.toISOString(),revoked:false
+  };
+  const endpoint="https://firestore.googleapis.com/v1/projects/"+PROJECT_ID+"/databases/(default)/documents/publicInvoices?documentId="+tokenHash;
+  const invoiceFields=encodeFirestoreFields(invoice);
+  invoiceFields.createdAt={timestampValue:new Date(invoice.createdAt).toISOString()};
+  invoiceFields.expiresAt={timestampValue:expiresAt.toISOString()};
+  const created=await fetch(endpoint,{method:"POST",headers:{Authorization:"Bearer "+identity.idToken,"Content-Type":"application/json"},body:JSON.stringify({fields:invoiceFields})});
+  if(!created.ok) {
+    const error=await created.json().catch(()=>({}));
+    return json({ok:false,error:"public_invoice_save_failed",detail:String(error.error?.status||"firestore_error")},403,origin);
+  }
+  return json({ok:true,url:"https://ak-sale-backend.painglin102.workers.dev/invoice?token="+token,expiresAt:expiresAt.toISOString()},200,origin);
+}
+async function publicInvoicePage(url) {
+  const token=String(url.searchParams.get("token")||"").trim();
+  const headers={
+    "Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store, max-age=0",
+    "X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer","X-Frame-Options":"DENY",
+    "Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+  };
+  const page=(status,message)=>new Response("<!doctype html><html lang='my'><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>AK Sale Online ဘောင်ချာ</title><body style='font-family:system-ui,sans-serif;padding:24px;text-align:center'><h2>"+invoiceEscape(message)+"</h2></body></html>",{status,headers});
+  if(!/^[a-f0-9]{48}$/.test(token))return page(404,"ဘောင်ချာ Link မမှန်ပါ။");
+  const tokenHash=await sha256Hex(token),result=await firestoreGet("publicInvoices/"+tokenHash,"");
+  if(!result.response.ok)return page(404,"ဘောင်ချာ Link မတွေ့ပါ။");
+  const x=decodeFirestoreFields(result.data.fields||{});
+  if(x.revoked===true||!x.expiresAt||Date.parse(x.expiresAt)<=Date.now())return page(410,"ဤ Online ဘောင်ချာ Link သက်တမ်းကုန်သွားပါပြီ။ ဆိုင်သို့ ဆက်သွယ်ပါ။");
+  const date=x.createdAt?new Date(x.createdAt).toLocaleString("en-GB",{timeZone:"Asia/Yangon"}):"";
+  const rows=(Array.isArray(x.items)?x.items:[]).map(item=>"<tr><td>"+invoiceEscape(item.name)+"</td><td>"+invoiceEscape(item.qty+" "+item.unit)+"</td><td>"+invoiceEscape(invoiceMoney(item.price))+"</td><td>"+invoiceEscape(invoiceMoney(item.total))+"</td></tr>").join("");
+  const html="<!doctype html><html lang='my'><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>AK Sale Online Invoice</title>"+
+    "<style>body{font-family:system-ui,'Noto Sans Myanmar',sans-serif;color:#172b45;margin:0;padding:18px;background:#f4f6f9}.sheet{max-width:760px;margin:auto;background:#fff;padding:24px;border:1px solid #d8e0ea;border-radius:12px}.head{text-align:center;border-bottom:2px solid #1d4775;padding-bottom:12px}.head h1{margin:0;color:#173d68;font-size:24px}.meta{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:16px 0}table{width:100%;border-collapse:collapse}th,td{border-bottom:1px solid #dce3eb;padding:9px 5px;text-align:left}th{background:#eef3f8}.totals{max-width:340px;margin:16px 0 0 auto}.totals p{display:flex;justify-content:space-between}.grand{font-size:20px;font-weight:bold;border-top:2px solid #173d68;padding-top:8px}.actions{text-align:center;margin:20px}@media print{body{background:#fff;padding:0}.sheet{border:0;max-width:none}.actions{display:none}}</style>"+
+    "<main class='sheet'><header class='head'><h1>"+invoiceEscape(x.shopName)+"</h1>"+(x.shopAddress?"<p>"+invoiceEscape(x.shopAddress)+"</p>":"")+(x.shopPhone?"<p>ဖုန်း: "+invoiceEscape(x.shopPhone)+"</p>":"")+"<b>အွန်လိုင်း အရောင်းဘောင်ချာ</b></header>"+
+    "<section class='meta'><div>ဘောင်ချာအမှတ်: "+invoiceEscape(String(x.saleId||"").slice(-12))+"<br>ရက်စွဲ: "+invoiceEscape(date)+"</div><div>ဖောက်သည်: "+invoiceEscape(x.customer||"လက်ငင်းဝယ်သူ")+"<br>ငွေပေးချေမှု: "+invoiceEscape(x.payment||"-")+"</div></section>"+
+    "<table><thead><tr><th>ပစ္စည်း</th><th>အရေအတွက်</th><th>တစ်ခုဈေး</th><th>စုစုပေါင်း</th></tr></thead><tbody>"+rows+"</tbody></table>"+
+    "<section class='totals'><p><span>ပစ္စည်းစုစုပေါင်း</span><b>"+invoiceEscape(invoiceMoney(x.subtotal))+"</b></p><p><span>လျှော့ဈေး</span><b>"+invoiceEscape(invoiceMoney(x.discount))+"</b></p><p class='grand'><span>ကျသင့်ငွေ</span><b>"+invoiceEscape(invoiceMoney(x.total))+"</b></p><p><span>ပေးချေပြီး</span><b>"+invoiceEscape(invoiceMoney(x.paid))+"</b></p><p><span>ကျန်ငွေ</span><b>"+invoiceEscape(invoiceMoney(x.due))+"</b></p></section>"+
+    "<p style='text-align:center;margin-top:28px'>ဤဘောင်ချာသည် AK Sale မှ ထုတ်ပေးသော ဖတ်ရှုရန်အွန်လိုင်းမိတ္တူဖြစ်သည်။</p></main><div class='actions'><button onclick='window.print()'>Print / PDF သိမ်းရန်</button></div></html>";
+  return new Response(html,{status:200,headers});
+}
+
 async function firebaseCreateStaff(apiKey,code,password,name) {
   const email="staff."+code.toLowerCase()+"@"+STAFF_EMAIL_DOMAIN;
   const create=await fetch("https://identitytoolkit.googleapis.com/v1/accounts:signUp?key="+encodeURIComponent(apiKey),{
@@ -319,6 +468,7 @@ export default {
     // These read-only public routes intentionally run before API Origin checks.
     if (request.method === "GET" && (pathname === "/" || pathname === "/download")) return brandedDownloadPage();
     if (request.method === "GET" && pathname === "/download/latest.apk") return proxyLatestApk();
+    if (request.method === "GET" && pathname === "/invoice") return publicInvoicePage(url);
 
     if (origin && !ALLOWED_ORIGINS.has(origin)) return json({ ok: false, error: "origin_not_allowed" }, 403, null);
     if (request.method === "OPTIONS") {
@@ -326,6 +476,7 @@ export default {
     }
 
     if (url.pathname === "/owner/provision" && request.method === "POST") return json({ ok:false, error:"google_owner_invitation_required" },410,origin);
+    if (url.pathname === "/invoice/create" && request.method === "POST") return createPublicInvoice(request, origin);
     if (url.pathname === "/staff/provision" && request.method === "POST") return staffProvision(request, origin);
     if (url.pathname === "/staff/list" && request.method === "POST") return staffList(request, origin);
     if (url.pathname === "/staff/revoke" && request.method === "POST") return staffRevoke(request, origin);

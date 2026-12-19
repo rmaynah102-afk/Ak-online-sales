@@ -1,7 +1,7 @@
 name: Test AK Sale Professional 2.1.317
 on:
   push:
-    branches: [ak-pos-2.1.317-professional-base, ak-pos-2.1.317-account-printer-refactor, work/2.1.317-all-requested-updates, work/2.1.317-support-diagnostics-update]
+    branches: [ak-pos-2.1.317-professional-base, ak-pos-2.1.317-account-printer-refactor, work/2.1.317-all-requested-updates, work/2.1.317-support-diagnostics-update, work/2.1.300-based-on-317-repair]
     paths:
       - "v2/**"
       - "native/**"
@@ -46,25 +46,153 @@ jobs:
           console.log('Checking', blocks.length, 'inline script blocks');
           NODE
           node --check "$(node -p "require('node:os').tmpdir() + '/ak-sale-inline-check.js'")"
-      - name: Verify Merchant Code staff flow does not depend on Cloudflare or Gmail
+      - name: Verify passwordless Google staff login and legacy account compatibility
         run: |
           node <<'NODE'
           const fs = require('node:fs');
           const html = fs.readFileSync('v2/index.html', 'utf8');
           const section = html.match(/<section id="tab-staffManagement"[\s\S]*?<\/section>/)?.[0] || '';
-          if (!section || !section.includes('id="createStaffBtn"') || !section.includes('id="staffPassword"')) throw new Error('Merchant Code staff form is missing');
-          if (section.includes('class="hidden"') && section.indexOf('class="hidden"') < section.indexOf('id="createStaffBtn"')) throw new Error('Merchant Code form is hidden');
+          if (!section || !section.includes('id="legacyMerchantStaffPanel" class="hidden"')) throw new Error('Legacy password-based staff panel must remain hidden');
+          if (!section.includes('<div class="card"><h3>Google Verify ဖြင့် ဝန်ထမ်းအသစ်ထည့်ရန်</h3>')) throw new Error('Google-only employee invitation panel is missing');
           if (!html.includes('async function createMerchantStaff') || !html.includes('accounts:signUp') || !html.includes('merchantCodeHash')) throw new Error('Direct Merchant Code account provisioning is incomplete');
           if (html.includes('staffGateway(') || html.includes('staffGateway(path')) throw new Error('Merchant Code staff flow still depends on Cloudflare Gateway');
           if (!html.includes('batch.set(db.collection("shopMembers")') || !html.includes('batch.set(db.collection("shopStaffSlots")')) throw new Error('Merchant Code Firestore membership transaction is missing');
           if (!html.includes('batch.update(memberRef,{status:"suspended"') || !html.includes('batch.delete(db.collection("shopStaffSlots")')) throw new Error('Merchant Code revoke flow is missing');
-          if (!html.includes('<option value="staff">ဝန်ထမ်း (Merchant Code)</option>')) throw new Error('Merchant Code login option is missing');
-          if (/<option value="staffGoogle">/.test(html)) throw new Error('Gmail login must not replace Merchant Code login');
-          if (!html.includes('id="newPassword"') || !html.includes('id="newExpiry"') || !html.includes('signInWithEmailAndPassword(email,password)') || !html.includes('if(signInProvider==="password")')) throw new Error('Owner-set password account creation and login are missing');
+          if (!html.includes('<option value="staff" hidden>Legacy ဝန်ထမ်း (Merchant Code)</option>')) throw new Error('Legacy Merchant Code login must be retained but hidden for passwordless release');
+          if (!html.includes('<option value="staffGoogle">ဝန်ထမ်း (Google Verify)</option>') || !html.includes('id="staffGoogleFields"') || !html.includes('id="approveGoogleStaffBtn"')) throw new Error('Passwordless Google-verified employee invitation and login are missing');
+          if (!html.includes('<div class="card"><h3>Google Verify ဖြင့် ဝန်ထမ်းအသစ်ထည့်ရန်</h3>')) throw new Error('Google employee invitation panel must be visible to shop owners');
+          if (!html.includes('async function claimGoogleStaffInvite') || !html.includes('await db.runTransaction(async tx=>') || !html.includes('tx.set(memberRef,{shopId:shop,role:invite.role')) throw new Error('Google staff claim must atomically reserve a slot and create membership');
+          if (!html.includes('.filter(m=>m.merchantStaff!==true&&["manager","cashier","employee"].includes(m.role))')) throw new Error('Google owner accounts must not be shown as removable employees');
+          const excelStart = html.indexOf('function exportExcelWorkbook');
+          const excelEnd = html.indexOf('async function shareTextPayload', excelStart);
+          const excel = html.slice(excelStart, excelEnd);
+          if (excelStart < 0 || !excel.includes('URL.createObjectURL(blob)') || excel.includes('URL.createObjectURL(blobData)')) throw new Error('Excel export Blob URL must use the generated workbook Blob');
+          const printerTestStart = html.indexOf('$("testPrinter").onclick=');
+          const printerTestEnd = html.indexOf('$("systemPrint").onclick=', printerTestStart);
+          if (printerTestStart < 0 || !html.slice(printerTestStart, printerTestEnd).includes('quickConnectPrinter')) throw new Error('Printer test must share the same native connection and print path');
+          if (html.includes('id="newPassword"') || !html.includes('id="newExpiry"') || !html.includes('httpsCallable("createShopOwnerAccount")') || !html.includes('Google Account ဖိတ်ကြားချက်')) throw new Error('Google-only shop owner invitation flow is missing');
           const functions = fs.readFileSync('functions/index.js', 'utf8');
-          if (!functions.includes('exports.provisionShopOwnerAccount') || !functions.includes('const expiresOn = String(data.expiresOn || "").trim()')) throw new Error('Owner password provisioning or manual expiry support is missing');
-          console.log('Owner-set Gmail/password account creation and manual expiry checks passed.');
-          console.log('Merchant Code staff creation, listing, revocation and login checks passed.');
+          if (!functions.includes('exports.createShopOwnerAccount') || !functions.includes('exports.claimOwnerProvisioning') || !functions.includes('sign_in_provider !== "google.com"')) throw new Error('Google-only owner provisioning and claim flow is missing');
+          if (!functions.includes('async function setShopMemberOwnerClaims(uid, shopId)') || !functions.includes('await setShopMemberOwnerClaims(context.auth.uid, shopId)')) throw new Error('Secondary owner must keep the primary shop tenant ID on every Google login');
+          console.log('Google-only Gmail owner invitation and manual expiry checks passed.');
+          console.log('Legacy Merchant Code compatibility plus Google-verified passwordless employee login checks passed.');
+          NODE
+      - name: Verify purchase order, stock receiving, CSV and logout repairs
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const html = fs.readFileSync('v2/index.html', 'utf8');
+          const required = [
+            'id="savePurchaseOrder"',
+            'id="purchaseOrderRows"',
+            'async function receivePurchaseOrder',
+            'const [productRows,saleRows,purchaseRows,peopleRows,expenseRows]=await Promise.all',
+            'const items=Array.isArray(x.items)?x.items:[]',
+            'x.method||"cash"',
+            'method=$("refundPaymentMethod").value',
+            'orderOnly:true,status:"ORDERED"',
+            'tx.update(orderRef,{orderOnly:false,status:"RECEIVED"',
+            'type:"PURCHASE_IN"',
+            'data-receive-purchase-order',
+            'function parseProductCsv',
+            'id="importProductCsv"',
+            'id="exportLowStockCsv"',
+            'id="pUnit"',
+            'id="productUnitOptions"',
+            'unit:p.unit||"ခု"',
+            'unit:String(obj.unit||"ခု")',
+            'unit:item.unit||"ခု"',
+            'Math.abs(qty*1000-Math.round(qty*1000))>1e-7',
+            'Math.abs(actual*1000-Math.round(actual*1000))>1e-7',
+            'function resetSignedOutState',
+            'async function performLogout',
+            'resetSignedOutState();status("အကောင့်မှ ထွက်ပြီးပါပြီ။")'
+          ];
+          for (const token of required) {
+            if (!html.includes(token)) throw new Error('Missing repair feature: ' + token);
+          }
+          if (!html.includes('purchases.filter(x=>!x.orderOnly)')) throw new Error('Pending orders must be excluded from received-purchase totals.');
+          const orderStart = html.indexOf('$("savePurchaseOrder").onclick=async()=>{');
+          const orderEnd = html.indexOf('};', orderStart);
+          const orderHandler = html.slice(orderStart, orderEnd + 2);
+          if (orderStart < 0 || !orderHandler.includes('const isOffline=navigator.onLine===false;') || orderHandler.includes('မှာယူစာရင်းကို Internet ရှိချိန်တွင် သိမ်းပါ')) throw new Error('Offline purchase orders must queue without changing stock.');
+          const receiveStart = html.indexOf('async function receivePurchaseOrder(');
+          const receiveEnd = html.indexOf('$("savePurchaseOrder").onclick=', receiveStart);
+          if (receiveStart < 0 || !html.slice(receiveStart, receiveEnd).includes('navigator.onLine===false')) throw new Error('Receiving a purchase order must remain online-transaction-only to prevent duplicate stock.');
+          if (!html.includes('sum(purchases,x=>!x.orderOnly&&!isDigital(x.paidMethod)?x.paid:0)') || !html.includes('sum(purchases,x=>!x.orderOnly&&isDigital(x.paidMethod)?x.paid:0)')) throw new Error('Pending orders must be excluded from both cash and digital purchase totals.');
+          for (const token of ['id="salePaidMethod"','id="buyPaymentMethod"','id="debtPaymentMethod"','id="supplierPaymentMethod"','id="expensePaymentMethod"','paidMethod','digitalReceived','digitalExpenses','cashReceived:totals.cashReceived','id="refundPaymentMethod"','method,offlineQueued:true','cashRefunds=sum(refunds,x=>!isDigital(x.method)?x.amount:0)','digitalRefunds=sum(refunds,x=>isDigital(x.method)?x.amount:0)','cashRefunds:totals.cashRefunds','digitalRefunds:totals.digitalRefunds','refundPayouts:totals.refundPayouts','const refundRows=[["ရက်စွဲ","အရောင်း ID","ပြန်ပေးနည်းလမ်း"']) {
+            if (!html.includes(token)) throw new Error('Missing cash/digital reconciliation field: ' + token);
+          }
+          if (!html.includes('existing.has(key)')) throw new Error('CSV import must reject duplicate existing SKUs.');
+          console.log('Purchase-order receiving, accounting separation, bulk CSV and logout checks passed.');
+          NODE
+      - name: Verify checkout payment, scanner, printer and print-history improvements
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const html = fs.readFileSync('v2/index.html', 'utf8');
+          const printer = fs.readFileSync('native/android/AkPrinterPlugin.java', 'utf8');
+          const required = [
+            'id="saleBarcodeInput"',
+            'function findSaleProductByCode',
+            'p.sku,p.barcode,p.code',
+            'id="salePay"',
+            '<option value="kpay">KPay</option>',
+            '<option value="wavepay">WavePay</option>',
+            '<option value="mmqr">MMQR</option>',
+            '<option value="bank">ဘဏ်လွှဲ</option>',
+            'async function writeAudit',
+            'sale.receipt_print',
+            'mode:"android-system-print"',
+            'paperWidthMm',
+            'paperHeightMm'
+          ];
+          for (const token of required) {
+            if (!html.includes(token)) throw new Error('Missing checkout/receipt improvement: ' + token);
+          }
+          if (!printer.includes('new PrintAttributes.MediaSize("ak_sale_custom"')) throw new Error('Android system printer custom paper size support is missing.');
+          if (!printer.includes('webView.loadDataWithBaseURL("https://localhost/"')) throw new Error('Android receipt printer cannot load bundled QR assets.');
+          console.log('Keyboard barcode checkout, Myanmar payment methods, print audit and Android paper-size checks passed.');
+          NODE
+      - name: Verify free-tier online invoice security
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const html = fs.readFileSync('v2/index.html', 'utf8');
+          const worker = fs.readFileSync('cloudflare/worker.js', 'utf8');
+          const rules = fs.readFileSync('firestore.rules', 'utf8');
+          for (const token of [
+            'data-online-invoice',
+            'GATEWAY+"/invoice/create"',
+            'sale.online_invoice_create',
+            'ak-sale-backend\\.painglin102\\.workers\\.dev\\/invoice'
+          ]) {
+            if (!html.includes(token)) throw new Error('Missing online invoice UI: ' + token);
+          }
+          for (const token of [
+            'async function createPublicInvoice',
+            'async function publicInvoicePage',
+            'crypto.getRandomValues(random)',
+            'async function sha256Hex',
+            '30*24*60*60*1000',
+            'if(!/^[a-f0-9]{48}$/.test(token))',
+            'if(!lookup.ok||!account?.localId||account.emailVerified!==true'
+          ]) {
+            if (!worker.includes(token)) throw new Error('Missing Worker invoice security: ' + token);
+          }
+          const publicHandler = worker.slice(worker.indexOf('async function publicInvoicePage'));
+          if (publicHandler.includes('customerPhone')) throw new Error('Public invoice must not expose customer phone numbers.');
+          for (const token of [
+            'match /publicInvoices/{tokenHash}',
+            'allow get: if resource.data.tokenHash == tokenHash',
+            'allow list: if false',
+            'allow create: if request.auth != null',
+            'request.resource.data.items == get(',
+            "duration.value(30, 'd')"
+          ]) {
+            if (!rules.includes(token)) throw new Error('Missing public invoice Firestore rule: ' + token);
+          }
+          console.log('Free-tier Worker online invoice, random token, 30-day expiry, no-list and tenant-sale binding checks passed.');
           NODE
       - name: Install isolated Firestore test dependencies
         run: npm --prefix tests/firestore install

@@ -38,7 +38,7 @@ Payments are handled outside the app. There is no in-app KPay, WavePay or paymen
 
 ## POS features
 
-Products, Hardware/Electrical categories, SKU, camera Barcode/QR scanning, cost/retail/wholesale prices, stock, low-stock alerts, sales, purchases, customers/suppliers, payments, expenses, CSV export, Print/PDF, JSON backup/restore, Bluetooth/Wi-Fi ESC/POS and Android System Print, 1080×1080 social advert creation and Viber/TikTok share-sheet handoff.
+Products, Hardware/Electrical categories, SKU, camera Barcode/QR scanning, cost/retail/wholesale prices, stock, low-stock alerts, sales, purchases, customers/suppliers, payments, expenses, CSV export, Print/PDF, JSON backup/restore, Bluetooth/Wi-Fi ESC/POS and Android System Print, 1080×1080 social advert creation and Viber/TikTok share-sheet handoff. Product bulk CSV import is also available for up to 2,000 new products per run; it validates required name/SKU fields, numeric values and duplicate SKUs, imports in safe batches, records opening-stock movements, and writes audit entries. Existing SKUs are rejected rather than overwritten. The same product area can export a low-stock reorder CSV containing current stock and alert thresholds, with a blank order-quantity column for supplier ordering.
 
 ## Owner access
 
@@ -56,3 +56,39 @@ The repository CI validates JavaScript, POS adapter behavior and Firestore secur
 
 
 Owner sign-in is available directly on the login screen through the always-visible Google Owner button; selecting the login type is not required for Platform Owner access.
+
+### Checkout and receipt improvements
+- USB/Bluetooth keyboard-wedge barcode scanners can enter a SKU/barcode and add the matching item to the sale cart on Enter; the camera scanner remains available.
+- Checkout records cash, KPay, WavePay, MMQR, bank transfer, credit, or partial payment method.
+- Receipt print actions write a staff audit event with sale ID, printer type/name, paper size, mode, and copy count.
+- Android system printing uses the native Android Print Service and passes the selected paper dimensions; direct Bluetooth ESC/POS and Wi-Fi TCP 9100 remain available for supported printers.
+- Web/desktop printing continues through the browser print dialog.
+
+### Daily cash and digital payment reconciliation
+- Checkout and partial payments record the actual collection channel: cash, KPay, WavePay, MMQR or bank transfer.
+- Customer debt repayments and supplier payments record their collection/payment channel.
+- Purchase payments and expenses record whether they were cash or digital.
+- Daily closing separates cash received/spent from digital received/spent; the counted-cash difference is calculated against expected physical cash.
+- Legacy records without a payment channel are treated as cash for backward compatibility. Full refunds record the actual payout method (cash, KPay, WavePay, MMQR or bank transfer); daily closing separates cash refunds from digital refunds and subtracts only cash refunds from expected physical cash.
+- Products support a shop-defined unit (for example pcs, kg, g, litre, metre, feet, roll, bottle or pack). Fractional quantities are supported to three decimal places for sales, purchases, stocktake and refund inventory restoration. CSV import/export carries the unit field.
+
+### Online invoices
+- Sales history can create a shareable read-only invoice URL through the Cloudflare Worker; it does not require paid Firebase Cloud Functions.
+- Public invoice tokens are random 192-bit values; only their SHA-256 hashes are stored in Firestore. Links expire after 30 days.
+- Firestore rules allow a single token-document read only, deny collection listing, and require the invoice snapshot to match a real sale in the same active shop.
+- Public invoices show shop details, item lines, totals, paid amount and balance; customer phone numbers and internal purchase costs are not exposed.
+- The public Worker page supports browser Print / Save as PDF. Cloudflare Worker and Firestore rules must be deployed before this feature works in production.
+
+
+### Passwordless Google account rollout
+- New shop owner accounts use two Platform Owner-approved Google accounts attached to the same shop: primary owner Gmail and secondary owner Gmail. Both are verified through Google sign-in and receive the same shop owner role and tenant-scoped shop data.
+- New employee invitations use a Google email plus a one-time invitation code; employees sign in with Google and do not set a separate password. Legacy Merchant Code accounts remain in the data for compatibility, but the password-based staff panel is hidden in the new interface.
+- The Platform Owner controls both owner Gmail approvals from the shop creation form. Shop owners cannot self-approve a second owner Gmail.
+
+
+### Offline operation and sync boundaries
+- Sign in with the approved Google account while online at least once on each device. Firestore local persistence then keeps the shop-scoped records available for supported offline POS actions.
+- Offline sales, normal purchases, purchase-order creation, customer/supplier debt payments, customer/supplier records, expenses, stocktakes, full refunds, and cash closing can be queued locally and synchronized when connectivity returns.
+- Receiving a purchase order is online-only because it applies a stock increase under a server-confirmed transaction. Platform Owner account provisioning, staff Google invitations/verification, license changes, cloud backup/restore, marketplace publishing, invoice-link creation, and APK updates require connectivity.
+- Offline transactions are device-local until synchronization. Two disconnected devices can both sell from stale cached stock; queued stock increments synchronize, and the owner must check for negative stock / reconcile inventory after devices reconnect. Offline mode does not guarantee live stock coordination between disconnected devices.
+- Bluetooth ESC/POS printing can work without internet once the paired printer profile is saved on that device. Wi-Fi printer printing requires the printer and Android device to be reachable on the same local network. Android System Print depends on an installed/available print service.

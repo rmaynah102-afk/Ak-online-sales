@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -150,4 +151,94 @@ test("streams the latest public APK through the branded AK download endpoint", a
     assert.deepEqual(Array.from(new Uint8Array(await response.arrayBuffer())),[1,2,3,4,5]);
     assert.equal(calls.length,2);
   }finally{globalThis.fetch=originalFetch}
+});
+
+
+function firestoreField(value) {
+  if (typeof value === "string") return {stringValue:value};
+  if (typeof value === "boolean") return {booleanValue:value};
+  if (typeof value === "number") return Number.isInteger(value)?{integerValue:String(value)}:{doubleValue:value};
+  if (Array.isArray(value)) return {arrayValue:{values:value.map(item=>({mapValue:{fields:Object.fromEntries(Object.entries(item).map(([k,v])=>[k,firestoreField(v)]))}}))}};
+  if (value && typeof value === "object") return {mapValue:{fields:Object.fromEntries(Object.entries(value).map(([k,v])=>[k,firestoreField(v)]))}};
+  return {nullValue:null};
+}
+function firestoreFields(value) {
+  return Object.fromEntries(Object.entries(value).map(([key,item])=>[key,firestoreField(item)]));
+}
+
+test("creates a short-lived public invoice from an authenticated tenant sale without exposing customer phone", async () => {
+  const originalFetch=globalThis.fetch,calls=[];
+  globalThis.fetch=async(url,options={})=>{
+    const u=String(url);calls.push({url:u,options});
+    if(u.includes("accounts:lookup"))return new Response(JSON.stringify({users:[{localId:"shop-owner-uid",email:"shop@example.com",emailVerified:true}]}),{status:200});
+    if(u.includes("/documents/shopMembers/"))return new Response(JSON.stringify({error:{status:"NOT_FOUND"}}),{status:404});
+    if(u.includes("/documents/licenses/"))return new Response(JSON.stringify({fields:{status:{stringValue:"active"},expiresAt:{timestampValue:"2099-01-01T00:00:00.000Z"}}}),{status:200});
+    if(u.includes("/pos/sales/records/sale-123"))return new Response(JSON.stringify({fields:firestoreFields({
+      items:[{productId:"p1",name:"Wire",qty:2,priceType:"retail",unit:"လိပ်",price:5000,total:10000}],
+      subtotal:10000,discount:0,total:10000,paid:10000,due:0,
+      customer:"Customer One",customerPhone:"09123456789",cashier:"Cashier",payment:"cash",
+      createdAt:"2026-12-19T12:00:00.000Z",refunded:false
+    })}),{status:200});
+    if(u.includes("/pos/settings/records/shopProfile"))return new Response(JSON.stringify({fields:firestoreFields({shopName:"AK Hardware",address:"Mandalay",phone:"09999999999"})}),{status:200});
+    if(u.includes("/documents/publicInvoices?documentId=")) {
+      const fields=JSON.parse(options.body).fields;
+      assert.equal(fields.shopId.stringValue,"shop-owner-uid");
+      assert.equal(fields.saleId.stringValue,"sale-123");
+      assert.equal(fields.customer.stringValue,"Customer One");
+      assert.equal(fields.items.arrayValue.values[0].mapValue.fields.name.stringValue,"Wire");
+      assert.equal(fields.customerPhone,undefined);
+      assert.equal(fields.revoked.booleanValue,false);
+      assert.ok(Date.parse(fields.expiresAt.timestampValue)>Date.now());
+      return new Response(JSON.stringify({name:"created"}),{status:200});
+    }
+    throw new Error("Unexpected invoice request: "+u);
+  };
+  try {
+    const response=await worker.fetch(staffRequest("/invoice/create",{apiKey:"test-api-key",saleId:"sale-123"},"Bearer "+testIdToken("password")),{});
+    const body=await response.json();
+    assert.equal(response.status,200);
+    assert.equal(body.ok,true);
+    assert.match(body.url,/^https:\/\/ak-sale-backend\.painglin102\.workers\.dev\/invoice\?token=[a-f0-9]{48}$/);
+    assert.ok(calls.some(x=>x.url.includes("/documents/publicInvoices?documentId=")));
+  } finally {globalThis.fetch=originalFetch}
+});
+
+test("serves an unguessable public invoice through anonymous Firestore get and escapes HTML", async () => {
+  const originalFetch=globalThis.fetch,token="ab".repeat(24),hash=createHash("sha256").update(token).digest("hex");
+  let readUrl="",readHeaders={};
+  globalThis.fetch=async(url,options={})=>{
+    readUrl=String(url);readHeaders=options.headers||{};
+    return new Response(JSON.stringify({fields:firestoreFields({
+      tokenHash:hash,shopId:"shop-owner-uid",saleId:"sale-123",
+      shopName:"<AK Hardware>",shopAddress:"Mandalay",shopPhone:"09999999999",
+      customer:"<script>alert(1)</script>",cashier:"Cashier",payment:"kpay",
+      items:[{name:"Wire & Cable",qty:2,unit:"လိပ်",price:5000,total:10000}],
+      subtotal:10000,discount:0,total:10000,paid:5000,due:5000,
+      createdAt:"2026-12-19T12:00:00.000Z",expiresAt:"2099-01-01T00:00:00.000Z",revoked:false
+    })}),{status:200});
+  };
+  try {
+    const response=await worker.fetch(new Request("https://ak-sale-backend.painglin102.workers.dev/invoice?token="+token),{});
+    const html=await response.text();
+    assert.equal(response.status,200);
+    assert.match(readUrl,new RegExp("/documents/publicInvoices/"+hash+"$"));
+    assert.equal(Object.keys(readHeaders).length,0);
+    assert.ok(html.includes("&lt;AK Hardware&gt;"));
+    assert.ok(html.includes("&lt;script&gt;alert(1)&lt;/script&gt;"));
+    assert.ok(html.includes("Wire &amp; Cable"));
+    assert.ok(html.includes("Print / PDF"));
+    assert.ok(!html.includes("customerPhone"));
+  } finally {globalThis.fetch=originalFetch}
+});
+
+test("rejects expired or revoked public invoice tokens", async () => {
+  const originalFetch=globalThis.fetch,token="cd".repeat(24),hash=createHash("sha256").update(token).digest("hex");
+  globalThis.fetch=async()=>new Response(JSON.stringify({fields:firestoreFields({
+    tokenHash:hash,expiresAt:"2020-01-01T00:00:00.000Z",revoked:true
+  })}),{status:200});
+  try {
+    const response=await worker.fetch(new Request("https://ak-sale-backend.painglin102.workers.dev/invoice?token="+token),{});
+    assert.equal(response.status,410);
+    assert.match(await response.text(),/သက်တမ်းကုန်/);
+  } finally {globalThis.fetch=originalFetch}
 });

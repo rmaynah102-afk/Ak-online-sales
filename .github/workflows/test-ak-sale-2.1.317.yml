@@ -58,7 +58,7 @@ jobs:
           if (html.includes('staffGateway(') || html.includes('staffGateway(path')) throw new Error('Merchant Code staff flow still depends on Cloudflare Gateway');
           if (!html.includes('batch.set(db.collection("shopMembers")') || !html.includes('batch.set(db.collection("shopStaffSlots")')) throw new Error('Merchant Code Firestore membership transaction is missing');
           if (!html.includes('batch.update(memberRef,{status:"suspended"') || !html.includes('batch.delete(db.collection("shopStaffSlots")')) throw new Error('Merchant Code revoke flow is missing');
-          if (!/<option value="staff">ဝန်ထမ်း \(Merchant Code\)<\\/option>/.test(html)) throw new Error('Merchant Code login option is missing');
+          if (!html.includes('<option value="staff">ဝန်ထမ်း (Merchant Code)</option>')) throw new Error('Merchant Code login option is missing');
           if (/<option value="staffGoogle">/.test(html)) throw new Error('Gmail login must not replace Merchant Code login');
           if (!html.includes('id="newPassword"') || !html.includes('id="newExpiry"') || !html.includes('signInWithEmailAndPassword(email,password)') || !html.includes('if(signInProvider==="password")')) throw new Error('Owner-set password account creation and login are missing');
           const functions = fs.readFileSync('functions/index.js', 'utf8');

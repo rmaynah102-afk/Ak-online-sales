@@ -77,7 +77,7 @@ exports.createShopOwnerAccount = functions.https.onCall(async (data, context) =>
   const allowedIndustryTypes = new Set(["general","grocery","hardware","electronics","mobile","gold","restaurant","cosmetics","fashion","auto_parts","pharmacy","construction","wholesale","beauty","hotel","laundry","stationery","online","other"]);
   const expiryDateText = String(data.expiresOn || "").trim();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email === OWNER_EMAIL) throw new functions.https.HttpsError("invalid-argument", "ဆိုင်ရှင် Gmail လိပ်စာ မမှန်ပါ။");
-  if (secondEmail && (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(secondEmail) || secondEmail === email || secondEmail === OWNER_EMAIL)) throw new functions.https.HttpsError("invalid-argument", "ဒုတိယဆိုင်ရှင် Gmail ကို မှန်ကန်စွာ သီးခြားထည့်ပါ။");
+  if (!secondEmail || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(secondEmail) || secondEmail === email || secondEmail === OWNER_EMAIL) throw new functions.https.HttpsError("invalid-argument", "ဆိုင်တစ်ဆိုင်လျှင် မတူညီသော ဆိုင်ရှင် Google Gmail ၂ ခုလုံး လိုအပ်ပါသည်။");
   if (shopName.length < 2) throw new functions.https.HttpsError("invalid-argument", "ဆိုင်အမည် အနည်းဆုံး ၂ လုံးထည့်ပါ။");
   if (!allowedIndustryTypes.has(industryType)) throw new functions.https.HttpsError("invalid-argument", "ဆိုင်အမျိုးအစား မမှန်ပါ။");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(expiryDateText)) throw new functions.https.HttpsError("invalid-argument", "သက်တမ်းကုန်မည့်ရက်ကို ရွေးပါ။");
@@ -434,73 +434,14 @@ async function requireActiveShop(context) {
   return shopId;
 }
 
-exports.inviteSecondaryShopOwner = functions.https.onCall(async (data, context) => {
-  const shopId = await requireActiveShop(context);
-  if (context.auth.uid !== shopId) {
-    throw new functions.https.HttpsError("permission-denied", "အဓိကဆိုင်ရှင်သာ ဒုတိယဆိုင်ရှင် ဖိတ်ခေါ်နိုင်သည်။");
-  }
-  const email = String(data.email || "").trim().toLowerCase();
-  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || email === OWNER_EMAIL ||
-      email === String(context.auth.token.email || "").trim().toLowerCase()) {
-    throw new functions.https.HttpsError("invalid-argument", "ဒုတိယဆိုင်ရှင် Gmail မမှန်ပါ။");
-  }
-  const licenseSnap = await db.collection("licenses").doc(shopId).get();
-  if (!licenseSnap.exists || licenseSnap.data().status !== "active" ||
-      !licenseSnap.data().expiresAt || licenseSnap.data().expiresAt.toMillis() <= Date.now()) {
-    throw new functions.https.HttpsError("permission-denied", "ဆိုင်သက်တမ်း မမှန်ကန်ပါ။");
-  }
-  const existing = await db.collection("pendingCoOwnerInvites").doc(email).get();
-  if (existing.exists && existing.data().shopId !== shopId && existing.data().status === "pending" &&
-      existing.data().expiresAt?.toMillis() > Date.now()) {
-    throw new functions.https.HttpsError("already-exists", "ဤ Gmail ကို အခြားဆိုင်က ဖိတ်ထားပြီးဖြစ်သည်။");
-  }
-  await db.collection("pendingCoOwnerInvites").doc(email).set({
-    email, shopId, status: "pending",
-    expiresAt: admin.firestore.Timestamp.fromMillis(Date.now() + 7 * 24 * 60 * 60 * 1000),
-    createdBy: context.auth.uid,
-    createdAt: admin.firestore.FieldValue.serverTimestamp()
-  });
-  return {ok:true,email,expiresInDays:7};
+exports.inviteSecondaryShopOwner = functions.https.onCall(async () => {
+  throw new functions.https.HttpsError("failed-precondition",
+    "ဒုတိယဆိုင်ရှင် Gmail ကို Platform Owner က ဆိုင်အသစ်ဖန်တီးချိန်တွင်သာ Verify / ခွင့်ပြုနိုင်ပါသည်။");
 });
 
-exports.claimSecondaryShopOwnerInvite = functions.https.onCall(async (data, context) => {
-  if (!context.auth || context.auth.token.email_verified !== true ||
-      context.auth.token.firebase?.sign_in_provider !== "google.com") {
-    throw new functions.https.HttpsError("unauthenticated", "ဒုတိယဆိုင်ရှင်သည် အတည်ပြုပြီးသော Google Gmail ဖြင့် Login ဝင်ပါ။");
-  }
-  const email = String(context.auth.token.email || "").trim().toLowerCase();
-  const inviteRef = db.collection("pendingCoOwnerInvites").doc(email);
-  const inviteSnap = await inviteRef.get();
-  if (!inviteSnap.exists) throw new functions.https.HttpsError("not-found", "ဤ Gmail အတွက် ဆိုင်ရှင်ဖိတ်စာ မတွေ့ပါ။");
-  const invite = inviteSnap.data();
-  if (invite.status !== "pending" || !invite.expiresAt || invite.expiresAt.toMillis() <= Date.now()) {
-    throw new functions.https.HttpsError("failed-precondition", "ဆိုင်ရှင်ဖိတ်စာ သက်တမ်းကုန်နေသည် သို့မဟုတ် အသုံးပြုပြီးဖြစ်သည်။");
-  }
-  const shopId = String(invite.shopId || "");
-  const licenseSnap = await db.collection("licenses").doc(shopId).get();
-  if (!licenseSnap.exists || licenseSnap.data().status !== "active" ||
-      !licenseSnap.data().expiresAt || licenseSnap.data().expiresAt.toMillis() <= Date.now()) {
-    throw new functions.https.HttpsError("permission-denied", "ဆိုင်သက်တမ်းကုန်နေပါသည်။");
-  }
-  const uid = context.auth.uid;
-  if (uid === shopId || context.auth.token.platformAdmin === true ||
-      (context.auth.token.shopId && context.auth.token.shopId !== shopId)) {
-    throw new functions.https.HttpsError("permission-denied", "ဤ Google အကောင့်ကို ဒုတိယဆိုင်ရှင်အဖြစ် ချိတ်မရပါ။");
-  }
-  const memberRef = db.collection("shopMembers").doc(uid);
-  const memberSnap = await memberRef.get();
-  if (memberSnap.exists && memberSnap.data().shopId !== shopId) {
-    throw new functions.https.HttpsError("already-exists", "ဤအကောင့်သည် အခြားဆိုင်နှင့် ချိတ်ထားပြီးဖြစ်သည်။");
-  }
-  const user = await admin.auth().getUser(uid);
-  await admin.auth().setCustomUserClaims(uid, {...(user.customClaims || {}), shopId, shopRole:"owner"});
-  await memberRef.set({
-    shopId, role:"owner", status:"active", merchantStaff:false,
-    email, displayName:user.displayName || "",
-    createdBy:shopId, createdAt:admin.firestore.FieldValue.serverTimestamp()
-  }, {merge:true});
-  await inviteRef.update({status:"claimed",claimedUid:uid,claimedAt:admin.firestore.FieldValue.serverTimestamp()});
-  return {ok:true,shopId,role:"owner",refreshToken:true};
+exports.claimSecondaryShopOwnerInvite = functions.https.onCall(async () => {
+  throw new functions.https.HttpsError("failed-precondition",
+    "ဒုတိယဆိုင်ရှင် Gmail သည် Platform Owner ခွင့်ပြုထားသော ဆိုင်ရှင်ဖိတ်ကြားချက်မှသာ ဝင်ရောက်နိုင်ပါသည်။");
 });
 
 exports.claimShopDevice = functions.https.onCall(async (data, context) => {

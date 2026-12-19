@@ -1494,7 +1494,25 @@ $("savePrinter").onclick=()=>{
   printerWrite(rows);status("Printer Profile သိမ်းပြီးပါပြီ။ စမ်းသပ် Print လုပ်ပါ။","printerStatus");
  }catch(e){status(errText(e),"printerStatus")}
 };
-$("quickConnectPrinter").onclick=async()=>{const button=$("quickConnectPrinter");button.disabled=true;try{const p=printerRead().find(x=>x.default)||printerRead()[0];if(!p)throw Error("Printer Menu မှာ Printer တစ်လုံးကို အရင်သိမ်းပြီး Default ထားပါ။");if(p.type==="system"){const w=window.open("","_blank");if(!w)throw Error("Print စာမျက်နှာ မဖွင့်နိုင်ပါ။ Pop-up ခွင့်ပြုပါ။");w.document.write("<h3>AK Sale Printer Test</h3><p>Android Print Service မှ Printer ရွေးပါ။</p><script>window.onload=()=>window.print()<\/script>");w.document.close();return}if(!window.Capacitor?.isNativePlatform?.())throw Error("Bluetooth/Wi-Fi တိုက်ရိုက်ချိတ်ဆက်မှုသည် Android APK ထဲတွင်သာ ရနိုင်သည်။");const sample={id:"CONNECT-TEST",createdAt:new Date(),productName:"AK Sale Printer Connection Test",qty:1,price:0,total:0,paid:0,due:0};await window.akPrintRawToDefault(await buildReceiptEscPos(sample,receiptConfig().paper==="58mm"?"58mm":"80mm"));$("printerStatus").textContent=p.name+" ချိတ်ဆက်ပြီး စမ်းသပ်ဘောင်ချာ ပို့ပြီးပါပြီ။";}catch(e){$("printerStatus").textContent="Printer ချိတ်ဆက်မရပါ: "+errText(e)}finally{button.disabled=false}};
+$("quickConnectPrinter").onclick=async()=>{
+ const button=$("quickConnectPrinter");button.disabled=true;
+ try{
+  const p=printerRead().find(x=>x.default)||printerRead()[0];
+  if(!p)throw Error("Printer Menu မှာ Printer အမျိုးအစား၊ အမည်နှင့် ချိတ်ဆက်မှုကို အရင်သိမ်းပါ။");
+  const sample={id:"CONNECT-TEST",createdAt:new Date(),productName:"AK Sale Printer Connection Test",qty:1,price:0,total:0,paid:0,due:0};
+  if(p.type==="system"){
+   const html='<!doctype html><html><head><meta charset="utf-8"><style>@page{size:58mm auto;margin:3mm}body{font:14px sans-serif;text-align:center}h3{margin:8px 0}</style></head><body><h3>AK Sale Printer Test</h3><p>Printer စမ်းသပ်ဘောင်ချာ</p><p>စာရွက်ထုတ်မှု စမ်းသပ်ချက်</p></body></html>';
+   const api=window.Capacitor?.isNativePlatform?.()&&window.Capacitor?.Plugins?.AkPrinter;
+   if(api?.printHtml){await api.printHtml({html,title:"AK Sale Printer Test",paperWidthMm:receiptConfig().paper==="58mm"?58:80,paperHeightMm:160});$("printerStatus").textContent=p.name+" · Android Print Service သို့ စမ်းသပ်စာရွက်ပို့ပြီးပါပြီ။";return}
+   const w=window.open("","_blank");if(!w)throw Error("Print စာမျက်နှာ မဖွင့်နိုင်ပါ။ Browser Print ခွင့်ပြုပါ။");w.document.open();w.document.write(html+"<script>window.onload=()=>window.print()<\\/script>");w.document.close();return;
+  }
+  if(!window.Capacitor?.isNativePlatform?.())throw Error("Bluetooth/Wi-Fi တိုက်ရိုက်ချိတ်ဆက်မှုသည် Android APK ထဲတွင်သာ ရနိုင်သည်။");
+  await window.akPrintRawToDefault(await buildReceiptEscPos(sample,receiptConfig().paper==="58mm"?"58mm":"80mm"));
+  $("printerStatus").textContent=p.name+" သို့ စမ်းသပ်ဘောင်ချာ ပို့ပြီးပါပြီ။";
+ }catch(e){$("printerStatus").textContent="Printer ချိတ်ဆက်မရပါ: "+errText(e)}
+ finally{button.disabled=false}
+};
+
 async function buildReceiptEscPos(s,paper="80mm"){
  const cfg=receiptConfig(),width=paper==="58mm"?384:576,pad=Math.max(8,Math.round((Number(cfg.margin)||3)*4)),contentWidth=width-pad*2,canvas=document.createElement("canvas");canvas.width=width;canvas.height=100;
  let ctx=canvas.getContext("2d");if(!ctx)throw Error("Receipt Canvas မရပါ");
@@ -1721,7 +1739,7 @@ function shareTransactionLedger(kind){
 $("shareAllSales").onclick=()=>shareTransactionLedger("sales").catch(e=>alert("အရောင်းစာရင်း မျှဝေမရပါ: "+errText(e)));
 $("shareAllPurchases").onclick=()=>shareTransactionLedger("purchases").catch(e=>alert("အဝယ်စာရင်း မျှဝေမရပါ: "+errText(e)));
 
-$("exportCsv").onclick=()=>{
+$("exportCsv").onclick=async()=>{try{
  const rows=[["Type","Name","Category","SKU","Qty","Price","Cost","Total","Paid","Due","Date","Contact"]];
  products.forEach(x=>rows.push(["Product",x.name||"",x.category||"",x.sku||"",Number(x.stock||0),Number(x.retail||0),x.costKnown===false?"":(x.cost??""),"","","","",""]));
  sales.forEach(x=>rows.push(["Sale",x.productName||"","","",Number(x.qty||0),Number(x.price||0),"",Number(x.total||0),Number(x.paid||0),Number(x.due||0),dateText(x.createdAt),[x.customer||"",x.customerPhone||""].filter(Boolean).join(" / ")]));
@@ -1734,6 +1752,10 @@ $("exportCsv").onclick=()=>{
  cashClosings.forEach(x=>rows.push(["CashClosing",x.dateKey||"","","","","","",Number(x.countedCash||0),"",Number(x.difference||0),x.dateKey||dateText(x.createdAt),x.note||""]));
  auditLogs.forEach(x=>rows.push(["Audit",x.action||"","","","","","","","","",dateText(x.createdAt),[x.actorEmail||x.actorUid||"",JSON.stringify(x.details||{})].filter(Boolean).join(" / ")]));
  const csv="\uFEFF"+rows.map(row=>row.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\r\n"),blob=new Blob([csv],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="AK-Sale-"+new Date().toISOString().slice(0,10)+".csv";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);
+ const csvData="\\uFEFF"+rows.map(row=>row.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\\r\\n"),blob=new Blob([csvData],{type:"text/csv;charset=utf-8"}),fileName="AK-Sale-"+new Date().toISOString().slice(0,10)+".csv",api=window.Capacitor?.isNativePlatform?.()&&window.Capacitor?.Plugins?.AkPrinter;
+ if(api?.shareFile){const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||"").split(",")[1]||"");reader.onerror=()=>reject(Error("CSV ဖိုင်ဖတ်မရပါ။"));reader.readAsDataURL(blob)});if(!data)throw Error("CSV Data မရှိပါ။");await api.shareFile({data,fileName,mimeType:"text/csv",title:"AK Sale CSV စာရင်း မျှဝေ/သိမ်းရန်"});status("CSV ဖိုင်ကို Share / Save လုပ်ရန် ဖွင့်ပြီးပါပြီ။","status");return}
+ const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=fileName;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);status("CSV ဖိုင်ထုတ်ပြီးပါပြီ။","status");
+ }catch(e){alert("CSV Export မအောင်မြင်ပါ: "+errText(e))}
 };
 
 boot().catch(e=>{akRememberError(e,"startup");firebaseInitError=String(e?.message||e||"Unknown Firebase startup error");auth=null;db=null;$("loginBtn").disabled=false;$("ownerGoogleBtn").disabled=false;$("shopGoogleBtn").disabled=false;status("Firebase စတင်မရပါ: "+friendlyAuthError(e));console.error("AK Sale Firebase startup failed:",e);});

@@ -195,7 +195,10 @@ jobs:
           MAIN_ACTIVITY="$JAVA_DIR/MainActivity.java"
           if [ ! -f "$MAIN_ACTIVITY" ]; then MAIN_ACTIVITY="$JAVA_DIR/MainActivity.kt"; fi
           test -s "$MAIN_ACTIVITY"
-          grep -Eq 'registerPlugin\\(AkPrinterPlugin.class\\)|registerPlugin\\(AkPrinterPlugin::class.java\\)' "$MAIN_ACTIVITY"
+          if ! grep -Fq 'registerPlugin(AkPrinterPlugin.class)' "$MAIN_ACTIVITY" && ! grep -Fq 'registerPlugin(AkPrinterPlugin::class.java)' "$MAIN_ACTIVITY"; then
+            echo "AK Printer plugin registration missing from MainActivity."
+            exit 1
+          fi
           grep -q 'BLUETOOTH_CONNECT' android/app/src/main/AndroidManifest.xml
           grep -q 'android.permission.INTERNET' android/app/src/main/AndroidManifest.xml
           grep -q 'androidx.core.content.FileProvider' android/app/src/main/AndroidManifest.xml

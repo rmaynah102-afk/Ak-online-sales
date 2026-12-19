@@ -120,7 +120,7 @@ jobs:
           const file='www/index.html';
           let html=fs.readFileSync(file,'utf8');
           if(!html.includes('</head>'))throw new Error('Web app head element missing for version injection');
-          html=html.replace('</head>','<script>window.AK_APP_VERSION='+JSON.stringify(versionName)+';window.AK_APP_VERSION_CODE='+versionCode+';</script>\\n</head>');
+          html=html.replace('</head>','<script>window.AK_APP_VERSION='+JSON.stringify(versionName)+';window.AK_APP_VERSION_CODE='+versionCode+';</script>\n</head>');
           fs.writeFileSync(file,html);
           console.log('Injected AK POS app version',versionName,'code',versionCode);
           NODE

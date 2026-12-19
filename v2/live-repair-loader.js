@@ -8,7 +8,7 @@ const AUTO_KEY="ak_live_repair_auto",INTERVAL_KEY="ak_live_repair_interval";
 function autoEnabled(){try{return localStorage.getItem(AUTO_KEY)!=="false"}catch(_){return true}}
 function intervalMinutes(){try{const n=Number(localStorage.getItem(INTERVAL_KEY)||15);return [5,15,30,60].includes(n)?n:15}catch(_){return 15}}
 function settingsStatus(value){const el=document.getElementById("akLiveRepairSettingsStatus");if(el)el.textContent=value}
-function scheduleAutoCheck(){if(intervalTimer)clearInterval(intervalTimer);intervalTimer=setInterval(()=>api.check(false),intervalMinutes()*60*1000);}
+function scheduleAutoCheck(){if(intervalTimer)clearInterval(intervalTimer);intervalTimer=setInterval(()=>{if(document.visibilityState!=="hidden"&&navigator.onLine&&autoEnabled())api.check(false)},intervalMinutes()*60*1000);}
 const statusEl=()=>document.getElementById("akLiveRepairStatus");
 const buttonEl=()=>document.getElementById("akLiveRepairCheck");
 function setStatus(value){const el=statusEl();if(el)el.textContent="Live Repair: "+value;}
@@ -69,6 +69,7 @@ if(intervalSelect){intervalSelect.value=String(intervalMinutes());intervalSelect
 settingsStatus("Live Repair "+(autoEnabled()?"အလိုအလျောက်ဖွင့်ထားသည်":"ကိုယ်တိုင်စစ်ဆေးမှုသာ ဖွင့်ထားသည်")+" · "+intervalMinutes()+" မိနစ်");
 scheduleAutoCheck();
 window.addEventListener("online",()=>api.check(false));
-window.addEventListener("focus",()=>api.check(false));
+window.addEventListener("focus",()=>{if(document.visibilityState!=="hidden")api.check(false)});
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&navigator.onLine&&autoEnabled())api.check(false)});
 api.check(false);
 })();

@@ -132,7 +132,17 @@ jobs:
           if(!fs.existsSync('www/vendor/xlsx.full.min.js')||!html.includes('ensureXlsx()')) throw new Error('Offline Excel workbook library or Excel loader contract is missing from APK assets');
           const config=JSON.parse(fs.readFileSync('capacitor.config.json','utf8'));
           if(config.appId!=='com.ak.hardware.sales'||config.plugins?.FirebaseAuthentication?.providers?.includes('google.com')!==true) throw new Error('Capacitor Android package or Google provider config is invalid');
-          console.log('Validated',scripts.length,'inline script block(s), Owner Google login and Owner POS contract');
+          const buttonIds=[...html.matchAll(/<button\\b[^>]*\\bid="([^"]+)"/g)].map(x=>x[1]);
+          const directHandlers=new Set([...html.matchAll(/\\$\\(["']([^"']+)["']\\)\\.(?:onclick|addEventListener)\\s*=/g)].map(x=>x[1]));
+          const inlineHandlers=new Set([...html.matchAll(/<button\\b[^>]*\\bid="([^"]+)"[^>]*onclick=/g)].map(x=>x[1]));
+          const dynamicHandlers=new Set(['shareReceiptBtn','akLiveRepairCheck']);
+          const unhandled=[...new Set(buttonIds)].filter(id=>!directHandlers.has(id)&&!inlineHandlers.has(id)&&!dynamicHandlers.has(id));
+          if(unhandled.length) throw new Error('Buttons without a registered handler: '+unhandled.join(', '));
+          if(!html.includes('shareButton.addEventListener("click"')) throw new Error('Receipt share button click handler is missing');
+          const repairLoader=fs.readFileSync('www/live-repair-loader.js','utf8');
+          if(!repairLoader.includes('crypto.subtle.digest')||!repairLoader.includes('akLiveRepairCheck')||!repairLoader.includes('live-repair-manifest.json')) throw new Error('Live repair checksum, manual control or manifest polling is missing');
+          new vm.Script(repairLoader,{filename:'live-repair-loader.js'});
+          console.log('Validated',scripts.length,'inline script block(s),',buttonIds.length,'button IDs, Owner Google login, Owner POS and live repair loader');
           NODE
       - name: Validate native printer installer
         run: node --check scripts/install-native-printer.js

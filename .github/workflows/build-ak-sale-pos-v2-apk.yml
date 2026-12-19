@@ -191,8 +191,8 @@ jobs:
           if(actualRepairHash!==String(repairManifest.sha256||'').toLowerCase()) throw new Error('Live Repair checksum mismatch: manifest='+repairManifest.sha256+' actual='+actualRepairHash);
           if(repairPatch.length>300000) throw new Error('Live Repair patch exceeds the safe size limit');
           new vm.Script(repairPatch,{filename:'live-repair-patch.js'});
-          if(!repairPatch.includes('showForMode("shopPasswordLoginBtn", shop)')||!repairPatch.includes('shop-owner-gmail-password')||!repairPatch.includes('installUpdateButton')||!repairPatch.includes('akAppUpdateCheck')||!repairPatch.includes('installRepairSettings')||!repairPatch.includes('repairSettingsVisible')) throw new Error('Live Repair patch hides login or omits APK update and auto-repair settings');
-          if(!html.includes('id="showLegacyMigrationBtn"')) throw new Error('Legacy shop account migration entry point is missing');
+          if(!repairPatch.includes('showForMode("shopPasswordLoginBtn", false)')||!repairPatch.includes('shop-owner-google-only')||!repairPatch.includes('shopGoogleLoginVisible')||!repairPatch.includes('installUpdateButton')||!repairPatch.includes('akAppUpdateCheck')||!repairPatch.includes('installRepairSettings')||!repairPatch.includes('repairSettingsVisible')) throw new Error('Live Repair Google-only login policy or update settings contract is missing');
+          
           if(!html.includes('id="akAppUpdateCheck"')||!html.includes('async function checkAkAppUpdate')||!html.includes('window.AK_APP_VERSION')) throw new Error('In-app APK update checker is missing');
           const buildWorkflow=fs.readFileSync('.github/workflows/build-ak-sale-pos-v2-apk.yml','utf8');
           if(!buildWorkflow.includes('Inject Android app version for in-app update checks')||!buildWorkflow.includes('Publish signed APK release for in-app updates')||!buildWorkflow.includes('publish_release')) throw new Error('Manual signed APK release publishing is not configured');

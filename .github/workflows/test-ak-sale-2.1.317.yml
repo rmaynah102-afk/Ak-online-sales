@@ -94,6 +94,34 @@ jobs:
           if (!html.includes('existing.has(key)')) throw new Error('CSV import must reject duplicate existing SKUs.');
           console.log('Purchase-order receiving, accounting separation, bulk CSV and logout checks passed.');
           NODE
+      - name: Verify checkout payment, scanner, printer and print-history improvements
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const html = fs.readFileSync('v2/index.html', 'utf8');
+          const printer = fs.readFileSync('native/android/AkPrinterPlugin.java', 'utf8');
+          const required = [
+            'id="saleBarcodeInput"',
+            'function findSaleProductByCode',
+            'p.sku,p.barcode,p.code',
+            'id="salePay"',
+            '<option value="kpay">KPay</option>',
+            '<option value="wavepay">WavePay</option>',
+            '<option value="mmqr">MMQR</option>',
+            '<option value="bank">ဘဏ်လွှဲ</option>',
+            'async function writeAudit',
+            'sale.receipt_print',
+            'mode:"android-system-print"',
+            'paperWidthMm',
+            'paperHeightMm'
+          ];
+          for (const token of required) {
+            if (!html.includes(token)) throw new Error('Missing checkout/receipt improvement: ' + token);
+          }
+          if (!printer.includes('new PrintAttributes.MediaSize("ak_sale_custom"')) throw new Error('Android system printer custom paper size support is missing.');
+          if (!printer.includes('webView.loadDataWithBaseURL("https://localhost/"')) throw new Error('Android receipt printer cannot load bundled QR assets.');
+          console.log('Keyboard barcode checkout, Myanmar payment methods, print audit and Android paper-size checks passed.');
+          NODE
       - name: Install isolated Firestore test dependencies
         run: npm --prefix tests/firestore install
       - name: Run Firestore Security Rules emulator tests

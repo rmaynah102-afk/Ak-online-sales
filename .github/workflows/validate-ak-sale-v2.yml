@@ -60,7 +60,7 @@ jobs:
           if (!h.includes('58mm') || !h.includes('80mm') || !h.includes('A5') || !h.includes('A4')) throw new Error('Receipt paper presets are incomplete');
           const printerBridge = fs.readFileSync('native/android/AkPrinterPlugin.java', 'utf8');
           const printerInstaller = fs.readFileSync('scripts/install-native-printer.js', 'utf8');
-          for (const token of ['window.akPrintRawToDefault=async','api.printBluetooth({address:printer.address,data})','api.printWifi({host,port,data})','akPrintBytesToBase64']) {
+          for (const token of ['window.akPrintRawToDefault=async','api.printBluetooth({address:printer.address,data})','api.printWifi({host,port,data})','akPrintBytesToBase64','let salePrintWindow=null','w.onload=()=>{try{w.focus();w.print()}','သိမ်းထားသော ဘောင်ချာကို မတွေ့ပါ']) {
             if (!h.includes(token)) throw new Error('Missing native printer bridge feature: ' + token);
           }
           for (const token of ['public void printBluetooth(PluginCall call)','public void printWifi(PluginCall call)','public void listPairedDevices(PluginCall call)']) {

@@ -201,7 +201,7 @@ const AK_I18N={
  "အကောင့်ဝင်ရန်":"登录","ဆိုင်ရှင်":"店主","Platform Owner · Google":"平台管理员 · Google","ဝန်ထမ်း (Merchant Code)":"员工（商户代码）","ဆိုင်ရှင် Gmail":"店主 Gmail","ဝန်ထမ်း Password":"员工密码","Merchant Code":"商户代码","ဆိုင်ရှင် Login":"店主登录","Google ဖြင့် ဆိုင်အကောင့်ဝင်မည်":"使用 Google 登录店铺","Google ဖြင့် Platform Owner ဝင်မည်":"使用 Google 登录平台管理员","ကုန်ပစ္စည်း":"商品","အရောင်း":"销售","အဝယ်":"采购","ဖောက်သည်/ပေးသွင်းသူ":"客户 / 供应商","အသုံးစရိတ်":"费用","အကြွေးဆပ်ငွေ":"还款","ငွေစာရင်းပိတ်":"现金结算","လုပ်ဆောင်ချက်မှတ်တမ်း":"操作记录","စာရင်းချုပ်":"报表","ကြော်ငြာ":"广告","ဆိုင်အချက်အလက်":"店铺资料","ဝန်ထမ်းအကောင့် စီမံခန့်ခွဲမှု":"员工账户管理","ဒုတိယဆိုင်ရှင် Gmail ချိတ်ဆက်ရန်":"添加第二位店主 Gmail","ဆိုင်ရှင်ဖိတ်ခေါ်မည်":"邀请店主","ဝန်ထမ်းအမည်":"员工姓名","ရာထူး":"职位","ငွေကိုင်":"收银员","မန်နေဂျာ":"经理","ပစ္စည်းကြည့်ရှုသူ":"库存查看员","Merchant Code ဖန်တီးမည်":"创建商户代码","စာရင်းပြန်ဖတ်မည်":"刷新列表","ဆိုင်အမည်":"店铺名称","ဆိုင်လိပ်စာ":"店铺地址","ဖုန်းနံပါတ်":"电话号码","ဆိုင်အချက်အလက် သိမ်းမည်":"保存店铺资料","စာရင်း Print":"打印报表","Excel စာရင်းထုတ်ရန်":"导出 Excel","CSV Export":"导出 CSV","စုစုပေါင်းအရောင်း":"销售总额","စုစုပေါင်းအဝယ်":"采购总额","အသုံးစရိတ်":"费用","အကြမ်းအမြတ်ခန့်မှန်း":"预计毛利","ရရန်အကြွေး":"应收账款","ပေးရန်ကျန်ငွေ":"应付账款","ကုန်နည်း":"库存不足","ယနေ့အရောင်း":"今日销售","လက်ကျန်တန်ဖိုး":"库存价值","အရန်ဖိုင်မှ ဒေတာပြန်ယူရန်":"从备份恢复数据","အရန်ဖိုင်သိမ်းရန်":"备份数据","သိမ်းမည်":"保存","ဖျက်မည်":"删除","ပြင်ဆင်မည်":"编辑","ရှာဖွေ":"搜索","ပိတ်ရန်":"关闭","ပြန်ကြည့်":"查看","ထည့်ရန်":"添加","ရက်စွဲ":"日期","အရေအတွက်":"数量","ဈေးနှုန်း":"价格","စုစုပေါင်း":"总计","အမည်":"名称","မှတ်ချက်":"备注","အခြေအနေ":"状态","ပြန်အမ်းငွေ":"退款","ဘောင်ချာ":"收据","ပုံနှိပ်":"打印","အကောင့်ထွက်ရန်":"退出登录","အရောင်းမှတ်တမ်း":"销售记录","ပစ္စည်းအသစ်ထည့်ရန်":"添加商品","ဝယ်ယူမှတ်တမ်း":"采购记录","ပေးသွင်းသူ":"供应商","ဖောက်သည်":"客户","ပစ္စည်းအမည်":"商品名称","ဝယ်ဈေး":"进货价","ရောင်းဈေး":"售价","လက်ကျန်":"库存","အမျိုးအစား":"类别","Barcode":"条码","ကုန်ပစ္စည်းစာရင်း":"商品清单","ဆိုင်သက်တမ်းကုန်နေပါသည်။ Platform Owner ထံ သက်တမ်းတိုးရန် ဆက်သွယ်ပါ။":"店铺订阅已到期，请联系平台管理员续期。"
  }
 };
-(function initAkLanguage(){
+try{(function initAkLanguage(){
  const select=document.getElementById("languageSelect");if(!select)return;
  const original=new WeakMap(),lastRendered=new WeakMap();let applying=false;
  function translateNode(node,lang){
@@ -222,12 +222,12 @@ const AK_I18N={
   });
   select.value=lang;applying=false;
  }
- const saved=["my","en","zh"].includes(localStorage.getItem("akSaleLanguage"))?localStorage.getItem("akSaleLanguage"):"my";
+ let storedLanguage="my";try{const candidate=window.localStorage?.getItem("akSaleLanguage");if(["my","en","zh"].includes(candidate))storedLanguage=candidate}catch(storageError){console.warn("AK language preference storage unavailable:",storageError)}const saved=storedLanguage;
  select.value=saved;apply(saved);
- select.addEventListener("change",()=>{const lang=select.value;localStorage.setItem("akSaleLanguage",lang);apply(lang)});
+ select.addEventListener("change",()=>{const lang=select.value;try{window.localStorage?.setItem("akSaleLanguage",lang)}catch(storageError){console.warn("AK language preference could not be saved:",storageError)}apply(lang)});
  const observer=new MutationObserver(records=>{if(applying)return;const lang=select.value;for(const rec of records){if(rec.type==="characterData")translateNode(rec.target,lang);else rec.addedNodes?.forEach(n=>{if(n.nodeType===Node.TEXT_NODE)translateNode(n,lang);else if(n.nodeType===Node.ELEMENT_NODE){const w=document.createTreeWalker(n,NodeFilter.SHOW_TEXT);let x;while((x=w.nextNode()))translateNode(x,lang)}})}});
  observer.observe(document.body,{subtree:true,childList:true,characterData:true});
-})();
+})()}catch(languageInitError){console.warn("AK language module skipped; continuing app startup:",languageInitError)};
 const OWNER="painglin102@gmail.com", GATEWAY="https://ak-sale-backend.painglin102.workers.dev", PROJECT=window.AK_FIREBASE_PUBLIC_CONFIG;
 let auth,db,offlinePersistenceEnabled=false,firebaseInitError="",user,shopId="",staffRole="owner",pendingStaffInviteCode="",products=[],sales=[],purchases=[],people=[],expenses=[],stocktakes=[],stockMovements=[],refunds=[],payments=[],cashClosings=[],auditLogs=[],editingProduct=null,licenses=[],licensePageIndex=0,licensePageEnds=[];
 const $=id=>document.getElementById(id), money=n=>(Number(n)||0).toLocaleString("en-US")+" ကျပ်", dateText=d=>{const x=d?.toDate?d.toDate():new Date(d||Date.now());return isNaN(x)? "-":x.toLocaleDateString("en-GB")};

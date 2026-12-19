@@ -266,7 +266,8 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/pendingOwnerInvites/$(request.auth.token.email)).data.shopId == request.resource.data.shopId
         && get(/databases/$(database)/documents/pendingOwnerInvites/$(request.auth.token.email)).data.status == 'pending-secondary'
         && get(/databases/$(database)/documents/pendingOwnerInvites/$(request.auth.token.email)).data.expiresAt > request.time
-        && !exists(/databases/$(database)/documents/shopMembers/$(memberUid)))
+        && !exists(/databases/$(database)/documents/shopMembers/$(memberUid))
+      );
 
       allow update: if request.auth != null
         && isPosShopOwner(resource.data.shopId)

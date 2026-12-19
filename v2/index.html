@@ -246,6 +246,11 @@ async function boot(){
  if(!firebase.apps||!Array.isArray(firebase.apps))throw Error("Firebase Compat SDK တင်ပြီးသော်လည်း firebase.apps API မရပါ။");
  if(!firebase.apps.length)firebase.initializeApp(PROJECT);
  auth=firebase.auth();db=firebase.firestore();auth.languageCode="my";
+ window.AK_FIRESTORE_OFFLINE_READY=false;
+ if(typeof db.enablePersistence==="function"){
+  try{await db.enablePersistence({synchronizeTabs:true});window.AK_FIRESTORE_OFFLINE_READY=true}
+  catch(offlineError){console.warn("AK POS Firestore offline persistence unavailable; IndexedDB cache and sales outbox remain available.",offlineError)}
+ }
  if(!auth||typeof auth.signInWithCredential!=="function"||!db||typeof db.collection!=="function")throw Error("Firebase Auth / Firestore service မရရှိပါ။ SDK bundle ကိုစစ်ပါ။");
  try{await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL)}
  catch(persistenceError){console.warn("Firebase LOCAL persistence unavailable; trying SESSION.",persistenceError);try{await auth.setPersistence(firebase.auth.Auth.Persistence.SESSION)}catch(sessionError){console.warn("Firebase SESSION persistence unavailable; continuing with SDK default.",sessionError)}}

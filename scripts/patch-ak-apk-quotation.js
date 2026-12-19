@@ -24,7 +24,11 @@ const newPayload='subtotal,discount,total,paid,initialPaid:paid,due:total-paid';
 const payloadCount=h.split(oldPayload).length-1;
 if(payloadCount!==2)throw Error("Expected two sale payloads for online/offline discount update, found "+payloadCount);
 h=h.replaceAll(oldPayload,newPayload);
-rep('details:{items:items.map(x=>({productId:x.productId,quantity:x.qty,price:x.price})),quantity:qtyTotal,customer:$("saleCustomer").value.trim()}','details:{items:items.map(x=>({productId:x.productId,quantity:x.qty,price:x.price})),quantity:qtyTotal,subtotal,discount,total,customer:$("saleCustomer").value.trim()}','sale audit discount details');
+const oldSaleAudit='details:{items:items.map(x=>({productId:x.productId,quantity:x.qty,price:x.price})),quantity:qtyTotal,customer:$("saleCustomer").value.trim()}';
+const newSaleAudit='details:{items:items.map(x=>({productId:x.productId,quantity:x.qty,price:x.price})),quantity:qtyTotal,subtotal,discount,total,customer:$("saleCustomer").value.trim()}';
+const saleAuditCount=h.split(oldSaleAudit).length-1;
+if(saleAuditCount!==2)throw Error('Expected two sale audit payloads, found '+saleAuditCount);
+h=h.replaceAll(oldSaleAudit,newSaleAudit);
 rep('$("salePaid").value="0";$("saleCustomer").value="";','$("salePaid").value="0";$("saleDiscount").value="0";$("saleCustomer").value="";','clear sale discount');
 rep('$("clearSaleCart").onclick=()=>{saleCart=[];renderSaleCart()};','$("clearSaleCart").onclick=()=>{saleCart=[];renderSaleCart()};$("saleDiscount").oninput=renderSaleCart;','sale discount preview handler');
 const lines=[

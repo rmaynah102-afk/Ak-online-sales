@@ -271,7 +271,8 @@ service cloud.firestore {
             && resource.data.expiresAt is timestamp
             && resource.data.expiresAt > request.time));
       allow create: if request.auth != null
-        && request.auth.uid == request.resource.data.shopId
+        && isPosShopOwner(request.resource.data.shopId)
+        && request.resource.data.createdBy == request.auth.uid
         && activeShopLicense(request.resource.data.shopId)
         && request.resource.data.keys().hasOnly(['shopId','role','email','status','createdAt','expiresAt','createdBy'])
         && request.resource.data.email is string
@@ -286,9 +287,9 @@ service cloud.firestore {
         && code.size() == 32
         && !code.matches('.*[^A-F0-9].*')
         && !exists(/databases/$(database)/documents/shopInvites/$(code))
-        && (!exists(/databases/$(database)/documents/shopStaffSlots/$(request.auth.uid + '_1'))
-          || !exists(/databases/$(database)/documents/shopStaffSlots/$(request.auth.uid + '_2'))
-          || !exists(/databases/$(database)/documents/shopStaffSlots/$(request.auth.uid + '_3')));
+        && (!exists(/databases/$(database)/documents/shopStaffSlots/$(request.resource.data.shopId + '_1'))
+          || !exists(/databases/$(database)/documents/shopStaffSlots/$(request.resource.data.shopId + '_2'))
+          || !exists(/databases/$(database)/documents/shopStaffSlots/$(request.resource.data.shopId + '_3')));
       allow update: if request.auth != null
         && resource.data.status == 'open'
         && resource.data.expiresAt is timestamp

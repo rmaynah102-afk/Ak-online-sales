@@ -43,6 +43,18 @@ async function setShopOwnerClaims(uid) {
   });
 }
 
+async function setShopMemberOwnerClaims(uid, shopId) {
+  if (!uid || !shopId || uid === shopId) {
+    throw new functions.https.HttpsError("invalid-argument", "ဒုတိယဆိုင်ရှင် Shop ID မမှန်ပါ။");
+  }
+  const userRecord = await admin.auth().getUser(uid);
+  await admin.auth().setCustomUserClaims(uid, {
+    ...(userRecord.customClaims || {}),
+    shopId,
+    shopRole: "owner"
+  });
+}
+
 async function enforceCustomerShopCapacity(tx, uid, currentLicenseSnap) {
   // A shared lock document serializes every new activation/renewal across shops.
   // The active license query is re-counted inside the same transaction so expired
@@ -183,7 +195,7 @@ exports.claimOwnerProvisioning = functions.https.onCall(async (data, context) =>
       if (!memberSnap.exists || member.shopId !== shopId || member.role !== "owner" || member.status !== "active") {
         throw new functions.https.HttpsError("permission-denied", "ဒုတိယဆိုင်ရှင်အဖွဲ့ဝင် အခြေအနေ မမှန်ပါ။");
       }
-      await setShopOwnerClaims(context.auth.uid);
+      await setShopMemberOwnerClaims(context.auth.uid, shopId);
       return { ok: true, status: "active", shopId, role: "owner", secondaryOwner: true };
     }
     if (secondaryInvite.status !== "pending-secondary") {
@@ -242,7 +254,7 @@ exports.claimOwnerProvisioning = functions.https.onCall(async (data, context) =>
         updatedAt: admin.firestore.FieldValue.serverTimestamp()
       });
     });
-    await setShopOwnerClaims(context.auth.uid);
+    await setShopMemberOwnerClaims(context.auth.uid, shopId);
     await db.collection("platformAuditLogs").add({
       action: "secondary_shop_owner_google_verified", targetUid: context.auth.uid,
       targetEmail: email, shopId, actor: "platform-owner-approved-invite",

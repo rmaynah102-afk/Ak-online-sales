@@ -54,3 +54,10 @@ The client sends the same Firebase callable JSON body and Firebase ID token to:
 The deployed Worker URL is `https://ak-sale-backend.painglin102.workers.dev`.
 Do not redirect callable-function traffic through `/call` until each required
 callable has passed authenticated integration tests.
+
+## Public online invoices
+- `POST /invoice/create` accepts a verified Firebase ID token and Firebase public API key, checks active shop membership/license and reads the sale from the caller's own tenant.
+- The Worker creates a random 192-bit token and stores only its SHA-256 hash in the top-level `publicInvoices` collection using the caller's Firebase ID token.
+- `GET /invoice?token=...` hashes the token and performs an unauthenticated single-document Firestore read; Firestore rules deny collection listing and expose only unexpired, non-revoked token documents.
+- The invoice page is rendered by the Worker and supports browser Print / Save as PDF. It does not use Firebase Cloud Functions or require a Blaze plan.
+- Deploy the Worker and matching Firestore rules together before enabling public invoice links in production.

@@ -245,7 +245,7 @@ service cloud.firestore {
         && existsAfter(/databases/$(database)/documents/shopStaffSlots/$(request.resource.data.slotId))
         && getAfter(/databases/$(database)/documents/shopStaffSlots/$(request.resource.data.slotId)).data.uid == memberUid
         && getAfter(/databases/$(database)/documents/shopStaffSlots/$(request.resource.data.slotId)).data.shopId == request.resource.data.shopId
-        && getAfter(/databases/$(database)/documents/shopStaffSlots/$(request.resource.data.slotId)).data.merchantStaff == true
+        && getAfter(/databases/$(database)/documents/shopStaffSlots/$(request.resource.data.slotId)).data.merchantStaff == true)
       || (request.auth != null
         && request.auth.uid == memberUid
         && request.auth.token.email_verified == true

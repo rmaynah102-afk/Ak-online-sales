@@ -1045,7 +1045,7 @@ $("savePurchaseOrder").onclick=async()=>{
  const button=$("savePurchaseOrder");if(button.disabled)return;button.disabled=true;
  try{
   if(!(staffRole==="owner"||staffRole==="manager"))throw Error("ဆိုင်ရှင် သို့မဟုတ် မန်နေဂျာသာ မှာယူစာရင်းသိမ်းနိုင်သည်။");
-  if(navigator.onLine===false)throw Error("မှာယူစာရင်းကို Internet ရှိချိန်တွင် သိမ်းပါ။");
+  const isOffline=navigator.onLine===false;
   const productId=$("buyProduct").value,qty=Number($("buyQty").value),costRaw=$("buyCost").value.trim(),cost=costRaw===""?null:Number(costRaw),supplier=$("buySupplier").value.trim(),supplierPhone=$("buySupplierPhone").value.trim(),total=cost===null?null:cost*qty;
   if(!productId||!Number.isFinite(qty)||qty<=0||Math.abs(qty*1000-Math.round(qty*1000))>1e-7||(cost!==null&&(!Number.isFinite(cost)||cost<0)))throw Error("ပစ္စည်း၊ အရေအတွက်နှင့် ခန့်မှန်းဝယ်ဈေးကို စစ်ဆေးပါ။");
   const product=products.find(x=>x.id===productId);if(!product)throw Error("ပစ္စည်းမတွေ့ပါ။");
@@ -1053,7 +1053,7 @@ $("savePurchaseOrder").onclick=async()=>{
   await ref.set({orderOnly:true,status:"ORDERED",productId,productName:product.name,unit:product.unit||"ခု",qty,...(cost===null?{}:{cost}),total,paid:0,due:total,supplier,supplierPhone,createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid});
   await writeAudit("purchase_order.create",{purchaseOrderId:ref.id,productId,quantity:qty,total,supplier});
   await reloadAll();
-  alert("ပစ္စည်းမှာယူစာရင်း သိမ်းပြီးပါပြီ။ လက်ကျန်ကုန်ပစ္စည်း မတိုးသေးပါ။");
+  alert(isOffline?"Offline တွင် ပစ္စည်းမှာယူစာရင်း သိမ်းထားပါပြီ။ Internet ပြန်ရလျှင် Cloud သို့ Sync လုပ်မည်။ လက်ကျန်ကုန်ပစ္စည်း မတိုးသေးပါ။":"ပစ္စည်းမှာယူစာရင်း သိမ်းပြီးပါပြီ။ လက်ကျန်ကုန်ပစ္စည်း မတိုးသေးပါ။");
  }catch(e){alert("မှာယူစာရင်း မသိမ်းနိုင်ပါ: "+errText(e))}
  finally{button.disabled=false}
 };

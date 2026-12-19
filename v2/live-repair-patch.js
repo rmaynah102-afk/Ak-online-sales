@@ -2,22 +2,43 @@
   "use strict";
   var api = window.AKLiveRepair;
   if (!api) return;
-  var hidden = ["shopLoginFields", "shopPasswordLoginBtn", "staffGoogleBtn", "claimStaffInviteBtn", "showLegacyMigrationBtn", "legacyMigrationPanel"];
+  function showForMode(id, visible) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    el.hidden = !visible;
+    el.style.display = visible ? "" : "none";
+    if (el.classList) el.classList.toggle("hidden", !visible);
+  }
   function applyLoginPolicy() {
-    hidden.forEach(function (id) {
+    var type = document.getElementById("loginType");
+    var mode = type ? type.value : "shop";
+    var shop = mode === "shop";
+    var staff = mode === "staff";
+    var owner = mode === "owner";
+    showForMode("shopLoginFields", shop);
+    showForMode("shopPasswordLoginBtn", shop);
+    showForMode("shopGoogleBtn", shop);
+    showForMode("showLegacyMigrationBtn", shop);
+    showForMode("emailLoginFields", owner);
+    showForMode("ownerGoogleBtn", owner);
+    showForMode("merchantStaffFields", staff);
+    showForMode("staffMerchantCodeBtn", staff);
+    ["staffGoogleBtn", "claimStaffInviteBtn", "loginBtn"].forEach(function (id) {
       var el = document.getElementById(id);
       if (el) { el.hidden = true; el.style.display = "none"; }
     });
-    var legacy = document.getElementById("loginBtn");
-    if (legacy) { legacy.hidden = true; legacy.style.display = "none"; }
   }
   applyLoginPolicy();
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", applyLoginPolicy, { once: true });
   var type = document.getElementById("loginType");
   if (type) type.addEventListener("change", applyLoginPolicy);
   api.register("ak-login-policy-check", function () {
     applyLoginPolicy();
-    return { ok: true, policy: "shop-owner-google-only; platform-owner-google-only; staff-merchant-code", hiddenLegacyControls: hidden };
+    return {
+      ok: true,
+      policy: "shop-owner-gmail-password; platform-owner-google; staff-merchant-code",
+      shopPasswordLoginVisible: !!document.getElementById("shopPasswordLoginBtn") &&
+        document.getElementById("shopPasswordLoginBtn").hidden === false
+    };
   });
   api.run("ak-login-policy-check").then(function (result) {
     api.setStatus("ချိတ်ဆက်ပြီး · v" + api.version);

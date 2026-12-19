@@ -859,6 +859,94 @@ describe('AK Sale Firestore security baseline', function () {
     assert.equal(capacity.data().activeShopCount, 1);
   });
 
+  it('links two Platform-Owner-approved Google owners to one shared shop on Spark without Cloud Functions', async () => {
+    const platformDb = testEnv.authenticatedContext('platform-owner', {
+      email: 'painglin102@gmail.com', email_verified: true,
+      firebase: { sign_in_provider: 'google.com' },
+    }).firestore();
+    const primaryEmail = 'primary-owner@example.com';
+    const secondaryEmail = 'secondary-owner@example.com';
+    const primaryUid = 'primary-owner-uid';
+    const secondaryUid = 'secondary-owner-uid';
+    const expiresAt = futureTimestamp(30);
+    await assertSucceeds(setDoc(doc(platformDb, 'platformMeta', 'shopCapacity'), {
+      activeShopCount: 0, updatedAt: serverTimestamp(),
+    }));
+    const ownerInvites = writeBatch(platformDb);
+    ownerInvites.set(doc(platformDb, 'pendingOwnerInvites', primaryEmail), {
+      email: primaryEmail, secondEmail: secondaryEmail, shopName: 'Shared Hardware',
+      industryType: 'hardware', status: 'pending', platformOwnerApproved: true,
+      expiresAt, invitedBy: 'painglin102@gmail.com', updatedAt: serverTimestamp(),
+    });
+    ownerInvites.set(doc(platformDb, 'pendingOwnerInvites', secondaryEmail), {
+      email: secondaryEmail, primaryEmail, shopName: 'Shared Hardware',
+      industryType: 'hardware', status: 'pending-secondary', secondaryOwner: true,
+      platformOwnerApproved: true, createdByPlatformOwner: 'painglin102@gmail.com',
+      expiresAt, invitedBy: 'painglin102@gmail.com', updatedAt: serverTimestamp(),
+    });
+    await assertSucceeds(ownerInvites.commit());
+
+    const primaryDb = testEnv.authenticatedContext(primaryUid, {
+      email: primaryEmail, email_verified: true,
+      firebase: { sign_in_provider: 'google.com' },
+    }).firestore();
+    const primaryClaim = writeBatch(primaryDb);
+    primaryClaim.set(doc(primaryDb, 'licenses', primaryUid), {
+      uid: primaryUid, email: primaryEmail, secondEmail: secondaryEmail,
+      primaryOwnerVerified: true, primaryOwnerVerifiedAt: serverTimestamp(),
+      secondaryOwnerVerified: false, shopName: 'Shared Hardware',
+      industryType: 'hardware', status: 'active', plan: 'owner-managed',
+      expiresAt, provisionedBy: 'painglin102@gmail.com',
+      provisionedAt: serverTimestamp(), updatedAt: serverTimestamp(),
+    });
+    primaryClaim.update(doc(primaryDb, 'pendingOwnerInvites', primaryEmail), {
+      status: 'claimed', claimedUid: primaryUid, claimedAt: serverTimestamp(),
+    });
+    primaryClaim.update(doc(primaryDb, 'pendingOwnerInvites', secondaryEmail), {
+      shopId: primaryUid, primaryOwnerUid: primaryUid,
+      primaryOwnerEmail: primaryEmail, primaryOwnerVerified: true,
+      linkedAt: serverTimestamp(), updatedAt: serverTimestamp(),
+    });
+    primaryClaim.update(doc(primaryDb, 'platformMeta', 'shopCapacity'), {
+      activeShopCount: 1, lastIssuedUid: primaryUid, updatedAt: serverTimestamp(),
+    });
+    await assertSucceeds(primaryClaim.commit());
+
+    const secondaryDb = testEnv.authenticatedContext(secondaryUid, {
+      email: secondaryEmail, email_verified: true,
+      firebase: { sign_in_provider: 'google.com' },
+    }).firestore();
+    await assertSucceeds(getDoc(doc(secondaryDb, 'pendingOwnerInvites', secondaryEmail)));
+    await assertSucceeds(getDoc(doc(secondaryDb, 'licenses', primaryUid)));
+    const secondaryClaim = writeBatch(secondaryDb);
+    secondaryClaim.set(doc(secondaryDb, 'shopMembers', secondaryUid), {
+      shopId: primaryUid, role: 'owner', status: 'active',
+      email: secondaryEmail, displayName: 'Secondary Owner',
+      merchantStaff: false, createdBy: primaryUid, createdAt: serverTimestamp(),
+    });
+    secondaryClaim.update(doc(secondaryDb, 'pendingOwnerInvites', secondaryEmail), {
+      status: 'claimed-secondary', claimedUid: secondaryUid, claimedAt: serverTimestamp(),
+    });
+    secondaryClaim.update(doc(secondaryDb, 'licenses', primaryUid), {
+      secondaryOwnerUid: secondaryUid, secondaryOwnerVerified: true,
+      secondaryOwnerVerifiedAt: serverTimestamp(), updatedAt: serverTimestamp(),
+    });
+    await assertSucceeds(secondaryClaim.commit());
+
+    const primaryMemberDb = testEnv.authenticatedContext(primaryUid, {
+      email: primaryEmail, email_verified: true,
+      firebase: { sign_in_provider: 'google.com' },
+    }).firestore();
+    const secondaryMemberDb = testEnv.authenticatedContext(secondaryUid, {
+      email: secondaryEmail, email_verified: true,
+      firebase: { sign_in_provider: 'google.com' },
+    }).firestore();
+    await assertSucceeds(getDoc(doc(primaryMemberDb, 'licenses', primaryUid)));
+    await assertSucceeds(getDoc(doc(secondaryMemberDb, 'licenses', primaryUid)));
+    await assertSucceeds(getDoc(doc(secondaryMemberDb, 'shops', primaryUid, 'pos', 'products', 'records', 'not-created')));
+    assert.equal((await getDoc(doc(secondaryDb, 'shopMembers', secondaryUid))).data().shopId, primaryUid);
+  });
+
   it('allows an invited Google owner to upgrade their existing pending_payment placeholder', async () => {
     const ownerDb = testEnv.authenticatedContext('platform-owner', {
       email: 'painglin102@gmail.com', email_verified: true,

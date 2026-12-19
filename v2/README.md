@@ -38,7 +38,7 @@ Payments are handled outside the app. There is no in-app KPay, WavePay or paymen
 
 ## POS features
 
-Products, Hardware/Electrical categories, SKU, camera Barcode/QR scanning, cost/retail/wholesale prices, stock, low-stock alerts, sales, purchases, customers/suppliers, payments, expenses, CSV export, Print/PDF, JSON backup/restore, Bluetooth/Wi-Fi ESC/POS and Android System Print, 1080×1080 social advert creation and Viber/TikTok share-sheet handoff.
+Products, Hardware/Electrical categories, SKU, camera Barcode/QR scanning, cost/retail/wholesale prices, stock, low-stock alerts, sales, purchases, customers/suppliers, payments, expenses, CSV export, Print/PDF, JSON backup/restore, Bluetooth/Wi-Fi ESC/POS and Android System Print, 1080×1080 social advert creation and Viber/TikTok share-sheet handoff. Product bulk CSV import is also available for up to 2,000 new products per run; it validates required name/SKU fields, numeric values and duplicate SKUs, imports in safe batches, records opening-stock movements, and writes audit entries. Existing SKUs are rejected rather than overwritten.
 
 ## Owner access
 

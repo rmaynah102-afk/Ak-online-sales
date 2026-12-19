@@ -667,6 +667,7 @@ window.renewLicense=async id=>{
   const p=prompt("သက်တမ်းတိုးမည့်ရက် (30 / 90 / 180 / 365)");
   if(!["30","90","180","365"].includes(p))return;
   if(!user||String(user.email||"").toLowerCase()!==OWNER||!user.emailVerified)throw Error("Platform Owner ခွင့်ပြုချက် မရှိပါ။");
+  await ensureCapacity();
   const days=Number(p),licenseRef=db.collection("licenses").doc(id),capacityRef=db.collection("platformMeta").doc("shopCapacity");
   let expiresAtText="";
   await db.runTransaction(async tx=>{
@@ -689,6 +690,7 @@ window.renewLicense=async id=>{
 window.toggleLicense=async id=>{
  try{
   if(!user||String(user.email||"").toLowerCase()!==OWNER||!user.emailVerified)throw Error("Platform Owner ခွင့်ပြုချက် မရှိပါ။");
+  await ensureCapacity();
   const licenseRef=db.collection("licenses").doc(id),capacityRef=db.collection("platformMeta").doc("shopCapacity");
   await db.runTransaction(async tx=>{
    const [licenseSnap,capacitySnap]=await Promise.all([tx.get(licenseRef),tx.get(capacityRef)]);

@@ -657,8 +657,55 @@ $("createShopBtn").onclick=async()=>{
  finally{button.disabled=false}
 };
 async function loadLicenses(){const snap=await db.collection("licenses").get();licenses=snap.docs.map(d=>({id:d.id,...d.data()}));const active=licenses.filter(x=>x.status==="active"&&x.expiresAt?.toDate?.()>new Date()).length,suspended=licenses.filter(x=>x.status==="suspended").length,expired=licenses.length-active-suspended;$("shopCount").textContent=licenses.length;$("activeShopCount").textContent=active;$("suspendedShopCount").textContent=suspended;$("expiredShopCount").textContent=expired;$("licenseRows").innerHTML=licenses.map(x=>'<tr><td><b>'+esc(x.shopName||"ဆိုင်")+'</b><br>'+esc(x.email||x.id)+'</td><td>'+esc(x.plan||"-")+'</td><td>'+dateText(x.expiresAt)+'</td><td>'+esc(x.status||"-")+'</td><td><button class="secondary" onclick="renewLicense(\''+x.id+'\')">သက်တမ်းတိုး</button> <button class="danger" onclick="toggleLicense(\''+x.id+'\')">'+(x.status==="suspended"?"ပြန်ဖွင့်":"ပိတ်")+'</button></td></tr>').join("")||'<tr><td colspan="5">ဆိုင်အကောင့် မရှိသေးပါ</td></tr>'}
-window.renewLicense=async id=>{try{const p=prompt("သက်တမ်းတိုးမည့်ရက် (30 / 90 / 180 / 365)");if(!["30","90","180","365"].includes(p))return;const result=await callablePost("grantSubscription",{uid:id,days:Number(p)},await ownerToken());await loadLicenses();alert("ဆိုင်သက်တမ်းတိုးပြီးပါပြီ။ သက်တမ်းကုန်ရက်: "+(result.expiresAt||""))}catch(e){alert("သက်တမ်းတိုးမရပါ: "+errText(e))}};
-window.toggleLicense=async id=>{try{const x=licenses.find(a=>a.id===id);if(!x)throw Error("ဆိုင်လိုင်စင်စာရင်း မတွေ့ပါ။");const action=x.status==="suspended"?"reactivate":"suspend";await callablePost("setPlatformUserAccess",{uid:id,action},await ownerToken());await loadLicenses()}catch(e){alert("လိုင်စင်အခြေအနေ ပြောင်းမရပါ: "+errText(e))}};
+// Spark-compatible owner subscription controls: Firestore transactions only; no Cloud Functions/Blaze.
+window.renewLicense=async id=>{
+ try{
+  const p=prompt("သက်တမ်းတိုးမည့်ရက် (30 / 90 / 180 / 365)");
+  if(!["30","90","180","365"].includes(p))return;
+  if(!user||String(user.email||"").toLowerCase()!==OWNER||!user.emailVerified)throw Error("Platform Owner ခွင့်ပြုချက် မရှိပါ။");
+  const days=Number(p),licenseRef=db.collection("licenses").doc(id),capacityRef=db.collection("platformMeta").doc("shopCapacity");
+  let expiresAtText="";
+  await db.runTransaction(async tx=>{
+   const [licenseSnap,capacitySnap]=await Promise.all([tx.get(licenseRef),tx.get(capacityRef)]);
+   if(!licenseSnap.exists)throw Error("ဆိုင်လိုင်စင်စာရင်း မတွေ့ပါ။");
+   if(!capacitySnap.exists)throw Error("Shop Capacity မရှိပါ။ Owner Control Center ကို ပြန်ဖွင့်ပါ။");
+   const current=licenseSnap.data()||{},oldExpiry=current.expiresAt?.toDate?.()?.getTime?.()||0,now=Date.now();
+   if(!["active","suspended"].includes(current.status))throw Error("ဤအကောင့်၏ အခြေအနေကို သက်တမ်းတိုး၍မရပါ။");
+   const nextExpiry=new Date(Math.max(oldExpiry,now)+days*86400000),capacity=Number(capacitySnap.data()?.activeShopCount);
+   if(!Number.isInteger(capacity)||capacity<0||capacity>100)throw Error("Shop Capacity စာရင်း မမှန်ပါ။");
+   const becomesActive=current.status==="active"&&oldExpiry<=now;
+   if(becomesActive&&capacity>=100)throw Error("ဆိုင်အကောင့် ၁၀၀ ပြည့်နေပါသည်။");
+   tx.update(licenseRef,{plan:days+"-days",expiresAt:firebase.firestore.Timestamp.fromDate(nextExpiry),updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
+   if(becomesActive)tx.update(capacityRef,{activeShopCount:capacity+1,lastIssuedUid:id,updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
+   expiresAtText=dateText(nextExpiry);
+  });
+  await loadLicenses();alert("ဆိုင်သက်တမ်းတိုးပြီးပါပြီ။ သက်တမ်းကုန်ရက်: "+expiresAtText);
+ }catch(e){alert("သက်တမ်းတိုးမရပါ: "+errText(e))}
+};
+window.toggleLicense=async id=>{
+ try{
+  if(!user||String(user.email||"").toLowerCase()!==OWNER||!user.emailVerified)throw Error("Platform Owner ခွင့်ပြုချက် မရှိပါ။");
+  const licenseRef=db.collection("licenses").doc(id),capacityRef=db.collection("platformMeta").doc("shopCapacity");
+  await db.runTransaction(async tx=>{
+   const [licenseSnap,capacitySnap]=await Promise.all([tx.get(licenseRef),tx.get(capacityRef)]);
+   if(!licenseSnap.exists)throw Error("ဆိုင်လိုင်စင်စာရင်း မတွေ့ပါ။");
+   if(!capacitySnap.exists)throw Error("Shop Capacity မရှိပါ။");
+   const current=licenseSnap.data()||{},capacity=Number(capacitySnap.data()?.activeShopCount),expiry=current.expiresAt?.toDate?.()?.getTime?.()||0,now=Date.now();
+   if(!Number.isInteger(capacity)||capacity<0||capacity>100)throw Error("Shop Capacity စာရင်း မမှန်ပါ။");
+   if(current.status==="active"){
+    const release=expiry>now;
+    tx.update(licenseRef,{status:"suspended",updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
+    if(release)tx.update(capacityRef,{activeShopCount:Math.max(0,capacity-1),lastReleasedUid:id,updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
+   }else if(current.status==="suspended"){
+    if(expiry<=now)throw Error("ဤဆိုင်သက်တမ်းကုန်နေပါသည်။ အရင် သက်တမ်းတိုးပြီးမှ ပြန်ဖွင့်ပါ။");
+    if(capacity>=100)throw Error("ဆိုင်အကောင့် ၁၀၀ ပြည့်နေပါသည်။");
+    tx.update(licenseRef,{status:"active",updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
+    tx.update(capacityRef,{activeShopCount:capacity+1,lastIssuedUid:id,updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
+   }else throw Error("ဤအကောင့်၏ အခြေအနေကို ပြောင်း၍မရပါ။");
+  });
+  await loadLicenses();
+ }catch(e){alert("လိုင်စင်အခြေအနေ ပြောင်းမရပါ: "+errText(e))}
+};
 
 function applyRoleUI(){
  const manager=staffRole==="owner"||staffRole==="manager",cashier=staffRole==="cashier"||staffRole==="employee";

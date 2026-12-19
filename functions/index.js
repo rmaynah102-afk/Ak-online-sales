@@ -1548,3 +1548,136 @@ exports.akAiSecurityReview = functions.runWith({ secrets: [OPENAI_API_KEY], time
     });
     return { ok: true, text };
   });
+
+
+// Shareable, read-only online invoices. Raw tokens are never stored in Firestore.
+function publicInvoiceEscape(value) {
+  return String(value == null ? "" : value)
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;").replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+function publicInvoiceMoney(value) {
+  const amount = Number(value || 0);
+  return Number.isFinite(amount) ? new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 }).format(amount) + " ကျပ်" : "0 ကျပ်";
+}
+exports.createPublicSaleInvoice = functions.https.onCall(async (data, context) => {
+  const identity = await workspaceIdentity(context);
+  await verifyWorkspaceMember(context, identity);
+  if (!["owner", "manager", "cashier"].includes(identity.role)) {
+    throw new functions.https.HttpsError("permission-denied", "Online ဘောင်ချာ Link ဖန်တီးခွင့် မရှိပါ။");
+  }
+  const saleId = String(data && data.saleId || "").trim();
+  if (!/^[A-Za-z0-9_-]{1,128}$/.test(saleId)) {
+    throw new functions.https.HttpsError("invalid-argument", "ဘောင်ချာအမှတ် မမှန်ပါ။");
+  }
+  const saleRef = db.collection("shops").doc(identity.shopId)
+    .collection("pos").doc("sales").collection("records").doc(saleId);
+  const [saleSnap, profileSnap] = await Promise.all([
+    saleRef.get(),
+    db.collection("shops").doc(identity.shopId)
+      .collection("pos").doc("settings").collection("records").doc("shopProfile").get()
+  ]);
+  if (!saleSnap.exists) throw new functions.https.HttpsError("not-found", "ဘောင်ချာ မတွေ့ပါ။");
+  const sale = saleSnap.data() || {};
+  if (sale.refunded === true) throw new functions.https.HttpsError("failed-precondition", "ပြန်အမ်းပြီးသော ဘောင်ချာအတွက် Online Link မဖန်တီးနိုင်ပါ။");
+  const profile = profileSnap.exists ? profileSnap.data() || {} : {};
+  const items = (Array.isArray(sale.items) ? sale.items : [{
+    name: sale.productName || "ပစ္စည်း", qty: sale.qty || 0,
+    unit: "ခု", price: sale.price || 0, total: sale.total || 0
+  }]).slice(0, 500).map(item => ({
+    name: String(item.name || item.productName || "ပစ္စည်း").slice(0, 180),
+    qty: Math.max(0, Number(item.qty || 0)),
+    unit: String(item.unit || "ခု").slice(0, 30),
+    price: Math.max(0, Number(item.price || 0)),
+    total: Math.max(0, Number(item.total ?? (Number(item.qty || 0) * Number(item.price || 0))))
+  }));
+  const token = crypto.randomBytes(24).toString("hex");
+  const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
+  const expiresAt = admin.firestore.Timestamp.fromMillis(Date.now() + 30 * 24 * 60 * 60 * 1000);
+  const invoice = {
+    shopId: identity.shopId, saleId,
+    shopName: String(profile.shopName || "ဆိုင်အမည်").slice(0, 120),
+    shopAddress: String(profile.address || "").slice(0, 240),
+    shopPhone: String(profile.phone || "").slice(0, 60),
+    customer: String(sale.customer || "လက်ငင်းဝယ်သူ").slice(0, 120),
+    cashier: String(sale.cashier || "").slice(0, 80),
+    payment: String(sale.payment || "").slice(0, 40),
+    items,
+    subtotal: Math.max(0, Number(sale.subtotal ?? sale.total ?? 0)),
+    discount: Math.max(0, Number(sale.discount || 0)),
+    total: Math.max(0, Number(sale.total || 0)),
+    paid: Math.max(0, Number(sale.paid || 0)),
+    due: Math.max(0, Number(sale.due || 0)),
+    createdAt: sale.createdAt || admin.firestore.FieldValue.serverTimestamp(),
+    expiresAt, revoked: false,
+    createdBy: context.auth.uid
+  };
+  const linkKey = crypto.createHash("sha256").update(identity.shopId + ":" + saleId).digest("hex");
+  const linkRef = db.collection("publicInvoiceLinks").doc(linkKey);
+  const invoiceRef = db.collection("publicInvoices").doc(tokenHash);
+  await db.runTransaction(async tx => {
+    const linkSnap = await tx.get(linkRef);
+    if (linkSnap.exists && linkSnap.data().tokenHash) {
+      tx.set(db.collection("publicInvoices").doc(linkSnap.data().tokenHash), { revoked: true }, { merge: true });
+    }
+    tx.create(invoiceRef, invoice);
+    tx.set(linkRef, {
+      shopId: identity.shopId, saleId, tokenHash,
+      updatedAt: admin.firestore.FieldValue.serverTimestamp()
+    });
+  });
+  return {
+    ok: true,
+    url: "https://us-central1-ak-onlin-sales.cloudfunctions.net/publicSaleInvoice?token=" + token,
+    expiresAt: expiresAt.toDate().toISOString()
+  };
+});
+
+exports.publicSaleInvoice = functions.https.onRequest(async (req, res) => {
+  res.set("Cache-Control", "no-store, max-age=0");
+  res.set("X-Content-Type-Options", "nosniff");
+  res.set("Referrer-Policy", "no-referrer");
+  res.set("X-Frame-Options", "DENY");
+  res.set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
+  if (req.method !== "GET") return res.status(405).send("Method not allowed");
+  const token = String(req.query.token || "").trim();
+  if (!/^[a-f0-9]{48}$/.test(token)) return res.status(404).send("ဘောင်ချာ Link မမှန်ပါ သို့မဟုတ် သက်တမ်းကုန်နေပါပြီ။");
+  const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
+  try {
+    const snap = await db.collection("publicInvoices").doc(tokenHash).get();
+    if (!snap.exists) return res.status(404).send("ဘောင်ချာ Link မမှန်ပါ သို့မဟုတ် သက်တမ်းကုန်နေပါပြီ။");
+    const x = snap.data() || {};
+    if (x.revoked === true || !x.expiresAt || x.expiresAt.toMillis() <= Date.now()) {
+      return res.status(410).send("ဤ Online ဘောင်ချာ Link သက်တမ်းကုန်သွားပါပြီ။ ဆိုင်သို့ ဆက်သွယ်ပါ။");
+    }
+    const date = x.createdAt && typeof x.createdAt.toDate === "function"
+      ? x.createdAt.toDate().toLocaleString("en-GB", { timeZone: "Asia/Yangon" }) : "";
+    const rows = (Array.isArray(x.items) ? x.items : []).map(item =>
+      "<tr><td>" + publicInvoiceEscape(item.name) + "</td><td>" +
+      publicInvoiceEscape(item.qty + " " + item.unit) + "</td><td>" +
+      publicInvoiceEscape(publicInvoiceMoney(item.price)) + "</td><td>" +
+      publicInvoiceEscape(publicInvoiceMoney(item.total)) + "</td></tr>"
+    ).join("");
+    const html = "<!doctype html><html lang='my'><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>AK Sale Online Invoice</title>" +
+      "<style>body{font-family:system-ui,'Noto Sans Myanmar',sans-serif;color:#172b45;margin:0;padding:18px;background:#f4f6f9}.sheet{max-width:760px;margin:auto;background:#fff;padding:24px;border:1px solid #d8e0ea;border-radius:12px}.head{text-align:center;border-bottom:2px solid #1d4775;padding-bottom:12px}.head h1{margin:0;color:#173d68;font-size:24px}.meta{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:16px 0}table{width:100%;border-collapse:collapse}th,td{border-bottom:1px solid #dce3eb;padding:9px 5px;text-align:left}th{background:#eef3f8}.num{text-align:right}.totals{max-width:340px;margin:16px 0 0 auto}.totals p{display:flex;justify-content:space-between}.grand{font-size:20px;font-weight:bold;border-top:2px solid #173d68;padding-top:8px}.actions{text-align:center;margin:20px}@media print{body{background:#fff;padding:0}.sheet{border:0;max-width:none}.actions{display:none}}</style>" +
+      "<main class='sheet'><header class='head'><h1>" + publicInvoiceEscape(x.shopName) + "</h1>" +
+      (x.shopAddress ? "<p>" + publicInvoiceEscape(x.shopAddress) + "</p>" : "") +
+      (x.shopPhone ? "<p>ဖုန်း: " + publicInvoiceEscape(x.shopPhone) + "</p>" : "") +
+      "<b>အွန်လိုင်း အရောင်းဘောင်ချာ</b></header><section class='meta'><div>ဘောင်ချာအမှတ်: " + publicInvoiceEscape(String(x.saleId).slice(-12)) +
+      "<br>ရက်စွဲ: " + publicInvoiceEscape(date) + "</div><div>ဖောက်သည်: " + publicInvoiceEscape(x.customer) +
+      "<br>ငွေပေးချေမှု: " + publicInvoiceEscape(x.payment || "-") + "</div></section>" +
+      "<table><thead><tr><th>ပစ္စည်း</th><th>အရေအတွက်</th><th>တစ်ခုဈေး</th><th>စုစုပေါင်း</th></tr></thead><tbody>" + rows + "</tbody></table>" +
+      "<section class='totals'><p><span>ပစ္စည်းစုစုပေါင်း</span><b>" + publicInvoiceEscape(publicInvoiceMoney(x.subtotal)) + "</b></p>" +
+      "<p><span>လျှော့ဈေး</span><b>" + publicInvoiceEscape(publicInvoiceMoney(x.discount)) + "</b></p>" +
+      "<p class='grand'><span>ကျသင့်ငွေ</span><b>" + publicInvoiceEscape(publicInvoiceMoney(x.total)) + "</b></p>" +
+      "<p><span>ပေးချေပြီး</span><b>" + publicInvoiceEscape(publicInvoiceMoney(x.paid)) + "</b></p>" +
+      "<p><span>ကျန်ငွေ</span><b>" + publicInvoiceEscape(publicInvoiceMoney(x.due)) + "</b></p></section>" +
+      "<p style='text-align:center;margin-top:28px'>ဤဘောင်ချာသည် AK Sale မှ ထုတ်ပေးသော ဖတ်ရှုရန်အွန်လိုင်းမိတ္တူဖြစ်သည်။</p></main>" +
+      "<div class='actions'><button onclick='window.print()'>Print / PDF သိမ်းရန်</button></div></html>";
+    return res.status(200).type("html").send(html);
+  } catch (error) {
+    console.error("Public invoice read failed:", error);
+    return res.status(500).send("ဘောင်ချာကို ယခုဖွင့်မရပါ။ နောက်မှ ပြန်စမ်းပါ။");
+  }
+});

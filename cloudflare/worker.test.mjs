@@ -192,3 +192,53 @@ test("refuses Merchant Code staff creation when the shop license is inactive", a
     assert.equal(calls.length,2);
   }finally{globalThis.fetch=originalFetch}
 });
+
+
+test("revokes only a Merchant Code member belonging to the authenticated shop and releases its slot", async () => {
+  const originalFetch=globalThis.fetch;
+  const calls=[];
+  globalThis.fetch=async(url,options={})=>{
+    const u=String(url);calls.push({url:u,options});
+    if(u.includes("accounts:lookup"))return new Response(JSON.stringify({users:[{localId:"shop-owner-uid-123",email:"shop@example.com",emailVerified:true}]}),{status:200});
+    if(u.includes("/documents/licenses/shop-owner-uid-123"))return new Response(JSON.stringify({fields:{status:{stringValue:"active"},expiresAt:{timestampValue:"2099-01-01T00:00:00.000Z"}}}),{status:200});
+    if(u.includes("/documents/shopMembers/staff-user-uid-123"))return new Response(JSON.stringify({fields:{
+      shopId:{stringValue:"shop-owner-uid-123"},merchantStaff:{booleanValue:true},slotId:{stringValue:"shop-owner-uid-123_2"},
+      status:{stringValue:"active"},role:{stringValue:"cashier"}
+    }}),{status:200});
+    if(u.includes("documents:commit"))return new Response(JSON.stringify({writeResults:[{},{}]}),{status:200});
+    throw new Error("Unexpected Firebase request: "+u);
+  };
+  try{
+    const response=await worker.fetch(staffRequest("/staff/revoke",{apiKey:"test-api-key",memberUid:"staff-user-uid-123"}),{});
+    const body=await response.json();
+    assert.equal(response.status,200);
+    assert.equal(body.ok,true);
+    const commit=calls.find(x=>x.url.includes("documents:commit"));
+    const writes=JSON.parse(commit.options.body).writes;
+    assert.equal(writes[0].update.name.endsWith("/shopMembers/staff-user-uid-123"),true);
+    assert.equal(writes[0].update.fields.status.stringValue,"suspended");
+    assert.deepEqual(writes[0].updateMask.fieldPaths,["status","revokedAt"]);
+    assert.equal(writes[1].delete.endsWith("/shopStaffSlots/shop-owner-uid-123_2"),true);
+  }finally{globalThis.fetch=originalFetch}
+});
+
+test("refuses to revoke a Merchant Code member belonging to another shop", async () => {
+  const originalFetch=globalThis.fetch;
+  let committed=false;
+  globalThis.fetch=async(url)=>{
+    const u=String(url);
+    if(u.includes("accounts:lookup"))return new Response(JSON.stringify({users:[{localId:"shop-owner-uid-123",email:"shop@example.com",emailVerified:true}]}),{status:200});
+    if(u.includes("/documents/licenses/shop-owner-uid-123"))return new Response(JSON.stringify({fields:{status:{stringValue:"active"},expiresAt:{timestampValue:"2099-01-01T00:00:00.000Z"}}}),{status:200});
+    if(u.includes("/documents/shopMembers/other-shop-staff-123"))return new Response(JSON.stringify({fields:{
+      shopId:{stringValue:"another-shop-uid"},merchantStaff:{booleanValue:true},slotId:{stringValue:"another-shop-uid_1"}
+    }}),{status:200});
+    if(u.includes("documents:commit")){committed=true;return new Response("{}",{status:200})}
+    throw new Error("Unexpected Firebase request: "+u);
+  };
+  try{
+    const response=await worker.fetch(staffRequest("/staff/revoke",{apiKey:"test-api-key",memberUid:"other-shop-staff-123"}),{});
+    assert.equal(response.status,404);
+    assert.equal((await response.json()).error,"staff_not_found");
+    assert.equal(committed,false);
+  }finally{globalThis.fetch=originalFetch}
+});

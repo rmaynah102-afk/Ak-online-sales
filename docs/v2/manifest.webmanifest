@@ -1,12 +1,12 @@
 {
-  "name": "AK Sale POS 2.0",
-  "short_name": "AK Sale",
+  "name": "AK POS",
+  "short_name": "AK POS",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#f3f6fb",
-  "theme_color": "#102c55",
-  "description": "Hardware & Electrical Shop Management",
+  "background_color": "#071326",
+  "theme_color": "#071a33",
+  "description": "AK POS Professional Point of Sale",
   "icons": [
     {
       "src": "./icon.svg",

@@ -1,8 +1,21 @@
 name: Build AK POS Android APK
 
 on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "v2/**"
+      - "scripts/**"
+      - "firebase-config.js"
+      - "google-services.json"
+      - "firestore.rules"
+      - "tests/firestore/**"
+      - "capacitor.config.json"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/build-ak-sale-pos-v2-apk.yml"
   push:
-    branches: [ak-sale-pos-v2-main, main]
+    branches: [ak-sale-pos-v2-main, main, ak-pos-professional-audit-2026-12, ak-pos-2.1.317-fix-dead-buttons]
     paths:
       - "v2/**"
       - "scripts/**"
@@ -102,6 +115,9 @@ jobs:
           node - <<'NODE'
           const fs=require('fs'),vm=require('vm');
           const html=fs.readFileSync('www/index.html','utf8');
+          const htmlIds=new Set([...html.matchAll(/\bid=["']([^"']+)["']/g)].map(m=>m[1]));
+          const missingDomIds=[...new Set([...html.matchAll(/\$\\(["']([^"']+)["']\\)/g)].map(m=>m[1]).filter(id=>!htmlIds.has(id)))];
+          if(missingDomIds.length)throw new Error('POS startup references missing DOM element(s): '+missingDomIds.join(', '));
           const scripts=[...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)].filter(([,a])=>!/\bsrc\s*=/.test(a));
           if(!scripts.length)throw new Error('No inline JavaScript found');
           scripts.forEach(([, , code],i)=>new vm.Script(code,{filename:'v2-inline-'+(i+1)}));
@@ -112,7 +128,7 @@ jobs:
           if(!fs.existsSync(firebaseBundle)||fs.statSync(firebaseBundle).size<100000) throw new Error('Local Firebase SDK bundle is missing');
           if(!html.includes('./vendor/firebase-compat.js')||!html.includes('https://www.gstatic.com/firebasejs/10.12.2/')||!html.includes('firebase-app-compat.js')||!html.includes('firebase-auth-compat.js')||!html.includes('firebase-firestore-compat.js')) throw new Error('APK must include the proven Firebase 10.12.2 CDN loader with bundled local fallback');
           if(!fs.existsSync('www/firebase-config.js')) throw new Error('Firebase web config was not copied into APK assets');
-          if(!fs.existsSync('www/vendor/xlsx.full.min.js')||!html.includes('./vendor/xlsx.full.min.js')) throw new Error('Offline Excel workbook library is missing from APK assets');
+          if(!fs.existsSync('www/vendor/xlsx.full.min.js')||!html.includes('ensureXlsx()')) throw new Error('Offline Excel workbook library or Excel loader contract is missing from APK assets');
           const config=JSON.parse(fs.readFileSync('capacitor.config.json','utf8'));
           if(config.appId!=='com.ak.hardware.sales'||config.plugins?.FirebaseAuthentication?.providers?.includes('google.com')!==true) throw new Error('Capacitor Android package or Google provider config is invalid');
           console.log('Validated',scripts.length,'inline script block(s), Owner Google login and Owner POS contract');

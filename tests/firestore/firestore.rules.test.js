@@ -178,7 +178,7 @@ describe('AK Sale Firestore security baseline', function () {
 
   it('enforces the 100-shop capacity limit and rejects a counter-only increment', async () => {
     const db = testEnv.authenticatedContext('platform-owner-uid', {
-      email: 'painglin102@gmail.com', email_verified: false,
+      email: 'painglin102@gmail.com', email_verified: true,
     }).firestore();
     const counter = doc(db, 'platformMeta', 'shopCapacity');
     await assertSucceeds(setDoc(counter, { activeShopCount: 100, updatedAt: serverTimestamp() }));
@@ -193,6 +193,96 @@ describe('AK Sale Firestore security baseline', function () {
       activeShopCount: 101, lastIssuedUid: 'shop-101', updatedAt: serverTimestamp(),
     });
     await assertFails(batch.commit());
+  });
+
+  it('allows an invited Google user to activate an existing pending-payment license atomically', async () => {
+    const email = 'invited-shop@example.com';
+    const uid = 'invited-shop-uid';
+    const expiresAt = futureTimestamp(30);
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      const adminDb = context.firestore();
+      await setDoc(doc(adminDb, 'licenses', uid), {
+        uid, email, status: 'pending_payment', plan: 'awaiting-owner-approval',
+        createdAt: Timestamp.now(),
+      });
+      await setDoc(doc(adminDb, 'shopOwnerInvites', email), {
+        email, shopName: 'Invited Hardware', plan: '30-days', status: 'pending',
+        expiresAt, createdAt: Timestamp.now(),
+      });
+      await setDoc(doc(adminDb, 'platformMeta', 'shopCapacity'), {
+        activeShopCount: 0, updatedAt: Timestamp.now(),
+      });
+    });
+
+    const db = testEnv.authenticatedContext(uid, {
+      email, email_verified: true,
+    }).firestore();
+    const batch = writeBatch(db);
+    batch.update(doc(db, 'licenses', uid), {
+      uid, email, shopName: 'Invited Hardware', status: 'active',
+      plan: '30-days', expiresAt,
+    });
+    batch.update(doc(db, 'platformMeta', 'shopCapacity'), {
+      activeShopCount: 1, lastIssuedUid: uid, updatedAt: serverTimestamp(),
+    });
+    batch.update(doc(db, 'shopOwnerInvites', email), {
+      status: 'claimed', claimedBy: uid, claimedAt: serverTimestamp(),
+    });
+    await assertSucceeds(batch.commit());
+    const result = await getDoc(doc(db, 'licenses', uid));
+    if (result.data().status !== 'active') throw new Error('Invited license was not activated');
+  });
+
+  it('denies an invited account from claiming a license using a different Gmail', async () => {
+    const email = 'invited-shop@example.com';
+    const uid = 'invited-shop-uid';
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      const adminDb = context.firestore();
+      await setDoc(doc(adminDb, 'licenses', uid), {
+        uid, email, status: 'pending_payment', plan: 'awaiting-owner-approval',
+      });
+      await setDoc(doc(adminDb, 'shopOwnerInvites', email), {
+        email, shopName: 'Invited Hardware', plan: '30-days', status: 'pending',
+        expiresAt: futureTimestamp(30),
+      });
+      await setDoc(doc(adminDb, 'platformMeta', 'shopCapacity'), {
+        activeShopCount: 0, updatedAt: Timestamp.now(),
+      });
+    });
+    const db = testEnv.authenticatedContext(uid, {
+      email: 'attacker@example.com', email_verified: true,
+    }).firestore();
+    const batch = writeBatch(db);
+    batch.update(doc(db, 'licenses', uid), {
+      uid, email: 'attacker@example.com', shopName: 'Invited Hardware',
+      status: 'active', plan: '30-days', expiresAt: futureTimestamp(30),
+    });
+    batch.update(doc(db, 'platformMeta', 'shopCapacity'), {
+      activeShopCount: 1, lastIssuedUid: uid, updatedAt: serverTimestamp(),
+    });
+    batch.update(doc(db, 'shopOwnerInvites', email), {
+      status: 'claimed', claimedBy: uid, claimedAt: serverTimestamp(),
+    });
+    await assertFails(batch.commit());
+  });
+
+  it('denies platform administration to an unverified account using the owner email', async () => {
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore(), 'platformMeta', 'shopCapacity'), {
+        activeShopCount: 0, updatedAt: Timestamp.now(),
+      });
+    });
+    const db = testEnv.authenticatedContext('unverified-owner-uid', {
+      email: 'painglin102@gmail.com', email_verified: false,
+    }).firestore();
+    await assertFails(getDoc(doc(db, 'platformMeta', 'shopCapacity')));
+    await assertFails(setDoc(doc(db, 'platformMeta', 'shopCapacity'), {
+      activeShopCount: 0, updatedAt: serverTimestamp(),
+    }));
+    await assertFails(setDoc(doc(db, 'shopOwnerInvites', 'customer@example.com'), {
+      email: 'customer@example.com', shopName: 'Test Shop', plan: '30-days',
+      status: 'pending', expiresAt: futureTimestamp(30),
+    }));
   });
 
   it('allows shop owner to read workspace metadata but denies direct workspace writes', async () => {
@@ -275,7 +365,7 @@ describe('AK Sale Firestore security baseline', function () {
 
   it('allows the verified Platform Owner to create staff invites in their own workspace without a customer license', async () => {
     const ownerDb = testEnv.authenticatedContext('platform-owner', {
-      email: 'painglin102@gmail.com', email_verified: false,
+      email: 'painglin102@gmail.com', email_verified: true,
     }).firestore();
     const inviteRef = doc(ownerDb, 'shopInvites', 'FEDCBA9876543210FEDCBA9876543210');
     await assertSucceeds(setDoc(inviteRef, {
@@ -548,6 +638,60 @@ describe('AK Sale Firestore security baseline', function () {
     revoke.delete(doc(ownerDb, 'shopStaffSlots', 'shop-a_1'));
     await assertSucceeds(revoke.commit());
     await assertFails(getDoc(doc(staffDb, 'shopMembers', 'staff-uid-001')));
+  });
+
+
+  it('allows cashier and manager to publish an expiring receipt but exposes no list access', async () => {
+    await seedLicense('shop-a');
+    await seedMember('cashier-a', 'shop-a', 'cashier');
+    const cashier = testEnv.authenticatedContext('cashier-a', {
+      email: 'cashier-a@example.com', email_verified: true,
+    }).firestore();
+    const token = 'A'.repeat(64);
+    const receipt = {
+      shopId: 'shop-a', shopName: 'AK Hardware', address: 'Mandalay',
+      phone: '09-0000000', receiptNumber: 'POS-000001',
+      createdAt: serverTimestamp(), expiresAt: futureTimestamp(30),
+      customer: 'Walk-in',
+      items: [{ productName: 'Hammer', qty: 1, price: 5000, total: 5000 }],
+      subtotal: 5000, discount: 0, total: 5000, paid: 5000, due: 0,
+    };
+    await assertSucceeds(setDoc(doc(cashier, 'publicReceipts', token), receipt));
+    const publicDb = testEnv.unauthenticatedContext().firestore();
+    const publicReceipt = await assertSucceeds(getDoc(doc(publicDb, 'publicReceipts', token)));
+    assert.equal(publicReceipt.data().shopName, 'AK Hardware');
+    await assertFails(getDocs(collection(publicDb, 'publicReceipts')));
+    await assertFails(setDoc(doc(cashier, 'publicReceipts', 'b'.repeat(64)), receipt));
+  });
+
+  it('denies public receipt creation to employees and cross-tenant users and denies expired receipt reads', async () => {
+    await seedLicense('shop-a');
+    await seedLicense('shop-b');
+    await seedMember('employee-a', 'shop-a', 'employee');
+    const employee = testEnv.authenticatedContext('employee-a', {
+      email: 'employee-a@example.com', email_verified: true,
+    }).firestore();
+    const receipt = {
+      shopId: 'shop-a', shopName: 'AK Hardware', address: '', phone: '',
+      receiptNumber: 'POS-000002', createdAt: serverTimestamp(),
+      expiresAt: futureTimestamp(30), customer: 'Walk-in',
+      items: [{ productName: 'Saw', qty: 1, price: 10000, total: 10000 }],
+      subtotal: 10000, discount: 0, total: 10000, paid: 10000, due: 0,
+    };
+    await assertFails(setDoc(doc(employee, 'publicReceipts', 'C'.repeat(64)), receipt));
+    const cashier = testEnv.authenticatedContext('shop-a', {
+      email: 'shop-a@example.com', email_verified: true,
+    }).firestore();
+    await assertFails(setDoc(doc(cashier, 'publicReceipts', 'D'.repeat(64)), {
+      ...receipt, shopId: 'shop-b',
+    }));
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore(), 'publicReceipts', 'E'.repeat(64)), {
+        ...receipt, expiresAt: Timestamp.fromMillis(Date.now() - 60_000),
+      });
+    });
+    const publicDb = testEnv.unauthenticatedContext().firestore();
+    await assertFails(getDoc(doc(publicDb, 'publicReceipts', 'E'.repeat(64))));
   });
 
 

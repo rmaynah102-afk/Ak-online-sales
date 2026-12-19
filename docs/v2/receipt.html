@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="my">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#102c55">
+<title>AK POS · Online Receipt</title>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:18px;background:#eef2f7;color:#172b49;font:15px system-ui,"Noto Sans Myanmar",sans-serif}
+main{max-width:620px;margin:20px auto;background:#fff;border:1px solid #dce4ef;border-radius:16px;padding:22px;box-shadow:0 8px 28px #102c5512}
+h1{font-size:22px;text-align:center;color:#102c55;margin:0 0 4px}.sub{text-align:center;color:#64748b;font-size:12px}
+.meta{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid #edf1f6;font-size:13px}
+table{width:100%;border-collapse:collapse;margin:16px 0;font-size:13px}th,td{padding:9px 5px;border-bottom:1px solid #e5ebf2;text-align:left}th{background:#102c55;color:#fff}td:nth-child(n+2),th:nth-child(n+2){text-align:right}
+.sum{display:flex;justify-content:space-between;padding:7px 5px}.grand{margin-top:6px;background:#eef3f8;border-left:4px solid #c5a04a;border-radius:8px;padding:12px;font-size:18px}
+button{width:100%;min-height:44px;border:0;border-radius:9px;background:#102c55;color:#fff;font:inherit;font-weight:700;margin-top:14px}
+#error{color:#9d2939;text-align:center}.muted{color:#64748b;text-align:center;font-size:12px;margin-top:16px}
+@media print{body{background:#fff;padding:0}main{border:0;box-shadow:none;margin:0 auto}button{display:none}}
+</style>
+<script src="../firebase-config.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+</head>
+<body>
+<main>
+ <h1 id="shopName">AK POS</h1>
+ <div class="sub" id="shopMeta">Online Receipt</div>
+ <p id="error"></p>
+ <section id="receipt" hidden>
+  <div class="meta"><span>ဘောင်ချာအမှတ်</span><b id="receiptNumber"></b></div>
+  <div class="meta"><span>ရက်စွဲ</span><b id="receiptDate"></b></div>
+  <div class="meta"><span>ဖောက်သည်</span><b id="customer"></b></div>
+  <table><thead><tr><th>ပစ္စည်း</th><th>အရေ</th><th>ဈေး</th><th>စုစုပေါင်း</th></tr></thead><tbody id="items"></tbody></table>
+  <div class="sum"><span>ပစ္စည်းစုစုပေါင်း</span><b id="subtotal"></b></div>
+  <div class="sum"><span>လျှော့ဈေး</span><b id="discount"></b></div>
+  <div class="sum grand"><b id="totalLabel">ကျသင့်ငွေ</b><b id="total"></b></div>
+  <div class="sum"><span id="paidLabel">ပေးချေပြီး</span><b id="paid"></b></div>
+  <div class="sum"><span id="dueLabel">ကျန်ငွေ</span><b id="due"></b></div>
+  <p class="muted">ဤ Online ဘောင်ချာကို AK POS ဖြင့် ဖန်တီးထားသည်။</p>
+  <button onclick="window.print()">ဘောင်ချာ Print / PDF သိမ်းရန်</button>
+ </section>
+</main>
+<script>
+(function(){
+ "use strict";
+ const $=id=>document.getElementById(id),money=value=>(Number(value)||0).toLocaleString("en-US")+" ကျပ်";
+ const esc=value=>String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+ const token=new URLSearchParams(location.search).get("id")||"";
+ if(!/^[A-F0-9]{64}$/.test(token)){ $("error").textContent="ဘောင်ချာ Link မမှန်ပါ။";return; }
+ try{
+  if(!window.firebase||!window.AK_FIREBASE_PUBLIC_CONFIG)throw Error("Firebase configuration မရရှိပါ။");
+  if(!firebase.apps.length)firebase.initializeApp(window.AK_FIREBASE_PUBLIC_CONFIG);
+  firebase.firestore().collection("publicReceipts").doc(token).get().then(snap=>{
+   if(!snap.exists){$("error").textContent="ဘောင်ချာ မတွေ့ပါ သို့မဟုတ် Link သက်တမ်းကုန်သွားပါပြီ။";return}
+   const d=snap.data()||{},expiry=d.expiresAt?.toDate?d.expiresAt.toDate():new Date(d.expiresAt||0);
+   if(!expiry||expiry<=new Date()){$("error").textContent="ဤဘောင်ချာ Link သက်တမ်းကုန်သွားပါပြီ။";return}
+   $("shopName").textContent=d.shopName||"ဆိုင်";
+   const isReturn=String(d.receiptNumber||"").startsWith("RET-");
+   $("shopMeta").textContent=[d.address,d.phone?"ဖုန်း: "+d.phone:"",isReturn?"AK POS · ONLINE RETURN RECEIPT":"AK POS · ONLINE RECEIPT"].filter(Boolean).join(" · ");
+   $("totalLabel").textContent=isReturn?"ပြန်အမ်းတန်ဖိုး":"ကျသင့်ငွေ";
+   $("paidLabel").textContent=isReturn?"မူလလက်ခံငွေ":"ပေးချေပြီး";
+   $("dueLabel").textContent=isReturn?"မူလကျန်ငွေ":"ကျန်ငွေ";
+   $("receiptNumber").textContent=d.receiptNumber||"-";
+   const date=d.createdAt?.toDate?d.createdAt.toDate():new Date(d.createdAt||0);
+   $("receiptDate").textContent=Number.isNaN(date.getTime())?"-":date.toLocaleString();
+   $("customer").textContent=d.customer||"လက်ငင်း";
+   $("items").innerHTML=(Array.isArray(d.items)?d.items:[]).map(x=>"<tr><td>"+esc(x.productName)+"</td><td>"+esc(x.qty)+"</td><td>"+money(x.price)+"</td><td>"+money(x.total)+"</td></tr>").join("");
+   for(const [id,key] of [["subtotal","subtotal"],["discount","discount"],["total","total"],["paid","paid"],["due","due"]])$(id).textContent=money(d[key]);
+   $("receipt").hidden=false;
+  }).catch(e=>{$("error").textContent="ဘောင်ချာဖတ်မရပါ: "+(e.message||e)});
+ }catch(e){$("error").textContent="Online ဘောင်ချာ ဖွင့်မရပါ: "+(e.message||e)}
+})();
+</script>
+</body>
+</html>

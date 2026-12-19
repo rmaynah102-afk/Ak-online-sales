@@ -384,41 +384,42 @@ async function boot(){
      if(!memberSnap.exists||member.status!=="active"||!member.shopId||(googleMember&&(provider!=="google.com"||u.emailVerified!==true||String(member.email||"").toLowerCase()!==email))||(!googleMember&&member.merchantStaff!==true)){await auth.signOut();show("loginPanel");status("ဝန်ထမ်း Gmail အတည်ပြုချက် မရှိပါ သို့မဟုတ် အကောင့်ပိတ်ထားသည်။");return}
      shopId=member.shopId;staffRole=member.role||"employee";await loadShop()
     }else{
-     let tokenInfo=await u.getIdTokenResult(true);
-     if(tokenInfo?.claims?.shopId){
-      effectiveShopId=String(tokenInfo.claims.shopId);
-      effectiveRole=["owner","manager","cashier","employee"].includes(tokenInfo.claims.shopRole)?tokenInfo.claims.shopRole:"employee";
+     const authInfo=await u.getIdTokenResult(true);
+     const signInProvider=authInfo?.claims?.firebase?.sign_in_provider;
+     if(signInProvider!=="google.com"||u.emailVerified!==true)throw Error("ဆိုင်ရှင်သည် အတည်ပြုပြီးသော Google Account ဖြင့်သာ ဝင်ရပါမည်။");
+     let effectiveShopId=u.uid,effectiveRole="owner";
+     if(navigator.onLine===false){
+      const cachedClaims=await u.getIdTokenResult(),cachedShopId=String(cachedClaims?.claims?.shopId||u.uid);
+      const cachedLicense=await db.collection("licenses").doc(cachedShopId).get(),license=cachedLicense.data()||{};
+      if(!cachedLicense.exists||license.status!=="active"||!license.expiresAt||license.expiresAt.toDate()<=new Date())throw Error("Offline ဝင်ရောက်ရန် ယခင်အတည်ပြုထားသော ဆိုင် License Cache မရှိပါ။ အင်တာနက်ရှိစဉ် တစ်ကြိမ်ဝင်ပါ။");
+      effectiveShopId=cachedShopId;
      }else{
-      const directLicense=await db.collection("licenses").doc(u.uid).get(),directData=directLicense.data()||{};
-      const directExpiry=directData.expiresAt?.toDate?.();
-      if(directLicense.exists&&String(directData.email||"").toLowerCase()===email&&directData.status==="active"&&directExpiry&&directExpiry>new Date()){
-       effectiveShopId=u.uid;effectiveRole="owner";
-      }else if(signInProvider==="password"){
-       throw Error("ဤ Gmail အတွက် အသက်ဝင်သော ဆိုင် License မရှိပါ။ Platform Owner ထံ ဆက်သွယ်ပါ။");
+      const tokenInfo=await u.getIdTokenResult(true);
+      if(tokenInfo?.claims?.shopId){
+       effectiveShopId=String(tokenInfo.claims.shopId);
+       effectiveRole=["owner","manager","cashier","employee"].includes(tokenInfo.claims.shopRole)?tokenInfo.claims.shopRole:"employee";
       }else{
-       // Primary shop-owner invitations are claimed directly through Firestore.
-       // This keeps the Spark/free-plan login path independent of Cloud Functions.
-       const primaryInvite=await db.collection("pendingOwnerInvites").doc(email).get();
-       if(primaryInvite.exists){
-        await claimOwnerInvite(u);
+       const directLicense=await db.collection("licenses").doc(u.uid).get(),directData=directLicense.data()||{},directExpiry=directData.expiresAt?.toDate?.();
+       if(directLicense.exists&&String(directData.email||"").toLowerCase()===email&&directData.status==="active"&&directExpiry&&directExpiry>new Date()){
         effectiveShopId=u.uid;effectiveRole="owner";
        }else{
-        // Preserve the existing optional secondary-owner workflow.
-        try{
-         await firebase.functions().httpsCallable("claimSecondaryShopOwnerInvite")({});
-         await u.getIdToken(true);
-         tokenInfo=await u.getIdTokenResult(true);
-         effectiveShopId=String(tokenInfo.claims.shopId||u.uid);
-         effectiveRole=["owner","manager","cashier","employee"].includes(tokenInfo.claims.shopRole)?tokenInfo.claims.shopRole:"employee";
-        }catch(secondaryOwnerError){
-         throw secondaryOwnerError;
+        const primaryInvite=await db.collection("pendingOwnerInvites").doc(email).get();
+        if(primaryInvite.exists){await claimOwnerInvite(u);effectiveShopId=u.uid;effectiveRole="owner"}
+        else{
+         try{
+          await firebase.functions().httpsCallable("claimSecondaryShopOwnerInvite")({});
+          await u.getIdToken(true);
+          const refreshed=await u.getIdTokenResult(true);
+          effectiveShopId=String(refreshed.claims.shopId||u.uid);
+          effectiveRole=["owner","manager","cashier","employee"].includes(refreshed.claims.shopRole)?refreshed.claims.shopRole:"employee";
+         }catch(secondaryOwnerError){throw secondaryOwnerError}
         }
        }
       }
      }
-    }    shopId=effectiveShopId;staffRole=effectiveRole;await loadShop()
-   }
-  await akFlushDiagnosticQueue();
+     shopId=effectiveShopId;staffRole=effectiveRole;await loadShop()
+    }
+    await akFlushDiagnosticQueue();
   }catch(e){
    akRememberError(e,"authentication");
    const email=(u.email||"").toLowerCase();
@@ -591,8 +592,7 @@ $("approveGoogleStaffBtn").onclick=async()=>{
    if(email===String(user?.email||"").toLowerCase())throw Error("ဆိုင်ရှင်၏ Gmail ကို ဝန်ထမ်းအဖြစ် ထည့်၍မရပါ။");
    const slots=await Promise.all([1,2,3].map(k=>db.collection("shopStaffSlots").doc(shopId+"_"+k).get()));
    if(slots.every(x=>x.exists))throw Error("ဝန်ထမ်း ၃ ဦး ပြည့်နေပါပြီ။ အရင်ဝန်ထမ်းတစ်ဦးကို ဖယ်ရှားပါ။");
-   const existing=await db.collection("shopMembers").where("shopId","==",shopId).where("email","==",email).limit(1).get();
-   if(!existing.empty)throw Error("ဤ Gmail ကို ဝန်ထမ်းအဖြစ် ချိတ်ထားပြီးဖြစ်သည်။");
+   for(const slotSnap of slots){if(slotSnap.exists){const memberSnap=await db.collection("shopMembers").doc(slotSnap.data().uid).get();if(memberSnap.exists&&String(memberSnap.data()?.email||"").toLowerCase()===email)throw Error("ဤ Gmail ကို ဝန်ထမ်းအဖြစ် ချိတ်ထားပြီးဖြစ်သည်။")}}
    const bytes=new Uint8Array(16);window.crypto.getRandomValues(bytes);
    const code=Array.from(bytes,x=>x.toString(16).padStart(2,"0")).join("").toUpperCase();
    const expiresAt=firebase.firestore.Timestamp.fromDate(new Date(Date.now()+86400000));
@@ -611,8 +611,7 @@ $("approveGoogleStaffBtn").onclick=async()=>{
   const invite=snap.data()||{},email=String(u.email||"").toLowerCase();
   if(String(invite.email||"").toLowerCase()!==email)throw Error("ဤကုဒ်သည် အခြား Gmail အတွက် ဖြစ်သည်။");
   if(invite.status!=="open"||!invite.expiresAt||invite.expiresAt.toDate()<=new Date())throw Error("ဖိတ်ကြားချက် သက်တမ်းကုန်သွားပါပြီ သို့မဟုတ် အသုံးပြုပြီးပါပြီ။");
-  const shop=String(invite.shopId||""),lic=await db.collection("licenses").doc(shop).get(),license=lic.data()||{};
-  if(!lic.exists||license.status!=="active"||!license.expiresAt||license.expiresAt.toDate()<=new Date())throw Error("ဆိုင် License သက်တမ်းကုန်နေပါသည်။");
+  const shop=String(invite.shopId||"");if(!shop)throw Error("ဆိုင်အချက်အလက် မမှန်ပါ။");
   const slots=await Promise.all([1,2,3].map(k=>db.collection("shopStaffSlots").doc(shop+"_"+k).get()));
   const slot=slots.findIndex(x=>!x.exists)+1;if(!slot)throw Error("ဝန်ထမ်းနေရာ ၃ ခု ပြည့်နေပါပြီ။");
   const batch=db.batch(),memberRef=db.collection("shopMembers").doc(u.uid);

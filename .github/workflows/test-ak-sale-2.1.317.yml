@@ -122,6 +122,36 @@ jobs:
           if (!printer.includes('webView.loadDataWithBaseURL("https://localhost/"')) throw new Error('Android receipt printer cannot load bundled QR assets.');
           console.log('Keyboard barcode checkout, Myanmar payment methods, print audit and Android paper-size checks passed.');
           NODE
+      - name: Verify secure online invoice sharing
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const html = fs.readFileSync('v2/index.html', 'utf8');
+          const functions = fs.readFileSync('functions/index.js', 'utf8');
+          const requiredClient = [
+            'data-online-invoice',
+            'httpsCallable("createPublicSaleInvoice")',
+            'sale.online_invoice_create',
+            'publicSaleInvoice\\?token='
+          ];
+          for (const token of requiredClient) {
+            if (!html.includes(token)) throw new Error('Missing online invoice UI: ' + token);
+          }
+          for (const token of [
+            'exports.createPublicSaleInvoice',
+            'exports.publicSaleInvoice',
+            'crypto.randomBytes(24)',
+            'crypto.createHash("sha256")',
+            '30 * 24 * 60 * 60 * 1000',
+            'x.revoked === true',
+            'customerPhone'
+          ]) {
+            if (!functions.includes(token)) throw new Error('Missing online invoice security control: ' + token);
+          }
+          const publicHandler = functions.slice(functions.indexOf('exports.publicSaleInvoice'));
+          if (publicHandler.includes('customerPhone')) throw new Error('Public invoice must not expose customer phone numbers.');
+          console.log('Expiring token, hashed storage, revocation and public invoice privacy checks passed.');
+          NODE
       - name: Install isolated Firestore test dependencies
         run: npm --prefix tests/firestore install
       - name: Run Firestore Security Rules emulator tests

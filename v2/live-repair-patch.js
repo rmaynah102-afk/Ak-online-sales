@@ -110,6 +110,73 @@
     interval.addEventListener("change", function () { api.setIntervalMinutes(interval.value); });
     status.textContent = "Live Repair " + (auto.checked ? "အလိုအလျောက်ဖွင့်ထားသည်" : "ကိုယ်တိုင်စစ်ဆေးမှုသာ ဖွင့်ထားသည်") + " · " + interval.value + " မိနစ်";
   }
+
+  function installReliableUpdateCheck() {
+    var oldButton = document.getElementById("akAppUpdateCheck");
+    if (!oldButton) return;
+    var button = oldButton.cloneNode(true);
+    oldButton.replaceWith(button);
+    var label = document.getElementById("akAppUpdateStatus");
+    button.addEventListener("click", async function () {
+      if (button.disabled) return;
+      button.disabled = true;
+      if (label) label.textContent = "APK Release စစ်ဆေးနေသည်...";
+      try {
+        var url = "https://api.github.com/repos/rmaynah102-afk/Ak-online-sales/releases/latest";
+        var response = await fetch(url + "?t=" + Date.now(), {
+          headers: { Accept: "application/vnd.github+json" },
+          cache: "no-store", credentials: "omit", mode: "cors"
+        });
+        if (response.status === 404) {
+          if (label) label.textContent = "APK Update Release မတင်ရသေးပါ။ လက်ရှိ APK ကို ဆက်သုံးနိုင်သည်။";
+          return;
+        }
+        if (!response.ok) throw new Error("GitHub Release HTTP " + response.status);
+        var release = await response.json();
+        var match = String(release.tag_name || "").match(/(\d+\.\d+\.\d+)/);
+        if (!match) throw new Error("Release Version မတွေ့ပါ");
+        var current = String(window.AK_APP_VERSION || "2.0.0"), latest = match[1];
+        var a = latest.split(".").map(Number), b = current.split(".").map(Number), newer = false;
+        for (var i = 0; i < 3; i++) {
+          if ((a[i] || 0) > (b[i] || 0)) { newer = true; break; }
+          if ((a[i] || 0) < (b[i] || 0)) break;
+        }
+        var asset = (release.assets || []).find(function (x) { return x.name === "AK-Sale-POS.apk" || x.name === "app-release.apk"; });
+        if (newer && asset) {
+          if (label) label.textContent = "Update အသစ်ရှိသည် · v" + latest;
+          if (window.confirm("AK Sale APK v" + latest + " ရှိသည်။ Release စာမျက်နှာဖွင့်မလား?")) window.location.href = release.html_url;
+        } else if (newer) {
+          if (label) label.textContent = "Update v" + latest + " ရှိသော်လည်း APK ဖိုင်မတင်ရသေးပါ။";
+        } else {
+          if (label) label.textContent = "နောက်ဆုံး APK ဗားရှင်း အသုံးပြုနေသည် · v" + current;
+        }
+      } catch (error) {
+        if (label) label.textContent = "Release စစ်ဆေးမှု မအောင်မြင်ပါ။ GitHub Releases ကိုဖွင့်ရန် ထပ်နှိပ်ပါ။";
+        button.textContent = "Release စာမျက်နှာဖွင့်ရန်";
+        button.onclick = function () { window.location.href = "https://github.com/rmaynah102-afk/Ak-online-sales/releases"; };
+        api.report({ type: "update_check_error", message: String(error && error.message || error) });
+      } finally { button.disabled = false; }
+    });
+  }
+  function installReliableTabNavigation() {
+    document.addEventListener("click", function (event) {
+      var button = event.target && event.target.closest ? event.target.closest("button[data-tab]") : null;
+      if (!button) return;
+      var tab = String(button.getAttribute("data-tab") || "");
+      var allowed = ["products","sales","purchases","people","expenses","reports","printer","ads","backup","shopinfo"];
+      if (allowed.indexOf(tab) < 0) return;
+      if (!document.getElementById("tabs")) return;
+      event.preventDefault();
+      document.querySelectorAll("#tabs button[data-tab]").forEach(function (item) {
+        item.classList.toggle("active", item.getAttribute("data-tab") === tab);
+      });
+      allowed.forEach(function (name) {
+        var panel = document.getElementById("tab-" + name);
+        if (panel) panel.classList.toggle("hidden", name !== tab);
+      });
+      api.report({ type: "tab_opened", tab: tab });
+    }, true);
+  }
   function applyLoginPolicy() {
     var type = document.getElementById("loginType");
     var mode = type ? type.value : "shop";
@@ -130,6 +197,8 @@
     });
   }
   installUpdateButton();
+  installReliableUpdateCheck();
+  installReliableTabNavigation();
   installRepairSettings();
   applyLoginPolicy();
   var type = document.getElementById("loginType");

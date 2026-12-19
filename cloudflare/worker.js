@@ -15,6 +15,7 @@ const ALLOWED_FUNCTIONS = new Set([
   "reviewSponsoredAd",
   "createShopOwnerAccount",
   "claimOwnerProvisioning",
+  "migrateLegacyPosData",
   "verifyShopOwnerLogin",
   "listPlatformUsers",
   "requestSubscriptionAccess",

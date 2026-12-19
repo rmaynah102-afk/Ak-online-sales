@@ -84,3 +84,11 @@ Owner sign-in is available directly on the login screen through the always-visib
 - New shop owner accounts use two Platform Owner-approved Google accounts attached to the same shop: primary owner Gmail and secondary owner Gmail. Both are verified through Google sign-in and receive the same shop owner role and tenant-scoped shop data.
 - New employee invitations use a Google email plus a one-time invitation code; employees sign in with Google and do not set a separate password. Legacy Merchant Code accounts remain in the data for compatibility, but the password-based staff panel is hidden in the new interface.
 - The Platform Owner controls both owner Gmail approvals from the shop creation form. Shop owners cannot self-approve a second owner Gmail.
+
+
+### Offline operation and sync boundaries
+- Sign in with the approved Google account while online at least once on each device. Firestore local persistence then keeps the shop-scoped records available for supported offline POS actions.
+- Offline sales, normal purchases, purchase-order creation, customer/supplier debt payments, customer/supplier records, expenses, stocktakes, full refunds, and cash closing can be queued locally and synchronized when connectivity returns.
+- Receiving a purchase order is online-only because it applies a stock increase under a server-confirmed transaction. Platform Owner account provisioning, staff Google invitations/verification, license changes, cloud backup/restore, marketplace publishing, invoice-link creation, and APK updates require connectivity.
+- Offline transactions are device-local until synchronization. Two disconnected devices can both sell from stale cached stock; queued stock increments synchronize, and the owner must check for negative stock / reconcile inventory after devices reconnect. Offline mode does not guarantee live stock coordination between disconnected devices.
+- Bluetooth ESC/POS printing can work without internet once the paired printer profile is saved on that device. Wi-Fi printer printing requires the printer and Android device to be reachable on the same local network. Android System Print depends on an installed/available print service.

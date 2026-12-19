@@ -30,3 +30,15 @@ jobs:
             exit 1
           fi
           npx --yes wrangler@4 deploy cloudflare/worker.js --name ak-sale-backend --compatibility-date 2026-12-19
+      - name: Verify deployed Worker health
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3 4 5; do
+            if curl --fail --silent --show-error https://ak-sale-backend.painglin102.workers.dev/health | grep -q '"ok":true'; then
+              echo "AK Sale Worker health check passed."
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "AK Sale Worker health check failed after deployment."
+          exit 1

@@ -1085,6 +1085,38 @@ service cloud.firestore {
       allow delete: if isVerifiedOwner();
     }
 
+    // Public invoice documents are readable only by unguessable SHA-256 token ID.
+    // Listing is disabled; writes must match a real tenant sale and an authorized cashier/manager/owner.
+    match /publicInvoices/{tokenHash} {
+      allow get: if resource.data.tokenHash == tokenHash
+        && resource.data.revoked == false
+        && resource.data.expiresAt is timestamp
+        && resource.data.expiresAt > request.time;
+      allow list: if false;
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['tokenHash','shopId','saleId','shopName','shopAddress','shopPhone','customer','cashier','payment','items','subtotal','discount','total','paid','due','createdAt','expiresAt','revoked'])
+        && request.resource.data.keys().hasAll(['tokenHash','shopId','saleId','shopName','shopAddress','shopPhone','customer','cashier','payment','items','subtotal','discount','total','paid','due','createdAt','expiresAt','revoked'])
+        && request.resource.data.tokenHash == tokenHash
+        && request.resource.data.shopId is string
+        && request.resource.data.saleId is string
+        && activeShopLicense(request.resource.data.shopId)
+        && (isPosShopOwner(request.resource.data.shopId)
+          || hasShopMemberRole(request.resource.data.shopId, ['manager','cashier']))
+        && exists(/databases/$(database)/documents/shops/$(request.resource.data.shopId)/pos/sales/records/$(request.resource.data.saleId))
+        && request.resource.data.items == get(/databases/$(database)/documents/shops/$(request.resource.data.shopId)/pos/sales/records/$(request.resource.data.saleId)).data.items
+        && request.resource.data.total == get(/databases/$(database)/documents/shops/$(request.resource.data.shopId)/pos/sales/records/$(request.resource.data.saleId)).data.total
+        && request.resource.data.paid == get(/databases/$(database)/documents/shops/$(request.resource.data.shopId)/pos/sales/records/$(request.resource.data.saleId)).data.paid
+        && request.resource.data.due == get(/databases/$(database)/documents/shops/$(request.resource.data.shopId)/pos/sales/records/$(request.resource.data.saleId)).data.due
+        && request.resource.data.subtotal == get(/databases/$(database)/documents/shops/$(request.resource.data.shopId)/pos/sales/records/$(request.resource.data.saleId)).data.subtotal
+        && request.resource.data.discount == (('discount' in get(/databases/$(database)/documents/shops/$(request.resource.data.shopId)/pos/sales/records/$(request.resource.data.saleId)).data.keys()) ? get(/databases/$(database)/documents/shops/$(request.resource.data.shopId)/pos/sales/records/$(request.resource.data.saleId)).data.discount : 0)
+        && request.resource.data.createdAt == get(/databases/$(database)/documents/shops/$(request.resource.data.shopId)/pos/sales/records/$(request.resource.data.saleId)).data.createdAt
+        && request.resource.data.expiresAt is timestamp
+        && request.resource.data.expiresAt > request.time
+        && request.resource.data.expiresAt <= request.time + duration.value(30, 'd')
+        && request.resource.data.revoked == false;
+      allow update, delete: if false;
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }

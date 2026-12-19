@@ -504,60 +504,55 @@ function planDays(p){return p==="trial-5-days"?5:Number(p.split("-")[0])}
 async function ownerToken(){const t=await user.getIdToken(true);return t}
 async function ensureCapacity(){const ref=db.collection("platformMeta").doc("shopCapacity"),snap=await ref.get();if(!snap.exists){const all=await db.collection("licenses").get(),now=Date.now(),actualCount=all.docs.filter(d=>{const x=d.data()||{},expiry=x.expiresAt?.toDate?.().getTime?.()||0;return x.status==="active"&&expiry>now}).length;if(actualCount>10000)throw Error("လက်ရှိဆိုင်အကောင့် ၁၀,၀၀၀ ထက်ကျော်နေပါသည်။");await ref.set({activeShopCount:actualCount,updatedAt:firebase.firestore.FieldValue.serverTimestamp()});return actualCount}let count=Number(snap.data()?.activeShopCount);if(!Number.isInteger(count)||count<0||count>10000)throw Error("ဆိုင်အကောင့် Capacity စာရင်း မမှန်ပါ။ Owner စစ်ဆေးရန်လိုသည်။");if(count>=10000){const active=await db.collection("licenses").where("status","==","active").where("expiresAt",">",firebase.firestore.Timestamp.now()).get(),actualCount=active.size;if(actualCount<10000){await ref.update({activeShopCount:actualCount,updatedAt:firebase.firestore.FieldValue.serverTimestamp()});count=actualCount}}if(count>=10000)throw Error("အသက်ဝင်နေသော ဆိုင်အကောင့် ၁၀,၀၀၀ ပြည့်နေပါပြီ");return count}
 $("createShopBtn").onclick=async()=>{
- const out=$("ownerStatus"),button=$("createShopBtn");let created=null;
+ const out=$("ownerStatus"),button=$("createShopBtn");
  try{
-  const email=$("newEmail").value.trim().toLowerCase(),shopName=$("shopName").value.trim(),password=$("newPassword").value,plan=$("shopPlan").value,days=planDays(plan),expiryText=$("newExpiry").value;
-  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email===OWNER)throw Error("မှန်ကန်သော ဆိုင်ရှင် Gmail ထည့်ပါ။");
+  const email=$("newEmail").value.trim().toLowerCase(),shopName=$("shopName").value.trim(),password=$("newPassword").value,plan=$("shopPlan").value,expiryText=$("newExpiry").value;
+  if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)||email===OWNER)throw Error("မှန်ကန်သော ဆိုင်ရှင် Gmail ထည့်ပါ။");
   if(shopName.length<2||shopName.length>100)throw Error("ဆိုင်အမည် ၂ လုံးမှ ၁၀၀ လုံးအတွင်း ဖြည့်ပါ။");
   if(password.length<8||password.length>128)throw Error("ဆိုင်ရှင် Password သည် ၈ လုံးမှ ၁၂၈ လုံးအတွင်း ဖြစ်ရမည်။");
-  if(!Number.isInteger(days)||days<1)throw Error("Package မမှန်ပါ။");
-  const expiryDate=expiryText?new Date(expiryText+"T23:59:59.999+06:30"):new Date(Date.now()+days*86400000);
+  if(expiryText&&!/^\\d{4}-\\d{2}-\\d{2}$/.test(expiryText))throw Error("သက်တမ်းကုန်ရက်ပုံစံ မမှန်ပါ။");
+  const days=planDays(plan),expiryDate=expiryText?new Date(expiryText+"T23:59:59.999+06:30"):new Date(Date.now()+days*86400000);
   if(!Number.isFinite(expiryDate.getTime())||expiryDate.getTime()<=Date.now())throw Error("သက်တမ်းကုန်ရက်သည် ယနေ့ထက် နောက်ကျရမည်။");
-  button.disabled=true;out.textContent="ဆိုင်ရှင် Gmail နှင့် Password အကောင့် ဖန်တီးနေသည်...";
-  await ensureCapacity();
-  let provisioned=false;
+  button.disabled=true;out.textContent="Platform Owner အတည်ပြုပြီး Worker မှ ဆိုင်ရှင်အကောင့် ဖန်တီးနေသည်...";
+  const token=await user.getIdToken(true);
+  let response,payload={};
   try{
-   const provision=await firebase.functions().httpsCallable("provisionShopOwnerAccount")({email,password,shopName,plan,expiresOn:expiryText});
-   if(!provision.data?.ok)throw Error("Owner Provisioning တုံ့ပြန်မှု မမှန်ပါ။");
-   provisioned=true;
-  }catch(functionError){
-   const functionCode=String(functionError?.code||"");
-   if(!["functions/not-found","functions/unavailable"].includes(functionCode))throw functionError;
+   response=await fetch(GATEWAY+"/owner/provision",{
+    method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+token},
+    body:JSON.stringify({apiKey:PROJECT.apiKey,email,password,shopName,plan,expiresOn:expiryText})
+   });
+   payload=await response.json().catch(()=>({}));
+  }catch(networkError){payload={error:"worker_unavailable"}}
+  let provisioned=!!(response?.ok&&payload.ok&&payload.uid);
+  const mayUseCloudFunction=!provisioned&&(
+   !response||response.status===404||response.status===410||response.status>=500||
+   payload.error==="worker_unavailable"||payload.error==="email_already_exists_password_mismatch"
+  );
+  if(!provisioned&&mayUseCloudFunction){
+   out.textContent="Worker အရန်လမ်းကြောင်း မရသေးပါ။ Firebase Admin Function ကို စမ်းသပ်နေသည်...";
+   const result=await firebase.functions().httpsCallable("provisionShopOwnerAccount")({email,password,shopName,plan,expiresOn:expiryText});
+   provisioned=!!result.data?.ok;
+   if(!provisioned)throw Error("Owner Provisioning တုံ့ပြန်မှု မမှန်ပါ။");
+   payload={...result.data,expiresAt:result.data.expiresAt||expiryDate.toISOString()};
   }
-  if(provisioned){
-   out.textContent="ဆိုင်ရှင်အကောင့် ဖန်တီးပြီးပါပြီ။ Gmail: "+email+" · Password သတ်မှတ်ပြီးပါပြီ · Package: "+plan+" · သက်တမ်းကုန်: "+expiryDate.toLocaleDateString();
-   $("newEmail").value="";$("newPassword").value="";$("shopName").value="";$("newExpiry").value="";
-   await loadLicenses();return;
+  if(!provisioned){
+   const reason=String(payload.error||"shop_owner_provision_failed");
+   const messages={
+    platform_owner_required:"Platform Owner Google အကောင့်ဖြင့် ပြန်ဝင်ပါ။",
+    email_password_provider_disabled:"Firebase Authentication တွင် Email/Password Login ကို ဖွင့်ရန်လိုသည်။",
+    email_already_exists_password_mismatch:"ဤ Gmail သည် Firebase တွင် ရှိပြီးသားဖြစ်ပြီး ထည့်ထားသော Password နှင့် မကိုက်ပါ။ Firebase Admin Function ကို အသုံးပြု၍ Password ပြန်သတ်မှတ်ရန်လိုသည်။",
+    email_belongs_to_staff_account:"ဤ Gmail သည် ဝန်ထမ်းအကောင့်ဖြစ်နေသည်။",
+    shop_capacity_limit_reached:"ဆိုင်အကောင့် အများဆုံးအရေအတွက် ပြည့်နေပါပြီ။",
+    shop_name_required:"ဆိုင်အမည် ဖြည့်ပါ။",
+    invalid_expiry_date:"သက်တမ်းကုန်ရက်ကို ပြန်စစ်ပါ။"
+   };
+   throw Error(messages[reason]||reason);
   }
-  const endpoint="https://identitytoolkit.googleapis.com/v1/accounts:signUp?key="+encodeURIComponent(PROJECT.apiKey);
-  const response=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email,password,displayName:shopName,returnSecureToken:true})});
-  const payload=await response.json().catch(()=>({}));
-  if(!response.ok||!payload.localId||!payload.idToken){
-   const reason=String(payload.error?.message||"shop_account_create_failed");
-   if(reason==="EMAIL_EXISTS")throw Error("ဤ Gmail သည် Firebase အကောင့်ရှိပြီးသားဖြစ်သော်လည်း Owner Provisioning Function မရနိုင်ပါ။ Existing account Password ကိုပြောင်းရန် Admin Provisioning Function လိုအပ်သည်။");
-   throw Error(reason==="OPERATION_NOT_ALLOWED"?"Firebase Authentication တွင် Email/Password ဝင်ခွင့်ကို Enable လုပ်ရန်လိုသည်။":reason.slice(0,180));
-  }
-  created={uid:payload.localId,idToken:payload.idToken};
-  const verify=await fetch("https://identitytoolkit.googleapis.com/v1/accounts:update?key="+encodeURIComponent(PROJECT.apiKey),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({idToken:created.idToken,emailVerified:true,returnSecureToken:true})});
-  const verified=await verify.json().catch(()=>({}));
-  if(!verify.ok||verified.emailVerified!==true)throw Error("ဆိုင်ရှင် Gmail အတည်ပြုမရပါ။");
-  const licenseRef=db.collection("licenses").doc(created.uid),capacityRef=db.collection("platformMeta").doc("shopCapacity");
-  await db.runTransaction(async tx=>{
-   const [licenseSnap,capacitySnap]=await Promise.all([tx.get(licenseRef),tx.get(capacityRef)]);
-   if(licenseSnap.exists)throw Error("ဤ Gmail သည် ဆိုင် License နှင့် ချိတ်ထားပြီးဖြစ်သည်။");
-   if(!capacitySnap.exists)throw Error("ဆိုင်အရေအတွက် စာရင်းမရှိပါ။ Owner Dashboard ကို ပြန်ဖွင့်ပါ။");
-   const count=Number(capacitySnap.data()?.activeShopCount);
-   if(!Number.isInteger(count)||count<0||count>=10000)throw Error("ဆိုင်အကောင့် ၁၀,၀၀၀ ပြည့်နေပါပြီ။");
-   const now=firebase.firestore.FieldValue.serverTimestamp();
-   tx.set(licenseRef,{uid:created.uid,email,shopName,industryType:"hardware",status:"active",plan,expiresAt:firebase.firestore.Timestamp.fromDate(expiryDate),trial:plan==="trial-5-days",createdAt:now,updatedAt:now,grantedBy:OWNER,credentialManagedBy:"platform-owner"});
-   tx.update(capacityRef,{activeShopCount:count+1,lastIssuedUid:created.uid,updatedAt:now});
-  });
-  out.textContent="ဆိုင်ရှင်အကောင့် ဖန်တီးပြီးပါပြီ။ Gmail: "+email+" · Password သတ်မှတ်ပြီးပါပြီ · Package: "+plan+" · သက်တမ်းကုန်: "+expiryDate.toLocaleDateString();
+  out.textContent="ဆိုင်ရှင်အကောင့် ဖန်တီးပြီးပါပြီ။ Gmail: "+email+" · Owner သတ်မှတ် Password အသင့်ဖြစ်ပါပြီ · Package: "+plan+" · သက်တမ်းကုန်: "+expiryDate.toLocaleDateString();
   $("newEmail").value="";$("newPassword").value="";$("shopName").value="";$("newExpiry").value="";
   await loadLicenses();
  }catch(e){
-  if(created)await fetch("https://identitytoolkit.googleapis.com/v1/accounts:delete?key="+encodeURIComponent(PROJECT.apiKey),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({idToken:created.idToken})}).catch(()=>{});
-  out.textContent="မအောင်မြင်: "+(e?.message||String(e));
+  out.textContent="မအောင်မြင်: "+friendlyAuthError(e);
  }finally{button.disabled=false}
 };
 async function loadLicenses(reset=true){

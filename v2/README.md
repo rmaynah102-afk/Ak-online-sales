@@ -56,3 +56,10 @@ The repository CI validates JavaScript, POS adapter behavior and Firestore secur
 
 
 Owner sign-in is available directly on the login screen through the always-visible Google Owner button; selecting the login type is not required for Platform Owner access.
+
+### Checkout and receipt improvements
+- USB/Bluetooth keyboard-wedge barcode scanners can enter a SKU/barcode and add the matching item to the sale cart on Enter; the camera scanner remains available.
+- Checkout records cash, KPay, WavePay, MMQR, bank transfer, credit, or partial payment method.
+- Receipt print actions write a staff audit event with sale ID, printer type/name, paper size, mode, and copy count.
+- Android system printing uses the native Android Print Service and passes the selected paper dimensions; direct Bluetooth ESC/POS and Wi-Fi TCP 9100 remain available for supported printers.
+- Web/desktop printing continues through the browser print dialog.

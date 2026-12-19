@@ -1097,6 +1097,37 @@ $("scanSaleBtn").onclick=()=>akStartBarcodeScanner("sale");
 // connection profiles locally per shop/device rather than sharing them across phones.
 const printerKey=()=> "ak_pos_printer_profiles_"+(shopId||user?.uid||"local");
 function printerRead(){try{const x=JSON.parse(localStorage.getItem(printerKey())||"[]");return Array.isArray(x)?x.filter(p=>p&&typeof p==="object"):[]}catch(_){return[]}}
+function akPrintBytesToBase64(value){
+ const bytes=value instanceof Uint8Array?value:new Uint8Array(value||[]);
+ if(!bytes.length)throw Error("Print data မရှိပါ။");
+ if(bytes.length>1024*1024)throw Error("ဘောင်ချာ Print data 1MB ထက် မကြီးရပါ။");
+ let binary="";
+ for(let offset=0;offset<bytes.length;offset+=0x8000)binary+=String.fromCharCode(...bytes.subarray(offset,Math.min(offset+0x8000,bytes.length)));
+ return btoa(binary);
+}
+window.akPrintRawToDefault=async value=>{
+ const rows=printerRead(),printer=rows.find(p=>p.default)||rows[0];
+ if(!printer)throw Error("Default Printer မရှိပါ။ Printer Menu မှာ Printer သိမ်းပါ။");
+ if(!window.Capacitor?.isNativePlatform?.())throw Error("Bluetooth/Wi-Fi တိုက်ရိုက် Print သည် Android APK တွင်သာ ရနိုင်သည်။");
+ const api=window.Capacitor?.Plugins?.AkPrinter;
+ if(!api)throw Error("AK Printer Android Plugin မတွေ့ပါ။ APK ကို ပြန် Build လုပ်ရန်လိုသည်။");
+ const data=akPrintBytesToBase64(value);
+ let result;
+ if(printer.type==="bluetooth"){
+  if(!/^([0-9A-F]{2}:){5}[0-9A-F]{2}$/i.test(String(printer.address||"")))throw Error("Bluetooth Printer Address မမှန်ပါ။ Printer Menu မှ ပြန်ရွေးပါ။");
+  if(typeof api.printBluetooth!=="function")throw Error("Bluetooth Print Plugin မရပါ။");
+  result=await api.printBluetooth({address:printer.address,data});
+ }else if(printer.type==="wifi"){
+  const host=String(printer.host||"").trim(),port=Number(printer.port||9100);
+  if(!host||!Number.isInteger(port)||port<1||port>65535)throw Error("Wi-Fi Printer IP/Port မမှန်ပါ။");
+  if(typeof api.printWifi!=="function")throw Error("Wi-Fi Print Plugin မရပါ။");
+  result=await api.printWifi({host,port,data});
+ }else{
+  throw Error("Default Printer သည် System Print ဖြစ်နေသည်။ Bluetooth သို့မဟုတ် Wi-Fi Printer ကို Default ထားပါ။");
+ }
+ if(result?.ok!==true)throw Error("Printer က Print လက်ခံကြောင်း အတည်မပြုနိုင်ပါ။");
+ return result;
+};
 function printerWrite(rows){
  const clean=(Array.isArray(rows)?rows:[]).map((p,i)=>({...p,default:!!p.default}));
  if(clean.length&&!clean.some(p=>p.default))clean[0].default=true;

@@ -123,11 +123,11 @@ jobs:
           scripts.forEach(([, , code],i)=>new vm.Script(code,{filename:'v2-inline-'+(i+1)}));
           // Prevent a trailing compatibility script from silently replacing the primary login handlers.
           for(const id of ['ownerGoogleBtn','shopGoogleBtn','staffMerchantCodeBtn']){
-            const handlerPattern=new RegExp('\\$\\(["\\']'+id+'["\\']\\)\\.onclick\\s*=');
-            const count=(html.match(new RegExp(handlerPattern.source,'g'))||[]).length;
+            const handlerText='$("'+id+'").onclick=';
+            const count=html.split(handlerText).length-1;
             if(count!==1)throw new Error('Login handler must be registered exactly once for '+id+'; found '+count);
-            const buttonTag=(html.match(new RegExp('<button\\b[^>]*id="'+id+'"[^>]*>'))||[])[0]||'';
-            if(!/\\btype="button"/.test(buttonTag))throw new Error('Login button must use type=button: '+id);
+            const buttonTag=(html.match(new RegExp('<button[^>]*id="'+id+'"[^>]*>'))||[])[0]||'';
+            if(!buttonTag.includes('type="button"'))throw new Error('Login button must use type=button: '+id);
           }
           if(html.includes('Login safety binding: keep native APK login controls responsive'))throw new Error('Obsolete duplicate login override script must not be packaged');
           if(!html.includes('auth.signInWithPopup(provider)'))throw new Error('Web Google Login popup fallback is missing');

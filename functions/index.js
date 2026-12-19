@@ -207,6 +207,85 @@ async function requireActiveShop(context) {
   return uid;
 }
 
+/**
+ * One-time, idempotent migration from the legacy private appData document
+ * into the tenant-scoped POS collections used by the native APK.
+ * Existing destination records are never overwritten.
+ */
+exports.migrateLegacyPosData = functions.https.onCall(async (data, context) => {
+  const uid = await requireActiveShop(context);
+  const userRef = db.collection("users").doc(uid);
+  const sourceRef = userRef.collection("private").doc("appData");
+  const shopRef = db.collection("shops").doc(uid);
+  const markerRef = shopRef.collection("migration").doc("legacyAppDataV1");
+  const [sourceSnap, markerSnap] = await Promise.all([sourceRef.get(), markerRef.get()]);
+  if (markerSnap.exists && markerSnap.data()?.status === "complete") {
+    return { ok: true, migrated: false, status: "already-complete", counts: markerSnap.data().counts || {} };
+  }
+  if (!sourceSnap.exists || !sourceSnap.data()?.data) {
+    return { ok: true, migrated: false, status: "no-legacy-data", counts: {} };
+  }
+  const legacy = sourceSnap.data().data;
+  const collectionNames = ["products", "sales", "purchases", "people", "expenses", "payments", "stockMovements"];
+  const normalizeRows = value => {
+    if (Array.isArray(value)) return value.filter(x => x && typeof x === "object" && !Array.isArray(x));
+    if (value && typeof value === "object") return Object.entries(value)
+      .filter(([, x]) => x && typeof x === "object" && !Array.isArray(x))
+      .map(([id, x]) => ({ id, ...x }));
+    return [];
+  };
+  const safeDocId = (value, fallback) => {
+    const id = String(value || "").trim();
+    return id && !id.includes("/") && id !== "." && id !== ".." ? id : fallback;
+  };
+  const stripCost = value => {
+    const clean = { ...value };
+    for (const key of ["cost", "costPrice", "unitCost", "purchaseCost", "profit", "grossProfit", "margin"]) delete clean[key];
+    return clean;
+  };
+  const counts = {};
+  let created = 0, skipped = 0;
+  for (const name of collectionNames) {
+    const rows = normalizeRows(legacy[name]);
+    counts[name] = rows.length;
+    const target = shopRef.collection("pos").doc(name).collection("records");
+    const writes = [];
+    for (let index = 0; index < rows.length; index++) {
+      const row = rows[index];
+      const fallback = crypto.createHash("sha256").update(uid + ":" + name + ":" + index + ":" + JSON.stringify(row)).digest("hex").slice(0, 28);
+      const id = safeDocId(row.id, fallback);
+      const record = { ...row, id };
+      const payload = (name === "products" || name === "sales") ? stripCost(record) : record;
+      writes.push({ ref: target.doc(id), payload, row, id });
+      if (name === "products" && ["cost", "costPrice", "unitCost", "purchaseCost"].some(k => row[k] !== undefined)) {
+        const cost = Number(row.cost ?? row.costPrice ?? row.unitCost ?? row.purchaseCost ?? 0);
+        if (Number.isFinite(cost)) writes.push({ ref: shopRef.collection("pos").doc("productCosts").collection("records").doc(id), payload: { id, cost } });
+      }
+      if (name === "sales" && (row.cost !== undefined || row.profit !== undefined || row.grossProfit !== undefined)) {
+        const cost = Number(row.cost ?? 0), profit = Number(row.profit ?? row.grossProfit ?? 0);
+        if (Number.isFinite(cost) && Number.isFinite(profit)) writes.push({ ref: shopRef.collection("pos").doc("saleCosts").collection("records").doc(id), payload: { id, cost, profit } });
+      }
+    }
+    for (let offset = 0; offset < writes.length; offset += 400) {
+      const chunk = writes.slice(offset, offset + 400);
+      const existing = await db.getAll(...chunk.map(x => x.ref));
+      const batch = db.batch();
+      let pending = 0;
+      chunk.forEach((item, i) => {
+        if (existing[i].exists) { skipped++; return; }
+        batch.create(item.ref, { ...item.payload, migratedFromLegacyAppData: true });
+        pending++;
+      });
+      if (pending) { await batch.commit(); created += pending; }
+    }
+  }
+  await markerRef.set({
+    status: "complete", source: "users/" + uid + "/private/appData",
+    counts, created, skipped, completedAt: admin.firestore.FieldValue.serverTimestamp()
+  }, { merge: true });
+  return { ok: true, migrated: true, status: "complete", counts, created, skipped };
+});
+
 exports.claimShopDevice = functions.https.onCall(async (data, context) => {
   const uid = await requireActiveShop(context);
   const deviceId = String(data.deviceId || "").trim();

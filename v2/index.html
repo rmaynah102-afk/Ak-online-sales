@@ -102,6 +102,40 @@ body[data-theme="dark"] .pos-entry,body[data-theme="dark"] .pos-cart{background:
 body[data-theme="dark"] .stat,body[data-theme="dark"] .pos-totals{background:#111827;color:#e5edf8;border-color:#46566d}
 body[data-theme="dark"] th{background:#26364b}
 
+
+/* AK POS responsive professional navigation refresh */
+#shopPanel>.card:first-child{border:1px solid var(--line)}
+#shopPanel>.card:first-child>.row{align-items:center}
+#quickActions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+#quickActions>*{min-width:0;flex:auto;white-space:normal;line-height:1.25}
+#tabs.tabs{position:static;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;overflow:visible;padding:10px 0;background:transparent;border:0}
+#tabs .tab-group{display:flex;flex-direction:column;min-width:0;gap:7px;padding:10px;margin:0;border:1px solid var(--line);border-radius:12px;background:var(--card-bg,#fff);box-shadow:0 2px 8px rgba(16,44,85,.06)}
+#tabs .tab-group-label{font-size:11px;padding:0 2px;color:var(--muted)}
+#tabs .tab-group-buttons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;align-items:stretch}
+#tabs .tab-group-buttons button{min-width:0;min-height:44px;padding:8px 6px;white-space:normal;overflow-wrap:anywhere;line-height:1.25;font-size:12px}
+#tabs .tab-group-buttons button.active{color:#fff}
+#shopPanel>.card:first-child .row>div:first-child{min-width:150px}
+#shopPanel>.card:first-child #themeSelect{max-width:100%;width:100%}
+@media(max-width:760px){
+ header{position:relative;display:flex;flex-wrap:wrap;align-items:center;padding:10px 12px;gap:8px}
+ header>.brand{width:100%;flex:1 1 100%}
+ header .header-tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;gap:7px}
+ header .header-tools>*{min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+ header .header-tools button{font-size:12px;padding:8px 6px;min-height:42px}
+ header .header-tools small{font-size:11px;line-height:1.25;align-self:center}
+ #tabs.tabs{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+ #tabs .tab-group{padding:8px}
+ #tabs .tab-group-buttons{grid-template-columns:1fr}
+ #tabs .tab-group-buttons button{font-size:13px;min-height:42px}
+ #quickActions{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #quickActions>*{font-size:13px}
+}
+@media(max-width:380px){
+ #tabs.tabs{grid-template-columns:1fr 1fr}
+ #tabs .tab-group-buttons button{font-size:12px;padding:7px 4px}
+ header .header-tools{grid-template-columns:1fr 1fr}
+}
+
 </style>
 </head>
 <body>

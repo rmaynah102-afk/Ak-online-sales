@@ -63,3 +63,9 @@ Owner sign-in is available directly on the login screen through the always-visib
 - Receipt print actions write a staff audit event with sale ID, printer type/name, paper size, mode, and copy count.
 - Android system printing uses the native Android Print Service and passes the selected paper dimensions; direct Bluetooth ESC/POS and Wi-Fi TCP 9100 remain available for supported printers.
 - Web/desktop printing continues through the browser print dialog.
+
+### Online invoices
+- Sales history can create a shareable read-only invoice URL through Firebase Cloud Functions.
+- Public invoice tokens are random, stored only as SHA-256 hashes, expire after 30 days, and are revoked when a replacement link is issued for the same sale.
+- Public invoices show shop details, item lines, totals, paid amount and balance; customer phone numbers and internal purchase costs are not exposed.
+- The public page supports browser Print / Save as PDF. Cloud Functions must be deployed before this feature works in production.

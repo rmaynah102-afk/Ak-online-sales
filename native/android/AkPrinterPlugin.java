@@ -9,6 +9,11 @@ import android.content.Context;
 import android.content.ClipData;
 import android.content.Intent;
 import android.net.Uri;
+import android.print.PrintManager;
+import android.print.PrintAttributes;
+import android.print.PrintJob;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
 import android.os.Build;
 import android.util.Base64;
 
@@ -43,6 +48,7 @@ import java.util.UUID;
 public class AkPrinterPlugin extends Plugin {
     private static final UUID SPP_UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB");
     private static final int MAX_PRINT_BYTES = 1024 * 1024;
+    private WebView activePrintWebView;
 
     @PluginMethod
     public void listPairedDevices(PluginCall call) {
@@ -204,6 +210,71 @@ public class AkPrinterPlugin extends Plugin {
                 call.reject("Wi-Fi Printer သို့ ပို့မရပါ: " + e.getMessage());
             }
         }).start();
+    }
+
+
+    @PluginMethod
+    public void printSystem(PluginCall call) {
+        final String html = call.getString("html", "");
+        final String jobName = call.getString("jobName", "AK POS Receipt").trim();
+        if (html.isEmpty() || html.length() > 1_000_000) {
+            call.reject("System Print အတွက် ဘောင်ချာ HTML မမှန်ပါ။");
+            return;
+        }
+        getActivity().runOnUiThread(() -> {
+            try {
+                PrintManager manager = (PrintManager) getContext().getSystemService(Context.PRINT_SERVICE);
+                if (manager == null) {
+                    call.reject("Android Print Service မရရှိပါ။ ဖုန်း Settings မှ Print Service ဖွင့်ပါ။");
+                    return;
+                }
+                if (activePrintWebView != null) {
+                    try { activePrintWebView.destroy(); } catch (Exception ignored) {}
+                    activePrintWebView = null;
+                }
+                WebView view = new WebView(getContext());
+                activePrintWebView = view;
+                view.getSettings().setJavaScriptEnabled(false);
+                view.setWebViewClient(new WebViewClient() {
+                    private boolean submitted = false;
+                    @Override
+                    public void onPageFinished(WebView webView, String url) {
+                        if (submitted) return;
+                        submitted = true;
+                        try {
+                            PrintJob job = manager.print(
+                                jobName.isEmpty() ? "AK POS Receipt" : jobName,
+                                webView.createPrintDocumentAdapter(jobName.isEmpty() ? "AK POS Receipt" : jobName),
+                                new PrintAttributes.Builder()
+                                    .setColorMode(PrintAttributes.COLOR_MODE_MONOCHROME)
+                                    .build()
+                            );
+                            JSObject result = new JSObject();
+                            result.put("ok", true);
+                            result.put("jobName", jobName);
+                            result.put("printJobId", job == null ? "" : job.getId().toString());
+                            call.resolve(result);
+                        } catch (Exception e) {
+                            call.reject("Android Print Dialog ဖွင့်မရပါ: " + e.getMessage());
+                            try { webView.destroy(); } catch (Exception ignored) {}
+                            activePrintWebView = null;
+                        }
+                    }
+                });
+                view.loadDataWithBaseURL("https://ak-pos.local/", html, "text/html", "UTF-8", null);
+            } catch (Exception e) {
+                call.reject("Android System Print မစတင်နိုင်ပါ: " + e.getMessage());
+            }
+        });
+    }
+
+    @Override
+    protected void handleOnDestroy() {
+        if (activePrintWebView != null) {
+            try { activePrintWebView.destroy(); } catch (Exception ignored) {}
+            activePrintWebView = null;
+        }
+        super.handleOnDestroy();
     }
 
     @PluginMethod

@@ -83,9 +83,9 @@ th{background:linear-gradient(180deg,#e8edf2,#cbd5df);color:#183451}
 <div class="stats"><div class="stat">အသုံးပြုနေသော ဆိုင်<b id="shopCount">0</b></div><div class="stat">ဆိုင်အများဆုံး<b>10,000</b></div></div>
 </div>
 <div class="card"><h2>ဆိုင်ရှင်အကောင့်အသစ် ဖန်တီးရန်</h2>
-<div class="grid"><div><label>ဆိုင်အမည်</label><input id="shopName" placeholder="AK Hardware"></div><div><label>ဆိုင်ရှင် Gmail / Login ID</label><input id="newEmail" type="email" autocomplete="off" placeholder="owner@gmail.com"></div><div><label>Package / သက်တမ်း</label><select id="shopPlan"><option value="trial-5-days">၅ ရက် အခမဲ့ Trial</option><option value="30-days" selected>၃၀ ရက် · 30,000 ကျပ်</option><option value="90-days">၉၀ ရက်</option><option value="180-days">၁၈၀ ရက်</option><option value="365-days">၃၆၅ ရက်</option></select></div><div><label>သက်တမ်းကုန်မည့်ရက် (Owner သတ်မှတ်နိုင်သည်)</label><input id="newExpiry" type="date"></div></div>
+<div class="grid"><div><label>ဆိုင်အမည်</label><input id="shopName" placeholder="AK Hardware"></div><div><label>ဆိုင်ရှင် Gmail / Login ID</label><input id="newEmail" type="email" autocomplete="off" placeholder="owner@gmail.com"></div><div><label>ဒုတိယဆိုင်ရှင် Gmail (Owner Verify)</label><input id="secondOwnerEmail" type="email" autocomplete="off" placeholder="second-owner@gmail.com"></div><div><label>Package / သက်တမ်း</label><select id="shopPlan"><option value="trial-5-days">၅ ရက် အခမဲ့ Trial</option><option value="30-days" selected>၃၀ ရက် · 30,000 ကျပ်</option><option value="90-days">၉၀ ရက်</option><option value="180-days">၁၈၀ ရက်</option><option value="365-days">၃၆၅ ရက်</option></select></div><div><label>သက်တမ်းကုန်မည့်ရက် (Owner သတ်မှတ်နိုင်သည်)</label><input id="newExpiry" type="date"></div></div>
 <div class="row" style="margin-top:10px"><button id="createShopBtn">ဆိုင်ရှင်အကောင့် ဖန်တီးမည်</button></div>
-<p class="muted">Platform Owner က ဆိုင်ရှင် Gmail ကို ဖိတ်ကြားမည်။ ဆိုင်ရှင်သည် ထို Gmail ၏ Google Account ဖြင့်သာ Login ဝင်မည်။ သက်တမ်းကုန်လျှင် ဒေတာမဖျက်ဘဲ ဝင်ခွင့်ပိတ်မည်။ ၃၀ ရက် Package သည် ၃၀,၀၀၀ ကျပ်ဖြစ်သည်။</p><div id="ownerStatus" class="muted"></div></div>
+<p class="muted">Platform Owner က ဆိုင်ရှင် Gmail ၂ ခုကို Verify / ခွင့်ပြုမည်။ Gmail ၂ ခုလုံးသည် Google Account ဖြင့် Login ဝင်ပြီး ဆိုင်တစ်ဆိုင်တည်း၏ Owner အဖြစ် အသုံးပြုမည်။ သက်တမ်းကုန်လျှင် ဒေတာမဖျက်ဘဲ ဝင်ခွင့်ပိတ်မည်။ ၃၀ ရက် Package သည် ၃၀,၀၀၀ ကျပ်ဖြစ်သည်။</p><div id="ownerStatus" class="muted"></div></div>
 <div class="card"><h2>ဆိုင်ရှင်စာရင်း / သက်တမ်းထိန်းချုပ်မှု</h2><div class="tablewrap"><table><thead><tr><th>ဆိုင် / Gmail</th><th>Package</th><th>သက်တမ်းကုန်ရက်</th><th>အခြေအနေ</th><th>လုပ်ဆောင်ချက်</th></tr></thead><tbody id="licenseRows"></tbody></table></div><div class="row" style="margin-top:10px;align-items:center"><button id="licensePrev" class="secondary" disabled>ယခင်စာမျက်နှာ</button><span id="licensePageInfo" class="muted">စာမျက်နှာ ၁</span><button id="licenseNext" class="secondary" disabled>နောက်စာမျက်နှာ</button></div></div>
 </section>
 <section id="shopPanel" class="hidden">
@@ -522,17 +522,17 @@ async function ensureCapacity(){const ref=db.collection("platformMeta").doc("sho
 $("createShopBtn").onclick=async()=>{
  const out=$("ownerStatus"),button=$("createShopBtn");
  try{
-  const email=$("newEmail").value.trim().toLowerCase(),shopName=$("shopName").value.trim(),plan=$("shopPlan").value,days=planDays(plan),expiryText=$("newExpiry").value;
-  if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)||email===OWNER)throw Error("မှန်ကန်သော ဆိုင်ရှင် Gmail ထည့်ပါ။");
+  const email=$("newEmail").value.trim().toLowerCase(),secondEmail=$("secondOwnerEmail").value.trim().toLowerCase(),shopName=$("shopName").value.trim(),plan=$("shopPlan").value,days=planDays(plan),expiryText=$("newExpiry").value;
+  if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)||email===OWNER)throw Error("မှန်ကန်သော ဆိုင်ရှင် Gmail ထည့်ပါ။");if(secondEmail&&(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(secondEmail)||secondEmail===email||secondEmail===OWNER))throw Error("ဒုတိယဆိုင်ရှင် Gmail ကို မှန်ကန်စွာ သီးခြားထည့်ပါ။");
   if(shopName.length<2||shopName.length>100)throw Error("ဆိုင်အမည် ၂ လုံးမှ ၁၀၀ လုံးအတွင်း ဖြည့်ပါ။");
   if(!Number.isInteger(days)||days<1)throw Error("Package မမှန်ပါ။");
   const expiryDate=expiryText?new Date(expiryText+"T23:59:59.999+06:30"):new Date(Date.now()+days*86400000);
   if(!Number.isFinite(expiryDate.getTime())||expiryDate.getTime()<=Date.now())throw Error("သက်တမ်းကုန်ရက်သည် ယနေ့ထက် နောက်ကျရမည်။");
   button.disabled=true;out.textContent="Google Account ဖိတ်ကြားချက် ဖန်တီးနေသည်...";
-  const invite=await firebase.functions().httpsCallable("createShopOwnerAccount")({email,shopName,industryType:"hardware",expiresOn:(expiryText||new Date(Date.now()+days*86400000).toISOString().slice(0,10))});
+  const invite=await firebase.functions().httpsCallable("createShopOwnerAccount")({email,secondEmail,shopName,industryType:"hardware",expiresOn:(expiryText||new Date(Date.now()+days*86400000).toISOString().slice(0,10))});
   if(!invite.data?.ok||!invite.data?.invitationPending)throw Error("Google ဖိတ်ကြားချက် အတည်ပြုချက် မရပါ။");
   out.textContent="Google ဖိတ်ကြားချက် ဖန်တီးပြီးပါပြီ။ Gmail: "+email+" · ဆိုင်: "+shopName+" · Package: "+plan+" · သက်တမ်းကုန်: "+expiryDate.toLocaleDateString()+". ဆိုင်ရှင်သည် ဒီ Gmail ဖြင့် Google Login ဝင်ရပါမည်။";
-  $("newEmail").value="";$("shopName").value="";$("newExpiry").value="";
+  $("newEmail").value="";$("secondOwnerEmail").value="";$("shopName").value="";$("newExpiry").value="";
   await loadLicenses();
  }catch(e){out.textContent="ဆိုင်ရှင် Google အကောင့် ဖိတ်ကြားမရပါ: "+errText(e)}
  finally{button.disabled=false}

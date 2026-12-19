@@ -56,6 +56,127 @@ function firebaseSignInProvider(idToken) {
   } catch { return ""; }
 }
 
+async function verifyPlatformOwner(request, body, origin) {
+  const idToken=bearerToken(request),apiKey=String(body.apiKey||"");
+  if(!idToken)return {response:json({ok:false,error:"unauthenticated"},401,origin)};
+  if(!apiKey||apiKey.length>200)return {response:json({ok:false,error:"firebase_api_key_required"},400,origin)};
+  if(firebaseSignInProvider(idToken)!=="google.com")return {response:json({ok:false,error:"platform_owner_google_login_required"},403,origin)};
+  const response=await fetch("https://identitytoolkit.googleapis.com/v1/accounts:lookup?key="+encodeURIComponent(apiKey),{
+    method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({idToken})
+  });
+  const payload=await response.json().catch(()=>({})),user=payload.users?.[0];
+  if(!response.ok||!user||user.emailVerified!==true||String(user.email||"").trim().toLowerCase()!=="painglin102@gmail.com"){
+    return {response:json({ok:false,error:"platform_owner_required"},403,origin)};
+  }
+  return {idToken,apiKey,uid:user.localId,email:"painglin102@gmail.com"};
+}
+async function firebaseOwnerAccount(apiKey,email,password) {
+  const endpoint="https://identitytoolkit.googleapis.com/v1/";
+  let response=await fetch(endpoint+"accounts:signUp?key="+encodeURIComponent(apiKey),{
+    method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email,password,returnSecureToken:true})
+  });
+  let payload=await response.json().catch(()=>({})),created=false;
+  if(response.ok&&payload.localId&&payload.idToken)created=true;
+  else if(String(payload.error?.message||"")==="EMAIL_EXISTS"){
+    response=await fetch(endpoint+"accounts:signInWithPassword?key="+encodeURIComponent(apiKey),{
+      method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email,password,returnSecureToken:true})
+    });
+    payload=await response.json().catch(()=>({}));
+    if(!response.ok||!payload.localId||!payload.idToken)throw new Error("email_already_exists_password_mismatch");
+  }else{
+    const reason=String(payload.error?.message||"shop_account_create_failed");
+    throw new Error(reason==="OPERATION_NOT_ALLOWED"?"email_password_provider_disabled":reason.slice(0,140));
+  }
+  const verified=await fetch(endpoint+"accounts:update?key="+encodeURIComponent(apiKey),{
+    method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({idToken:payload.idToken,emailVerified:true,returnSecureToken:true})
+  });
+  const verifyData=await verified.json().catch(()=>({}));
+  if(!verified.ok||verifyData.emailVerified!==true){
+    if(created)await fetch(endpoint+"accounts:delete?key="+encodeURIComponent(apiKey),{
+      method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({idToken:payload.idToken})
+    }).catch(()=>{});
+    throw new Error("shop_owner_email_verification_failed");
+  }
+  return {uid:payload.localId,idToken:payload.idToken,created};
+}
+function firestoreValueFields(fields) {
+  const out={};
+  for(const [key,value] of Object.entries(fields)){
+    if(value===null||value===undefined)continue;
+    if(typeof value==="string")out[key]={stringValue:value};
+    else if(typeof value==="boolean")out[key]={booleanValue:value};
+    else if(typeof value==="number"&&Number.isInteger(value))out[key]={integerValue:String(value)};
+    else if(typeof value==="number")out[key]={doubleValue:value};
+  }
+  return out;
+}
+async function ownerProvision(request,origin) {
+  let body;try{body=await request.json()}catch{return json({ok:false,error:"invalid_json"},400,origin)}
+  const owner=await verifyPlatformOwner(request,body,origin);if(owner.response)return owner.response;
+  const email=String(body.email||"").trim().toLowerCase(),shopName=String(body.shopName||"").trim().slice(0,100);
+  const password=String(body.password||""),plan=String(body.plan||"30-days");
+  const durations={"trial-5-days":5,"30-days":30,"90-days":90,"180-days":180,"365-days":365};
+  const days=durations[plan];
+  if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)||email==="painglin102@gmail.com")return json({ok:false,error:"invalid_shop_owner_email"},400,origin);
+  if(shopName.length<2)return json({ok:false,error:"shop_name_required"},400,origin);
+  if(password.length<8||password.length>128)return json({ok:false,error:"password_must_be_8_to_128_characters"},400,origin);
+  if(!days)return json({ok:false,error:"invalid_shop_plan"},400,origin);
+  const expiryText=String(body.expiresOn||"").trim();
+  if(expiryText&&!/^\\d{4}-\\d{2}-\\d{2}$/.test(expiryText))return json({ok:false,error:"invalid_expiry_date"},400,origin);
+  const expiresAt=expiryText?new Date(expiryText+"T23:59:59.999+06:30"):new Date(Date.now()+days*86400000);
+  if(!Number.isFinite(expiresAt.getTime())||expiresAt.getTime()<=Date.now())return json({ok:false,error:"expiry_must_be_future_date"},400,origin);
+  let account;
+  try{
+    account=await firebaseOwnerAccount(owner.apiKey,email,password);
+    const member=await firestoreGet("shopMembers/"+encodeURIComponent(account.uid),owner.idToken);
+    if(member.response.ok)return json({ok:false,error:"email_belongs_to_staff_account"},409,origin);
+    if(member.response.status!==404)throw new Error("shop_membership_check_failed");
+    const license=await firestoreGet("licenses/"+encodeURIComponent(account.uid),owner.idToken);
+    if(license.response.ok&&String(license.data.fields?.email?.stringValue||"").toLowerCase()!==email)throw new Error("existing_license_email_mismatch");
+    if(!license.response.ok&&license.response.status!==404)throw new Error("license_read_failed");
+    const capacity=await firestoreGet("platformMeta/shopCapacity",owner.idToken);
+    let activeCount=Number(capacity.data.fields?.activeShopCount?.integerValue||capacity.data.fields?.activeShopCount?.doubleValue||0);
+    if(!capacity.response.ok&&capacity.response.status===404){
+      const query=await fetch("https://firestore.googleapis.com/v1/projects/"+PROJECT_ID+"/databases/(default)/documents:runQuery",{
+        method:"POST",headers:{"Authorization":"Bearer "+owner.idToken,"Content-Type":"application/json"},
+        body:JSON.stringify({structuredQuery:{from:[{collectionId:"licenses"}],where:{fieldFilter:{field:{fieldPath:"status"},op:"EQUAL",value:{stringValue:"active"}}}}})
+      });
+      const rows=await query.json().catch(()=>[]);
+      if(!query.ok)throw new Error("shop_capacity_read_failed");
+      activeCount=rows.filter(x=>x.document?.fields?.expiresAt?.timestampValue&&Date.parse(x.document.fields.expiresAt.timestampValue)>Date.now()).length;
+    }else if(!capacity.response.ok)throw new Error("shop_capacity_read_failed");
+    const previousExpiry=Date.parse(license.data.fields?.expiresAt?.timestampValue||"");
+    const alreadyActive=license.response.ok&&license.data.fields?.status?.stringValue==="active"&&previousExpiry>Date.now();
+    if(!alreadyActive&&activeCount>=10000)throw new Error("shop_capacity_limit_reached");
+    const now=new Date().toISOString(),licensePath="projects/"+PROJECT_ID+"/databases/(default)/documents/licenses/"+account.uid;
+    const capacityPath="projects/"+PROJECT_ID+"/databases/(default)/documents/platformMeta/shopCapacity";
+    const licenseFields=firestoreValueFields({uid:account.uid,email,shopName,industryType:"hardware",status:"active",plan,trial:plan==="trial-5-days",credentialManagedBy:"platform-owner",grantedBy:owner.email});
+    licenseFields.expiresAt={timestampValue:expiresAt.toISOString()};
+    licenseFields.updatedAt={timestampValue:now};
+    licenseFields.createdAt=license.data.fields?.createdAt||{timestampValue:now};
+    const nextCount=activeCount+(alreadyActive?0:1);
+    const capFields=firestoreValueFields({activeShopCount:nextCount,limit:10000,lastActivatedUid:account.uid});
+    capFields.updatedAt={timestampValue:now};
+    const writes=[
+      {update:{name:licensePath,fields:licenseFields},currentDocument:license.response.ok?{updateTime:license.data.updateTime}:{exists:false}},
+      {update:{name:capacityPath,fields:capFields},currentDocument:capacity.response.ok?{updateTime:capacity.data.updateTime}:{exists:false}}
+    ];
+    const auditId=Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,"0")).join("");
+    writes.push({update:{name:"projects/"+PROJECT_ID+"/databases/(default)/documents/platformAuditLogs/"+auditId,fields:firestoreValueFields({action:account.created?"shop_owner_account_created":"shop_owner_password_verified_and_licensed",targetUid:account.uid,targetEmail:email,shopName,plan,actor:owner.email})}});
+    const commit=await fetch("https://firestore.googleapis.com/v1/projects/"+PROJECT_ID+"/databases/(default)/documents:commit",{
+      method:"POST",headers:{"Authorization":"Bearer "+owner.idToken,"Content-Type":"application/json"},body:JSON.stringify({writes})
+    });
+    const commitData=await commit.json().catch(()=>({}));
+    if(!commit.ok)throw new Error(String(commitData.error?.message||"owner_license_write_failed").slice(0,180));
+    return json({ok:true,uid:account.uid,email,shopName,plan,days,expiresAt:expiresAt.toISOString(),created:account.created},200,origin);
+  }catch(e){
+    if(account?.created&&account.idToken)await cleanupStaffAuth(owner.apiKey,account.idToken);
+    const reason=String(e.message||"owner_provision_failed");
+    const status=reason.includes("ALREADY_EXISTS")||reason.includes("FAILED_PRECONDITION")?409:reason==="email_already_exists_password_mismatch"?409:reason==="shop_capacity_limit_reached"?409:400;
+    return json({ok:false,error:reason},status,origin);
+  }
+}
+
 async function verifyShopOwner(request, body, origin) {
   const idToken = bearerToken(request);
   const apiKey = String(body.apiKey || "");
@@ -325,7 +446,7 @@ export default {
       return new Response(null, { status: 204, headers: corsHeaders(origin) });
     }
 
-    if (url.pathname === "/owner/provision" && request.method === "POST") return json({ ok:false, error:"google_owner_invitation_required" },410,origin);
+    if (url.pathname === "/owner/provision" && request.method === "POST") return ownerProvision(request,origin);
     if (url.pathname === "/staff/provision" && request.method === "POST") return staffProvision(request, origin);
     if (url.pathname === "/staff/list" && request.method === "POST") return staffList(request, origin);
     if (url.pathname === "/staff/revoke" && request.method === "POST") return staffRevoke(request, origin);

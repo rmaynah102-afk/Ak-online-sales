@@ -544,7 +544,7 @@ $("createShopBtn").onclick=async()=>{
   if(!shopName||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw Error("ဆိုင်အမည်နှင့် မှန်ကန်သော Gmail ဖြည့်ပါ");
   if(email===OWNER)throw Error("Owner Gmail ကို ဆိုင်ရှင်အဖြစ် မသုံးနိုင်ပါ");
   button.disabled=true;out.textContent="ဆိုင်အရေအတွက်နှင့် Gmail ဖိတ်ကြားချက် စစ်ဆေးနေသည်...";
-  const count=await ensureCapacity();if(count>=100)throw Error("ဆိုင်အကောင့် ၁၀၀ ပြည့်နေပါပြီ။");
+  // Server-side callable enforces the 100-shop capacity atomically; avoid client-side Firestore writes here.
   const days=planDays(plan),expiry=new Date(Date.now()+days*86400000),expiresOn=[expiry.getFullYear(),String(expiry.getMonth()+1).padStart(2,"0"),String(expiry.getDate()).padStart(2,"0")].join("-");
   const result=await callablePost("createShopOwnerAccount",{email,password,shopName,industryType:"hardware",plan,expiresOn},await ownerToken());
   if(!result?.ok||!result.accountCreated)throw Error("Firebase ဆိုင်ရှင်အကောင့် ဖန်တီးမှုကို Backend မှ အတည်မပြုနိုင်ပါ။");

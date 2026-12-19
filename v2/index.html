@@ -499,20 +499,26 @@ $("createShopBtn").onclick=async()=>{
   if(!Number.isFinite(expiryDate.getTime())||expiryDate.getTime()<=Date.now())throw Error("သက်တမ်းကုန်ရက်သည် ယနေ့ထက် နောက်ကျရမည်။");
   button.disabled=true;out.textContent="ဆိုင်ရှင် Gmail နှင့် Password အကောင့် ဖန်တီးနေသည်...";
   await ensureCapacity();
+  let provisioned=false;
+  try{
+   const provision=await firebase.functions().httpsCallable("provisionShopOwnerAccount")({email,password,shopName,plan,expiresOn:expiryText});
+   if(!provision.data?.ok)throw Error("Owner Provisioning တုံ့ပြန်မှု မမှန်ပါ။");
+   provisioned=true;
+  }catch(functionError){
+   const functionCode=String(functionError?.code||"");
+   if(!["functions/not-found","functions/unavailable"].includes(functionCode))throw functionError;
+  }
+  if(provisioned){
+   out.textContent="ဆိုင်ရှင်အကောင့် ဖန်တီးပြီးပါပြီ။ Gmail: "+email+" · Password သတ်မှတ်ပြီးပါပြီ · Package: "+plan+" · သက်တမ်းကုန်: "+expiryDate.toLocaleDateString();
+   $("newEmail").value="";$("newPassword").value="";$("shopName").value="";$("newExpiry").value="";
+   await loadLicenses();return;
+  }
   const endpoint="https://identitytoolkit.googleapis.com/v1/accounts:signUp?key="+encodeURIComponent(PROJECT.apiKey);
   const response=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email,password,displayName:shopName,returnSecureToken:true})});
   const payload=await response.json().catch(()=>({}));
   if(!response.ok||!payload.localId||!payload.idToken){
    const reason=String(payload.error?.message||"shop_account_create_failed");
-   if(reason==="EMAIL_EXISTS"){
-    try{
-     const provision=await firebase.functions().httpsCallable("provisionShopOwnerAccount")({email,password,shopName,plan});
-     if(!provision.data?.ok)throw Error("Owner Provisioning တုံ့ပြန်မှု မမှန်ပါ။");
-     out.textContent="ရှိပြီးသား Gmail အကောင့်၏ Password ကို Owner သတ်မှတ်ချက်အတိုင်း ပြင်ပြီး သက်တမ်းတိုး/ဖွင့်ပြီးပါပြီ။ "+email;
-     $("newEmail").value="";$("newPassword").value="";$("shopName").value="";$("newExpiry").value="";
-     await loadLicenses();return;
-    }catch(existingError){throw Error("ဤ Gmail သည် Firebase အကောင့်ရှိပြီးသားဖြစ်သည်။ Existing account Password ပြောင်းရန် Admin Provisioning Function လိုအပ်သည်။ အသေးစိတ်: "+friendlyAuthError(existingError))}
-   }
+   if(reason==="EMAIL_EXISTS")throw Error("ဤ Gmail သည် Firebase အကောင့်ရှိပြီးသားဖြစ်သော်လည်း Owner Provisioning Function မရနိုင်ပါ။ Existing account Password ကိုပြောင်းရန် Admin Provisioning Function လိုအပ်သည်။");
    throw Error(reason==="OPERATION_NOT_ALLOWED"?"Firebase Authentication တွင် Email/Password ဝင်ခွင့်ကို Enable လုပ်ရန်လိုသည်။":reason.slice(0,180));
   }
   created={uid:payload.localId,idToken:payload.idToken};

@@ -26,22 +26,22 @@ test("disables legacy password-based shop-owner provisioning", async () => {
   } finally { globalThis.fetch = originalFetch; }
 });
 
-test("rejects a shop-owner token authenticated with password", async () => {
+test("accepts a verified email-password shop owner with an active direct license", async () => {
   const originalFetch = globalThis.fetch;
-  let calls = 0;
-  globalThis.fetch = async () => {
-    calls++;
-    return new Response(JSON.stringify({ users: [{ email: "shop@example.com", localId: "shop-owner-uid", emailVerified: true }] }), { status: 200 });
+  const calls = [];
+  globalThis.fetch = async (url) => {
+    const u = String(url); calls.push(u);
+    if (u.includes("accounts:lookup")) return new Response(JSON.stringify({ users: [{ email: "shop@example.com", localId: "shop-owner-uid", emailVerified: true }] }), { status: 200 });
+    if (u.includes("/documents/shopMembers/")) return new Response(JSON.stringify({ error: { status: "NOT_FOUND" } }), { status: 404 });
+    throw new Error("Unexpected Firebase request: " + u);
   };
   try {
-    const response = await worker.fetch(new Request("https://ak-sale-backend.painglin102.workers.dev/staff/list", {
-      method: "POST",
-      headers: { "Origin": "https://rmaynah102-afk.github.io", "Authorization": "Bearer " + testIdToken("password"), "Content-Type": "application/json" },
-      body: JSON.stringify({ apiKey: "test-api-key" })
-    }), {});
-    assert.equal(response.status, 403);
-    assert.equal((await response.json()).error, "verified_shop_owner_required");
-    assert.equal(calls, 1);
+    const response = await worker.fetch(staffRequest("/staff/provision", {
+      apiKey: "test-api-key", name: "", role: "cashier", password: "strong-pass-123"
+    }, "Bearer " + testIdToken("password")), {});
+    assert.equal(response.status, 400);
+    assert.equal((await response.json()).error, "staff_name_required");
+    assert.equal(calls.length, 2);
   } finally { globalThis.fetch = originalFetch; }
 });
 

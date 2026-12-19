@@ -85,9 +85,9 @@ async function verifyShopOwner(request, body, origin) {
     }
   }else if(membership.response.status!==404){
     return {response:json({ok:false,error:"shop_owner_membership_check_failed"},403,origin)};
-  }else if(provider!=="password"){
-    return {response:json({ok:false,error:"active_shop_owner_membership_required"},403,origin)};
   }
+  // Accounts without a secondary-owner membership are scoped to their own UID;
+  // the active license check below still gates every staff operation.
   return { idToken, apiKey, shopId, uid:user.localId, email:String(user.email).toLowerCase() };
 }
 function firestoreDocUrl(path) {

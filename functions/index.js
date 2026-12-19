@@ -12,6 +12,12 @@ admin.initializeApp();
 const db = admin.firestore();
 
 exports.startTrial = functions.auth.user().onCreate(async (user) => {
+  const email = String(user.email || "").trim().toLowerCase();
+  if (email) {
+    const ownerInvite = await db.collection("pendingOwnerInvites").doc(email).get();
+    if (ownerInvite.exists && ownerInvite.data()?.secondaryOwner === true &&
+        ownerInvite.data()?.platformOwnerApproved === true) return null;
+  }
   const ref = db.collection("licenses").doc(user.uid);
   const snap = await ref.get();
   if (snap.exists) return null;
@@ -156,10 +162,19 @@ exports.claimOwnerProvisioning = functions.https.onCall(async (data, context) =>
         !shopId || !secondaryInvite.expiresAt || secondaryInvite.expiresAt.toMillis() <= Date.now()) {
       throw new functions.https.HttpsError("failed-precondition", "ဒုတိယဆိုင်ရှင်အတွက် Platform Owner ခွင့်ပြုချက် သို့မဟုတ် ဆိုင်ချိတ်ဆက်မှု မပြည့်စုံသေးပါ။");
     }
+    if (context.auth.uid === shopId) throw new functions.https.HttpsError("permission-denied", "ဒုတိယ Gmail သည် ပထမဆိုင်ရှင် Gmail နှင့် မတူရပါ။");
     const licenseRef = db.collection("licenses").doc(shopId);
+    const ownLicenseRef = db.collection("licenses").doc(context.auth.uid);
     const memberRef = db.collection("shopMembers").doc(context.auth.uid);
-    const [licenseSnap, memberSnap] = await Promise.all([licenseRef.get(), memberRef.get()]);
+    const [licenseSnap, memberSnap, ownLicenseSnap] = await Promise.all([licenseRef.get(), memberRef.get(), ownLicenseRef.get()]);
     const license = licenseSnap.data() || {};
+    if (ownLicenseSnap.exists) {
+      const own = ownLicenseSnap.data() || {};
+      if (String(own.email || "").toLowerCase() !== email ||
+          own.status !== "pending_payment" || own.plan !== "awaiting-owner-approval") {
+        throw new functions.https.HttpsError("already-exists", "ဤဒုတိယ Gmail တွင် သီးခြားဆိုင် License ရှိပြီးသားဖြစ်သည်။");
+      }
+    }
     if (!licenseSnap.exists || license.status !== "active" || !license.expiresAt || license.expiresAt.toMillis() <= Date.now()) {
       throw new functions.https.HttpsError("permission-denied", "ဆိုင်သက်တမ်းကုန်နေသည် သို့မဟုတ် ပိတ်ထားသည်။");
     }
@@ -182,8 +197,8 @@ exports.claimOwnerProvisioning = functions.https.onCall(async (data, context) =>
     }
     const userRecord = await admin.auth().getUser(context.auth.uid);
     await db.runTransaction(async tx => {
-      const [currentInvite, currentLicense, currentMember] = await Promise.all([
-        tx.get(inviteRef), tx.get(licenseRef), tx.get(memberRef)
+      const [currentInvite, currentLicense, currentMember, ownLicense] = await Promise.all([
+        tx.get(inviteRef), tx.get(licenseRef), tx.get(memberRef), tx.get(ownLicenseRef)
       ]);
       const current = currentInvite.data() || {};
       const currentLicenseData = currentLicense.data() || {};
@@ -195,6 +210,14 @@ exports.claimOwnerProvisioning = functions.https.onCall(async (data, context) =>
       if (!currentLicense.exists || currentLicenseData.status !== "active" || !currentLicenseData.expiresAt ||
           currentLicenseData.expiresAt.toMillis() <= Date.now()) {
         throw new functions.https.HttpsError("permission-denied", "ဆိုင်သက်တမ်းကုန်နေသည် သို့မဟုတ် ပိတ်ထားသည်။");
+      }
+      if (ownLicense.exists) {
+        const own = ownLicense.data() || {};
+        if (String(own.email || "").toLowerCase() !== email ||
+            own.status !== "pending_payment" || own.plan !== "awaiting-owner-approval") {
+          throw new functions.https.HttpsError("already-exists", "ဤဒုတိယ Gmail တွင် သီးခြားဆိုင် License ရှိပြီးသားဖြစ်သည်။");
+        }
+        tx.delete(ownLicenseRef);
       }
       if (currentMember.exists) {
         const member = currentMember.data() || {};
@@ -260,6 +283,8 @@ exports.claimOwnerProvisioning = functions.https.onCall(async (data, context) =>
       }
       tx.set(licenseRef, {
         uid: context.auth.uid, email, secondEmail: String(currentInvite.secondEmail || ""),
+        primaryOwnerVerified: true, primaryOwnerVerifiedAt: admin.firestore.FieldValue.serverTimestamp(),
+        secondaryOwnerVerified: false,
         shopName: currentInvite.shopName, industryType: currentInvite.industryType,
         status: "active", plan: "owner-managed", expiresAt: currentInvite.expiresAt,
         provisionedBy: currentInvite.invitedBy, provisionedAt: admin.firestore.FieldValue.serverTimestamp(),

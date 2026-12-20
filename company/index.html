@@ -325,16 +325,16 @@ $("refreshAll").onclick=async()=>{await loadDashboard();if($("view-shops").class
  try{
   if(!window.AK_FIREBASE_PUBLIC_CONFIG?.apiKey)throw Error("Firebase public configuration မရှိပါ။");
   firebase.initializeApp(window.AK_FIREBASE_PUBLIC_CONFIG);
-  auth=firebase.auth();fx=firebase.functions();
+  auth=firebase.auth();fx=firebase.functions();db=firebase.firestore();
   auth.onAuthStateChanged(async user=>{
    state.user=user;
-   if(!user){setVisible(false);return}
+   if(!user){stopLiveMonitoring();setVisible(false);return}
    try{
     const token=await user.getIdTokenResult(true);
     if(!requireOwner(user)||token?.claims?.firebase?.sign_in_provider!=="google.com"){
      await auth.signOut();setVisible(false);setStatus("loginStatus","ဤ Portal သည် Platform Owner အတည်ပြုထားသော Google Account သာ ဝင်နိုင်သည်။");return;
     }
-    setVisible(true);activateView("dashboard");await loadDashboard();
+    setVisible(true);activateView("dashboard");await loadDashboard();startLiveMonitoring();
    }catch(e){
     await auth.signOut().catch(()=>{});setVisible(false);setStatus("loginStatus","အတည်ပြုမရပါ: "+safeError(e));
    }

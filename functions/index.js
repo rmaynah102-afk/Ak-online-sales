@@ -2292,3 +2292,28 @@ exports.setShopBranchStatus = functions.https.onCall(async (data, context) => {
       createdAt: admin.firestore.FieldValue.serverTimestamp() });
   return { ok: true, branchId, status };
 });
+
+
+// Near-real-time POS change signal. Clients subscribe to one small revision
+// document instead of opening an unbounded listener on every sales row.
+exports.publishShopPosRealtimeRevision = functions.firestore
+  .document("shops/{shopId}/pos/{collection}/records/{documentId}")
+  .onWrite(async (change, context) => {
+    const shopId = String(context.params.shopId || "");
+    const collection = String(context.params.collection || "");
+    const supported = new Set([
+      "products", "sales", "purchases", "people", "expenses",
+      "payments", "refunds", "stocktakes", "stockMovements",
+      "cashClosings", "auditLogs", "settings", "productCosts", "saleCosts"
+    ]);
+    if (!shopId || !supported.has(collection)) return null;
+    const ref = db.collection("shops").doc(shopId).collection("posMeta").doc("sync");
+    const changeType = !change.before.exists ? "created" : !change.after.exists ? "deleted" : "updated";
+    await ref.set({
+      revision: admin.firestore.FieldValue.increment(1),
+      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+      lastCollection: collection,
+      lastChangeType: changeType
+    }, { merge: true });
+    return null;
+  });

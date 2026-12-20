@@ -145,8 +145,8 @@ th{background:linear-gradient(180deg,#e8edf2,#cbd5df);color:#183451}
 <section id="tab-reports" class="card hidden"><h2>စာရင်းချုပ်</h2><div class="stats"><div class="stat">စုစုပေါင်းအရောင်း<b id="reportSales">0</b></div><div class="stat">စုစုပေါင်းအဝယ်<b id="reportPurchases">0</b></div><div class="stat">အသုံးစရိတ်<b id="reportExpenses">0</b></div><div class="stat">အကြမ်းအမြတ်ခန့်မှန်း<b id="reportProfit">0</b></div><div class="stat">ရရန်အကြွေး<b id="reportDebt">0</b></div><div class="stat">ပေးရန်ကျန်ငွေ<b id="reportSupplierDebt">0</b></div></div><p class="muted">အမြတ်တွက်ချက်မှုသည် သိမ်းထားသော ဝယ်ဈေးနှင့် အရောင်းမှတ်တမ်းအပေါ် မူတည်သည်။</p><div class="row"><button id="reportPrint" type="button" class="secondary">စာရင်း Print</button><label>Print မိတ္တူ <input id="reportCopies" type="number" min="1" max="20" value="1"></label><button id="exportExcel" type="button" class="secondary">Excel စာရင်းထုတ်ရန်</button><button id="shareReport" class="secondary">စာရင်းချုပ် Viber ပို့ရန်</button><button id="shareAllSales" class="secondary">အရောင်းအားလုံး Viber ပို့ရန်</button><button id="shareAllPurchases" class="secondary">အဝယ်အားလုံး Viber ပို့ရန်</button><button id="exportCsv" type="button" class="secondary">CSV Export</button></div></section>
 <section id="tab-printer" class="card hidden">
 <h2>Printer နှင့် သီးခြား ဘောင်ချာထုတ်ရန်</h2>
-<div class="card" id="receiptPrintDesk"><h3>ဘောင်ချာထုတ်ရန်</h3><p class="muted">အရောင်းသိမ်းပြီးပါက Default Printer သို့ ဘောင်ချာကို အလိုအလျောက် ပို့မည်။ ဤနေရာတွင် ဘောင်ချာဟောင်း ပြန်ထုတ်ခြင်း၊ Printer ရွေးခြင်းနှင့် မိတ္တူထုတ်ခြင်းကို စီမံနိုင်သည်။</p><div class="grid"><div><label>ဘောင်ချာရွေးရန်</label><select id="printSaleSelect"><option value="">ဘောင်ချာရွေးပါ</option></select></div><div><label>Printer ရွေးရန်</label><select id="printPrinterSelect"><option value="">Printer မရှိသေးပါ</option></select></div></div><div class="row"><button id="printSelectedSale">ရွေးထားသော ဘောင်ချာကို Print ထုတ်မည်</button></div><div id="printDeskStatus" class="muted"></div></div><p class="muted">APK တွင် Bluetooth Classic ESC/POS နှင့် Wi-Fi RAW TCP 9100 ကို တိုက်ရိုက်အသုံးပြုနိုင်သည်။ Website တွင် Android/System Print သို့မဟုတ် Browser Print ကို အသုံးပြုပါ။</p>
-<div class="grid"><div><label>Printer အမည်</label><input id="printerName" placeholder="ဥပမာ Xprinter 58mm"></div><div><label>Printer အမျိုးအစား</label><select id="printerType"><option value="system">Android / System Print</option><option value="bluetooth">Bluetooth ESC/POS</option><option value="wifi">Wi-Fi RAW TCP</option></select></div><div id="printerBluetoothBox" class="hidden"><label>Pair လုပ်ထားသော Printer</label><select id="printerBluetoothDevice"><option value="">Printer ရှာရန်နှိပ်ပါ</option></select><button type="button" class="secondary" id="findBluetoothPrinters">Bluetooth Printer ရှာရန်</button></div><div id="printerWifiBox" class="hidden"><label>Printer IP Address</label><input id="printerHost" placeholder="192.168.1.100"><label>Port</label><input id="printerPort" type="number" value="9100"></div></div>
+<div class="card" id="receiptPrintDesk"><h3>ဘောင်ချာထုတ်ရန်</h3><p class="muted">အရောင်းသိမ်းပြီးပါက Default Printer သို့ ဘောင်ချာကို အလိုအလျောက် ပို့မည်။ ဤနေရာတွင် ဘောင်ချာဟောင်း ပြန်ထုတ်ခြင်း၊ Printer ရွေးခြင်းနှင့် မိတ္တူထုတ်ခြင်းကို စီမံနိုင်သည်။</p><div class="grid"><div><label>ဘောင်ချာရွေးရန်</label><select id="printSaleSelect"><option value="">ဘောင်ချာရွေးပါ</option></select></div><div><label>Printer ရွေးရန်</label><select id="printPrinterSelect"><option value="">Printer မရှိသေးပါ</option></select></div></div><div class="row"><button id="printSelectedSale">ရွေးထားသော ဘောင်ချာကို Print ထုတ်မည်</button></div><div id="printDeskStatus" class="muted"></div></div><p class="muted">ဦးစားပေး Printer Direct Mode — Bluetooth Classic SPP၊ Wi‑Fi/LAN RAW TCP 9100 နှင့် USB OTG ESC/POS။ Xprinter၊ Rongta၊ HPRT၊ Brint နှင့် ESC/POS ကိုက်ညီသော 58/80mm စက်များအတွက်။ Android System Print ကို အရန်အဖြစ်သာ သုံးပါ။</p>
+<div class="grid"><div><label>Printer အမည်</label><input id="printerName" placeholder="ဥပမာ Xprinter 58mm"></div><div><label>Printer အမျိုးအစား</label><select id="printerType"><option value="bluetooth" selected>Bluetooth ESC/POS (တိုက်ရိုက်)</option><option value="wifi">Wi-Fi / LAN RAW TCP 9100 (တိုက်ရိုက်)</option><option value="usb">USB OTG ESC/POS (တိုက်ရိုက်)</option><option value="system">Android / System Print (အရန်)</option></select></div><div id="printerBluetoothBox" class="hidden"><label>Pair လုပ်ထားသော Printer</label><select id="printerBluetoothDevice"><option value="">Printer ရှာရန်နှိပ်ပါ</option></select><button type="button" class="secondary" id="findBluetoothPrinters">Bluetooth Printer ရှာရန်</button></div><div id="printerWifiBox" class="hidden"><label>Printer IP Address</label><input id="printerHost" placeholder="192.168.1.100"><label>Port</label><input id="printerPort" type="number" value="9100"></div><div id="printerUsbBox" class="hidden"><label>USB OTG Printer</label><select id="printerUsbDevice"><option value="">USB Printer ရှာရန်နှိပ်ပါ</option></select><button type="button" class="secondary" id="findUsbPrinters">USB Printer ရှာရန်</button><p class="muted">USB OTG adapter ဖြင့် ဖုန်းနှင့်ချိတ်ပါ။ Print ပထမအကြိမ်တွင် Android USB Permission ကို ခွင့်ပြုပါ။</p></div></div>
 <div class="row"><button id="savePrinter">Printer သိမ်းမည်</button><button id="testPrinter" class="secondary">စမ်းသပ် Print</button><button id="systemPrint" class="secondary">System Print</button></div><div id="printerStatus" class="muted"></div><div id="printerRows"></div>
 <div class="card" id="receiptSettings">
 <h3>ဘောင်ချာပုံစံနှင့် စာရွက်အရွယ်အစား</h3>
@@ -1368,6 +1368,10 @@ window.akPrintRawToDefault=async value=>{
   if(!/^([0-9A-F]{2}:){5}[0-9A-F]{2}$/i.test(String(printer.address||"")))throw Error("Bluetooth Printer Address မမှန်ပါ။ Printer Menu မှ ပြန်ရွေးပါ။");
   if(typeof api.printBluetooth!=="function")throw Error("Bluetooth Print Plugin မရပါ။");
   result=await api.printBluetooth({address:printer.address,data});
+ }else if(printer.type==="usb"){
+  if(!printer.deviceName||!Number.isInteger(Number(printer.vendorId))||!Number.isInteger(Number(printer.productId)))throw Error("USB Printer Profile မပြည့်စုံပါ။ USB Printer ကို ပြန်ရှာပြီး သိမ်းပါ။");
+  if(typeof api.printUsb!=="function")throw Error("USB OTG Print Plugin မရပါ။ AK Sale APK ကို Update လုပ်ပါ။");
+  result=await api.printUsb({deviceName:printer.deviceName,vendorId:Number(printer.vendorId),productId:Number(printer.productId),data});
  }else if(printer.type==="wifi"){
   const host=String(printer.host||"").trim(),port=Number(printer.port||9100);
   if(!host||!Number.isInteger(port)||port<1||port>65535)throw Error("Wi-Fi Printer IP/Port မမှန်ပါ။");
@@ -1388,15 +1392,20 @@ function printerRender(){
  const rows=printerRead();
  const target=$("printPrinterSelect");
  if(target){const prior=target.value;target.innerHTML=rows.map((p,i)=>'<option value="'+i+'">'+esc(p.name)+(p.default?' · Default':'')+'</option>').join('')||'<option value="">Printer မရှိသေးပါ</option>';if(rows[Number(prior)])target.value=prior;else{const d=rows.findIndex(p=>p.default);if(d>=0)target.value=String(d)}}
- $("printerRows").innerHTML=rows.length?'<div class="tablewrap"><table><thead><tr><th>အမည်</th><th>အမျိုးအစား</th><th>Default</th><th>လုပ်ဆောင်ချက်</th></tr></thead><tbody>'+rows.map((p,i)=>'<tr><td>'+esc(p.name)+'</td><td>'+esc(p.type==="bluetooth"?"Bluetooth ESC/POS":p.type==="wifi"?"Wi-Fi TCP":"Android/System")+'</td><td>'+(p.default?"Default":"-")+'</td><td><button class="secondary" data-printer-load="'+i+'">ပြင်ရန်</button> <button class="secondary" data-printer-default="'+i+'">Default ထားရန်</button> <button class="danger" data-printer-remove="'+i+'">ဖျက်</button></td></tr>').join("")+'</tbody></table></div>':"Printer Profile မရှိသေးပါ။";
+ $("printerRows").innerHTML=rows.length?'<div class="tablewrap"><table><thead><tr><th>အမည်</th><th>အမျိုးအစား</th><th>Default</th><th>လုပ်ဆောင်ချက်</th></tr></thead><tbody>'+rows.map((p,i)=>'<tr><td>'+esc(p.name)+'</td><td>'+esc(p.type==="bluetooth"?"Bluetooth ESC/POS":p.type==="wifi"?"Wi-Fi TCP":p.type==="usb"?"USB OTG ESC/POS":"Android/System (Fallback)")+'</td><td>'+(p.default?"Default":"-")+'</td><td><button class="secondary" data-printer-load="'+i+'">ပြင်ရန်</button> <button class="secondary" data-printer-default="'+i+'">Default ထားရန်</button> <button class="danger" data-printer-remove="'+i+'">ဖျက်</button></td></tr>').join("")+'</tbody></table></div>':"Printer Profile မရှိသေးပါ။";
  $("printerRows").querySelectorAll("[data-printer-load]").forEach(b=>b.onclick=()=>printerLoadProfile(Number(b.dataset.printerLoad)));
  $("printerRows").querySelectorAll("[data-printer-default]").forEach(b=>b.onclick=()=>{const r=printerRead(),i=Number(b.dataset.printerDefault);if(!r[i])return;r.forEach((p,n)=>p.default=n===i);printerWrite(r);status("Default Printer ပြောင်းပြီးပါပြီ။","printerStatus")});
  $("printerRows").querySelectorAll("[data-printer-remove]").forEach(b=>b.onclick=()=>{const r=printerRead();r.splice(Number(b.dataset.printerRemove),1);if(r.length&&!r.some(x=>x.default))r[0].default=true;printerWrite(r);status("Printer Profile ဖျက်ပြီးပါပြီ။","printerStatus")});
 }
 function printerLoadProfile(index){
  const p=printerRead()[index];if(!p)return;
- $("printerName").value=p.name||"";$("printerType").value=p.type||"system";$("printerHost").value=p.host||"";$("printerPort").value=p.port||9100;
+ $("printerName").value=p.name||"";$("printerType").value=p.type||"bluetooth";$("printerHost").value=p.host||"";$("printerPort").value=p.port||9100;
  printerTypeChanged();
+ if(p.type==="usb"){
+  const option=Array.from($("printerUsbDevice").options).find(o=>o.value===p.deviceName);
+  if(!option){const o=document.createElement("option");o.value=p.deviceName||"";o.textContent=(p.name||"USB ESC/POS Printer")+" · "+(p.vendorId||"")+" / "+(p.productId||"");o.dataset.vendorId=String(p.vendorId||"");o.dataset.productId=String(p.productId||"");$("printerUsbDevice").appendChild(o)}
+  $("printerUsbDevice").value=p.deviceName||"";
+ }
  if(p.type==="bluetooth"){
   const option=Array.from($("printerBluetoothDevice").options).find(o=>o.value===p.address);
   if(!option){const o=document.createElement("option");o.value=p.address||"";o.textContent=(p.name||"Paired Printer")+" · "+(p.address||"");$("printerBluetoothDevice").appendChild(o)}
@@ -1404,22 +1413,34 @@ function printerLoadProfile(index){
  }
  status("Printer Profile ကို ပြင်ရန် ဖောင်ထဲသို့ ထည့်ပြီးပါပြီ။","printerStatus");
 }
-function printerTypeChanged(){const t=$("printerType").value;$("printerBluetoothBox").classList.toggle("hidden",t!=="bluetooth");$("printerWifiBox").classList.toggle("hidden",t!=="wifi")}
+function printerTypeChanged(){const t=$("printerType").value;$("printerBluetoothBox").classList.toggle("hidden",t!=="bluetooth");$("printerWifiBox").classList.toggle("hidden",t!=="wifi");$("printerUsbBox").classList.toggle("hidden",t!=="usb")}
 $("printerType").onchange=printerTypeChanged;
+$("findUsbPrinters").onclick=async()=>{
+ const button=$("findUsbPrinters");button.disabled=true;
+ try{
+  const api=window.Capacitor?.Plugins?.AkPrinter;if(!api?.listUsbDevices)throw Error("USB OTG Print Plugin မရပါ။ AK Sale APK ကို Update လုပ်ပါ။");
+  $("printerStatus").textContent="USB Printer စက်များ ရှာနေသည်...";
+  const r=await api.listUsbDevices(),devices=Array.isArray(r.devices)?r.devices:[];
+  $("printerUsbDevice").innerHTML='<option value="">USB Printer ရွေးပါ</option>'+devices.map(d=>'<option value="'+esc(d.deviceName)+'" data-vendor-id="'+Number(d.vendorId)+'" data-product-id="'+Number(d.productId)+'" data-device-id="'+Number(d.deviceId)+'">'+esc(d.name||d.product||"USB ESC/POS Printer")+'</option>').join("");
+  $("printerStatus").textContent=devices.length+" လုံး တွေ့သည်။ မတွေ့ပါက OTG ကြိုး၊ ဖုန်း USB Host နှင့် Printer Power ကို စစ်ပါ။";
+ }catch(e){$("printerStatus").textContent=errText(e)}
+ finally{button.disabled=false}
+};
 $("findBluetoothPrinters").onclick=async()=>{
  try{const api=window.Capacitor?.Plugins?.AkPrinter;if(!api?.listPairedDevices)throw Error("Bluetooth Direct Plugin မရနိုင်ပါ။ APK အသစ်တွင် စမ်းပါ။");$("printerStatus").textContent="Pair လုပ်ထားသော Bluetooth စက်များ ရှာနေသည်...";const r=await api.listPairedDevices(),devices=r.devices||[];$("printerBluetoothDevice").innerHTML='<option value="">Printer ရွေးပါ</option>'+devices.map(d=>'<option value="'+esc(d.address)+'">'+esc(d.name)+" · "+esc(d.address)+'</option>').join("");$("printerStatus").textContent=devices.length+" လုံး တွေ့သည်။ မတွေ့ပါက Android Settings မှာ Pair လုပ်ပါ။"}catch(e){$("printerStatus").textContent=errText(e)}
 };
 $("savePrinter").onclick=()=>{
  try{
   if(!(staffRole==="owner"||staffRole==="manager"))throw Error("Printer Setting ပြင်ဆင်ခွင့်သည် ဆိုင်ရှင်/မန်နေဂျာတွင်သာ ရှိသည်။");
-  const type=$("printerType").value,name=$("printerName").value.trim(),address=$("printerBluetoothDevice").value,host=$("printerHost").value.trim(),port=Number($("printerPort").value||9100);
+  const type=$("printerType").value,name=$("printerName").value.trim(),address=$("printerBluetoothDevice").value,host=$("printerHost").value.trim(),port=Number($("printerPort").value||9100),usbOption=$("printerUsbDevice").selectedOptions[0],deviceName=$("printerUsbDevice").value,vendorId=Number(usbOption?.dataset.vendorId),productId=Number(usbOption?.dataset.productId);
   if(!name)throw Error("Printer အမည်ထည့်ပါ။");
-  if(!["system","bluetooth","wifi"].includes(type))throw Error("Printer အမျိုးအစား မမှန်ပါ။");
+  if(!["system","bluetooth","wifi","usb"].includes(type))throw Error("Printer အမျိုးအစား မမှန်ပါ။");
   if(type==="bluetooth"&&!/^([0-9A-F]{2}:){5}[0-9A-F]{2}$/i.test(address))throw Error("Bluetooth Printer ကို ပြန်ရွေးပါ။");
   if(type==="wifi"&&(!host||/[\s<>]/.test(host)||!Number.isInteger(port)||port<1||port>65535))throw Error("Wi-Fi IP/Host နှင့် Port မှန်ကန်စွာ ဖြည့်ပါ။");
-  const rows=printerRead(),same=p=>p.type===type&&(type==="bluetooth"?p.address===address:type==="wifi"?(p.host===host&&Number(p.port||9100)===port):p.name.toLowerCase()===name.toLowerCase());
+  if(type==="usb"&&(!deviceName||!Number.isInteger(vendorId)||!Number.isInteger(productId)))throw Error("USB Printer ကို အရင်ရှာပြီး ရွေးပါ။");
+  const rows=printerRead(),same=p=>p.type===type&&(type==="bluetooth"?p.address===address:type==="wifi"?(p.host===host&&Number(p.port||9100)===port):type==="usb"?(Number(p.vendorId)===vendorId&&Number(p.productId)===productId):p.name.toLowerCase()===name.toLowerCase());
   const index=rows.findIndex(same),wasDefault=index>=0&&rows[index].default;
-  const profile={name,type,address:type==="bluetooth"?address:"",host:type==="wifi"?host:"",port:type==="wifi"?port:9100,default:rows.length===0||wasDefault,updatedAt:new Date().toISOString()};
+  const profile={name,type,address:type==="bluetooth"?address:"",host:type==="wifi"?host:"",port:type==="wifi"?port:9100,deviceName:type==="usb"?deviceName:"",vendorId:type==="usb"?vendorId:null,productId:type==="usb"?productId:null,default:rows.length===0||wasDefault,updatedAt:new Date().toISOString()};
   if(index>=0)rows[index]=profile;else{if(!rows.some(p=>p.default))profile.default=true;rows.push(profile)}
   if(profile.default)rows.forEach((p,i)=>p.default=i===(index>=0?index:rows.length-1));
   printerWrite(rows);status("Printer Profile သိမ်းပြီးပါပြီ။ စမ်းသပ် Print လုပ်ပါ။","printerStatus");
@@ -1495,7 +1516,7 @@ function receiptMarkup(s,c){
 window.printSaleReceipt=async(id,preopenedWindow=null)=>{
  const sale=sales.find(x=>x.id===id);if(!sale)throw Error("သိမ်းထားသော ဘောင်ချာကို မတွေ့ပါ။ စာရင်းကို ပြန် Refresh လုပ်ပြီး ပြန်ထုတ်ပါ။");
  const c=receiptReadForm(),printer=printerRead().find(x=>x.default)||printerRead()[0];
- if(printer&&["bluetooth","wifi"].includes(printer.type)&&window.Capacitor?.isNativePlatform?.()&&["58mm","80mm"].includes(c.paper)){
+ if(printer&&["bluetooth","wifi","usb"].includes(printer.type)&&window.Capacitor?.isNativePlatform?.()&&["58mm","80mm"].includes(c.paper)){
   for(let copy=0;copy<c.copies;copy++)await window.akPrintRawToDefault(await buildReceiptEscPos({...sale,id},c.paper));
   await writeAudit("sale.receipt_print",{saleId:id,printer:printer.name,printerType:printer.type,mode:"direct-escpos",copies:c.copies,paper:c.paper});
   status("ဘောင်ချာကို "+printer.name+" သို့ ပို့ပြီးပါပြီ။ စာရွက်ထွက်လာကြောင်း စစ်ဆေးပါ။","printerStatus");

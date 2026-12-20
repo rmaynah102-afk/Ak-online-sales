@@ -265,8 +265,11 @@ test("serves the separate Company Control Center through Worker static assets", 
   assert.match(await response.text(), /AK Company Control Center/);
   assert.deepEqual(requestedPaths, ["/company/"]);
 
+  const config = await worker.fetch(new Request("https://ak-sale-backend.painglin102.workers.dev/firebase-config.js"), env);
+  assert.equal(config.status, 200);
   const icon = await worker.fetch(new Request("https://ak-sale-backend.painglin102.workers.dev/v2/icon.svg"), env);
-  assert.equal(icon.status, 404); // Only the /company subtree is routed to the asset binding.
+  assert.equal(icon.status, 200);
+  assert.deepEqual(requestedPaths, ["/company/", "/firebase-config.js", "/v2/icon.svg"]);
 });
 
 test("reports a clear setup error if Company Control Center assets are not bound", async () => {

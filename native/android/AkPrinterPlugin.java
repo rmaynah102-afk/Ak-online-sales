@@ -1,6 +1,15 @@
 package com.ak.hardware.sales;
 
 import android.Manifest;
+import android.app.PendingIntent;
+import android.content.BroadcastReceiver;
+import android.content.IntentFilter;
+import android.hardware.usb.UsbConstants;
+import android.hardware.usb.UsbDevice;
+import android.hardware.usb.UsbDeviceConnection;
+import android.hardware.usb.UsbEndpoint;
+import android.hardware.usb.UsbInterface;
+import android.hardware.usb.UsbManager;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothManager;
@@ -35,8 +44,11 @@ import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.net.InetAddress;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 @CapacitorPlugin(
     name = "AkPrinter",
@@ -48,6 +60,8 @@ public class AkPrinterPlugin extends Plugin {
     private WebView reportPrintWebView;
     private static final UUID SPP_UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB");
     private static final int MAX_PRINT_BYTES = 1024 * 1024;
+    private static final int USB_PRINT_TIMEOUT_MS = 10000;
+    private final Map<Integer, BroadcastReceiver> pendingUsbReceivers = new ConcurrentHashMap<>();
 
     @PluginMethod
     public void listPairedDevices(PluginCall call) {
@@ -207,6 +221,191 @@ public class AkPrinterPlugin extends Plugin {
                 call.resolve(result);
             } catch (Exception e) {
                 call.reject("Wi-Fi Printer သို့ ပို့မရပါ: " + e.getMessage());
+            }
+        }).start();
+    }
+
+
+    // USB OTG support for Android-host USB thermal receipt printers using a
+    // standard USB bulk OUT endpoint (the common USB ESC/POS transport).
+    @PluginMethod
+    public void listUsbDevices(PluginCall call) {
+        try {
+            UsbManager manager = (UsbManager) getContext().getSystemService(Context.USB_SERVICE);
+            if (manager == null) throw new IOException("Android USB Host Service မရရှိပါ။");
+            HashMap<String, UsbDevice> attached = manager.getDeviceList();
+            JSArray devices = new JSArray();
+            for (UsbDevice device : attached.values()) {
+                UsbInterface iface = findUsbPrinterInterface(device);
+                if (iface == null) continue;
+                JSObject item = new JSObject();
+                item.put("deviceName", device.getDeviceName());
+                item.put("deviceId", device.getDeviceId());
+                item.put("vendorId", device.getVendorId());
+                item.put("productId", device.getProductId());
+                item.put("manufacturer", Build.VERSION.SDK_INT >= 21 ? safeUsbName(device.getManufacturerName()) : "");
+                item.put("product", Build.VERSION.SDK_INT >= 21 ? safeUsbName(device.getProductName()) : "");
+                item.put("interfaceId", iface.getId());
+                item.put("name", usbDisplayName(device));
+                devices.put(item);
+            }
+            JSObject result = new JSObject();
+            result.put("devices", devices);
+            result.put("transport", "usb-otg-bulk");
+            call.resolve(result);
+        } catch (Exception e) {
+            call.reject("USB Printer စာရင်းဖတ်မရပါ: " + e.getMessage());
+        }
+    }
+
+    private String safeUsbName(String value) {
+        return value == null ? "" : value.trim();
+    }
+
+    private String usbDisplayName(UsbDevice device) {
+        String manufacturer = Build.VERSION.SDK_INT >= 21 ? safeUsbName(device.getManufacturerName()) : "";
+        String product = Build.VERSION.SDK_INT >= 21 ? safeUsbName(device.getProductName()) : "";
+        String label = (manufacturer + " " + product).trim();
+        if (label.isEmpty()) label = "USB ESC/POS Printer";
+        return label + " · VID " + device.getVendorId() + " / PID " + device.getProductId();
+    }
+
+    private UsbInterface findUsbPrinterInterface(UsbDevice device) {
+        for (int i = 0; i < device.getInterfaceCount(); i++) {
+            UsbInterface candidate = device.getInterface(i);
+            for (int j = 0; j < candidate.getEndpointCount(); j++) {
+                UsbEndpoint endpoint = candidate.getEndpoint(j);
+                if (endpoint.getType() == UsbConstants.USB_ENDPOINT_XFER_BULK &&
+                    endpoint.getDirection() == UsbConstants.USB_DIR_OUT) {
+                    return candidate;
+                }
+            }
+        }
+        return null;
+    }
+
+    private UsbEndpoint findUsbBulkOut(UsbInterface iface) {
+        for (int i = 0; i < iface.getEndpointCount(); i++) {
+            UsbEndpoint endpoint = iface.getEndpoint(i);
+            if (endpoint.getType() == UsbConstants.USB_ENDPOINT_XFER_BULK &&
+                endpoint.getDirection() == UsbConstants.USB_DIR_OUT) return endpoint;
+        }
+        return null;
+    }
+
+    private UsbDevice findUsbDevice(UsbManager manager, PluginCall call) {
+        String requestedName = call.getString("deviceName", "").trim();
+        Integer vendorId = call.getInt("vendorId");
+        Integer productId = call.getInt("productId");
+        HashMap<String, UsbDevice> attached = manager.getDeviceList();
+        if (!requestedName.isEmpty()) {
+            UsbDevice exact = attached.get(requestedName);
+            if (exact != null) return exact;
+        }
+        if (vendorId != null && productId != null) {
+            for (UsbDevice device : attached.values()) {
+                if (device.getVendorId() == vendorId && device.getProductId() == productId) return device;
+            }
+        }
+        return null;
+    }
+
+    @PluginMethod
+    public void printUsb(PluginCall call) {
+        final byte[] bytes = decodePayload(call);
+        if (bytes == null) return;
+        try {
+            UsbManager manager = (UsbManager) getContext().getSystemService(Context.USB_SERVICE);
+            if (manager == null) throw new IOException("Android USB Host Service မရရှိပါ။");
+            final UsbDevice device = findUsbDevice(manager, call);
+            if (device == null) throw new IOException("USB Printer ကို မတွေ့ပါ။ OTG ကြိုးနှင့် Printer power ကို စစ်ပါ။");
+            if (findUsbPrinterInterface(device) == null) {
+                throw new IOException("ဤ USB စက်တွင် ESC/POS bulk OUT interface မတွေ့ပါ။");
+            }
+            if (manager.hasPermission(device)) {
+                sendUsbBytes(manager, device, bytes, call);
+                return;
+            }
+            requestUsbPermission(manager, device, bytes, call);
+        } catch (Exception e) {
+            call.reject("USB Printer သို့ ပို့မရပါ: " + e.getMessage());
+        }
+    }
+
+    private void requestUsbPermission(UsbManager manager, UsbDevice device, byte[] bytes, PluginCall call) {
+        final String action = getContext().getPackageName() + ".AK_USB_PRINTER_PERMISSION";
+        final int requestCode = 40000 + device.getDeviceId();
+        if (pendingUsbReceivers.containsKey(requestCode)) {
+            call.reject("ဤ USB Printer အတွက် ခွင့်ပြုချက်တောင်းခံမှု တစ်ခု လုပ်ဆောင်နေသည်။");
+            return;
+        }
+        final BroadcastReceiver receiver = new BroadcastReceiver() {
+            @Override
+            public void onReceive(Context context, Intent intent) {
+                if (!action.equals(intent.getAction())) return;
+                try { context.unregisterReceiver(this); } catch (Exception ignored) {}
+                pendingUsbReceivers.remove(requestCode);
+                boolean granted = intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false);
+                if (!granted || !manager.hasPermission(device)) {
+                    call.reject("USB Printer ခွင့်ပြုချက်ကို ငြင်းပယ်ထားသည်။");
+                    return;
+                }
+                sendUsbBytes(manager, device, bytes, call);
+            }
+        };
+        try {
+            IntentFilter filter = new IntentFilter(action);
+            if (Build.VERSION.SDK_INT >= 33) {
+                getContext().registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED);
+            } else {
+                getContext().registerReceiver(receiver, filter);
+            }
+            pendingUsbReceivers.put(requestCode, receiver);
+            Intent permissionIntent = new Intent(action).setPackage(getContext().getPackageName());
+            int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+            if (Build.VERSION.SDK_INT >= 31) flags |= PendingIntent.FLAG_MUTABLE;
+            PendingIntent pendingIntent = PendingIntent.getBroadcast(getContext(), requestCode, permissionIntent, flags);
+            manager.requestPermission(device, pendingIntent);
+        } catch (Exception e) {
+            pendingUsbReceivers.remove(requestCode);
+            try { getContext().unregisterReceiver(receiver); } catch (Exception ignored) {}
+            call.reject("USB ခွင့်ပြုချက်တောင်းမရပါ: " + e.getMessage());
+        }
+    }
+
+    private void sendUsbBytes(UsbManager manager, UsbDevice device, byte[] bytes, PluginCall call) {
+        new Thread(() -> {
+            UsbDeviceConnection connection = null;
+            UsbInterface iface = null;
+            try {
+                iface = findUsbPrinterInterface(device);
+                UsbEndpoint endpoint = iface == null ? null : findUsbBulkOut(iface);
+                if (endpoint == null) throw new IOException("USB bulk OUT endpoint မတွေ့ပါ။");
+                connection = manager.openDevice(device);
+                if (connection == null) throw new IOException("USB Device ကို ဖွင့်မရပါ။ OTG/Permission ကို စစ်ပါ။");
+                if (!connection.claimInterface(iface, true)) throw new IOException("USB Printer Interface ကို အသုံးပြုခွင့်မရပါ။");
+                int offset = 0;
+                final int chunkSize = 16384;
+                while (offset < bytes.length) {
+                    int count = Math.min(chunkSize, bytes.length - offset);
+                    int sent = connection.bulkTransfer(endpoint, bytes, offset, count, USB_PRINT_TIMEOUT_MS);
+                    if (sent <= 0) throw new IOException("USB Printer သို့ Data မပို့နိုင်ပါ။ " + offset + " / " + bytes.length + " bytes");
+                    offset += sent;
+                }
+                JSObject result = new JSObject();
+                result.put("ok", true);
+                result.put("transport", "usb-otg");
+                result.put("bytesSent", offset);
+                call.resolve(result);
+            } catch (Exception e) {
+                call.reject("USB Printer သို့ Print Data ပို့မရပါ: " + e.getMessage());
+            } finally {
+                if (connection != null) {
+                    if (iface != null) {
+                        try { connection.releaseInterface(iface); } catch (Exception ignored) {}
+                    }
+                    connection.close();
+                }
             }
         }).start();
     }

@@ -551,6 +551,12 @@ $("logoutOwner").onclick=$("logoutShop").onclick=performLogout;
 function planDays(p){return p==="trial-5-days"?5:Number(p.split("-")[0])}
 async function ownerToken(){const t=await user.getIdToken(true);return t}
 async function ensureCapacity(){const ref=db.collection("platformMeta").doc("shopCapacity"),snap=await ref.get();if(!snap.exists){const all=await db.collection("licenses").get(),now=Date.now(),actualCount=all.docs.filter(d=>{const x=d.data()||{},expiry=x.expiresAt?.toDate?.().getTime?.()||0;return x.status==="active"&&expiry>now}).length;if(actualCount>10000)throw Error("လက်ရှိဆိုင်အကောင့် ၁၀,၀၀၀ ထက်ကျော်နေပါသည်။");await ref.set({activeShopCount:actualCount,updatedAt:firebase.firestore.FieldValue.serverTimestamp()});return actualCount}let count=Number(snap.data()?.activeShopCount);if(!Number.isInteger(count)||count<0||count>10000)throw Error("ဆိုင်အကောင့် Capacity စာရင်း မမှန်ပါ။ Owner စစ်ဆေးရန်လိုသည်။");if(count>=10000){const active=await db.collection("licenses").where("status","==","active").where("expiresAt",">",firebase.firestore.Timestamp.now()).get(),actualCount=active.size;if(actualCount<10000){await ref.update({activeShopCount:actualCount,updatedAt:firebase.firestore.FieldValue.serverTimestamp()});count=actualCount}}if(count>=10000)throw Error("အသက်ဝင်နေသော ဆိုင်အကောင့် ၁၀,၀၀၀ ပြည့်နေပါပြီ");return count}
+$("shopPlan").onchange=()=>{
+ const days=planDays($("shopPlan").value);
+ const date=new Date();date.setDate(date.getDate()+days);
+ const y=date.getFullYear(),m=String(date.getMonth()+1).padStart(2,"0"),d=String(date.getDate()).padStart(2,"0");
+ $("newExpiry").value=y+"-"+m+"-"+d;
+};
 async function createOwnerInvitesDirectly(email,secondEmail,shopName,industryType,expiryDate){
  if(!user||String(user.email||"").toLowerCase()!==OWNER)throw Error("Platform Owner သာ ဆိုင်အကောင့်ဖိတ်ကြားချက် ဖန်တီးနိုင်သည်။");
  const ownerTokenInfo=await user.getIdTokenResult(true);
@@ -596,7 +602,7 @@ $("createShopBtn").onclick=async()=>{
   await createOwnerInvitesDirectly(email,secondEmail,shopName,$("shopIndustry").value,expiryDate);
   out.textContent="ဆိုင်ရှင် Gmail တစ်ခုအတွက် ဖိတ်ကြားချက် ဖန်တီးပြီးပါပြီ။ "+email+" ဖြင့် Google Login ဝင်ပါ။ ဒီ Gmail တစ်ခုတည်းကို ဖုန်း ၂ လုံးတွင် အသုံးပြုနိုင်သည်။"+(secondEmail?" ဒုတိယဆိုင်ရှင် Gmail ကိုလည်း ထပ်ဖိတ်ထားသည်: "+secondEmail:"")+" သက်တမ်းကုန်: "+expiryDate.toLocaleDateString();
   $("newEmail").value="";$("secondOwnerEmail").value="";$("shopName").value="";$("newExpiry").value="";
-  await loadLicenses();
+  try{await loadLicenses()}catch(refreshError){out.textContent+=" စာရင်းကို ပြန်ဖတ်ရာတွင် အမှားရှိသည်: "+errText(refreshError)+" (ဖိတ်ကြားချက်သိမ်းပြီး/မပြီးကို Google Login စမ်းသပ်ပြီး စစ်ဆေးပါ။)"}
  }catch(e){out.textContent="ဆိုင်ရှင် Google အကောင့် ဖိတ်ကြားမရပါ: "+errText(e)}
  finally{button.disabled=false}
 };

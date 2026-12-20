@@ -16,8 +16,13 @@ else if(!h.includes(navNew))throw Error("POS tab navigation contract missing");
 const roleMap=h.match(/const allowed=\{[^}]*\};/);
 if(!roleMap)throw Error("Role permission map missing from APK source");
 if(!roleMap[0].includes("quotation:")){
- if(!roleMap[0].includes("sales:manager||cashier,"))throw Error("Role permission map no longer matches expected sale roles");
- h=h.replace(roleMap[0],roleMap[0].replace("sales:manager||cashier,","sales:manager||cashier,quotation:manager||cashier,"));
+ let updatedRoleMap=roleMap[0];
+ if(updatedRoleMap.includes("sales:salesUser,")){
+  updatedRoleMap=updatedRoleMap.replace("sales:salesUser,","sales:salesUser,quotation:manager||cashier,");
+ }else if(updatedRoleMap.includes("sales:manager||cashier,")){
+  updatedRoleMap=updatedRoleMap.replace("sales:manager||cashier,","sales:manager||cashier,quotation:manager||cashier,");
+ }else throw Error("Role permission map no longer matches expected sale roles");
+ h=h.replace(roleMap[0],updatedRoleMap);
 }
 rep('$("adProduct").innerHTML=\'<option value="">ကိုယ်တိုင်ဖြည့်မည်</option>\'+opts;','$("adProduct").innerHTML=\'<option value="">ကိုယ်တိုင်ဖြည့်မည်</option>\'+opts;$("quoteProduct").innerHTML=opts;','product options');
 rep('if(d.printerProfiles!==undefined&&!Array.isArray(d.printerProfiles))throw Error("Printer profile ပုံစံ မမှန်ပါ။");','if(d.printerProfiles!==undefined&&!Array.isArray(d.printerProfiles))throw Error("Printer profile ပုံစံ မမှန်ပါ။");\n if(d.quotations!==undefined&&(!Array.isArray(d.quotations)||d.quotations.length>10000||d.quotations.some(q=>!q||typeof q!=="object"||!Array.isArray(q.items)||q.items.length>500)))throw Error("Quotation Backup ပုံစံ မမှန်ပါ။");','backup validation');

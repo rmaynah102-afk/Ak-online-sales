@@ -75,7 +75,7 @@ jobs:
           if (!html.includes('ownerInviteData.secondaryOwner===true') || !html.includes('claimSecondaryOwnerInvite(u)')) throw new Error('Secondary Google owner login must use its own same-shop claim path');
           if (html.includes('httpsCallable("createShopOwnerAccount")') || html.includes('httpsCallable("claimOwnerProvisioning")') || html.includes('httpsCallable("claimSecondaryShopOwnerInvite")')) throw new Error('Core shop owner provisioning must not require paid Firebase Cloud Functions');
           const rules = fs.readFileSync('firestore.rules', 'utf8');
-          if (!rules.includes('request.resource.data.secondaryOwner == true') || !rules.includes('status == \'claimed-secondary\'') || !rules.includes('getAfter(/databases/$(database)/documents/shopMembers/$(request.auth.uid)).data.shopId == resource.data.shopId')) throw new Error('Firestore rules must enforce owner-approved secondary owner tenant binding');
+          if (!rules.includes("get(/databases/$(database)/documents/pendingOwnerInvites/$(request.auth.token.email)).data.get('secondaryOwner', false) == true") || !rules.includes('status == \'claimed-secondary\'') || !rules.includes('getAfter(/databases/$(database)/documents/shopMembers/$(request.auth.uid)).data.shopId == resource.data.shopId')) throw new Error('Firestore rules must enforce owner-approved secondary owner tenant binding');
           console.log('Google-only Gmail owner invitation and manual expiry checks passed.');
           console.log('Legacy Merchant Code compatibility plus Google-verified passwordless employee login checks passed.');
           NODE

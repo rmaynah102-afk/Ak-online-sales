@@ -1111,7 +1111,8 @@ akReleaseTest("Firestore rejects negative product stock and permits non-negative
 });
 
 
-test("cashiers can create ordinary sales but cannot apply bill discounts", async () => {
+describe("Sale discount authorization", () => {
+  it("cashiers can create ordinary sales but cannot apply bill discounts", async () => {
   const { initializeTestEnvironment, assertSucceeds, assertFails } = require("@firebase/rules-unit-testing");
   const { doc, setDoc, Timestamp, serverTimestamp } = require("firebase/firestore");
   const fs = require("node:fs");
@@ -1156,4 +1157,5 @@ test("cashiers can create ordinary sales but cannot apply bill discounts", async
   } finally {
     await env.cleanup();
   }
+  });
 });

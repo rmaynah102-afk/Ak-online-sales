@@ -1643,3 +1643,406 @@ exports.akAiSecurityReview = functions.runWith({ secrets: [OPENAI_API_KEY], time
     });
     return { ok: true, text };
   });
+
+
+// -----------------------------------------------------------------------------
+// AK Software POS Company Control Center API
+// All company administration is server-side and callable only by the verified
+// Google Platform Owner. The separate /company portal does not read tenant data.
+// -----------------------------------------------------------------------------
+
+exports.getCompanyDashboard = functions.https.onCall(async (data, context) => {
+  requireAdmin(context);
+  const now = admin.firestore.Timestamp.now();
+  const monthStart = admin.firestore.Timestamp.fromDate(
+    new Date(new Date().getFullYear(), new Date().getMonth(), 1)
+  );
+  const licenses = db.collection("licenses");
+  const [totalSnap, activeSnap, suspendedSnap, pendingSnap, inviteSnap,
+    paymentSnap, openTicketSnap, capacitySnap] = await Promise.all([
+    licenses.count().get(),
+    licenses.where("status", "==", "active").count().get(),
+    licenses.where("status", "==", "suspended").count().get(),
+    licenses.where("status", "==", "pending_payment").count().get(),
+    db.collection("pendingOwnerInvites")
+      .where("status", "in", ["pending", "pending-secondary"]).count().get(),
+    db.collection("platformPaymentLedger")
+      .where("receivedAt", ">=", monthStart).count().get(),
+    db.collection("companySupportTickets")
+      .where("status", "in", ["open", "in_progress"]).count().get(),
+    db.collection("platformMeta").doc("shopCapacity").get()
+  ]);
+  const count = snap => Number(snap.data()?.count || 0);
+  const capacity = capacitySnap.data() || {};
+  return {
+    totalShops: count(totalSnap),
+    activeShops: count(activeSnap),
+    suspendedShops: count(suspendedSnap),
+    pendingPaymentShops: count(pendingSnap),
+    pendingInvites: count(inviteSnap),
+    paymentsThisMonth: count(paymentSnap),
+    openSupportTickets: count(openTicketSnap),
+    activeShopCount: Number.isInteger(capacity.activeShopCount)
+      ? capacity.activeShopCount : count(activeSnap),
+    shopLimit: MAX_ACTIVE_SHOPS,
+    monthlyFeeMmk: 30000,
+    generatedAt: new Date().toISOString()
+  };
+});
+
+exports.listCompanyShops = functions.https.onCall(async (data, context) => {
+  requireAdmin(context);
+  const requested = Number(data.limit || 50);
+  const limit = Number.isInteger(requested) ? Math.min(100, Math.max(1, requested)) : 50;
+  const collection = db.collection("licenses");
+  let query = collection.orderBy(admin.firestore.FieldPath.documentId()).limit(limit + 1);
+  const cursor = String(data.cursor || "").trim();
+  if (cursor && cursor.length <= 128) {
+    const cursorSnap = await collection.doc(cursor).get();
+    if (cursorSnap.exists) query = query.startAfter(cursorSnap);
+  }
+  const snap = await query.get();
+  const page = snap.docs.slice(0, limit);
+  const rows = page.map(doc => {
+    const x = doc.data() || {};
+    return {
+      uid: doc.id,
+      email: String(x.email || ""),
+      secondEmail: String(x.secondEmail || ""),
+      shopName: String(x.shopName || ""),
+      industryType: String(x.industryType || ""),
+      status: String(x.status || "unknown"),
+      plan: String(x.plan || ""),
+      trial: x.trial === true || x.plan === "trial-5-days",
+      expiresAt: x.expiresAt && x.expiresAt.toDate
+        ? x.expiresAt.toDate().toISOString() : "",
+      createdAt: x.createdAt && x.createdAt.toDate
+        ? x.createdAt.toDate().toISOString() : ""
+    };
+  });
+  return {
+    shops: rows,
+    nextCursor: snap.docs.length > limit && page.length
+      ? page[page.length - 1].id : ""
+  };
+});
+
+exports.listCompanyInvites = functions.https.onCall(async (data, context) => {
+  requireAdmin(context);
+  const snap = await db.collection("pendingOwnerInvites")
+    .orderBy(admin.firestore.FieldPath.documentId()).limit(300).get();
+  return {
+    invites: snap.docs.map(doc => {
+      const x = doc.data() || {};
+      return {
+        email: String(x.email || doc.id),
+        primaryEmail: String(x.primaryEmail || ""),
+        secondEmail: String(x.secondEmail || ""),
+        shopName: String(x.shopName || ""),
+        industryType: String(x.industryType || ""),
+        status: String(x.status || ""),
+        secondaryOwner: x.secondaryOwner === true,
+        expiresAt: x.expiresAt && x.expiresAt.toDate
+          ? x.expiresAt.toDate().toISOString() : ""
+      };
+    }).filter(x => ["pending", "pending-secondary"].includes(x.status))
+  };
+});
+
+exports.updateCompanyShopExpiry = functions.https.onCall(async (data, context) => {
+  const actor = requireAdmin(context);
+  const uid = String(data.uid || "").trim();
+  const expiresOn = String(data.expiresOn || "").trim();
+  const plan = String(data.plan || "owner-managed").trim();
+  const allowedPlans = new Set([
+    "trial-5-days", "30-days", "90-days", "180-days", "365-days", "owner-managed"
+  ]);
+  if (!uid || uid.length > 128 || uid === context.auth.uid) {
+    throw new functions.https.HttpsError("invalid-argument", "ဆိုင်အကောင့် ID မမှန်ပါ။");
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(expiresOn) || !allowedPlans.has(plan)) {
+    throw new functions.https.HttpsError("invalid-argument", "သက်တမ်းရက် သို့မဟုတ် Package မမှန်ပါ။");
+  }
+  const endDate = new Date(expiresOn + "T23:59:59.999+06:30");
+  if (!Number.isFinite(endDate.getTime()) || endDate.getTime() <= Date.now()) {
+    throw new functions.https.HttpsError("invalid-argument", "သက်တမ်းကုန်ရက်သည် ယနေ့ထက် နောက်ကျရမည်။");
+  }
+  const target = await admin.auth().getUser(uid);
+  if (String(target.email || "").trim().toLowerCase() === OWNER_EMAIL ||
+      target.customClaims?.platformAdmin === true) {
+    throw new functions.https.HttpsError("permission-denied", "Platform Owner အကောင့်ကို မပြင်နိုင်ပါ။");
+  }
+  const licenseRef = db.collection("licenses").doc(uid);
+  const expiresAt = admin.firestore.Timestamp.fromDate(endDate);
+  let nextStatus = "active";
+  await db.runTransaction(async tx => {
+    const licenseSnap = await tx.get(licenseRef);
+    if (!licenseSnap.exists) {
+      throw new functions.https.HttpsError("not-found", "ဆိုင် License မတွေ့ပါ။");
+    }
+    const current = licenseSnap.data() || {};
+    // An explicitly suspended shop stays suspended until the owner separately
+    // chooses Reactivate. Expiry extension alone must not bypass a suspension.
+    nextStatus = current.status === "suspended" ? "suspended" : "active";
+    if (nextStatus === "active") {
+      await enforceCustomerShopCapacity(tx, uid, licenseSnap);
+    }
+    tx.update(licenseRef, {
+      status: nextStatus,
+      plan,
+      trial: plan === "trial-5-days",
+      expiresAt,
+      renewedBy: actor,
+      renewedAt: admin.firestore.FieldValue.serverTimestamp(),
+      updatedAt: admin.firestore.FieldValue.serverTimestamp()
+    });
+  });
+  await db.collection("platformAuditLogs").add({
+    action: "company_shop_expiry_updated",
+    targetUid: uid,
+    targetEmail: target.email || "",
+    expiresAt,
+    plan,
+    resultingStatus: nextStatus,
+    actor,
+    createdAt: admin.firestore.FieldValue.serverTimestamp()
+  });
+  return { ok: true, uid, expiresOn, plan, status: nextStatus };
+});
+
+exports.recordCompanyPayment = functions.https.onCall(async (data, context) => {
+  const actor = requireAdmin(context);
+  const uid = String(data.uid || "").trim();
+  const amount = Number(data.amount);
+  const receivedOn = String(data.receivedOn || "").trim();
+  const method = String(data.method || "other").trim().slice(0, 30);
+  const reference = String(data.reference || "").trim().slice(0, 120);
+  const note = String(data.note || "").trim().slice(0, 500);
+  if (!uid || uid.length > 128 || !Number.isSafeInteger(amount) || amount < 1 || amount > 100000000) {
+    throw new functions.https.HttpsError("invalid-argument", "ဆိုင်အကောင့် သို့မဟုတ် ငွေပမာဏ မမှန်ပါ။");
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(receivedOn)) {
+    throw new functions.https.HttpsError("invalid-argument", "ငွေလက်ခံရက် မမှန်ပါ။");
+  }
+  const paidAtDate = new Date(receivedOn + "T12:00:00.000+06:30");
+  if (!Number.isFinite(paidAtDate.getTime()) || paidAtDate.getTime() > Date.now() + 86400000) {
+    throw new functions.https.HttpsError("invalid-argument", "ငွေလက်ခံရက်ကို စစ်ဆေးပါ။");
+  }
+  const licenseSnap = await db.collection("licenses").doc(uid).get();
+  if (!licenseSnap.exists) {
+    throw new functions.https.HttpsError("not-found", "ဆိုင် License မတွေ့ပါ။");
+  }
+  const user = await admin.auth().getUser(uid);
+  const license = licenseSnap.data() || {};
+  const ref = await db.collection("platformPaymentLedger").add({
+    uid,
+    email: String(user.email || license.email || ""),
+    shopName: String(license.shopName || ""),
+    amountMmk: amount,
+    currency: "MMK",
+    method,
+    reference,
+    note,
+    receivedAt: admin.firestore.Timestamp.fromDate(paidAtDate),
+    recordedBy: actor,
+    createdAt: admin.firestore.FieldValue.serverTimestamp()
+  });
+  await db.collection("platformAuditLogs").add({
+    action: "company_payment_manually_recorded",
+    paymentId: ref.id,
+    targetUid: uid,
+    amountMmk: amount,
+    actor,
+    createdAt: admin.firestore.FieldValue.serverTimestamp()
+  });
+  return { ok: true, paymentId: ref.id };
+});
+
+exports.listCompanyPayments = functions.https.onCall(async (data, context) => {
+  requireAdmin(context);
+  const requested = Number(data.limit || 100);
+  const limit = Number.isInteger(requested) ? Math.min(200, Math.max(1, requested)) : 100;
+  const snap = await db.collection("platformPaymentLedger")
+    .orderBy("receivedAt", "desc").limit(limit).get();
+  return {
+    payments: snap.docs.map(doc => {
+      const x = doc.data() || {};
+      return {
+        id: doc.id,
+        uid: String(x.uid || ""),
+        email: String(x.email || ""),
+        shopName: String(x.shopName || ""),
+        amountMmk: Number(x.amountMmk || 0),
+        method: String(x.method || ""),
+        reference: String(x.reference || ""),
+        note: String(x.note || ""),
+        receivedAt: x.receivedAt && x.receivedAt.toDate
+          ? x.receivedAt.toDate().toISOString() : ""
+      };
+    })
+  };
+});
+
+exports.listCompanyAuditLogs = functions.https.onCall(async (data, context) => {
+  requireAdmin(context);
+  const requested = Number(data.limit || 50);
+  const limit = Number.isInteger(requested) ? Math.min(100, Math.max(1, requested)) : 50;
+  const snap = await db.collection("platformAuditLogs")
+    .orderBy("createdAt", "desc").limit(limit).get();
+  return {
+    logs: snap.docs.map(doc => {
+      const x = doc.data() || {};
+      return {
+        id: doc.id,
+        action: String(x.action || ""),
+        targetUid: String(x.targetUid || ""),
+        targetEmail: String(x.targetEmail || ""),
+        shopName: String(x.shopName || ""),
+        actor: String(x.actor || ""),
+        createdAt: x.createdAt && x.createdAt.toDate
+          ? x.createdAt.toDate().toISOString() : ""
+      };
+    })
+  };
+});
+
+exports.createCompanyRelease = functions.https.onCall(async (data, context) => {
+  const actor = requireAdmin(context);
+  const version = String(data.version || "").trim().slice(0, 40);
+  const build = String(data.build || "").trim().slice(0, 80);
+  const downloadUrl = String(data.downloadUrl || "").trim();
+  const notes = String(data.notes || "").trim().slice(0, 2000);
+  const required = data.required === true;
+  if (!/^[0-9A-Za-z][0-9A-Za-z._+-]{0,39}$/.test(version) ||
+      !/^https:\/\/\S+$/i.test(downloadUrl) || notes.length < 2) {
+    throw new functions.https.HttpsError("invalid-argument", "Version၊ HTTPS Download Link နှင့် Release Notes လိုအပ်သည်။");
+  }
+  const parsedUrl = new URL(downloadUrl);
+  if (!["https:"].includes(parsedUrl.protocol) || parsedUrl.username || parsedUrl.password) {
+    throw new functions.https.HttpsError("invalid-argument", "APK Download Link သည် လုံခြုံသော HTTPS URL ဖြစ်ရမည်။");
+  }
+  const duplicate = await db.collection("platformReleases").where("version", "==", version).limit(1).get();
+  if (!duplicate.empty) {
+    throw new functions.https.HttpsError("already-exists", "ဤ Version ကို ထည့်သွင်းပြီးဖြစ်သည်။");
+  }
+  const ref = await db.collection("platformReleases").add({
+    version,
+    build,
+    downloadUrl,
+    notes,
+    required,
+    status: "draft",
+    createdBy: actor,
+    createdAt: admin.firestore.FieldValue.serverTimestamp()
+  });
+  await db.collection("platformAuditLogs").add({
+    action: "company_release_created",
+    releaseId: ref.id,
+    version,
+    actor,
+    createdAt: admin.firestore.FieldValue.serverTimestamp()
+  });
+  return { ok: true, releaseId: ref.id };
+});
+
+exports.listCompanyReleases = functions.https.onCall(async (data, context) => {
+  requireAdmin(context);
+  const snap = await db.collection("platformReleases")
+    .orderBy("createdAt", "desc").limit(50).get();
+  return {
+    releases: snap.docs.map(doc => {
+      const x = doc.data() || {};
+      return {
+        id: doc.id,
+        version: String(x.version || ""),
+        build: String(x.build || ""),
+        downloadUrl: String(x.downloadUrl || ""),
+        notes: String(x.notes || ""),
+        required: x.required === true,
+        status: String(x.status || "draft"),
+        createdAt: x.createdAt && x.createdAt.toDate
+          ? x.createdAt.toDate().toISOString() : ""
+      };
+    })
+  };
+});
+
+exports.createShopSupportTicket = functions.https.onCall(async (data, context) => {
+  const shopId = await requireActiveShop(context);
+  const title = String(data.title || "").trim().slice(0, 120);
+  const message = String(data.message || "").trim().slice(0, 2000);
+  const category = String(data.category || "general").trim().slice(0, 40);
+  if (title.length < 3 || message.length < 5) {
+    throw new functions.https.HttpsError("invalid-argument", "ပြဿနာခေါင်းစဉ်နှင့် အသေးစိတ်ကို ထည့်ပါ။");
+  }
+  const license = await db.collection("licenses").doc(shopId).get();
+  const lic = license.data() || {};
+  const ref = await db.collection("companySupportTickets").add({
+    shopId,
+    shopName: String(lic.shopName || ""),
+    email: String(context.auth.token.email || ""),
+    category,
+    title,
+    message,
+    status: "open",
+    createdAt: admin.firestore.FieldValue.serverTimestamp(),
+    updatedAt: admin.firestore.FieldValue.serverTimestamp()
+  });
+  return { ok: true, ticketId: ref.id };
+});
+
+exports.listCompanySupportTickets = functions.https.onCall(async (data, context) => {
+  requireAdmin(context);
+  const snap = await db.collection("companySupportTickets")
+    .orderBy("createdAt", "desc").limit(100).get();
+  return {
+    tickets: snap.docs.map(doc => {
+      const x = doc.data() || {};
+      return {
+        id: doc.id,
+        shopId: String(x.shopId || ""),
+        shopName: String(x.shopName || ""),
+        email: String(x.email || ""),
+        category: String(x.category || ""),
+        title: String(x.title || ""),
+        message: String(x.message || ""),
+        status: String(x.status || "open"),
+        supportNote: String(x.supportNote || ""),
+        createdAt: x.createdAt && x.createdAt.toDate
+          ? x.createdAt.toDate().toISOString() : ""
+      };
+    })
+  };
+});
+
+exports.updateCompanySupportTicket = functions.https.onCall(async (data, context) => {
+  const actor = requireAdmin(context);
+  const ticketId = String(data.ticketId || "").trim();
+  const status = String(data.status || "").trim();
+  const supportNote = String(data.supportNote || "").trim().slice(0, 1000);
+  const allowed = new Set(["open", "in_progress", "resolved", "closed"]);
+  if (!ticketId || ticketId.length > 150 || !allowed.has(status)) {
+    throw new functions.https.HttpsError("invalid-argument", "Ticket အခြေအနေ မမှန်ပါ။");
+  }
+  const ref = db.collection("companySupportTickets").doc(ticketId);
+  await db.runTransaction(async tx => {
+    const snap = await tx.get(ref);
+    if (!snap.exists) {
+      throw new functions.https.HttpsError("not-found", "Support Ticket မတွေ့ပါ။");
+    }
+    tx.update(ref, {
+      status,
+      supportNote,
+      updatedBy: actor,
+      updatedAt: admin.firestore.FieldValue.serverTimestamp()
+    });
+  });
+  await db.collection("platformAuditLogs").add({
+    action: "company_support_ticket_updated",
+    ticketId,
+    status,
+    actor,
+    createdAt: admin.firestore.FieldValue.serverTimestamp()
+  });
+  return { ok: true, ticketId, status };
+});

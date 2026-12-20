@@ -746,7 +746,8 @@ exports.listPlatformUsers = functions.https.onCall(async (data, context) => {
 // A customer asks for access after registering. Payment is handled outside the app;
 // this callable only records the request and never grants POS access.
 exports.requestSubscriptionAccess = functions.https.onCall(async (data, context) => {
-  if (!context.auth || context.auth.token.email_verified !== true) {
+  if (!context.auth || context.auth.token.email_verified !== true ||
+      context.auth.token.firebase?.sign_in_provider !== "google.com") {
     throw new functions.https.HttpsError("unauthenticated", "Gmail ဖြင့် Login ဝင်ပြီး Email အတည်ပြုပါ။");
   }
   const uid = context.auth.uid;
@@ -1064,6 +1065,14 @@ exports.assignShopStaffRole = functions.https.onCall(async (data, context) => {
 exports.createShopInviteCode = functions.https.onCall(async (data, context) => {
   const ownerUid = await requireActiveShop(context);
   const role = String(data.role || "").trim().toLowerCase();
+  const email = String(data.email || "").trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    throw new functions.https.HttpsError("invalid-argument", "ဝန်ထမ်း၏ Google Gmail မမှန်ပါ။");
+  }
+  const owner = await admin.auth().getUser(ownerUid);
+  if (email === String(owner.email || "").trim().toLowerCase()) {
+    throw new functions.https.HttpsError("invalid-argument", "ဆိုင်ရှင် Gmail ကို ဝန်ထမ်းအဖြစ် မဖိတ်နိုင်ပါ။");
+  }
   if (!SHOP_STAFF_ROLES.includes(role)) {
     throw new functions.https.HttpsError("invalid-argument", "ဝန်ထမ်းရာထူး မမှန်ပါ။");
   }
@@ -1074,7 +1083,7 @@ exports.createShopInviteCode = functions.https.onCall(async (data, context) => {
   const code = crypto.randomBytes(5).toString("hex").toUpperCase();
   const hash = crypto.createHash("sha256").update(code).digest("hex");
   await db.collection("shopInviteCodes").doc(hash).create({
-    shopId: ownerUid, role, status: "pending",
+    shopId: ownerUid, role, email, status: "pending",
     expiresAt: admin.firestore.Timestamp.fromMillis(Date.now() + 24 * 60 * 60 * 1000),
     createdBy: ownerUid, createdAt: admin.firestore.FieldValue.serverTimestamp()
   });
@@ -1100,8 +1109,19 @@ exports.claimShopInviteCode = functions.https.onCall(async (data, context) => {
     const inviteSnap = await tx.get(inviteRef);
     if (!inviteSnap.exists) throw new functions.https.HttpsError("not-found", "Merchant Code မတွေ့ပါ။");
     const invite = inviteSnap.data();
+    if (invite.status === "claimed" && invite.claimedBy === uid) {
+      const memberSnap = await tx.get(db.collection("shopMembers").doc(uid));
+      const member = memberSnap.data() || {};
+      if (!memberSnap.exists || member.shopId !== invite.shopId || member.status !== "active") {
+        throw new functions.https.HttpsError("permission-denied", "ဝန်ထမ်းအဖွဲ့ဝင်အခြေအနေ မမှန်ပါ။");
+      }
+      return { shopId: member.shopId, role: member.role };
+    }
     if (invite.status !== "pending" || !invite.expiresAt || invite.expiresAt.toMillis() <= Date.now()) {
       throw new functions.https.HttpsError("failed-precondition", "Code သက်တမ်းကုန်နေသည် သို့မဟုတ် အသုံးပြုပြီးဖြစ်သည်။");
+    }
+    if (String(invite.email || "").trim().toLowerCase() !== email) {
+      throw new functions.https.HttpsError("permission-denied", "ဤဖိတ်ကြားကုဒ်သည် အခြား Google Gmail အတွက် ဖြစ်သည်။");
     }
     const user = await admin.auth().getUser(uid);
     if (user.customClaims?.platformAdmin === true || (user.customClaims?.shopId && user.customClaims.shopId !== invite.shopId)) {

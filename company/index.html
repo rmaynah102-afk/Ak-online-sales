@@ -179,15 +179,6 @@ footer{padding:24px 10px;text-align:center;color:#7f95ac;font-size:11px}
   finally{b.disabled=false}
  };
  $("logout").onclick=async()=>{try{await auth.signOut()}catch(e){setStatus("globalStatus",safeError(e))}};
- auth.onAuthStateChanged(async user=>{
-  state.user=user;
-  if(!user){setVisible(false);return}
-  try{
-   const token=await user.getIdTokenResult(true);
-   if(!requireOwner(user)||token?.claims?.firebase?.sign_in_provider!=="google.com"){await auth.signOut();setVisible(false);setStatus("loginStatus","ဤ Portal သည် Platform Owner သာ ဝင်နိုင်သည်။");return}
-   setVisible(true);activateView("dashboard");await loadDashboard();
-  }catch(e){await auth.signOut().catch(()=>{});setVisible(false);setStatus("loginStatus","အတည်ပြုမရပါ: "+safeError(e))}
- });
  async function loadDashboard(){
   try{
    const x=await call("getCompanyDashboard");

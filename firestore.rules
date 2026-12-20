@@ -99,6 +99,12 @@ service cloud.firestore {
         || (collection in ['productCosts','saleCosts','stocktakes','stockMovements','refunds','cashClosings','auditLogs','supportReports'] && hasShopMemberRole(shopId, ['manager']));
     }
 
+    function cashierSaleDiscountIsZero(shopId, data) {
+      return !hasShopMemberRole(shopId, ['cashier'])
+        || !data.keys().hasAny(['discount'])
+        || (data.discount is number && data.discount == 0);
+    }
+
     function canCreatePosCollection(shopId, collection) {
       return isPosShopOwner(shopId)
         || (collection == 'products' && hasShopMemberRole(shopId, ['manager']))
@@ -172,6 +178,7 @@ service cloud.firestore {
         && (collection != 'products' || (request.resource.data.stock is number && request.resource.data.stock >= 0))
         && ((collection != 'products' && collection != 'sales')
           || posRecordHasNoCostFields(request.resource.data))
+        && (collection != 'sales' || cashierSaleDiscountIsZero(shopId, request.resource.data))
         && (collection != 'stockMovements'
           || request.resource.data.keys().hasOnly(['productId','productName','type','quantity','reason','offlineQueued','createdAt','createdBy','referenceId']));
       allow update: if (collection != 'settings' || documentId == 'shopProfile')

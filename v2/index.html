@@ -720,14 +720,13 @@ function applyRoleUI(){
 }
 function enforceGoogleOnlyStaffUI(){
  const panel=document.getElementById("tab-staffManagement");
- if(!panel)return;
- const fields=[...panel.querySelectorAll("input")].filter(el=>el.type==="password"||/password/i.test((el.id||"")+" "+(el.name||"")));
+ const fields=[...document.querySelectorAll('input[type="password"],#tab-staffManagement input[id*="password" i],#tab-staffManagement input[name*="password" i]')];
  for(const field of fields){
   const wrap=field.closest(".field")||field.closest(".form-row")||field.parentElement;
   if(wrap)wrap.style.display="none";
   else field.style.display="none";
  }
- for(const button of [...panel.querySelectorAll("button")]){
+ if(panel)for(const button of [...panel.querySelectorAll("button")]){
   if(typeof button.onclick==="function"&&String(button.onclick).includes("createMerchantStaff"))button.style.display="none";
  }
 }

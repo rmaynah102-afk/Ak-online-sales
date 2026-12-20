@@ -718,82 +718,27 @@ function applyRoleUI(){
  document.querySelectorAll("#tabs button").forEach(b=>{if(!b.classList.contains("hidden"))b.classList.toggle("active",b.dataset.tab==="products")});document.querySelectorAll("#tabs details.nav-group").forEach(g=>g.classList.toggle("hidden",![...g.querySelectorAll("button[data-tab]")].some(b=>!b.classList.contains("hidden"))));
  ["saveSale","savePurchase","savePerson","saveExpense","saveStocktake","saveRefund","saveCashClosing"].forEach(id=>{const b=$(id);if(b)b.disabled=(id==="saveSale"?! (manager||cashier):id==="savePerson"?! (manager||cashier):!manager)});
 }
-async function createMerchantStaff(){
- if(!user||!db||!shopId)throw Error("ဆိုင်အကောင့် Login အခြေအနေ မမှန်ပါ။");
- if(staffRole!=="owner")throw Error("ဆိုင်ရှင်သာ ဝန်ထမ်းအကောင့် ဖန်တီးနိုင်သည်။");
- const licenseSnap=await db.collection("licenses").doc(shopId).get();
- const license=licenseSnap.data()||{},expiry=license.expiresAt?.toDate?.().getTime?.()||0;
- if(!licenseSnap.exists||license.status!=="active"||expiry<=Date.now())throw Error("ဆိုင်သက်တမ်းကုန်နေပါသည်။ Owner ထံ ဆက်သွယ်ပါ။");
- const name=$("staffName").value.trim(),role=$("staffRole").value,password=$("staffPassword").value;
- if(name.length<2||name.length>80)throw Error("ဝန်ထမ်းအမည် ၂ လုံးမှ ၈၀ လုံးအတွင်း ဖြည့်ပါ။");
- if(!["manager","cashier","employee"].includes(role))throw Error("ဝန်ထမ်းအမျိုးအစား မမှန်ပါ။");
- if(password.length<8||password.length>128)throw Error("Password သည် ၈ လုံးမှ ၁၂၈ လုံးအတွင်း ဖြစ်ရမည်။");
- // Primary path: the Cloudflare Worker provisions Auth + Firestore atomically.
- // Keep the direct Firebase path below as a fallback for Worker outages only.
- let workerFailure=null;
- try{
-  const idToken=await user.getIdToken(true);
-  const response=await fetch(GATEWAY+"/staff/provision",{
-   method:"POST",
-   headers:{"Content-Type":"application/json","Authorization":"Bearer "+idToken},
-   body:JSON.stringify({apiKey:PROJECT.apiKey,name,role,password})
-  });
-  const payload=await response.json().catch(()=>({}));
-  if(response.ok&&payload.ok&&payload.code)return {uid:payload.uid,code:payload.code,name:payload.name||name,role:payload.role||role,slot:payload.slot,provider:"worker"};
-  const reason=String(payload.error||"worker_staff_provision_failed");
-  if(response.status===409)throw Error(reason==="staff_limit_3_reached"?"ဝန်ထမ်း ၃ ဦး ပြည့်နေပါပြီ။":reason.startsWith("role_already_filled_")?"ဤဝန်ထမ်းအမျိုးအစားကို ဖွင့်ထားပြီးဖြစ်သည်။":reason);
-  if(response.status===403&&reason==="active_shop_license_required")throw Error("ဆိုင်သက်တမ်းကုန်နေပါသည်။ Owner ထံ ဆက်သွယ်ပါ။");
-  const canFallback=response.status>=500||response.status===404||response.status===405||
-   ["staff_membership_write_failed","staff_slot_read_failed","upstream_unavailable","verified_shop_owner_required","active_shop_owner_membership_required","shop_owner_membership_check_failed"].includes(reason);
-  if(response.status>=400&&response.status<500&&!canFallback)throw Error(reason==="OPERATION_NOT_ALLOWED"?"Firebase Authentication တွင် Email/Password ဝင်ခွင့်ကို ဖွင့်ရန်လိုသည်။":reason);
-  workerFailure=Error(reason);
- }catch(e){
-  if(e?.message&&!/Failed to fetch|NetworkError|Load failed|AbortError/i.test(e.message)&&!workerFailure)throw e;
-  workerFailure=e;
+function enforceGoogleOnlyStaffUI(){
+ const panel=document.getElementById("tab-staffManagement");
+ if(!panel)return;
+ const fields=[...panel.querySelectorAll("input")].filter(el=>el.type==="password"||/password/i.test((el.id||"")+" "+(el.name||"")));
+ for(const field of fields){
+  const wrap=field.closest(".field")||field.closest(".form-row")||field.parentElement;
+  if(wrap)wrap.style.display="none";
+  else field.style.display="none";
  }
- if(workerFailure)console.warn("AK staff Worker unavailable; trying direct Firebase fallback:",workerFailure.message);
- const slots=await Promise.all([1,2,3].map(slot=>db.collection("shopStaffSlots").doc(shopId+"_"+slot).get()));
- const roleMembers=await db.collection("shopMembers").where("shopId","==",shopId).get();
- if(roleMembers.docs.some(d=>{const x=d.data()||{};return x.merchantStaff===true&&x.status==="active"&&x.role===role;}))throw Error("ဤဝန်ထမ်းအမျိုးအစားကို ဖွင့်ထားပြီးဖြစ်သည်။");
- const slot=slots.findIndex(x=>!x.exists)+1;
- if(!slot)throw Error("ဝန်ထမ်း ၃ ဦး ပြည့်နေပါပြီ။ အရင်ဝန်ထမ်းတစ်ဦးကို ဖယ်ရှားပါ။");
- let created=null,lastError=null,code="";
- for(let attempt=0;attempt<4;attempt++){
-  const bytes=new Uint8Array(6);window.crypto.getRandomValues(bytes);
-  code=Array.from(bytes,x=>x.toString(16).padStart(2,"0")).join("").toUpperCase();
-  const email="staff."+code.toLowerCase()+"@akstaff.app";
-  const endpoint="https://identitytoolkit.googleapis.com/v1/accounts:signUp?key="+encodeURIComponent(PROJECT.apiKey);
-  const response=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email,password,displayName:name,returnSecureToken:true})});
-  const payload=await response.json().catch(()=>({}));
-  if(response.ok&&payload.localId&&payload.idToken){created={uid:payload.localId,email,idToken:payload.idToken};break}
-  const reason=String(payload.error?.message||"staff_account_create_failed");
-  if(reason==="EMAIL_EXISTS"){lastError=Error("merchant_code_collision");continue}
-  throw Error(reason==="OPERATION_NOT_ALLOWED"?"Firebase Authentication တွင် Email/Password ဝင်ခွင့်ကို ဖွင့်ရန်လိုသည်။":reason.slice(0,160));
- }
- if(!created)throw lastError||Error("Merchant Code အသစ် ဖန်တီးမရပါ။");
- try{
-  const verifyResponse=await fetch("https://identitytoolkit.googleapis.com/v1/accounts:update?key="+encodeURIComponent(PROJECT.apiKey),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({idToken:created.idToken,emailVerified:true,returnSecureToken:true})});
-  const verified=await verifyResponse.json().catch(()=>({}));
-  if(!verifyResponse.ok||verified.emailVerified!==true)throw Error("ဝန်ထမ်းအကောင့် Email အတည်ပြုမရပါ။");
-  const hashBytes=await window.crypto.subtle.digest("SHA-256",new TextEncoder().encode(code));
-  const codeHash=Array.from(new Uint8Array(hashBytes),x=>x.toString(16).padStart(2,"0")).join("");
-  const slotId=shopId+"_"+slot,batch=db.batch();
-  batch.set(db.collection("shopMembers").doc(created.uid),{
-   shopId,role,status:"active",email:created.email,
-   createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid,
-   merchantStaff:true,name,merchantCodeHash:codeHash,slotId,canPrint:false
-  });
-  batch.set(db.collection("shopStaffSlots").doc(slotId),{
-   shopId,uid:created.uid,slot,createdAt:firebase.firestore.FieldValue.serverTimestamp(),
-   merchantStaff:true,role
-  });
-  await batch.commit();
-  return {uid:created.uid,code,name,role,slot};
- }catch(e){
-  await fetch("https://identitytoolkit.googleapis.com/v1/accounts:delete?key="+encodeURIComponent(PROJECT.apiKey),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({idToken:created.idToken})}).catch(()=>{});
-  throw e;
+ for(const button of [...panel.querySelectorAll("button")]){
+  if(typeof button.onclick==="function"&&String(button.onclick).includes("createMerchantStaff"))button.style.display="none";
  }
 }
+enforceGoogleOnlyStaffUI();
+window.addEventListener("load",enforceGoogleOnlyStaffUI,{once:true});
+async function createMerchantStaff(){
+ const message="Merchant Code နှင့် Password သုံးသော ဝန်ထမ်းအကောင့်ဟောင်းကို ပိတ်ထားသည်။ Google Staff approval မှ Gmail ကို အတည်ပြုပြီး Google Sign-in ဖြင့်သာ ဝင်ပါ။";
+ if(typeof status==="function")status(message,"warning");
+ return false;
+}
+
 async function loadMerchantStaff(){
  try{
   if(!db||!shopId)throw Error("ဆိုင်ဒေတာ မဖွင့်ရသေးပါ။");

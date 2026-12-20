@@ -19,6 +19,12 @@ jobs:
       CF_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     steps:
       - uses: actions/checkout@v4
+      - name: Prepare separate Company Control Center assets
+        run: |
+          mkdir -p cloudflare/assets/company cloudflare/assets/v2
+          cp company/index.html cloudflare/assets/company/index.html
+          cp firebase-config.js cloudflare/assets/firebase-config.js
+          cp v2/icon.svg cloudflare/assets/v2/icon.svg
       - name: Deploy Worker when Cloudflare credentials are configured
         if: ${{ env.CF_API_TOKEN != '' && env.CF_ACCOUNT_ID != '' }}
         uses: cloudflare/wrangler-action@v3

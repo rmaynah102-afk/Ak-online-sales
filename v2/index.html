@@ -593,7 +593,7 @@ async function loadLicenses(reset=true){
  if(reset){licensePageIndex=0;licensePageEnds=[]}
  let query=db.collection("licenses").orderBy(firebase.firestore.FieldPath.documentId()).limit(100);
  if(licensePageIndex>0&&licensePageEnds[licensePageIndex-1])query=query.startAfter(licensePageEnds[licensePageIndex-1]);
- const [snap,inviteSnap,capacitySnap]=await Promise.all([query.get(),db.collection("pendingOwnerInvites").orderBy(firebase.firestore.FieldPath.documentId()).limit(100).get(),db.collection("platformMeta").doc("shopCapacity").get()]);
+ const [snap,inviteSnap,capacitySnap]=await Promise.all([query.get(),db.collection("pendingOwnerInvites").orderBy(firebase.firestore.FieldPath.documentId()).limit(300).get(),db.collection("platformMeta").doc("shopCapacity").get()]);
  if(snap.docs.length)licensePageEnds[licensePageIndex]=snap.docs[snap.docs.length-1];
  const ownerInviteRows=inviteSnap.docs.map(d=>({id:d.id,...d.data()}));
  licenses=snap.docs.map(d=>{

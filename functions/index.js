@@ -1522,6 +1522,14 @@ async function workspaceIdentity(context) {
   const email=String(context.auth.token.email||"").trim().toLowerCase();
   const isPlatformOwner=email===OWNER_EMAIL && context.auth.token.email_verified===true;
   if (isPlatformOwner) return {shopId:context.auth.uid,role:"owner",isOwner:true};
+  // The primary shop owner is the license UID itself and is not duplicated in
+  // shopMembers. Route this identity through the active-license check instead
+  // of treating it as a secondary member.
+  if (claims.shopId && String(claims.shopId) === String(context.auth.uid) &&
+      claims.shopRole === "owner") {
+    const ownerShopId = await requireActiveShop(context);
+    return {shopId:ownerShopId,role:"owner",isOwner:true};
+  }
   if (claims.shopId && context.auth.token.email_verified === true &&
       WORKSPACE_READ_ROLES.includes(String(claims.shopRole||""))) {
     return {shopId:String(claims.shopId),role:String(claims.shopRole),isOwner:false};

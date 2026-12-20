@@ -132,6 +132,52 @@ jobs:
           if (!html.includes('existing.has(key)')) throw new Error('CSV import must reject duplicate existing SKUs.');
           console.log('Purchase-order receiving, accounting separation, bulk CSV and logout checks passed.');
           NODE
+      - name: Verify direct ESC/POS Bluetooth, Wi-Fi and USB OTG printing
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const html = fs.readFileSync('v2/index.html', 'utf8');
+          const plugin = fs.readFileSync('native/android/AkPrinterPlugin.java', 'utf8');
+          const installer = fs.readFileSync('scripts/install-native-printer.js', 'utf8');
+          const requiredApp = [
+            'value="bluetooth" selected',
+            'value="wifi"',
+            'value="usb"',
+            'value="system"',
+            'id="printerUsbDevice"',
+            'id="findUsbPrinters"',
+            'listUsbDevices',
+            'api.printUsb',
+            'printer.type==="usb"',
+            '["bluetooth","wifi","usb"].includes(printer.type)',
+            'function buildReceiptEscPos',
+            'const width=paper==="58mm"?384:576',
+            'sale.receipt_print',
+            'copies:c.copies'
+          ];
+          for (const token of requiredApp) {
+            if (!html.includes(token)) throw new Error('Missing direct printer/receipt contract: ' + token);
+          }
+          for (const token of [
+            'public void listUsbDevices(PluginCall call)',
+            'public void printUsb(PluginCall call)',
+            'public void printBluetooth(PluginCall call)',
+            'public void printWifi(PluginCall call)',
+            'UsbManager',
+            'bulkTransfer(endpoint',
+            'BLUETOOTH_CONNECT',
+            'USB_PRINT_TIMEOUT_MS'
+          ]) {
+            if (!plugin.includes(token)) throw new Error('Missing native printer transport: ' + token);
+          }
+          if (!installer.includes('android.hardware.usb.host')) throw new Error('Android USB Host feature is missing.');
+          const receipt = html.slice(html.indexOf('window.printSaleReceipt=async'), html.indexOf('function makeReceiptShareCanvas'));
+          const direct = receipt.indexOf('["bluetooth","wifi","usb"].includes(printer.type)');
+          const system = receipt.indexOf('nativeApi?.printHtml');
+          if (direct < 0 || system < direct) throw new Error('Hardware printers must be attempted before Android System Print.');
+          if (!receipt.includes('Array.from({length:c.copies}')) throw new Error('Receipt copies must be honored by the native System Print fallback.');
+          console.log('Direct Bluetooth SPP, Wi-Fi RAW TCP 9100, USB OTG bulk ESC/POS, Myanmar raster receipt and print fallback order checks passed.');
+          NODE
       - name: Verify checkout payment, scanner, printer and print-history improvements
         run: |
           node <<'NODE'

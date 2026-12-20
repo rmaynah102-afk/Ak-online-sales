@@ -1066,7 +1066,7 @@ function saleDiscountFor(subtotal){const kind=$("saleDiscountType")?.value||"amo
 function renderSaleCart(){const body=$("saleCartRows");if(!body)return;body.innerHTML=saleCart.map((x,i)=>'<tr><td>'+esc(x.name)+'</td><td>'+x.qty+' '+esc(x.unit||"ခု")+'</td><td>'+money(x.price)+'</td><td>'+money(x.price*x.qty)+'</td><td><button type="button" class="danger" data-cart-remove="'+i+'">ဖယ်ရန်</button></td></tr>').join("");const subtotal=saleCart.reduce((n,x)=>n+x.price*x.qty,0),discount=saleDiscountFor(subtotal);$("saleCartCount").textContent=String(saleCart.reduce((n,x)=>n+x.qty,0));$("saleDiscountAmount").textContent=money(discount.amount);$("saleCartTotal").textContent=money(discount.total);body.querySelectorAll("[data-cart-remove]").forEach(btn=>btn.onclick=()=>{saleCart.splice(Number(btn.dataset.cartRemove),1);renderSaleCart()})}
 $("saleDiscountType").addEventListener("change",renderSaleCart);$("saleDiscountValue").addEventListener("input",renderSaleCart);
 function normalizeProductCode(value){
- return String(value??"").trim().replace(/\\s+/g,"").toUpperCase();
+ return String(value??"").trim().replace(/\s+/g,"").toUpperCase();
 }
 function findSaleProductByCode(code){
  const key=normalizeProductCode(code);

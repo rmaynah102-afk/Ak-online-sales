@@ -1093,10 +1093,20 @@ exports.createShopInviteCode = functions.https.onCall(async (data, context) => {
     throw new functions.https.HttpsError("invalid-argument", "ဝန်ထမ်းရာထူး မမှန်ပါ။");
   }
   const members = await db.collection("shopMembers").where("shopId", "==", ownerUid).get();
-  const activeMembers = members.docs.map(doc => ({uid:doc.id,...doc.data()}))
-    .filter(member => member.status === "active" && ["manager","cashier","employee"].includes(member.role));
-  if (activeMembers.some(member => String(member.email || "").trim().toLowerCase() === email)) {
-    throw new functions.https.HttpsError("already-exists", "ဤ Gmail သည် ဆိုင်တွင် ဝန်ထမ်းအဖြစ် ရှိပြီးသားဖြစ်သည်။");
+  const memberRows = members.docs.map(doc => ({uid:doc.id,...doc.data()}));
+  const activeMembers = memberRows.filter(member => member.status === "active" && ["manager","cashier","employee"].includes(member.role));
+  if (memberRows.some(member => String(member.email || "").trim().toLowerCase() === email &&
+      member.status === "active" && member.role === "owner")) {
+    throw new functions.https.HttpsError("already-exists", "ဤ Gmail သည် ဆိုင်ရှင်အဖြစ် ရှိပြီးသားဖြစ်သည်။");
+  }
+  if (memberRows.some(member => String(member.email || "").trim().toLowerCase() === email &&
+      member.status === "active" && ["manager","cashier","employee"].includes(member.role) &&
+      member.merchantStaff !== true)) {
+    throw new functions.https.HttpsError("already-exists", "ဤ Gmail သည် ဝန်ထမ်းအဖြစ် ရှိပြီးသားဖြစ်သည်။");
+  }
+  const pendingOwnerInvite = await db.collection("pendingOwnerInvites").doc(email).get();
+  if (pendingOwnerInvite.exists && ["pending","pending-secondary","claimed","claimed-secondary"].includes(String(pendingOwnerInvite.data()?.status || ""))) {
+    throw new functions.https.HttpsError("already-exists", "ဤ Gmail သည် ဆိုင်ရှင်ဖိတ်ကြားချက်နှင့် ချိတ်ထားပြီးဖြစ်သည်။");
   }
   if (role === "manager" && activeMembers.some(member => member.role === "manager")) {
     throw new functions.https.HttpsError("resource-exhausted", "ဤဆိုင်တွင် မန်နေဂျာတစ်ဦး ရှိပြီးဖြစ်သည်။");
@@ -1137,7 +1147,9 @@ exports.claimShopInviteCode = functions.https.onCall(async (data, context) => {
     if (invite.status === "claimed" && invite.claimedBy === uid) {
       const memberSnap = await tx.get(db.collection("shopMembers").doc(uid));
       const member = memberSnap.data() || {};
-      if (!memberSnap.exists || member.shopId !== invite.shopId || member.status !== "active") {
+      if (!memberSnap.exists || member.shopId !== invite.shopId || member.status !== "active" ||
+          member.role !== invite.role || member.merchantStaff === true ||
+          String(member.email || "").trim().toLowerCase() !== email) {
         throw new functions.https.HttpsError("permission-denied", "ဝန်ထမ်းအဖွဲ့ဝင်အခြေအနေ မမှန်ပါ။");
       }
       return { shopId: member.shopId, role: member.role };
@@ -1155,26 +1167,57 @@ exports.claimShopInviteCode = functions.https.onCall(async (data, context) => {
     const membersQuery = db.collection("shopMembers").where("shopId", "==", invite.shopId);
     const memberRef = db.collection("shopMembers").doc(uid);
     const membershipControlRef = db.collection("shops").doc(invite.shopId).collection("controls").doc("staff");
-    const [controlSnap, membersSnap, memberSnap] = await Promise.all([
-      tx.get(membershipControlRef), tx.get(membersQuery), tx.get(memberRef)
+    const ownerInviteRef = db.collection("pendingOwnerInvites").doc(email);
+    const licenseRef = db.collection("licenses").doc(uid);
+    const [controlSnap, membersSnap, memberSnap, ownerInviteSnap, licenseSnap] = await Promise.all([
+      tx.get(membershipControlRef), tx.get(membersQuery), tx.get(memberRef),
+      tx.get(ownerInviteRef), tx.get(licenseRef)
     ]);
-    if (memberSnap.exists && memberSnap.data().shopId !== invite.shopId) {
-      throw new functions.https.HttpsError("already-exists", "ဤ Gmail ကို အခြားဆိုင်တွင် ချိတ်ထားပြီးဖြစ်သည်။");
+    if (ownerInviteSnap.exists && ["pending","pending-secondary","claimed","claimed-secondary"].includes(String(ownerInviteSnap.data()?.status || ""))) {
+      throw new functions.https.HttpsError("permission-denied", "ဤ Google Gmail သည် ဆိုင်ရှင်ဖိတ်ကြားချက်နှင့် ချိတ်ထားပြီးဖြစ်သည်။");
     }
-    const already = memberSnap.exists && memberSnap.data().shopId === invite.shopId;
-    if (!already && membersSnap.size >= 3) {
+    if (memberSnap.exists) {
+      const existingMember = memberSnap.data() || {};
+      if (existingMember.shopId !== invite.shopId) {
+        throw new functions.https.HttpsError("already-exists", "ဤ Gmail ကို အခြားဆိုင်တွင် ချိတ်ထားပြီးဖြစ်သည်။");
+      }
+      if (existingMember.role === "owner") {
+        throw new functions.https.HttpsError("permission-denied", "ဆိုင်ရှင် Role ကို ဝန်ထမ်း Role ဖြင့် အစားမထိုးနိုင်ပါ။");
+      }
+      if (existingMember.status !== "active" || existingMember.merchantStaff !== true ||
+          String(existingMember.email || "").trim().toLowerCase() !== email) {
+        throw new functions.https.HttpsError("already-exists", "ဤ Gmail သည် အခြား Google ဝန်ထမ်းအကောင့်ဖြင့် ချိတ်ထားပြီးဖြစ်သည်။");
+      }
+    }
+    // Old trial-on-signup records are not shop-owner licenses. Remove only this
+    // exact pending self-trial record when the same Gmail is claimed as staff.
+    if (licenseSnap.exists) {
+      const license = licenseSnap.data() || {};
+      if (license.status !== "pending_payment" || license.plan !== "awaiting-owner-approval" ||
+          String(license.email || "").trim().toLowerCase() !== email) {
+        throw new functions.https.HttpsError("already-exists", "ဤ Gmail တွင် ဆိုင်ရှင် License ရှိနေသောကြောင့် ဝန်ထမ်းအဖြစ် မချိတ်နိုင်ပါ။");
+      }
+      tx.delete(licenseRef);
+    }
+    const already = memberSnap.exists;
+    const activeStaffCount = membersSnap.docs.filter(doc => {
+      const item = doc.data() || {};
+      return item.status === "active" && ["manager","cashier","employee"].includes(item.role);
+    }).length;
+    if (!already && activeStaffCount >= 3) {
       throw new functions.https.HttpsError("resource-exhausted", "ဝန်ထမ်း ၃ ဦး ပြည့်နေပါပြီ။");
     }
     tx.set(membershipControlRef, {
-      staffCount: membersSnap.size + (already ? 0 : 1),
+      staffCount: activeStaffCount + (already ? 0 : 1),
       staffLimit: 3,
       updatedAt: admin.firestore.FieldValue.serverTimestamp()
     }, { merge: true });
     tx.update(inviteRef, { status: "claimed", claimedBy: uid, claimedEmail: email, claimedAt: admin.firestore.FieldValue.serverTimestamp() });
+    const previousMember = memberSnap.exists ? (memberSnap.data() || {}) : {};
     tx.set(memberRef, {
       uid, shopId: invite.shopId, email, role: invite.role,
       status: "active", merchantStaff: false, canPrint: false,
-      createdAt: admin.firestore.FieldValue.serverTimestamp(),
+      createdAt: previousMember.createdAt || admin.firestore.FieldValue.serverTimestamp(),
       updatedAt: admin.firestore.FieldValue.serverTimestamp(), invitedBy: invite.createdBy
     }, { merge: true });
     return { shopId: invite.shopId, role: invite.role };

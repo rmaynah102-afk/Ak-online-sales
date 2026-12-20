@@ -1158,4 +1158,61 @@ describe("Sale discount authorization", () => {
     await env.cleanup();
   }
   });
+
+  it("employees can complete a restricted sale but cannot discount or change protected fields", async () => {
+    const { initializeTestEnvironment, assertSucceeds, assertFails } = require("@firebase/rules-unit-testing");
+    const { doc, setDoc, updateDoc, Timestamp, serverTimestamp } = require("firebase/firestore");
+    const fs = require("node:fs");
+    const path = require("node:path");
+    const env = await initializeTestEnvironment({
+      projectId: "demo-ak-sale-employee-sale",
+      firestore: { rules: fs.readFileSync(path.join(__dirname, "../../firestore.rules"), "utf8") }
+    });
+    try {
+      const shopId = "employee-sale-shop";
+      await env.withSecurityRulesDisabled(async ctx => {
+        const admin = ctx.firestore();
+        await setDoc(doc(admin, "licenses", shopId), {
+          uid: shopId, email: "employee.owner@example.com", status: "active",
+          plan: "owner-managed", expiresAt: Timestamp.fromDate(new Date(Date.now() + 86400000))
+        });
+        await setDoc(doc(admin, "shopMembers", "employee-user"), {
+          shopId, role: "employee", status: "active", merchantStaff: false,
+          email: "employee@example.com"
+        });
+        await setDoc(doc(admin, "shops", shopId, "pos", "products", "records", "product-1"), {
+          name: "Test product", sku: "T-1", stock: 5, retail: 1000
+        });
+      });
+      const employeeDb = env.authenticatedContext("employee-user", {
+        email: "employee@example.com", email_verified: true, shopId, shopRole: "employee",
+        firebase: { sign_in_provider: "google.com" }
+      }).firestore();
+      const productRef = doc(employeeDb, "shops", shopId, "pos", "products", "records", "product-1");
+      const salesRef = (id) => doc(employeeDb, "shops", shopId, "pos", "sales", "records", id);
+      const movementRef = doc(employeeDb, "shops", shopId, "pos", "stockMovements", "records", "sale-out-1");
+      const auditRef = doc(employeeDb, "shops", shopId, "pos", "auditLogs", "records", "sale-audit-1");
+      await assertSucceeds(updateDoc(productRef, { stock: 4 }));
+      await assertFails(updateDoc(productRef, { stock: 4, retail: 900 }));
+      await assertSucceeds(setDoc(salesRef("employee-sale"), {
+        subtotal: 1000, discount: 0, total: 1000, paid: 1000, due: 0,
+        createdAt: serverTimestamp(), createdBy: "employee-user"
+      }));
+      await assertFails(setDoc(salesRef("employee-discount"), {
+        subtotal: 1000, discount: 100, total: 900, paid: 900, due: 0,
+        createdAt: serverTimestamp()
+      }));
+      await assertSucceeds(setDoc(movementRef, {
+        productId: "product-1", productName: "Test product", type: "SALE_OUT",
+        quantity: -1, reason: "Sale", createdAt: serverTimestamp(),
+        createdBy: "employee-user", referenceId: "employee-sale", branchId: "MAIN"
+      }));
+      await assertSucceeds(setDoc(auditRef, {
+        action: "sale.create", createdAt: serverTimestamp(), actorUid: "employee-user"
+      }));
+    } finally {
+      await env.cleanup();
+    }
+  });
+
 });

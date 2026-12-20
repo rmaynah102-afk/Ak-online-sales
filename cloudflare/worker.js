@@ -38,6 +38,7 @@ const ALLOWED_FUNCTIONS = new Set([
   "createShopBranch",
   "updateShopBranch",
   "setShopBranchStatus",
+  "createShopSupportTicket",
   "akAiGenerateAd",
   "akAiSecurityReview"
 ]);

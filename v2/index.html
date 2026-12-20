@@ -848,26 +848,40 @@ $("refreshBranchesBtn").onclick=loadShopBranches;
 
 
 let shopRealtimeUnsub=null,shopRealtimeBaseline=false,shopRealtimeRevision=0;
-let shopRealtimeTimer=null,shopRealtimeReloading=false,shopRealtimeNeedsReload=false;
+let shopRealtimeTimer=null,shopRealtimeReloading=false,shopRealtimeNeedsReload=false;let shopRealtimePendingCollections=new Set();
 function stopShopRealtimeSync(){
  if(shopRealtimeUnsub){try{shopRealtimeUnsub()}catch(_){}shopRealtimeUnsub=null}
  if(shopRealtimeTimer){clearTimeout(shopRealtimeTimer);shopRealtimeTimer=null}
  shopRealtimeBaseline=false;shopRealtimeRevision=0;shopRealtimeNeedsReload=false;
 }
-function queueShopRealtimeReload(){
+function queueShopRealtimeReload(collectionName=""){
+ if(collectionName)shopRealtimePendingCollections.add(collectionName);
  if(shopRealtimeTimer||!user||!shopId)return;
  shopRealtimeTimer=setTimeout(async()=>{
   shopRealtimeTimer=null;
   if(shopRealtimeReloading){shopRealtimeNeedsReload=true;return}
   shopRealtimeReloading=true;
+  const changed=[...shopRealtimePendingCollections];shopRealtimePendingCollections.clear();
   try{
    await reloadAll();
+   if(changed.includes("branches"))await loadShopBranches();
+   if(changed.includes("shopMembers")){
+    const linkedMember=staffRole==="owner"&&shopId!==String(user?.uid||"");
+    if(!isPlatformOwner()&&(staffRole!=="owner"||linkedMember)){
+     const memberSnap=await db.collection("shopMembers").doc(user.uid).get();
+     const member=memberSnap.data()||{};
+     if(!memberSnap.exists||member.shopId!==shopId||member.status!=="active"||member.role!==staffRole){
+      await auth.signOut();resetSignedOutState();status("ဝန်ထမ်းခွင့်ပြုချက် ပြောင်းလဲသွားပါသည်။ ဆိုင်ရှင်ထံ အတည်ပြုချက်အသစ်ရယူပါ။");return;
+     }
+    }
+    if(staffRole==="owner"&&!isPlatformOwner())await loadGoogleStaff();
+   }
    const el=$("networkStatus");
    if(el&&navigator.onLine!==false)el.textContent="Online · အခြားဖုန်း/စက်မှ ပြင်ဆင်ချက်များ အလိုအလျောက် Sync ပြီးပါပြီ။";
   }catch(e){status("Realtime Sync မအောင်မြင်ပါ: "+errText(e))}
   finally{
    shopRealtimeReloading=false;
-   if(shopRealtimeNeedsReload){shopRealtimeNeedsReload=false;queueShopRealtimeReload()}
+   if(shopRealtimeNeedsReload||shopRealtimePendingCollections.size){shopRealtimeNeedsReload=false;queueShopRealtimeReload()}
   }
  },650);
 }
@@ -880,7 +894,7 @@ function startShopRealtimeSync(){
   const nextRevision=Number(snapshot.data()?.revision||0);
   if(!Number.isFinite(nextRevision))return;
   if(!shopRealtimeBaseline){shopRealtimeBaseline=true;shopRealtimeRevision=nextRevision;return}
-  if(nextRevision>shopRealtimeRevision){shopRealtimeRevision=nextRevision;queueShopRealtimeReload()}
+  if(nextRevision>shopRealtimeRevision){shopRealtimeRevision=nextRevision;queueShopRealtimeReload(String(snapshot.data()?.lastCollection||""))}
  },error=>{
   console.warn("AK shop realtime sync listener:",error?.code||error?.message||error);
   const el=$("networkStatus");

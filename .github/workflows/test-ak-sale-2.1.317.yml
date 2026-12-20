@@ -199,10 +199,10 @@ jobs:
           node <<'NODE'
           const fs = require('node:fs');
           const html = fs.readFileSync('company/index.html', 'utf8');
-          const blocks = [...html.matchAll(/<script\\b[^>]*>([\\s\\S]*?)<\\/script\\s*>/gi)]
+          const blocks = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script\s*>/gi)]
             .map(match => match[1]).filter(code => code.trim());
           if (!blocks.length) throw new Error('Company portal has no inline application code');
-          fs.writeFileSync('/tmp/ak-company-portal-check.js', blocks.join('\\n;\\n'));
+          fs.writeFileSync('/tmp/ak-company-portal-check.js', blocks.join('\n;\n'));
           for (const token of [
             'getCompanyDashboard', 'listCompanyShops', 'createShopOwnerAccount',
             'recordCompanyPayment', 'listCompanySupportTickets',

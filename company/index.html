@@ -44,7 +44,7 @@ footer{padding:24px 10px;text-align:center;color:#7f95ac;font-size:11px}
 </section>
 <section id="app" class="hidden">
  <div class="card">
-  <div class="row"><div class="grow"><h1>Company Overview</h1><div class="muted">AK Software POS Company · စီမံခန့်ခွဲရေးဗဟို</div></div><button id="refreshAll" class="secondary">ပြန်လည်စစ်ဆေး</button></div>
+  <div class="row"><div class="grow"><h1>Company Overview</h1><div class="muted">AK Software POS Company · စီမံခန့်ခွဲရေးဗဟို</div><div id="liveStatus" class="muted">Live Feed စောင့်ဆိုင်းနေသည်...</div></div><button id="refreshAll" class="secondary">ပြန်လည်စစ်ဆေး</button></div>
   <div class="notice">ဤ Portal သည် ဆိုင်အကောင့်၊ License၊ ငွေလက်ခံမှတ်တမ်း၊ APK Release၊ Market အတည်ပြုမှု၊ Support နှင့် Audit Log ကိုသာ စီမံသည်။ ဆိုင်တစ်ဆိုင်ချင်း၏ အရောင်း၊ ကုန်ကျန်၊ အကြွေးနှင့် ဖောက်သည်ကို အလိုအလျောက် မဖတ်ပါ။</div>
  </div>
  <nav id="nav">
@@ -141,6 +141,7 @@ footer{padding:24px 10px;text-align:center;color:#7f95ac;font-size:11px}
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-functions-compat.js"></script>
 <script src="../firebase-config.js"></script>
 <script>
@@ -149,7 +150,7 @@ footer{padding:24px 10px;text-align:center;color:#7f95ac;font-size:11px}
  const OWNER="painglin102@gmail.com";
  const $=id=>document.getElementById(id);
  const state={user:null,shopCursor:"",shopCursors:[],shopPage:1};
- let auth=null,fx=null;
+ let auth=null,fx=null,db=null,liveAuditUnsub=null,liveRefreshTimer=null;
  const esc=value=>String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
  const dateText=value=>{const d=value?new Date(value):null;return d&&!Number.isNaN(d.getTime())?d.toLocaleString("en-GB"):"—"};
  const money=value=>(Number(value)||0).toLocaleString("en-US")+" ကျပ်";

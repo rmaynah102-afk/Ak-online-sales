@@ -271,6 +271,45 @@ jobs:
           if (!helpers.includes('replace(/\\s+/g,"")')) throw new Error('Barcode whitespace normalization is incorrect.');
           console.log('SKU, EAN, UPC, GTIN lookup, case/space normalization and not-found behavior passed.');
           NODE
+      - name: Functionally test MMK and CNY base currency safeguards
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const assert = require('node:assert/strict');
+          const html = fs.readFileSync('v2/index.html', 'utf8');
+          const functions = fs.readFileSync('functions/index.js', 'utf8');
+          const start = html.indexOf('function currencyCode()');
+          const end = html.indexOf('const dateText=d=>', start);
+          if (start < 0 || end < 0) throw new Error('Shop currency formatter is missing.');
+          const currencyCode = html.slice(start, end);
+          const createFormatters = new Function('window', currencyCode + '\\nreturn {currencyCode,money,moneyEquivalent};');
+          let format = createFormatters({});
+          assert.equal(format.currencyCode(), 'MMK');
+          assert.equal(format.money(1000), '1,000 ကျပ်');
+          assert.equal(format.moneyEquivalent(1000), '');
+          format = createFormatters({akShopProfile:{currencyCode:'CNY',cnyToMmk:4500}});
+          assert.equal(format.currencyCode(), 'CNY');
+          assert.equal(format.money(1000), '¥1,000.00');
+          assert.equal(format.moneyEquivalent(2), '9,000 ကျပ်');
+          format = createFormatters({akShopProfile:{currencyCode:'MMK',cnyToMmk:4500}});
+          assert.equal(format.moneyEquivalent(4500), '¥1.00');
+
+          for (const token of ['id="profileCurrency"','id="profileCnyRate"','httpsCallable("updateShopProfile")']) {
+            if (!html.includes(token)) throw new Error('Shop currency UI/callable is missing: ' + token);
+          }
+          const profileFn = functions.slice(functions.indexOf('exports.updateShopProfile'), functions.indexOf('exports.lockShopCurrencyOnFirstRecord'));
+          for (const token of ['currencyLocked','changingCurrency && hasHistory','doc("products").collection("records").limit(1)','doc("sales").collection("records").limit(1)','doc("purchases").collection("records").limit(1)','failed-precondition']) {
+            if (!profileFn.includes(token)) throw new Error('MMK/CNY currency protection is missing: ' + token);
+          }
+          if (!functions.includes('exports.lockShopCurrencyOnFirstRecord') || !functions.includes('["products", "sales", "purchases"].includes(collection)')) {
+            throw new Error('Base currency must be locked after the first product, sale or purchase.');
+          }
+          const workspace = functions.slice(functions.indexOf('async function workspaceIdentity'), functions.indexOf('async function verifyWorkspaceMember'));
+          if (!workspace.includes('claims.shopId) === String(context.auth.uid)') && !workspace.includes('String(claims.shopId) === String(context.auth.uid)')) {
+            throw new Error('Primary shop owner identity routing is missing.');
+          }
+          console.log('MMK/CNY formatting, manual reference conversion, first-record currency lock and primary owner workspace routing passed.');
+          NODE
       - name: Validate Company Control Center portal JavaScript
         run: |
           node <<'NODE'

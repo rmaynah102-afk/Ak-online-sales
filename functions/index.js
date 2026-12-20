@@ -2509,13 +2509,7 @@ exports.updateShopProfile = functions.https.onCall(async (data, context) => {
   }
 
   let hasHistory = current.currencyLocked === true;
-  if (changingCurrency && hasHistory) {
-    throw new functions.https.HttpsError(
-      "failed-precondition",
-      "ကုန်ပစ္စည်း၊ အရောင်း သို့မဟုတ် အဝယ်စာရင်း သိမ်းပြီးနောက် အခြေခံငွေကြေးကို ပြောင်း၍မရပါ။"
-    );
-  }
-  if (changingCurrency) {
+  if (!hasHistory) {
     const root = db.collection("shops").doc(identity.shopId).collection("pos");
     const [products, sales, purchases] = await Promise.all([
       root.doc("products").collection("records").limit(1).get(),
@@ -2523,12 +2517,12 @@ exports.updateShopProfile = functions.https.onCall(async (data, context) => {
       root.doc("purchases").collection("records").limit(1).get()
     ]);
     hasHistory = !products.empty || !sales.empty || !purchases.empty;
-    if (hasHistory) {
-      throw new functions.https.HttpsError(
-        "failed-precondition",
-        "ကုန်ပစ္စည်း၊ အရောင်း သို့မဟုတ် အဝယ်စာရင်း ရှိပြီးဖြစ်သောကြောင့် MMK/CNY ကို ပြောင်း၍မရပါ။ ရှိပြီးသားစာရင်း၏ ငွေကြေးတန်ဖိုး မပြောင်းလဲစေရန် ပိတ်ထားပါသည်။"
-      );
-    }
+  }
+  if (changingCurrency && hasHistory) {
+    throw new functions.https.HttpsError(
+      "failed-precondition",
+      "ကုန်ပစ္စည်း၊ အရောင်း သို့မဟုတ် အဝယ်စာရင်း သိမ်းပြီးနောက် အခြေခံငွေကြေးကို ပြောင်း၍မရပါ။"
+    );
   }
 
   const profile = {

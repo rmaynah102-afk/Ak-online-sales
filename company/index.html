@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="my">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#081a31">
+<meta name="description" content="AK Software POS Company Control Center">
+<title>AK Software POS · Company Control Center</title>
+<link rel="icon" href="../v2/icon.svg">
+<style>
+:root{color-scheme:dark;--bg:#071426;--panel:#0d2038;--panel2:#142b46;--line:#294461;--text:#e9f0f7;--muted:#a9bbce;--gold:#d9b66e;--blue:#4978a8;--red:#d56d75;--green:#70c6a0}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 45% -18%,#34516f 0,#142b45 28%,#071426 72%);color:var(--text);font:14px system-ui,"Noto Sans Myanmar",sans-serif;min-height:100vh}
+button,input,select,textarea{font:inherit}button{min-height:42px;padding:9px 13px;border:1px solid #5b7896;border-radius:9px;background:linear-gradient(180deg,#45698e,#183959);color:#fff;font-weight:650;cursor:pointer}button.secondary{background:linear-gradient(180deg,#223e5c,#122942);border-color:#385775}button.danger{background:linear-gradient(180deg,#a84450,#6c2430);border-color:#b96a72}button:disabled{opacity:.5;cursor:not-allowed}
+input,select,textarea{width:100%;min-height:43px;padding:10px;border:1px solid #3e5a77;border-radius:9px;background:#091a2d;color:var(--text)}textarea{min-height:100px;resize:vertical}label{display:block;color:#c4d1df;font-size:13px;margin:10px 0 5px}
+header{position:sticky;top:0;z-index:5;display:flex;justify-content:space-between;align-items:center;gap:14px;padding:13px 18px;background:linear-gradient(180deg,#223e5b,#0a1a2e);border-bottom:1px solid var(--gold);box-shadow:0 5px 20px #0006}
+.brand{display:flex;align-items:center;gap:11px;min-width:0}.brand img{width:44px;height:44px;object-fit:contain;border:1px solid #66819c;border-radius:11px;background:#eef2f5;padding:4px}.brand strong{display:block;font-size:16px;letter-spacing:.3px}.brand small{color:var(--gold)}
+main{max-width:1420px;margin:auto;padding:18px}.hidden{display:none!important}.muted{color:var(--muted);font-size:12px;line-height:1.55}.gold{color:var(--gold)}.good{color:var(--green)}.bad{color:var(--red)}
+#login{max-width:460px;margin:8vh auto;padding:24px;border:1px solid var(--line);border-radius:16px;background:linear-gradient(155deg,#122e4b,#091a2c);box-shadow:0 15px 40px #0006}
+.card{background:linear-gradient(155deg,#112b47,#0b1e33 70%);border:1px solid var(--line);border-radius:14px;padding:16px;margin:12px 0;box-shadow:0 9px 25px #0003}
+h1{font-size:19px;margin:0}h2{font-size:16px;margin:0 0 12px;color:#f1dfb6}h3{font-size:14px;margin:0 0 10px}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.row>*{flex:0 1 auto}.row .grow{flex:1 1 180px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px}.stat{padding:13px;border:1px solid #385775;border-radius:11px;background:linear-gradient(150deg,#173757,#0b2037)}.stat span{display:block;color:var(--muted);font-size:12px}.stat b{display:block;font-size:22px;color:var(--gold);margin-top:4px;overflow-wrap:anywhere}
+nav{display:flex;gap:7px;flex-wrap:wrap;margin:14px 0}nav button{font-size:13px}nav button.active{border-color:var(--gold);color:#f4d99d;background:linear-gradient(180deg,#5b4c35,#2e3541)}
+.view{display:none}.view.active{display:block}.tablewrap{overflow:auto;border:1px solid var(--line);border-radius:10px}table{width:100%;border-collapse:collapse;min-width:720px;background:#0b1b2d}th,td{padding:10px;text-align:left;border-bottom:1px solid #263e58;font-size:12px;vertical-align:top}th{position:sticky;top:0;background:#183653;color:#e9d9b1;white-space:nowrap}td .actions{display:flex;gap:5px;flex-wrap:wrap}td button{min-height:34px;padding:5px 8px;font-size:11px}
+.notice{padding:11px;border:1px solid #52647a;border-radius:9px;background:#122a43;color:#c8d6e4;margin:10px 0;font-size:12px;line-height:1.6}
+.status{min-height:22px;color:var(--gold);font-size:12px;white-space:pre-wrap;margin:8px 0}
+.pill{display:inline-block;border:1px solid #49647f;border-radius:30px;padding:3px 8px;font-size:11px;color:#d6e3ef}.pill.active{border-color:#40876a;color:#83d5ad}.pill.pending{border-color:#8b7547;color:#ead090}.pill.suspended{border-color:#97535b;color:#e49aa1}
+.item{border:1px solid #2d4864;border-radius:10px;padding:12px;margin:8px 0;background:#0a1b2e}.item p{margin:6px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+footer{padding:24px 10px;text-align:center;color:#7f95ac;font-size:11px}
+@media(max-width:650px){main{padding:9px}header{padding:10px}.brand strong{font-size:14px}header .row{gap:5px}header button{min-height:36px;padding:6px 8px;font-size:12px}.card{padding:12px}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.stat b{font-size:19px}nav button{flex:1 1 calc(50% - 7px)}}
+</style>
+</head>
+<body>
+<header>
+ <div class="brand"><img src="../v2/icon.svg" alt="AK"><div><strong>AK SOFTWARE POS</strong><small>COMPANY CONTROL CENTER</small></div></div>
+ <div class="row"><span id="accountBadge" class="muted"></span><button id="logout" class="secondary hidden">ထွက်မည်</button></div>
+</header>
+<main>
+<section id="login">
+ <h1>Company Owner Login</h1>
+ <p class="muted">Platform Owner အတည်ပြုထားသော Google Account ဖြင့်သာ ဝင်ရောက်နိုင်သည်။ ဆိုင်ရှင်နှင့် ဝန်ထမ်း Dashboard များကို ဤ Portal မှ သီးခြားခွဲထားသည်။</p>
+ <button id="googleLogin">Google ဖြင့် ဝင်မည်</button>
+ <div id="loginStatus" class="status"></div>
+</section>
+<section id="app" class="hidden">
+ <div class="card">
+  <div class="row"><div class="grow"><h1>Company Overview</h1><div class="muted">AK Software POS Company · စီမံခန့်ခွဲရေးဗဟို</div></div><button id="refreshAll" class="secondary">ပြန်လည်စစ်ဆေး</button></div>
+  <div class="notice">ဤ Portal သည် ဆိုင်အကောင့်၊ License၊ ငွေလက်ခံမှတ်တမ်း၊ APK Release၊ Market အတည်ပြုမှု၊ Support နှင့် Audit Log ကိုသာ စီမံသည်။ ဆိုင်တစ်ဆိုင်ချင်း၏ အရောင်း၊ ကုန်ကျန်၊ အကြွေးနှင့် ဖောက်သည်ကို အလိုအလျောက် မဖတ်ပါ။</div>
+ </div>
+ <nav id="nav">
+  <button data-view="dashboard" class="active">ပင်မ Dashboard</button>
+  <button data-view="shops">ဆိုင်အကောင့်များ</button>
+  <button data-view="finance">ငွေစာရင်း</button>
+  <button data-view="market">AK Market</button>
+  <button data-view="support">Support</button>
+  <button data-view="releases">APK Version</button>
+  <button data-view="announcements">ကြေညာချက်</button>
+  <button data-view="audit">Audit Log</button>
+ </nav>
+
+ <section id="view-dashboard" class="view active">
+  <div class="stats">
+   <div class="stat"><span>ဆိုင်အကောင့် စုစုပေါင်း</span><b id="m-total">—</b></div>
+   <div class="stat"><span>Active ဆိုင်</span><b id="m-active">—</b></div>
+   <div class="stat"><span>Suspend ဆိုင်</span><b id="m-suspended">—</b></div>
+   <div class="stat"><span>အတည်ပြုရန် စောင့်နေသော</span><b id="m-pending">—</b></div>
+   <div class="stat"><span>ဖိတ်ကြားချက် Pending</span><b id="m-invites">—</b></div>
+   <div class="stat"><span>ယခုလ ငွေလက်ခံမှတ်တမ်း</span><b id="m-payments">—</b></div>
+   <div class="stat"><span>ဖွင့်ထားသော Support</span><b id="m-tickets">—</b></div>
+   <div class="stat"><span>ဆိုင်အသုံးပြုခွင့် Limit</span><b id="m-capacity">—</b></div>
+  </div>
+  <div class="card"><h2>သတ်မှတ်ထားသော စည်းမျဉ်းများ</h2><div class="grid">
+   <div class="item"><b class="gold">30,000 ကျပ် / 30 ရက်</b><p class="muted">ပုံမှန်လစဉ် Package။ ပေးချေမှုကို Owner က အပြင်ဘက်တွင် စစ်ဆေးပြီးမှ မှတ်တမ်းသွင်းရမည်။</p></div>
+   <div class="item"><b class="gold">၅ ရက် Trial</b><p class="muted">အခမဲ့ စမ်းသပ်အသုံးပြုခွင့်။ Trial ပြီးလျှင် License သက်တမ်းကို ထပ်မံစစ်ဆေးရမည်။</p></div>
+   <div class="item"><b class="gold">Owner Gmail တစ်ခု</b><p class="muted">ဆိုင်တစ်ဆိုင်အတွက် ဒုတိယ Gmail မဖြစ်မနေမလို။ အတည်ပြုထားသော Gmail တစ်ခုတည်းဖြင့် ဖုန်းနှစ်လုံးတွင် ဝင်နိုင်သည်။</p></div>
+  </div></div>
+ </section>
+
+ <section id="view-shops" class="view">
+  <div class="card">
+   <h2>ဆိုင်အကောင့်အသစ် ဖိတ်ကြားရန်</h2>
+   <div class="grid">
+    <div><label>ဆိုင်အမည်</label><input id="newShopName" maxlength="100" placeholder="ဆိုင်အမည်"></div>
+    <div><label>အဓိက ဆိုင်ရှင် Gmail</label><input id="newShopEmail" type="email" placeholder="owner@gmail.com"></div>
+    <div><label>ဒုတိယ ဆိုင်ရှင် Gmail (Optional)</label><input id="newShopSecondEmail" type="email" placeholder="မထည့်လည်းရသည်"></div>
+    <div><label>ဆိုင်အမျိုးအစား</label><select id="newShopIndustry"><option value="hardware">ကုန်မာ / လျှပ်စစ်ပစ္စည်း</option><option value="general">အထွေထွေ</option><option value="grocery">ကုန်စုံ</option><option value="electronics">အီလက်ထရွန်နစ်</option><option value="wholesale">လက်ကား</option><option value="other">အခြား</option></select></div>
+    <div><label>Package</label><select id="newShopPlan"><option value="trial-5-days">၅ ရက် Trial</option><option value="30-days" selected>၃၀ ရက် · 30,000 ကျပ်</option><option value="90-days">၉၀ ရက်</option><option value="180-days">၁၈၀ ရက်</option><option value="365-days">၃၆၅ ရက်</option></select></div>
+    <div><label>သက်တမ်းကုန်မည့်ရက်</label><input id="newShopExpiry" type="date"></div>
+   </div>
+   <div class="notice">ဖိတ်ကြားချက်ကို ဖန်တီးပြီးနောက် ဆိုင်ရှင်သည် သတ်မှတ်ထားသော Gmail ဖြင့် Google Login ဝင်ရမည်။ Password ကို Portal မှ သိမ်းဆည်းခြင်းမပြုပါ။ ဒုတိယ Gmail ကို မထည့်လည်း ရသည်။</div>
+   <button id="createShop">ဆိုင်ဖိတ်ကြားချက် ဖန်တီးမည်</button><div id="shopCreateStatus" class="status"></div>
+  </div>
+  <div class="card">
+   <div class="row"><h2 class="grow">ဆိုင်စာရင်း / သက်တမ်းထိန်းချုပ်မှု</h2><button id="loadShops" class="secondary">စာရင်းဖတ်မည်</button></div>
+   <div class="tablewrap"><table><thead><tr><th>ဆိုင် / Gmail</th><th>Package</th><th>သက်တမ်းကုန်</th><th>အခြေအနေ</th><th>လုပ်ဆောင်ချက်</th></tr></thead><tbody id="shopRows"><tr><td colspan="5">စာရင်းမဖတ်ရသေးပါ။</td></tr></tbody></table></div>
+   <div class="row" style="margin-top:10px"><button id="prevShops" class="secondary" disabled>ယခင်</button><span id="shopPage" class="muted">စာမျက်နှာ ၁</span><button id="nextShops" class="secondary" disabled>နောက်</button></div>
+  </div>
+  <div class="card"><h2>Pending ဖိတ်ကြားချက်များ</h2><div id="inviteRows" class="muted">စာရင်းမဖတ်ရသေးပါ။</div></div>
+ </section>
+
+ <section id="view-finance" class="view">
+  <div class="card">
+   <h2>ဆိုင်၏ ငွေလက်ခံမှုကို ကိုယ်တိုင်မှတ်တမ်းတင်ရန်</h2>
+   <div class="grid"><div><label>ဆိုင် UID</label><input id="payUid" placeholder="ဆိုင်စာရင်းမှ UID ကူးထည့်ပါ"></div><div><label>ငွေပမာဏ (MMK)</label><input id="payAmount" type="number" min="1" step="1" value="30000"></div><div><label>လက်ခံရက်</label><input id="payDate" type="date"></div><div><label>ငွေလက်ခံနည်း</label><select id="payMethod"><option>KBZPay</option><option>WavePay</option><option>Cash</option><option>Bank Transfer</option><option>Other</option></select></div><div><label>Transaction / Reference (ရှိလျှင်)</label><input id="payReference" maxlength="120"></div></div>
+   <label>မှတ်ချက်</label><textarea id="payNote" maxlength="500" placeholder="ငွေဝင်မှုစစ်ဆေးပြီး မှတ်ချက်ရေးရန်"></textarea>
+   <button id="recordPayment">ငွေလက်ခံမှတ်တမ်းသွင်းမည်</button><div id="paymentStatus" class="status"></div>
+  </div>
+  <div class="card"><div class="row"><h2 class="grow">ငွေလက်ခံမှတ်တမ်း</h2><button id="loadPayments" class="secondary">Refresh</button></div><div class="tablewrap"><table><thead><tr><th>ရက်စွဲ</th><th>ဆိုင်</th><th>Gmail</th><th>ငွေပမာဏ</th><th>နည်းလမ်း</th><th>Reference</th></tr></thead><tbody id="paymentRows"><tr><td colspan="6">စာရင်းမဖတ်ရသေးပါ။</td></tr></tbody></table></div></div>
+ </section>
+
+ <section id="view-market" class="view">
+  <div class="card"><div class="row"><h2 class="grow">Pending ကြော်ငြာများ</h2><button id="loadAds" class="secondary">ပြန်ဖတ်မည်</button></div><div id="adsList" class="muted">စာရင်းမဖတ်ရသေးပါ။</div></div>
+  <div class="card"><div class="row"><h2 class="grow">Public Shop Listing အတည်ပြုရန်</h2><button id="loadMarketShops" class="secondary">ပြန်ဖတ်မည်</button></div><div id="marketShopList" class="muted">စာရင်းမဖတ်ရသေးပါ။</div></div>
+ </section>
+
+ <section id="view-support" class="view">
+  <div class="card"><div class="row"><h2 class="grow">ဆိုင်များမှ Support တောင်းဆိုချက်</h2><button id="loadTickets" class="secondary">ပြန်ဖတ်မည်</button></div><div id="ticketList" class="muted">စာရင်းမဖတ်ရသေးပါ။</div></div>
+ </section>
+
+ <section id="view-releases" class="view">
+  <div class="card"><h2>APK Version အသစ်မှတ်တမ်းတင်ရန်</h2>
+   <div class="grid"><div><label>Version</label><input id="releaseVersion" placeholder="2.1.318"></div><div><label>Build Tag</label><input id="releaseBuild" placeholder="professional-xxx"></div><div><label>HTTPS Download URL</label><input id="releaseUrl" type="url" placeholder="https://..."></div><div><label>Update အမျိုးအစား</label><select id="releaseRequired"><option value="false">ပုံမှန် Update</option><option value="true">မဖြစ်မနေ Update</option></select></div></div>
+   <label>Release Notes</label><textarea id="releaseNotes" maxlength="2000" placeholder="ပြင်ဆင်ချက်များ၊ အသစ်ထည့်ထားသော လုပ်ဆောင်ချက်များ"></textarea>
+   <button id="createRelease">Version Draft သိမ်းမည်</button><div id="releaseStatus" class="status"></div>
+  </div>
+  <div class="card"><div class="row"><h2 class="grow">APK Version များ</h2><button id="loadReleases" class="secondary">ပြန်ဖတ်မည်</button></div><div id="releaseList" class="muted">စာရင်းမဖတ်ရသေးပါ။</div></div>
+  <div class="notice">ဒီအဆင့်တွင် Version နှင့် Download URL ကို စီမံနိုင်သည်။ APK file ကို Portal ထဲသို့ တိုက်ရိုက် upload လုပ်ခြင်း၊ download link စစ်မှန်မှု၊ ဖုန်းအလိုအလျောက် update တင်ခြင်းတို့ကို သီးခြားချိတ်ဆက်စမ်းသပ်ပြီးမှ ဖွင့်မည်။</div>
+ </section>
+
+ <section id="view-announcements" class="view">
+  <div class="card"><h2>ဆိုင်အားလုံးသို့ ကြေညာချက်ပို့ရန်</h2><label>ခေါင်းစဉ်</label><input id="announcementTitle" maxlength="120"><label>စာသား</label><textarea id="announcementMessage" maxlength="800"></textarea><button id="publishAnnouncement">ကြေညာချက်တင်မည်</button><div id="announcementStatus" class="status"></div></div>
+ </section>
+
+ <section id="view-audit" class="view">
+  <div class="card"><div class="row"><h2 class="grow">Company Audit Log</h2><button id="loadAudit" class="secondary">ပြန်ဖတ်မည်</button></div><div class="tablewrap"><table><thead><tr><th>အချိန်</th><th>လုပ်ဆောင်ချက်</th><th>Target UID</th><th>Target Gmail</th><th>လုပ်ဆောင်သူ</th></tr></thead><tbody id="auditRows"><tr><td colspan="5">စာရင်းမဖတ်ရသေးပါ။</td></tr></tbody></table></div></div>
+ </section>
+ <div id="globalStatus" class="status"></div>
+</section>
+</main>
+<footer>AK SOFTWARE POS · COMPANY ADMINISTRATIVE PORTAL · Owner-only access</footer>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-functions-compat.js"></script>
+<script src="../firebase-config.js"></script>
+<script>
+(() => {
+ "use strict";
+ const OWNER="painglin102@gmail.com";
+ const $=id=>document.getElementById(id);
+ const state={user:null,shopCursor:"",shopCursors:[],shopPage:1};
+ let auth=null,fx=null;
+ const esc=value=>String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+ const dateText=value=>{const d=value?new Date(value):null;return d&&!Number.isNaN(d.getTime())?d.toLocaleString("en-GB"):"—"};
+ const money=value=>(Number(value)||0).toLocaleString("en-US")+" ကျပ်";
+ const setStatus=(id,msg)=>{const el=$(id);if(el)el.textContent=String(msg||"")};
+ const safeError=e=>{const code=e?.code?String(e.code)+" · ":"";return code+String(e?.message||e||"Unknown error").replace(/^FirebaseError:\s*/,"")};
+ async function call(name,data={}){if(!fx)throw Error("Firebase Functions မစတင်ရသေးပါ။");const result=await fx.httpsCallable(name)(data);return result.data||{}}
+ function requireOwner(user){return !!user&&String(user.email||"").trim().toLowerCase()===OWNER&&user.emailVerified===true}
+ function setVisible(yes){$("login").classList.toggle("hidden",yes);$("app").classList.toggle("hidden",!yes);$("logout").classList.toggle("hidden",!yes);$("accountBadge").textContent=yes?OWNER:""}
+ function statusClass(value){const s=String(value||"").toLowerCase();if(s==="active"||s==="published"||s==="resolved")return "active";if(s==="suspended"||s==="rejected"||s==="closed")return "suspended";return "pending"}
+ function activateView(name){
+  document.querySelectorAll(".view").forEach(el=>el.classList.toggle("active",el.id==="view-"+name));
+  document.querySelectorAll("#nav button").forEach(el=>el.classList.toggle("active",el.dataset.view===name));
+ }
+ $("nav").addEventListener("click",e=>{const b=e.target.closest("button[data-view]");if(!b)return;activateView(b.dataset.view)});
+ $("googleLogin").onclick=async()=>{
+  const b=$("googleLogin");b.disabled=true;setStatus("loginStatus","Google Login စစ်ဆေးနေသည်...");
+  try{
+   if(!auth)throw Error("Firebase Authentication မစတင်နိုင်ပါ။");
+   const provider=new firebase.auth.GoogleAuthProvider();provider.setCustomParameters({prompt:"select_account"});
+   await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
+   const result=await auth.signInWithPopup(provider);
+   if(!requireOwner(result.user)){await auth.signOut();throw Error("Platform Owner သတ်မှတ်ထားသော Google Gmail ဖြင့်သာ ဝင်နိုင်သည်။")}
+   const token=await result.user.getIdTokenResult(true);
+   if(token?.claims?.firebase?.sign_in_provider!=="google.com"){await auth.signOut();throw Error("Google Provider အတည်ပြုချက် မရှိပါ။")}
+   setStatus("loginStatus","အတည်ပြုပြီးပါပြီ။");
+  }catch(e){setStatus("loginStatus","Login မအောင်မြင်: "+safeError(e))}
+  finally{b.disabled=false}
+ };
+ $("logout").onclick=async()=>{try{await auth.signOut()}catch(e){setStatus("globalStatus",safeError(e))}};
+ auth.onAuthStateChanged(async user=>{
+  state.user=user;
+  if(!user){setVisible(false);return}
+  try{
+   const token=await user.getIdTokenResult(true);
+   if(!requireOwner(user)||token?.claims?.firebase?.sign_in_provider!=="google.com"){await auth.signOut();setVisible(false);setStatus("loginStatus","ဤ Portal သည် Platform Owner သာ ဝင်နိုင်သည်။");return}
+   setVisible(true);activateView("dashboard");await loadDashboard();
+  }catch(e){await auth.signOut().catch(()=>{});setVisible(false);setStatus("loginStatus","အတည်ပြုမရပါ: "+safeError(e))}
+ });
+ async function loadDashboard(){
+  try{
+   const x=await call("getCompanyDashboard");
+   $("m-total").textContent=x.totalShops??"—";$("m-active").textContent=x.activeShops??"—";
+   $("m-suspended").textContent=x.suspendedShops??"—";$("m-pending").textContent=x.pendingPaymentShops??"—";
+   $("m-invites").textContent=x.pendingInvites??"—";$("m-payments").textContent=x.paymentsThisMonth??"—";
+   $("m-tickets").textContent=x.openSupportTickets??"—";
+   $("m-capacity").textContent=(x.activeShopCount??"—")+" / "+(x.shopLimit??"—");
+   setStatus("globalStatus","Dashboard ပြန်ဖတ်ပြီးပါပြီ · "+dateText(x.generatedAt));
+  }catch(e){setStatus("globalStatus","Dashboard ဖတ်မရပါ: "+safeError(e))}
+ }
+ async function loadShops(reset=true){
+  try{
+   const cursor=reset?"":state.shopCursor;
+   const x=await call("listCompanyShops",{limit:50,cursor});
+   if(reset)state.shopCursors=[];
+   renderShops(x.shops||[]);
+   state.shopCursor=x.nextCursor||"";
+   $("nextShops").disabled=!state.shopCursor;
+   $("prevShops").disabled=state.shopPage<=1;
+   $("shopPage").textContent="စာမျက်နှာ "+state.shopPage;
+   await loadInvites();
+  }catch(e){setStatus("globalStatus","ဆိုင်စာရင်းဖတ်မရပါ: "+safeError(e))}
+ }
+ function renderShops(rows){
+  $("shopRows").innerHTML=rows.map(x=>'<tr><td><b>'+esc(x.shopName||"ဆိုင်")+'</b><br>'+esc(x.email||"")+'<br><span class="muted">UID: '+esc(x.uid)+'</span></td><td>'+esc(x.plan||"—")+(x.trial?' · Trial':'')+'</td><td>'+esc(dateText(x.expiresAt))+'</td><td><span class="pill '+statusClass(x.status)+'">'+esc(x.status)+'</span></td><td><div class="actions"><button class="secondary" data-expiry="'+esc(x.uid)+'" data-email="'+esc(x.email)+'">သက်တမ်း</button>'+(x.status==="suspended"?'<button data-reactivate="'+esc(x.uid)+'">ပြန်ဖွင့်</button>':'<button class="danger" data-suspend="'+esc(x.uid)+'">ပိတ်</button>')+'<button class="secondary" data-copy="'+esc(x.uid)+'">UID ကူး</button></div></td></tr>').join("")||'<tr><td colspan="5">ဆိုင်အကောင့် မရှိသေးပါ။</td></tr>';
+  $("shopRows").querySelectorAll("[data-expiry]").forEach(b=>b.onclick=async()=>{
+   const defaultDate=new Date(Date.now()+30*86400000).toISOString().slice(0,10);
+   const date=prompt("သက်တမ်းကုန်မည့်ရက် YYYY-MM-DD ထည့်ပါ",defaultDate);if(!date)return;
+   try{await call("updateCompanyShopExpiry",{uid:b.dataset.expiry,expiresOn:date,plan:"owner-managed"});setStatus("globalStatus","သက်တမ်း ပြင်ဆင်ပြီးပါပြီ။");await loadShops(true);await loadDashboard()}catch(e){setStatus("globalStatus","သက်တမ်းပြင်မရပါ: "+safeError(e))}
+  });
+  $("shopRows").querySelectorAll("[data-suspend]").forEach(b=>b.onclick=async()=>{if(!confirm("ဤဆိုင်ကို ပိတ်မလား။ ဆိုင်ဒေတာကို မဖျက်ပါ။"))return;try{await call("setPlatformUserAccess",{uid:b.dataset.suspend,action:"suspend"});await loadShops(true);await loadDashboard()}catch(e){setStatus("globalStatus","ပိတ်မရပါ: "+safeError(e))}});
+  $("shopRows").querySelectorAll("[data-reactivate]").forEach(b=>b.onclick=async()=>{if(!confirm("ဤဆိုင်ကို ပြန်ဖွင့်မလား။ သက်တမ်းမကုန်သေးမှသာ ဖွင့်နိုင်သည်။"))return;try{await call("setPlatformUserAccess",{uid:b.dataset.reactivate,action:"reactivate"});await loadShops(true);await loadDashboard()}catch(e){setStatus("globalStatus","ပြန်ဖွင့်မရပါ: "+safeError(e))}});
+  $("shopRows").querySelectorAll("[data-copy]").forEach(b=>b.onclick=()=>{navigator.clipboard?.writeText(b.dataset.copy);setStatus("globalStatus","UID ကူးယူရန် ကြိုးစားပြီးပါပြီ။")});
+ }
+ async function loadInvites(){
+  try{const x=await call("listCompanyInvites");$("inviteRows").innerHTML=(x.invites||[]).map(v=>'<div class="item"><b>'+esc(v.shopName||"ဆိုင်")+'</b><p>'+esc(v.email)+' '+(v.secondaryOwner?'(ဒုတိယ Gmail)':'(အဓိက Gmail)')+'</p><span class="pill pending">'+esc(v.status)+'</span> <span class="muted">သက်တမ်း: '+esc(dateText(v.expiresAt))+'</span></div>').join("")||'<p class="muted">Pending ဖိတ်ကြားချက် မရှိပါ။</p>'}catch(e){$("inviteRows").textContent="ဖိတ်ကြားချက်ဖတ်မရပါ: "+safeError(e)}
+ }
+ $("createShop").onclick=async()=>{
+  const b=$("createShop");b.disabled=true;
+  try{
+   const shopName=$("newShopName").value.trim(),email=$("newShopEmail").value.trim().toLowerCase(),secondEmail=$("newShopSecondEmail").value.trim().toLowerCase(),plan=$("newShopPlan").value;
+   const days=plan==="trial-5-days"?5:Number(plan.split("-")[0]);
+   const expiry=$("newShopExpiry").value||new Date(Date.now()+days*86400000).toISOString().slice(0,10);
+   if(shopName.length<2||!/^[^ @]+@[^ @]+[.][^ @]+$/.test(email))throw Error("ဆိုင်အမည်နှင့် မှန်ကန်သော Gmail ထည့်ပါ။");
+   if(secondEmail&&(!/^[^ @]+@[^ @]+[.][^ @]+$/.test(secondEmail)||secondEmail===email))throw Error("ဒုတိယ Gmail ကို မှန်ကန်စွာထည့်ပါ။");
+   setStatus("shopCreateStatus","ဖိတ်ကြားချက် ဖန်တီးနေသည်...");
+   const x=await call("createShopOwnerAccount",{email,secondEmail,shopName,industryType:$("newShopIndustry").value,plan,expiresOn:expiry});
+   setStatus("shopCreateStatus","ဖန်တီးပြီးပါပြီ။ "+x.email+" ဖြင့် Google Login ဝင်ရမည်။"+(x.secondEmail?" ဒုတိယ Gmail: "+x.secondEmail:"")+" သက်တမ်းကုန်: "+dateText(x.expiresAt));
+   $("newShopName").value="";$("newShopEmail").value="";$("newShopSecondEmail").value="";$("newShopExpiry").value="";
+   await loadShops(true);await loadDashboard();
+  }catch(e){setStatus("shopCreateStatus","ဖန်တီးမရပါ: "+safeError(e))}
+  finally{b.disabled=false}
+ };
+ $("loadShops").onclick=()=>loadShops(true);
+ $("prevShops").onclick=()=>{if(state.shopPage<=1)return;state.shopPage--;state.shopCursor=state.shopCursors.pop()||"";loadShops(false)};
+ $("nextShops").onclick=()=>{if(!state.shopCursor)return;state.shopCursors.push(state.shopCursor);state.shopPage++;loadShops(false)};
+ async function loadPayments(){
+  try{const x=await call("listCompanyPayments",{limit:150});$("paymentRows").innerHTML=(x.payments||[]).map(v=>'<tr><td>'+esc(dateText(v.receivedAt))+'</td><td>'+esc(v.shopName)+'</td><td>'+esc(v.email)+'</td><td>'+esc(money(v.amountMmk))+'</td><td>'+esc(v.method)+'</td><td>'+esc(v.reference)+'</td></tr>').join("")||'<tr><td colspan="6">မှတ်တမ်းမရှိပါ။</td></tr>'}catch(e){setStatus("paymentStatus","ငွေစာရင်းဖတ်မရပါ: "+safeError(e))}
+ }
+ $("recordPayment").onclick=async()=>{
+  const b=$("recordPayment");b.disabled=true;
+  try{
+   const data={uid:$("payUid").value.trim(),amount:Number($("payAmount").value),receivedOn:$("payDate").value,method:$("payMethod").value,reference:$("payReference").value.trim(),note:$("payNote").value.trim()};
+   await call("recordCompanyPayment",data);setStatus("paymentStatus","ငွေလက်ခံမှတ်တမ်း သိမ်းပြီးပါပြီ။");$("payReference").value="";$("payNote").value="";
+   await loadPayments();await loadDashboard();
+  }catch(e){setStatus("paymentStatus","မှတ်တမ်းသွင်းမရပါ: "+safeError(e))}
+  finally{b.disabled=false}
+ };
+ $("loadPayments").onclick=loadPayments;
+ async function loadAds(){
+  try{const x=await call("listPendingAds");$("adsList").innerHTML=(x.ads||[]).map(v=>'<div class="item"><b>'+esc(v.title||"ကြော်ငြာ")+'</b><p>'+esc(v.text)+'</p><p class="muted">'+esc(v.shopName)+' · '+esc(v.email)+'</p><div class="actions"><button data-ad-approve="'+esc(v.id)+'">Approve</button><button class="danger" data-ad-reject="'+esc(v.id)+'">Reject</button></div></div>').join("")||'<p class="muted">Pending ကြော်ငြာမရှိပါ။</p>';
+   document.querySelectorAll("[data-ad-approve],[data-ad-reject]").forEach(b=>b.onclick=async()=>{const decision=b.dataset.adApprove?"approved":"rejected";if(!confirm(decision+" လုပ်မလား?"))return;try{await call("reviewSponsoredAd",{adId:b.dataset.adApprove||b.dataset.adReject,decision});await loadAds()}catch(e){setStatus("globalStatus",safeError(e))}});
+  }catch(e){$("adsList").textContent="ကြော်ငြာဖတ်မရပါ: "+safeError(e)}
+ }
+ async function loadMarketShops(){
+  try{const x=await call("listPendingShopProfiles");$("marketShopList").innerHTML=(x.shops||[]).map(v=>'<div class="item"><b>'+esc(v.shopName)+'</b><p>'+esc(v.category)+' · '+esc(v.city)+' / '+esc(v.township)+'</p><p>'+esc(v.about)+'</p><p>'+esc(v.phone)+' · '+esc(v.link)+'</p><div class="actions"><button data-market-approve="'+esc(v.ownerUid)+'">Approve</button><button class="danger" data-market-reject="'+esc(v.ownerUid)+'">Reject</button></div></div>').join("")||'<p class="muted">Pending ဆိုင်မရှိပါ။</p>';
+   document.querySelectorAll("[data-market-approve],[data-market-reject]").forEach(b=>b.onclick=async()=>{const decision=b.dataset.marketApprove?"approved":"rejected";if(!confirm(decision+" လုပ်မလား?"))return;try{await call("reviewShopProfile",{ownerUid:b.dataset.marketApprove||b.dataset.marketReject,decision});await loadMarketShops()}catch(e){setStatus("globalStatus",safeError(e))}});
+  }catch(e){$("marketShopList").textContent="Public Shop စာရင်းဖတ်မရပါ: "+safeError(e)}
+ }
+ $("loadAds").onclick=loadAds;$("loadMarketShops").onclick=loadMarketShops;
+ async function loadTickets(){
+  try{const x=await call("listCompanySupportTickets");$("ticketList").innerHTML=(x.tickets||[]).map(v=>'<div class="item"><b>'+esc(v.title)+'</b> <span class="pill '+statusClass(v.status)+'">'+esc(v.status)+'</span><p>'+esc(v.shopName)+' · '+esc(v.email)+'</p><p>'+esc(v.category)+'</p><p>'+esc(v.message)+'</p><label>အခြေအနေ</label><select data-ticket-status="'+esc(v.id)+'"><option value="open">Open</option><option value="in_progress">In Progress</option><option value="resolved">Resolved</option><option value="closed">Closed</option></select><label>Support မှတ်ချက်</label><textarea data-ticket-note="'+esc(v.id)+'">'+esc(v.supportNote||"")+'</textarea><button data-ticket-save="'+esc(v.id)+'">သိမ်းမည်</button></div>').join("")||'<p class="muted">Support Ticket မရှိပါ။</p>';
+   (x.tickets||[]).forEach(v=>{const s=document.querySelector('[data-ticket-status="'+CSS.escape(v.id)+'"]');if(s)s.value=v.status||"open"});
+   document.querySelectorAll("[data-ticket-save]").forEach(b=>b.onclick=async()=>{const id=b.dataset.ticketSave,status=document.querySelector('[data-ticket-status="'+CSS.escape(id)+'"]').value,supportNote=document.querySelector('[data-ticket-note="'+CSS.escape(id)+'"]').value;try{await call("updateCompanySupportTicket",{ticketId:id,status,supportNote});setStatus("globalStatus","Support Ticket ပြင်ဆင်ပြီးပါပြီ။");await loadTickets();await loadDashboard()}catch(e){setStatus("globalStatus",safeError(e))}});
+  }catch(e){$("ticketList").textContent="Support စာရင်းဖတ်မရပါ: "+safeError(e)}
+ }
+ $("loadTickets").onclick=loadTickets;
+ async function loadReleases(){
+  try{const x=await call("listCompanyReleases");$("releaseList").innerHTML=(x.releases||[]).map(v=>'<div class="item"><b>'+esc(v.version)+'</b> <span class="pill '+statusClass(v.status)+'">'+esc(v.status)+'</span>'+(v.required?' <span class="gold">မဖြစ်မနေ Update</span>':'')+'<p class="muted">'+esc(v.build)+' · '+esc(dateText(v.createdAt))+'</p><p>'+esc(v.notes)+'</p><p><a href="'+esc(v.downloadUrl)+'" target="_blank" rel="noopener">Download Link ဖွင့်ရန်</a></p><div class="actions"><button data-release-publish="'+esc(v.id)+'">Publish</button><button class="secondary" data-release-draft="'+esc(v.id)+'">Draft</button><button class="danger" data-release-archive="'+esc(v.id)+'">Archive</button></div></div>').join("")||'<p class="muted">Version မရှိသေးပါ။</p>';
+   document.querySelectorAll("[data-release-publish],[data-release-draft],[data-release-archive]").forEach(b=>b.onclick=async()=>{const status=b.dataset.releasePublish?"published":b.dataset.releaseDraft?"draft":"archived";try{await call("setCompanyReleaseStatus",{releaseId:b.dataset.releasePublish||b.dataset.releaseDraft||b.dataset.releaseArchive,status});await loadReleases()}catch(e){setStatus("releaseStatus",safeError(e))}});
+  }catch(e){$("releaseList").textContent="Version စာရင်းဖတ်မရပါ: "+safeError(e)}
+ }
+ $("createRelease").onclick=async()=>{
+  const b=$("createRelease");b.disabled=true;
+  try{await call("createCompanyRelease",{version:$("releaseVersion").value.trim(),build:$("releaseBuild").value.trim(),downloadUrl:$("releaseUrl").value.trim(),required:$("releaseRequired").value==="true",notes:$("releaseNotes").value.trim()});setStatus("releaseStatus","Version Draft သိမ်းပြီးပါပြီ။ Publish မလုပ်မီ Download URL ကို သေချာစစ်ပါ။");$("releaseVersion").value="";$("releaseBuild").value="";$("releaseUrl").value="";$("releaseNotes").value="";await loadReleases()}catch(e){setStatus("releaseStatus","Version သိမ်းမရပါ: "+safeError(e))}
+  finally{b.disabled=false}
+ };
+ $("loadReleases").onclick=loadReleases;
+ $("publishAnnouncement").onclick=async()=>{
+  const b=$("publishAnnouncement");b.disabled=true;
+  try{await call("publishGlobalAnnouncement",{title:$("announcementTitle").value.trim(),message:$("announcementMessage").value.trim()});setStatus("announcementStatus","ကြေညာချက် တင်ပြီးပါပြီ။");$("announcementTitle").value="";$("announcementMessage").value=""}catch(e){setStatus("announcementStatus",safeError(e))}
+  finally{b.disabled=false}
+ };
+ async function loadAudit(){
+  try{const x=await call("listCompanyAuditLogs",{limit:100});$("auditRows").innerHTML=(x.logs||[]).map(v=>'<tr><td>'+esc(dateText(v.createdAt))+'</td><td>'+esc(v.action)+'</td><td>'+esc(v.targetUid)+'</td><td>'+esc(v.targetEmail)+'</td><td>'+esc(v.actor)+'</td></tr>').join("")||'<tr><td colspan="5">Audit Log မရှိသေးပါ။</td></tr>'}catch(e){setStatus("globalStatus","Audit Log ဖတ်မရပါ: "+safeError(e))}
+ }
+ $("loadAudit").onclick=loadAudit;
+ $("refreshAll").onclick=async()=>{await loadDashboard();if($("view-shops").classList.contains("active"))await loadShops(true)};
+ $("payDate").value=new Date().toISOString().slice(0,10);
+ $("newShopExpiry").value=new Date(Date.now()+30*86400000).toISOString().slice(0,10);
+ try{
+  if(!window.AK_FIREBASE_PUBLIC_CONFIG?.apiKey)throw Error("Firebase public configuration မရှိပါ။");
+  firebase.initializeApp(window.AK_FIREBASE_PUBLIC_CONFIG);
+  auth=firebase.auth();fx=firebase.functions();
+  auth.onAuthStateChanged; // Keep initialization explicit before registering the owner gate.
+ }catch(e){setStatus("loginStatus","Firebase စတင်မရပါ: "+safeError(e))}
+})();
+</script>
+</body>
+</html>

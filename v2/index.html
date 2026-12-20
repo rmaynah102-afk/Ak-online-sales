@@ -747,6 +747,88 @@ function watchShopLicenseExpiry(expiresAt){
 window.akShopProfile={};
 async function loadShopProfile(){try{const snap=await col("settings").doc("shopProfile").get();window.akShopProfile=snap.exists?(snap.data()||{}):{};$("profileShopName").value=window.akShopProfile.shopName||"";$("profileShopAddress").value=window.akShopProfile.address||"";$("profileShopPhone").value=window.akShopProfile.phone||"";if(window.akShopProfile.shopName)$("shopTitle").textContent=window.akShopProfile.shopName;receiptLoadForm()}catch(e){$("shopProfileStatus").textContent="ဆိုင်အချက်အလက် ဖတ်မရပါ: "+errText(e)}}
 $("saveShopProfile").onclick=async()=>{const b=$("saveShopProfile");b.disabled=true;try{if(!(staffRole==="owner"||staffRole==="manager"))throw Error("ဆိုင်အချက်အလက်ပြင်ခွင့် မရှိပါ။");const p={shopName:$("profileShopName").value.trim(),address:$("profileShopAddress").value.trim(),phone:$("profileShopPhone").value.trim(),updatedAt:firebase.firestore.FieldValue.serverTimestamp()};if(!p.shopName)throw Error("ဆိုင်အမည် ဖြည့်ပါ။");if(p.shopName.length>100||p.address.length>250||p.phone.length>40)throw Error("ဆိုင်အချက်အလက် အရှည်ကန့်သတ်ချက် ကျော်နေပါသည်။");await col("settings").doc("shopProfile").set(p,{merge:true});window.akShopProfile=p;$("shopTitle").textContent=p.shopName;$("receiptShopName").value=p.shopName;$("receiptAddress").value=p.address;$("receiptPhone").value=p.phone;$("shopProfileStatus").textContent="ဆိုင်အချက်အလက် သိမ်းပြီးပါပြီ။ ဘောင်ချာတွင်လည်း အသုံးပြုပါမည်။"}catch(e){$("shopProfileStatus").textContent="သိမ်းမရပါ: "+errText(e)}finally{b.disabled=false}};
+
+let shopBranches=[],editingBranchId="";
+function currentBranchName(branchId){
+ const branch=shopBranches.find(x=>x.id===String(branchId||"MAIN"));
+ return branch?.name||"ပင်မဆိုင်";
+}
+function renderBranchRows(){
+ const body=$("branchRows");if(!body)return;
+ const active=shopBranches.filter(x=>x.status==="active");
+ const total=sales.reduce((n,x)=>n+Number(x.total||0),0);
+ $("branchActiveCount").textContent=String(active.length);
+ $("branchTotalCount").textContent=String(shopBranches.length);
+ $("branchSalesTotal").textContent=money(total);
+ body.innerHTML=shopBranches.map(b=>{
+  const rows=sales.filter(x=>String(x.branchId||"MAIN")===b.id);
+  const buys=purchases.filter(x=>!x.orderOnly&&String(x.branchId||"MAIN")===b.id);
+  const saleTotal=rows.reduce((n,x)=>n+Number(x.total||0),0);
+  const purchaseTotal=buys.reduce((n,x)=>n+Number(x.total||0),0);
+  return '<tr><td>'+esc(b.code)+'</td><td>'+esc(b.name)+'<div class="muted">'+esc(b.address||"")+' · '+esc(b.phone||"")+'</div></td><td>'+esc(b.status)+'</td><td>'+money(saleTotal)+'</td><td>'+money(purchaseTotal)+'</td><td><button class="secondary" data-branch-edit="'+esc(b.id)+'">ပြင်ရန်</button>'+(b.isPrimary?'':' <button class="danger" data-branch-status="'+esc(b.id)+'" data-status="'+(b.status==="active"?"suspended":"active")+'">'+(b.status==="active"?"ပိတ်ရန်":"ပြန်ဖွင့်ရန်")+'</button>')+'</td></tr>';
+ }).join("")||'<tr><td colspan="6">ဆိုင်ခွဲစာရင်းမရှိသေးပါ။</td></tr>';
+ body.querySelectorAll("[data-branch-edit]").forEach(button=>button.onclick=()=>{
+  const b=shopBranches.find(x=>x.id===button.dataset.branchEdit);if(!b)return;
+  editingBranchId=b.id;$("branchCode").value=b.code;$("branchCode").disabled=true;
+  $("branchName").value=b.name;$("branchAddress").value=b.address||"";$("branchPhone").value=b.phone||"";
+  $("saveBranchBtn").textContent="ဆိုင်ခွဲပြင်ဆင်မှု သိမ်းမည်";$("cancelBranchEdit").classList.remove("hidden");
+ });
+ body.querySelectorAll("[data-branch-status]").forEach(button=>button.onclick=async()=>{
+  const branchId=button.dataset.branchStatus,statusValue=button.dataset.status;
+  if(!confirm(branchId+" ဆိုင်ခွဲကို "+(statusValue==="suspended"?"ပိတ်":"ပြန်ဖွင့်")+" မလား?"))return;
+  button.disabled=true;
+  try{await firebase.functions().httpsCallable("setShopBranchStatus")({branchId,status:statusValue});await loadShopBranches();$("branchStatus").textContent="ဆိုင်ခွဲအခြေအနေ ပြင်ပြီးပါပြီ။"}
+  catch(e){$("branchStatus").textContent="အခြေအနေပြင်မရပါ: "+friendlyAuthError(e)}
+  finally{button.disabled=false}
+ });
+}
+function updateBranchSelectors(){
+ const active=shopBranches.filter(x=>x.status==="active");
+ const fallback=active.some(x=>x.id===editingBranchId)?editingBranchId:(active.some(x=>x.id==="MAIN")?"MAIN":active[0]?.id||"MAIN");
+ for(const id of ["saleBranch","purchaseBranch"]){
+  const select=$(id);if(!select)continue;
+  const prior=select.value||fallback;
+  select.innerHTML=active.map(b=>'<option value="'+esc(b.id)+'">'+esc(b.name)+' · '+esc(b.code)+'</option>').join("")||'<option value="MAIN">ပင်မဆိုင်</option>';
+  select.value=active.some(b=>b.id===prior)?prior:fallback;
+ }
+}
+async function loadShopBranches(){
+ try{
+  const call=firebase.functions().httpsCallable("listShopBranches");
+  const result=(await call({})).data||{};
+  shopBranches=Array.isArray(result.branches)?result.branches:[];
+  if(!shopBranches.some(x=>x.id==="MAIN"))shopBranches.unshift({id:"MAIN",code:"MAIN",name:"ပင်မဆိုင်",status:"active",isPrimary:true});
+  updateBranchSelectors();renderBranchRows();
+ }catch(e){
+  $("branchStatus").textContent="ဆိုင်ခွဲစာရင်းဖတ်မရပါ: "+friendlyAuthError(e);
+  updateBranchSelectors();
+ }
+}
+function clearBranchForm(){
+ editingBranchId="";$("branchCode").disabled=false;
+ ["branchCode","branchName","branchAddress","branchPhone"].forEach(id=>$(id).value="");
+ $("saveBranchBtn").textContent="ဆိုင်ခွဲအသစ် သိမ်းမည်";$("cancelBranchEdit").classList.add("hidden");
+}
+$("saveBranchBtn").onclick=async()=>{
+ const button=$("saveBranchBtn");if(button.disabled)return;
+ button.disabled=true;
+ try{
+  const data={code:$("branchCode").value.trim().toUpperCase(),name:$("branchName").value.trim(),address:$("branchAddress").value.trim(),phone:$("branchPhone").value.trim()};
+  if(!/^[A-Z0-9][A-Z0-9_-]{0,19}$/.test(data.code)||data.name.length<2)throw Error("ဆိုင်ခွဲ Code နှင့် အမည်ကို မှန်ကန်စွာ ဖြည့်ပါ။");
+  if(editingBranchId){
+   await firebase.functions().httpsCallable("updateShopBranch")({branchId:editingBranchId,...data});
+   $("branchStatus").textContent="ဆိုင်ခွဲအချက်အလက် ပြင်ဆင်ပြီးပါပြီ။";
+  }else{
+   await firebase.functions().httpsCallable("createShopBranch")(data);
+   $("branchStatus").textContent="ဆိုင်ခွဲအသစ် ဖန်တီးပြီးပါပြီ။";
+  }
+  clearBranchForm();await loadShopBranches();renderBranchRows();
+ }catch(e){$("branchStatus").textContent="ဆိုင်ခွဲသိမ်းမရပါ: "+friendlyAuthError(e)}
+ finally{button.disabled=false}
+};
+$("cancelBranchEdit").onclick=clearBranchForm;
+$("refreshBranchesBtn").onclick=loadShopBranches;
+
 async function loadShop(){
  const platformOwner=isPlatformOwner();
  if(platformOwner){
@@ -764,10 +846,10 @@ async function loadShop(){
  show("shopPanel");await loadShopProfile();$("userBadge").textContent=platformOwner?"Platform Owner · POS":staffRole==="owner"?"ဆိုင်ရှင်":("ဝန်ထမ်း · "+staffRole);
  printerRender();receiptLoadForm();applyRoleUI();
  if(staffRole==="owner"&&!platformOwner){await loadGoogleStaff();}
- await reloadAll();await syncPendingOfflineStocktakes();
+ await loadShopBranches();await reloadAll();await syncPendingOfflineStocktakes();
 }
 async function getRecentRows(name,limit=500){const snap=await col(name).orderBy("createdAt","desc").limit(limit).get();return snap.docs.map(d=>({id:d.id,...d.data()}))}
-async function reloadAll(){const manager=staffRole==="owner"||staffRole==="manager",cashier=staffRole==="cashier";const [productRows,saleRows,purchaseRows,peopleRows,expenseRows]=await Promise.all([getRows("products"),(manager||cashier)?getRows("sales"):Promise.resolve([]),manager?getRows("purchases"):Promise.resolve([]),(manager||cashier)?getRows("people"):Promise.resolve([]),manager?getRows("expenses"):Promise.resolve([])]);products=productRows;sales=saleRows;purchases=purchaseRows;people=peopleRows;expenses=expenseRows;if(manager){const [costs,saleCostRows,st,sm,rf,pm,cc,al]=await Promise.all([getRows("productCosts"),getRows("saleCosts"),getRecentRows("stocktakes"),getRecentRows("stockMovements"),getRecentRows("refunds"),getRecentRows("payments"),getRecentRows("cashClosings"),getRecentRows("auditLogs")]);stocktakes=st;stockMovements=sm;refunds=rf;payments=pm;cashClosings=cc;auditLogs=al;const costMap=new Map(costs.map(x=>[x.id,x.cost||0])),saleCostMap=new Map(saleCostRows.map(x=>[x.id,x]));products=products.map(p=>({...p,cost:costMap.get(p.id)||0}));sales=sales.map(x=>({...x,cost:saleCostMap.get(x.id)?.cost||0,profit:saleCostMap.get(x.id)?.profit||0}))}else{stocktakes=[];stockMovements=[];refunds=[];payments=[];cashClosings=[];auditLogs=[];products=products.map(p=>({...p,cost:0}));sales=sales.map(x=>({...x,cost:0,profit:0}))}renderAll()}
+async function reloadAll(){const manager=staffRole==="owner"||staffRole==="manager",cashier=staffRole==="cashier";const [productRows,saleRows,purchaseRows,peopleRows,expenseRows]=await Promise.all([getRows("products"),(manager||cashier)?getRows("sales"):Promise.resolve([]),manager?getRows("purchases"):Promise.resolve([]),(manager||cashier)?getRows("people"):Promise.resolve([]),manager?getRows("expenses"):Promise.resolve([])]);products=productRows;sales=saleRows;purchases=purchaseRows;people=peopleRows;expenses=expenseRows;if(manager){const [costs,saleCostRows,st,sm,rf,pm,cc,al]=await Promise.all([getRows("productCosts"),getRows("saleCosts"),getRecentRows("stocktakes"),getRecentRows("stockMovements"),getRecentRows("refunds"),getRecentRows("payments"),getRecentRows("cashClosings"),getRecentRows("auditLogs")]);stocktakes=st;stockMovements=sm;refunds=rf;payments=pm;cashClosings=cc;auditLogs=al;const costMap=new Map(costs.map(x=>[x.id,x.cost||0])),saleCostMap=new Map(saleCostRows.map(x=>[x.id,x]));products=products.map(p=>({...p,cost:costMap.get(p.id)||0}));sales=sales.map(x=>({...x,cost:saleCostMap.get(x.id)?.cost||0,profit:saleCostMap.get(x.id)?.profit||0}))}else{stocktakes=[];stockMovements=[];refunds=[];payments=[];cashClosings=[];auditLogs=[];products=products.map(p=>({...p,cost:0}));sales=sales.map(x=>({...x,cost:0,profit:0}))}renderAll();renderBranchRows()}
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 let productPage=1;
 function filteredProducts(){const q=String($("productSearch")?.value||"").trim().toLowerCase();return products.filter(p=>!q||[p.name,p.sku,p.category].some(v=>String(v||"").toLowerCase().includes(q)))}

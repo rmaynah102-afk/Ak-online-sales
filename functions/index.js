@@ -2317,3 +2317,35 @@ exports.publishShopPosRealtimeRevision = functions.firestore
     }, { merge: true });
     return null;
   });
+
+
+// Keep branch and staff-control changes on the same low-payload realtime feed.
+exports.publishShopBranchRealtimeRevision = functions.firestore
+  .document("shops/{shopId}/branches/{branchId}")
+  .onWrite(async (change, context) => {
+    const shopId = String(context.params.shopId || "");
+    if (!shopId) return null;
+    await db.collection("shops").doc(shopId).collection("posMeta").doc("sync").set({
+      revision: admin.firestore.FieldValue.increment(1),
+      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+      lastCollection: "branches",
+      lastChangeType: !change.before.exists ? "created" : !change.after.exists ? "deleted" : "updated"
+    }, { merge: true });
+    return null;
+  });
+
+exports.publishShopMemberRealtimeRevision = functions.firestore
+  .document("shopMembers/{memberUid}")
+  .onWrite(async (change, context) => {
+    const before = change.before.exists ? (change.before.data() || {}) : {};
+    const after = change.after.exists ? (change.after.data() || {}) : {};
+    const shopId = String(after.shopId || before.shopId || "");
+    if (!shopId) return null;
+    await db.collection("shops").doc(shopId).collection("posMeta").doc("sync").set({
+      revision: admin.firestore.FieldValue.increment(1),
+      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+      lastCollection: "shopMembers",
+      lastChangeType: !change.before.exists ? "created" : !change.after.exists ? "deleted" : "updated"
+    }, { merge: true });
+    return null;
+  });

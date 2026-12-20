@@ -2350,3 +2350,50 @@ exports.publishShopMemberRealtimeRevision = functions.firestore
     }, { merge: true });
     return null;
   });
+
+
+// Edit only non-identity shop profile fields from the Platform Owner APK.
+// Primary Gmail / UID / custom claims are immutable here to protect Google login.
+exports.updateShopAccountProfile = functions.https.onCall(async (data, context) => {
+  const actor = requireAdmin(context);
+  const uid = String(data.uid || "").trim();
+  const shopName = String(data.shopName || "").trim();
+  const industryType = String(data.industryType || "").trim().toLowerCase();
+  const allowedIndustryTypes = new Set([
+    "general","grocery","hardware","electronics","mobile","gold","restaurant",
+    "cosmetics","fashion","auto_parts","pharmacy","construction","wholesale",
+    "beauty","hotel","laundry","stationery","online","other"
+  ]);
+  if (!uid || uid.length > 128 || uid === context.auth.uid) {
+    throw new functions.https.HttpsError("invalid-argument", "ဆိုင်အကောင့် ID မမှန်ပါ။");
+  }
+  if (shopName.length < 2 || shopName.length > 100 || !allowedIndustryTypes.has(industryType)) {
+    throw new functions.https.HttpsError("invalid-argument", "ဆိုင်အမည် သို့မဟုတ် လုပ်ငန်းအမျိုးအစားကို စစ်ဆေးပါ။");
+  }
+  const account = await admin.auth().getUser(uid);
+  if (String(account.email || "").trim().toLowerCase() === OWNER_EMAIL ||
+      account.customClaims?.platformAdmin === true) {
+    throw new functions.https.HttpsError("permission-denied", "Platform Owner အကောင့်ကို ဆိုင်စာရင်းအဖြစ် ပြင်၍မရပါ။");
+  }
+  const ref = db.collection("licenses").doc(uid);
+  let previous = null;
+  await db.runTransaction(async tx => {
+    const snap = await tx.get(ref);
+    if (!snap.exists) throw new functions.https.HttpsError("not-found", "ဆိုင် License မတွေ့ပါ။");
+    previous = snap.data() || {};
+    tx.update(ref, {
+      shopName, industryType,
+      profileUpdatedAt: admin.firestore.FieldValue.serverTimestamp(),
+      profileUpdatedBy: actor,
+      updatedAt: admin.firestore.FieldValue.serverTimestamp()
+    });
+  });
+  await db.collection("platformAuditLogs").add({
+    action: "company_shop_profile_updated",
+    targetUid: uid, targetEmail: String(account.email || previous?.email || ""),
+    shopName, industryType, previousShopName: String(previous?.shopName || ""),
+    previousIndustryType: String(previous?.industryType || ""), actor,
+    createdAt: admin.firestore.FieldValue.serverTimestamp()
+  });
+  return { ok: true, uid, shopName, industryType };
+});

@@ -2107,3 +2107,140 @@ exports.setCompanyReleaseStatus = functions.https.onCall(async (data, context) =
   });
   return { ok: true, releaseId, status };
 });
+
+
+// Branch management is tenant-scoped and always uses the shop's verified
+// owner/manager identity. Branches are stored outside user UID paths.
+async function requireBranchManager(context) {
+  const identity = await workspaceIdentity(context);
+  await verifyWorkspaceMember(context, identity);
+  if (!["owner", "manager"].includes(identity.role)) {
+    throw new functions.https.HttpsError("permission-denied", "ဆိုင်ခွဲစီမံခန့်ခွဲခွင့်သည် ဆိုင်ရှင်/မန်နေဂျာတွင်သာ ရှိသည်။");
+  }
+  return identity;
+}
+
+function cleanBranchCode(value) {
+  return String(value || "").trim().toUpperCase();
+}
+
+function validateBranchInput(data) {
+  const code = cleanBranchCode(data.code);
+  const name = String(data.name || "").trim();
+  const address = String(data.address || "").trim();
+  const phone = String(data.phone || "").trim();
+  if (!/^[A-Z0-9][A-Z0-9_-]{0,19}$/.test(code)) {
+    throw new functions.https.HttpsError("invalid-argument", "ဆိုင်ခွဲ Code ကို A-Z, 0-9, - နှင့် _ သုံးပြီး ၂၀ လုံးအတွင်း ထည့်ပါ။");
+  }
+  if (name.length < 2 || name.length > 100 || address.length > 250 || phone.length > 40) {
+    throw new functions.https.HttpsError("invalid-argument", "ဆိုင်ခွဲအမည်/လိပ်စာ/ဖုန်း အချက်အလက်ကို စစ်ဆေးပါ။");
+  }
+  return { code, name, address, phone };
+}
+
+exports.listShopBranches = functions.https.onCall(async (data, context) => {
+  const identity = await workspaceIdentity(context);
+  await verifyWorkspaceMember(context, identity);
+  const branches = db.collection("shops").doc(identity.shopId).collection("branches");
+  const mainRef = branches.doc("MAIN");
+  await db.runTransaction(async tx => {
+    const current = await tx.get(mainRef);
+    if (!current.exists) {
+      tx.create(mainRef, {
+        code: "MAIN", name: "ပင်မဆိုင်", address: "", phone: "",
+        status: "active", isPrimary: true,
+        createdAt: admin.firestore.FieldValue.serverTimestamp(),
+        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+        createdBy: context.auth.uid
+      });
+    }
+  });
+  const snap = await branches.orderBy("code", "asc").limit(50).get();
+  return {
+    branches: snap.docs.map(doc => {
+      const x = doc.data() || {};
+      return {
+        id: doc.id, code: String(x.code || doc.id), name: String(x.name || ""),
+        address: String(x.address || ""), phone: String(x.phone || ""),
+        status: String(x.status || "active"), isPrimary: x.isPrimary === true,
+        createdAt: x.createdAt?.toDate ? x.createdAt.toDate().toISOString() : ""
+      };
+    })
+  };
+});
+
+exports.createShopBranch = functions.https.onCall(async (data, context) => {
+  const identity = await requireBranchManager(context);
+  const input = validateBranchInput(data || {});
+  if (input.code === "MAIN") {
+    throw new functions.https.HttpsError("already-exists", "MAIN Code ကို ပင်မဆိုင်အတွက် သီးသန့်ထားသည်။");
+  }
+  const root = db.collection("shops").doc(identity.shopId).collection("branches");
+  const ref = root.doc(input.code);
+  await db.runTransaction(async tx => {
+    const [existing, all] = await Promise.all([tx.get(ref), tx.get(root)]);
+    if (existing.exists) throw new functions.https.HttpsError("already-exists", "ဤဆိုင်ခွဲ Code ရှိပြီးသားဖြစ်သည်။");
+    if (all.size >= 50) throw new functions.https.HttpsError("resource-exhausted", "ဆိုင်ခွဲအများဆုံး ၅၀ ခုအထိသာ ဖန်တီးနိုင်သည်။");
+    tx.create(ref, {
+      ...input, status: "active", isPrimary: false,
+      createdAt: admin.firestore.FieldValue.serverTimestamp(),
+      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+      createdBy: context.auth.uid
+    });
+  });
+  await db.collection("shops").doc(identity.shopId).collection("audit")
+    .add({ action: "branch.create", branchId: ref.id, ...input,
+      actorUid: context.auth.uid, actorEmail: context.auth.token.email || "",
+      createdAt: admin.firestore.FieldValue.serverTimestamp() });
+  return { ok: true, branchId: ref.id, ...input, status: "active" };
+});
+
+exports.updateShopBranch = functions.https.onCall(async (data, context) => {
+  const identity = await requireBranchManager(context);
+  const branchId = cleanBranchCode(data.branchId);
+  if (!branchId || !/^[A-Z0-9][A-Z0-9_-]{0,19}$/.test(branchId)) {
+    throw new functions.https.HttpsError("invalid-argument", "ဆိုင်ခွဲ Code မမှန်ပါ။");
+  }
+  const input = validateBranchInput({ ...data, code: branchId });
+  const ref = db.collection("shops").doc(identity.shopId).collection("branches").doc(branchId);
+  await db.runTransaction(async tx => {
+    const snap = await tx.get(ref);
+    if (!snap.exists) throw new functions.https.HttpsError("not-found", "ဆိုင်ခွဲ မတွေ့ပါ။");
+    tx.update(ref, {
+      name: input.name, address: input.address, phone: input.phone,
+      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+      updatedBy: context.auth.uid
+    });
+  });
+  await db.collection("shops").doc(identity.shopId).collection("audit")
+    .add({ action: "branch.update", branchId, ...input,
+      actorUid: context.auth.uid, actorEmail: context.auth.token.email || "",
+      createdAt: admin.firestore.FieldValue.serverTimestamp() });
+  return { ok: true, branchId, ...input };
+});
+
+exports.setShopBranchStatus = functions.https.onCall(async (data, context) => {
+  const identity = await requireBranchManager(context);
+  const branchId = cleanBranchCode(data.branchId);
+  const status = String(data.status || "").trim().toLowerCase();
+  if (!branchId || !["active", "suspended"].includes(status)) {
+    throw new functions.https.HttpsError("invalid-argument", "ဆိုင်ခွဲ Code သို့မဟုတ် Status မမှန်ပါ။");
+  }
+  if (branchId === "MAIN" && status !== "active") {
+    throw new functions.https.HttpsError("failed-precondition", "ပင်မဆိုင် MAIN ကို ပိတ်၍မရပါ။");
+  }
+  const ref = db.collection("shops").doc(identity.shopId).collection("branches").doc(branchId);
+  await db.runTransaction(async tx => {
+    const snap = await tx.get(ref);
+    if (!snap.exists) throw new functions.https.HttpsError("not-found", "ဆိုင်ခွဲ မတွေ့ပါ။");
+    tx.update(ref, {
+      status, updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+      updatedBy: context.auth.uid
+    });
+  });
+  await db.collection("shops").doc(identity.shopId).collection("audit")
+    .add({ action: "branch.status", branchId, status,
+      actorUid: context.auth.uid, actorEmail: context.auth.token.email || "",
+      createdAt: admin.firestore.FieldValue.serverTimestamp() });
+  return { ok: true, branchId, status };
+});

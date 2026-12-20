@@ -69,7 +69,7 @@ jobs:
           const printerTestStart = html.indexOf('$("testPrinter").onclick=');
           const printerTestEnd = html.indexOf('$("systemPrint").onclick=', printerTestStart);
           if (printerTestStart < 0 || !html.slice(printerTestStart, printerTestEnd).includes('quickConnectPrinter')) throw new Error('Printer test must share the same native connection and print path');
-          if (html.includes('id="newPassword"') || !html.includes('id="newExpiry"') || !html.includes('httpsCallable("createShopOwnerAccount")') || !html.includes('Google Account ဖိတ်ကြားချက်')) throw new Error('Google-only shop owner invitation flow is missing');
+          if (html.includes('id="newPassword"') || !html.includes('id="newExpiry"') || !html.includes('async function createOwnerInvitesDirectly(email,secondEmail,shopName,industryType,expiryDate)') || !html.includes('await createOwnerInvitesDirectly(email,secondEmail,shopName,$("shopIndustry").value,expiryDate)') || !html.includes('id="secondOwnerEmail"') || !html.includes('Google Account ဖိတ်ကြားချက် ဖန်တီးနေသည်')) throw new Error('Google-only two-owner shop invitation flow is missing');
           const functions = fs.readFileSync('functions/index.js', 'utf8');
           if (!functions.includes('exports.createShopOwnerAccount') || !functions.includes('exports.claimOwnerProvisioning') || !functions.includes('sign_in_provider !== "google.com"')) throw new Error('Google-only owner provisioning and claim flow is missing');
           if (!functions.includes('async function setShopMemberOwnerClaims(uid, shopId)') || !functions.includes('await setShopMemberOwnerClaims(context.auth.uid, shopId)')) throw new Error('Secondary owner must keep the primary shop tenant ID on every Google login');

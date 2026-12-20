@@ -76,7 +76,11 @@ jobs:
           if (!functions.includes('if (secondEmail && (!/^[^ @]+@[^ @]+[.][^ @]+$/.test(secondEmail)')) throw new Error('Second owner Gmail must be optional');
           if (!html.includes('httpsCallable("createShopOwnerAccount")') || !html.includes('httpsCallable("claimOwnerProvisioning")')) throw new Error('Owner invitation and claims must use secure server functions');
           if (!functions.includes('async function setShopMemberOwnerClaims(uid, shopId)') || !functions.includes('await setShopMemberOwnerClaims(context.auth.uid, shopId)')) throw new Error('Secondary owner must keep primary shop tenant ID on every Google login');
-          console.log('Single Google login, automatic role routing, optional second owner, passwordless staff claim, safe legacy revocation and logout checks passed.');
+          const staffClaim = functions.slice(functions.indexOf('exports.claimShopInviteCode'), functions.indexOf('exports.listShopStaff'));
+          if (!staffClaim.includes('sign_in_provider !== "google.com"') || !staffClaim.includes('member.role === "owner"') || !staffClaim.includes('pendingOwnerInvites') || !staffClaim.includes('license.status !== "pending_payment"')) throw new Error('Staff claim must verify Google, protect owner role and clear only pending trial licenses');
+          if (!html.includes('id="ownerShopEditPanel"') || !html.includes('data-edit-shop-profile') || !html.includes('httpsCallable("updateShopAccountProfile")') || !functions.includes('exports.updateShopAccountProfile')) throw new Error('Direct per-shop editing in Platform Owner APK is missing');
+          if (!html.includes('httpsCallable("updateCompanyShopExpiry")') || !html.includes('httpsCallable("setPlatformUserAccess")')) throw new Error('License expiry and suspend controls must use audited server callables');
+          console.log('Single Google login, automatic role routing, optional second owner, staff security, direct account editing and logout checks passed.');
           NODE
       - name: Verify purchase order, stock receiving, CSV and logout repairs
         run: |
@@ -240,6 +244,32 @@ jobs:
             if (!rules.includes(token)) throw new Error('Missing public invoice Firestore rule: ' + token);
           }
           console.log('Free-tier Worker online invoice, random token, 30-day expiry, no-list and tenant-sale binding checks passed.');
+          NODE
+      - name: Functionally test SKU and barcode-to-sale matching
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const assert = require('node:assert/strict');
+          const html = fs.readFileSync('v2/index.html', 'utf8');
+          const start = html.indexOf('function normalizeProductCode');
+          const end = html.indexOf('$("saleBarcodeInput")', start);
+          if (start < 0 || end < 0) throw new Error('Barcode lookup helpers are missing or malformed.');
+          const helpers = html.slice(start, end);
+          const findProduct = new Function('products', helpers + '\\nreturn findSaleProductByCode;');
+          const products = [
+            { id: 'sku-1', sku: 'AK 001' },
+            { id: 'ean-2', ean: '4901234567894' },
+            { id: 'upc-3', upc: '012345678905' },
+            { id: 'gtin-4', gtin: 'GTIN-ABC-04' }
+          ];
+          const find = findProduct(products);
+          assert.equal(find(' ak001 ')?.id, 'sku-1');
+          assert.equal(find('4901234567894')?.id, 'ean-2');
+          assert.equal(find('012345678905')?.id, 'upc-3');
+          assert.equal(find('gtin-abc-04')?.id, 'gtin-4');
+          assert.equal(find('NOT-FOUND'), null);
+          if (!helpers.includes('replace(/\\\\s+/g,"")')) throw new Error('Barcode whitespace normalization is incorrect.');
+          console.log('SKU, EAN, UPC, GTIN lookup, case/space normalization and not-found behavior passed.');
           NODE
       - name: Validate Company Control Center portal JavaScript
         run: |

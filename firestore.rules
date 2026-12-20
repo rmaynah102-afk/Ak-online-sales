@@ -90,7 +90,7 @@ service cloud.firestore {
     function canReadPosCollection(shopId, collection) {
       return isPosShopOwner(shopId)
         || (collection == 'products' && hasShopMemberRole(shopId, ['manager','cashier','employee']))
-        || (collection == 'sales' && hasShopMemberRole(shopId, ['manager','cashier']))
+        || (collection == 'sales' && hasShopMemberRole(shopId, ['manager','cashier','employee']))
         || (collection == 'purchases' && hasShopMemberRole(shopId, ['manager']))
         || (collection == 'people' && hasShopMemberRole(shopId, ['manager','cashier']))
         || (collection == 'payments' && hasShopMemberRole(shopId, ['manager','cashier']))
@@ -100,7 +100,7 @@ service cloud.firestore {
     }
 
     function cashierSaleDiscountIsZero(shopId, data) {
-      return !hasShopMemberRole(shopId, ['cashier'])
+      return !hasShopMemberRole(shopId, ['cashier','employee'])
         || !data.keys().hasAny(['discount'])
         || (data.discount is number && data.discount == 0);
     }
@@ -108,21 +108,21 @@ service cloud.firestore {
     function canCreatePosCollection(shopId, collection) {
       return isPosShopOwner(shopId)
         || (collection == 'products' && hasShopMemberRole(shopId, ['manager']))
-        || (collection == 'sales' && hasShopMemberRole(shopId, ['manager','cashier']))
+        || (collection == 'sales' && hasShopMemberRole(shopId, ['manager','cashier','employee']))
         || (collection == 'purchases' && hasShopMemberRole(shopId, ['manager']))
         || (collection == 'people' && hasShopMemberRole(shopId, ['manager','cashier']))
         || (collection == 'payments' && hasShopMemberRole(shopId, ['manager']))
         || (collection == 'settings' && hasShopMemberRole(shopId, ['manager']))
         || (collection == 'expenses' && hasShopMemberRole(shopId, ['manager']))
         || (collection in ['productCosts','saleCosts','stocktakes','stockMovements','refunds','cashClosings'] && hasShopMemberRole(shopId, ['manager']))
-        || (collection == 'auditLogs' && hasShopMemberRole(shopId, ['manager','cashier']))
+        || (collection == 'auditLogs' && hasShopMemberRole(shopId, ['manager','cashier','employee']))
 
     }
 
     function canUpdateProduct(shopId) {
       return (request.auth != null && request.auth.uid == shopId && activeShopLicense(shopId))
         || hasShopMemberRole(shopId, ['owner','manager'])
-        || (hasShopMemberRole(shopId, ['cashier'])
+        || (hasShopMemberRole(shopId, ['cashier','employee'])
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stock']));
     }
 
@@ -162,7 +162,7 @@ service cloud.firestore {
       allow create: if (collection != 'settings' || documentId == 'shopProfile')
         && (canCreatePosCollection(shopId, collection)
           || (collection == 'stockMovements'
-            && hasShopMemberRole(shopId, ['cashier'])
+            && hasShopMemberRole(shopId, ['cashier','employee'])
             && request.resource.data.type == 'SALE_OUT'
             && request.resource.data.quantity is number
             && request.resource.data.quantity < 0)
@@ -180,7 +180,7 @@ service cloud.firestore {
           || posRecordHasNoCostFields(request.resource.data))
         && (collection != 'sales' || cashierSaleDiscountIsZero(shopId, request.resource.data))
         && (collection != 'stockMovements'
-          || request.resource.data.keys().hasOnly(['productId','productName','type','quantity','reason','offlineQueued','createdAt','createdBy','referenceId']));
+          || request.resource.data.keys().hasOnly(['productId','productName','type','quantity','reason','offlineQueued','createdAt','createdBy','referenceId','branchId']));
       allow update: if (collection != 'settings' || documentId == 'shopProfile')
         && canUpdatePosCollection(shopId, collection)
         && (collection != 'products' || (request.resource.data.stock is number && request.resource.data.stock >= 0))

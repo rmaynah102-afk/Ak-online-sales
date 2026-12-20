@@ -44,7 +44,7 @@ jobs:
           node - <<'NODE'
           const fs = require('fs');
           const h = fs.readFileSync('v2/index.html', 'utf8');
-          for (const id of ['loginPanel','ownerPanel','shopPanel','licenseRows','productRows','saleRows','purchaseRows','reportProfit','exportData']) {
+          for (const id of ['loginPanel','ownerPanel','shopPanel','licenseRows','productRows','saleRows','purchaseRows','reportProfit','exportData','saleDiscount','employeeSalesRows']) {
             if (!h.includes('id="' + id + '"')) throw new Error('Missing required app element: ' + id);
           }
           for (const name of ['firebase-app-compat.js','firebase-auth-compat.js','firebase-firestore-compat.js','qrcode.min.js']) {

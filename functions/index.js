@@ -1099,8 +1099,9 @@ exports.createShopInviteCode = functions.https.onCall(async (data, context) => {
 });
 
 exports.claimShopInviteCode = functions.https.onCall(async (data, context) => {
-  if (!context.auth || context.auth.token.email_verified !== true) {
-    throw new functions.https.HttpsError("unauthenticated", "ကိုယ်ပိုင် Gmail ဖြင့် Login ဝင်ပြီး Email အတည်ပြုပါ။");
+  if (!context.auth || context.auth.token.email_verified !== true ||
+      context.auth.token.firebase?.sign_in_provider !== "google.com") {
+    throw new functions.https.HttpsError("unauthenticated", "Google ဖြင့် Login ဝင်ပြီး အတည်ပြုထားသော Gmail ကိုသာ အသုံးပြုပါ။");
   }
   const code = String(data.code || "").trim().toUpperCase();
   if (!/^[A-F0-9]{10}$/.test(code)) {

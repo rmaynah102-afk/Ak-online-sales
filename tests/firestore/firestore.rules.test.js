@@ -335,6 +335,39 @@ describe('AK Sale Firestore security baseline', function () {
     await assertFails(batch.commit());
   });
 
+  it('allows the verified Platform Owner to invite one shop Gmail without a second owner Gmail', async () => {
+    const ownerDb = testEnv.authenticatedContext('platform-owner-uid', {
+      email: 'painglin102@gmail.com', email_verified: true,
+      firebase: { sign_in_provider: 'google.com' },
+    }).firestore();
+    await assertSucceeds(setDoc(doc(ownerDb, 'platformMeta', 'shopCapacity'), {
+      activeShopCount: 0, updatedAt: serverTimestamp(),
+    }));
+    const email = 'single-owner@example.com';
+    const invite = doc(ownerDb, 'pendingOwnerInvites', email);
+    await assertSucceeds(setDoc(invite, {
+      email,
+      shopName: 'Single Owner Shop',
+      industryType: 'hardware',
+      status: 'pending',
+      platformOwnerApproved: true,
+      expiresAt: futureTimestamp(2),
+      invitedBy: 'painglin102@gmail.com',
+      updatedAt: serverTimestamp(),
+    }));
+    await assertSucceeds(getDoc(invite));
+    await assertSucceeds(getDocs(collection(ownerDb, 'pendingOwnerInvites')));
+    const stranger = testEnv.authenticatedContext('stranger', {
+      email: 'stranger@example.com', email_verified: true,
+      firebase: { sign_in_provider: 'google.com' },
+    }).firestore();
+    await assertFails(setDoc(doc(stranger, 'pendingOwnerInvites', 'fake@example.com'), {
+      email: 'fake@example.com', shopName: 'Fake Shop', industryType: 'hardware',
+      status: 'pending', platformOwnerApproved: true, expiresAt: futureTimestamp(2),
+      invitedBy: 'stranger@example.com', updatedAt: serverTimestamp(),
+    }));
+  });
+
   it('allows shop managers to access shop profile settings but denies cashiers', async () => {
     await seedLicense('shop-a');
     await testEnv.withSecurityRulesDisabled(async context => {
@@ -548,6 +581,43 @@ describe('AK Sale Firestore security baseline', function () {
       });
     });
   }
+
+  it('allows the same shop-owner Google account to use two devices without a second Gmail', async () => {
+    await seedLicense('shop-a');
+    await seedPrivateData('shop-a');
+    const phoneA = testEnv.authenticatedContext('shop-a', {
+      email: 'shop-a@example.com', email_verified: true,
+      firebase: { sign_in_provider: 'google.com' },
+    }).firestore();
+    const phoneB = testEnv.authenticatedContext('shop-a', {
+      email: 'shop-a@example.com', email_verified: true,
+      firebase: { sign_in_provider: 'google.com' },
+    }).firestore();
+    await assertSucceeds(getDoc(doc(phoneA, 'users', 'shop-a', 'private', 'posData')));
+    await assertSucceeds(getDoc(doc(phoneB, 'users', 'shop-a', 'private', 'posData')));
+  });
+
+  it('allows the same Google staff account to use two devices under its existing shop membership', async () => {
+    await seedLicense('shop-a');
+    await seedMember('staff-a', 'shop-a', 'cashier');
+    await testEnv.withSecurityRulesDisabled(async context => {
+      await setDoc(doc(context.firestore(), 'shops', 'shop-a', 'pos', 'sales', 'records', 'sale-1'), {
+        total: 12000,
+      });
+    });
+    const phoneA = testEnv.authenticatedContext('staff-a', {
+      email: 'staff-a@example.com', email_verified: true,
+      firebase: { sign_in_provider: 'google.com' },
+    }).firestore();
+    const phoneB = testEnv.authenticatedContext('staff-a', {
+      email: 'staff-a@example.com', email_verified: true,
+      firebase: { sign_in_provider: 'google.com' },
+    }).firestore();
+    await assertSucceeds(getDoc(doc(phoneA, 'shopMembers', 'staff-a')));
+    await assertSucceeds(getDoc(doc(phoneB, 'shopMembers', 'staff-a')));
+    await assertSucceeds(getDoc(doc(phoneA, 'shops', 'shop-a', 'pos', 'sales', 'records', 'sale-1')));
+    await assertSucceeds(getDoc(doc(phoneB, 'shops', 'shop-a', 'pos', 'sales', 'records', 'sale-1')));
+  });
 
   it('enforces cashier permissions on tenant-scoped POS collections', async () => {
     await seedLicense('shop-a');

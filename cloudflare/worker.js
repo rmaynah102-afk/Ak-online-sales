@@ -34,6 +34,10 @@ const ALLOWED_FUNCTIONS = new Set([
   "listGlobalAnnouncements",
   "loadShopWorkspace",
   "saveShopWorkspace",
+  "listShopBranches",
+  "createShopBranch",
+  "updateShopBranch",
+  "setShopBranchStatus",
   "akAiGenerateAd",
   "akAiSecurityReview"
 ]);

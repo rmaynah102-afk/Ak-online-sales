@@ -2509,7 +2509,13 @@ exports.updateShopProfile = functions.https.onCall(async (data, context) => {
   }
 
   let hasHistory = current.currencyLocked === true;
-  if (changingCurrency && !hasHistory) {
+  if (changingCurrency && hasHistory) {
+    throw new functions.https.HttpsError(
+      "failed-precondition",
+      "ကုန်ပစ္စည်း၊ အရောင်း သို့မဟုတ် အဝယ်စာရင်း သိမ်းပြီးနောက် အခြေခံငွေကြေးကို ပြောင်း၍မရပါ။"
+    );
+  }
+  if (changingCurrency) {
     const root = db.collection("shops").doc(identity.shopId).collection("pos");
     const [products, sales, purchases] = await Promise.all([
       root.doc("products").collection("records").limit(1).get(),

@@ -182,7 +182,7 @@ jobs:
           const required = [
             'id="saleBarcodeInput"',
             'function findSaleProductByCode',
-            'p.sku,p.barcode,p.code',
+            'const codes=[product.sku,product.barcode,product.code,product.ean,product.upc,product.gtin]',
             'id="salePay"',
             '<option value="kpay">KPay</option>',
             '<option value="wavepay">WavePay</option>',

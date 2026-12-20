@@ -465,7 +465,11 @@ export default {
 
     // The Company Control Center is served as a separate static portal on the same
     // AK edge host. Firebase remains its authenticated source of truth.
-    if (request.method === "GET" && (pathname === "/company" || pathname.startsWith("/company/"))) {
+    const isCompanyResource = pathname === "/company"
+      || pathname.startsWith("/company/")
+      || pathname === "/firebase-config.js"
+      || pathname === "/v2/icon.svg";
+    if (request.method === "GET" && isCompanyResource) {
       if (!env.ASSETS || typeof env.ASSETS.fetch !== "function") {
         return json({ ok: false, error: "company_portal_assets_unavailable" }, 503, origin);
       }

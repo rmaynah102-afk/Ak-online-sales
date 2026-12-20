@@ -261,7 +261,7 @@ service cloud.firestore {
         && activeShopLicense(request.resource.data.shopId)
         && exists(/databases/$(database)/documents/pendingOwnerInvites/$(request.auth.token.email))
         && get(/databases/$(database)/documents/pendingOwnerInvites/$(request.auth.token.email)).data.email == request.auth.token.email
-        && get(/databases/$(database)/documents/pendingOwnerInvites/$(request.auth.token.email)).data.secondaryOwner == true
+        && get(/databases/$(database)/documents/pendingOwnerInvites/$(request.auth.token.email)).data.get('secondaryOwner', false) == true
         && get(/databases/$(database)/documents/pendingOwnerInvites/$(request.auth.token.email)).data.platformOwnerApproved == true
         && get(/databases/$(database)/documents/pendingOwnerInvites/$(request.auth.token.email)).data.shopId == request.resource.data.shopId
         && get(/databases/$(database)/documents/pendingOwnerInvites/$(request.auth.token.email)).data.status == 'pending-secondary'
@@ -521,7 +521,7 @@ service cloud.firestore {
                 && request.resource.data.secondEmail.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$')
                 && request.resource.data.secondEmail != email)))
           || (request.resource.data.status == 'pending-secondary'
-            && request.resource.data.secondaryOwner == true
+            && request.resource.data.get('secondaryOwner', false) == true
             && request.resource.data.platformOwnerApproved == true
             && request.resource.data.primaryEmail is string
             && request.resource.data.primaryEmail.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$')
@@ -534,7 +534,7 @@ service cloud.firestore {
           && request.auth.token.firebase.sign_in_provider == 'google.com'
           && request.auth.token.email == email
           && resource.data.email == email
-          && resource.data.secondaryOwner != true
+          && resource.data.get('secondaryOwner', false) != true
           && resource.data.status == 'pending'
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','claimedUid','claimedAt'])
           && request.resource.data.status == 'claimed'
@@ -546,7 +546,7 @@ service cloud.firestore {
           && request.auth.token.email_verified == true
           && request.auth.token.firebase.sign_in_provider == 'google.com'
           && request.auth.token.email == resource.data.primaryEmail
-          && resource.data.secondaryOwner == true
+          && resource.data.get('secondaryOwner', false) == true
           && resource.data.platformOwnerApproved == true
           && resource.data.status == 'pending-secondary'
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['shopId','primaryOwnerUid','primaryOwnerEmail','primaryOwnerVerified','linkedAt','updatedAt'])
@@ -563,7 +563,7 @@ service cloud.firestore {
           && request.auth.token.firebase.sign_in_provider == 'google.com'
           && request.auth.token.email == email
           && resource.data.email == email
-          && resource.data.secondaryOwner == true
+          && resource.data.get('secondaryOwner', false) == true
           && resource.data.platformOwnerApproved == true
           && resource.data.status == 'pending-secondary'
           && resource.data.shopId is string
@@ -594,7 +594,7 @@ service cloud.firestore {
           && request.auth.token.email_verified == true
           && request.auth.token.firebase.sign_in_provider == 'google.com'
           && exists(/databases/$(database)/documents/pendingOwnerInvites/$(request.auth.token.email))
-          && get(/databases/$(database)/documents/pendingOwnerInvites/$(request.auth.token.email)).data.secondaryOwner == true
+          && get(/databases/$(database)/documents/pendingOwnerInvites/$(request.auth.token.email)).data.get('secondaryOwner', false) == true
           && get(/databases/$(database)/documents/pendingOwnerInvites/$(request.auth.token.email)).data.platformOwnerApproved == true
           && get(/databases/$(database)/documents/pendingOwnerInvites/$(request.auth.token.email)).data.shopId == userId
           && get(/databases/$(database)/documents/pendingOwnerInvites/$(request.auth.token.email)).data.status in ['pending-secondary','claimed-secondary'])
@@ -676,7 +676,7 @@ service cloud.firestore {
           && resource.data.expiresAt is timestamp
           && resource.data.expiresAt > request.time
           && exists(/databases/$(database)/documents/pendingOwnerInvites/$(request.auth.token.email))
-          && get(/databases/$(database)/documents/pendingOwnerInvites/$(request.auth.token.email)).data.secondaryOwner == true
+          && get(/databases/$(database)/documents/pendingOwnerInvites/$(request.auth.token.email)).data.get('secondaryOwner', false) == true
           && get(/databases/$(database)/documents/pendingOwnerInvites/$(request.auth.token.email)).data.platformOwnerApproved == true
           && get(/databases/$(database)/documents/pendingOwnerInvites/$(request.auth.token.email)).data.shopId == userId
           && get(/databases/$(database)/documents/pendingOwnerInvites/$(request.auth.token.email)).data.status == 'pending-secondary'

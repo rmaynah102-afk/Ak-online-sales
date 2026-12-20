@@ -4,6 +4,7 @@ on:
     branches: [ak-pos-2.1.317-professional-base, ak-pos-2.1.317-account-printer-refactor, work/2.1.317-all-requested-updates, work/2.1.317-support-diagnostics-update, work/2.1.300-based-on-317-repair, work/company-control-center-v1]
     paths:
       - "v2/**"
+      - "company/**"
       - "native/**"
       - "scripts/**"
       - "functions/**"
@@ -193,6 +194,24 @@ jobs:
           }
           console.log('Free-tier Worker online invoice, random token, 30-day expiry, no-list and tenant-sale binding checks passed.');
           NODE
+      - name: Validate Company Control Center portal JavaScript
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const html = fs.readFileSync('company/index.html', 'utf8');
+          const blocks = [...html.matchAll(/<script\\b[^>]*>([\\s\\S]*?)<\\/script\\s*>/gi)]
+            .map(match => match[1]).filter(code => code.trim());
+          if (!blocks.length) throw new Error('Company portal has no inline application code');
+          fs.writeFileSync('/tmp/ak-company-portal-check.js', blocks.join('\\n;\\n'));
+          for (const token of [
+            'getCompanyDashboard', 'listCompanyShops', 'createShopOwnerAccount',
+            'recordCompanyPayment', 'listCompanySupportTickets',
+            'createCompanyRelease', 'listCompanyAuditLogs',
+            'sign_in_provider', 'painglin102@gmail.com'
+          ]) if (!html.includes(token)) throw new Error('Company portal missing: ' + token);
+          console.log('Company Control Center structure and callable integration checks passed');
+          NODE
+          node --check /tmp/ak-company-portal-check.js
       - name: Install isolated Firestore test dependencies
         run: npm --prefix tests/firestore install
       - name: Run Firestore Security Rules emulator tests

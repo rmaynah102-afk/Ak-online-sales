@@ -463,6 +463,17 @@ export default {
     const origin = request.headers.get("Origin");
     const pathname = url.pathname.replace(/\/+$/, "") || "/";
 
+    // The Company Control Center is served as a separate static portal on the same
+    // AK edge host. Firebase remains its authenticated source of truth.
+    if (request.method === "GET" && (pathname === "/company" || pathname.startsWith("/company/"))) {
+      if (!env.ASSETS || typeof env.ASSETS.fetch !== "function") {
+        return json({ ok: false, error: "company_portal_assets_unavailable" }, 503, origin);
+      }
+      const assetUrl = new URL(request.url);
+      if (pathname === "/company") assetUrl.pathname = "/company/";
+      return env.ASSETS.fetch(new Request(assetUrl, request));
+    }
+
     // Public download landing page: accept the root URL, with or without a
     // trailing slash, so mobile browsers do not land on a not-found route.
     // These read-only public routes intentionally run before API Origin checks.

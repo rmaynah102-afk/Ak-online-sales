@@ -47,26 +47,23 @@ jobs:
           console.log('Checking', blocks.length, 'inline script blocks');
           NODE
           node --check "$(node -p "require('node:os').tmpdir() + '/ak-sale-inline-check.js'")"
-      - name: Verify passwordless Google staff login and legacy account compatibility
+      - name: Verify unified Google sign-in, owner provisioning and staff control
         run: |
           node <<'NODE'
           const fs = require('node:fs');
           const html = fs.readFileSync('v2/index.html', 'utf8');
-          const section = html.match(/<section id="tab-staffManagement"[\s\S]*?<\/section>/)?.[0] || '';
-          if (!section || !section.includes('id="legacyMerchantStaffPanel" class="hidden"')) throw new Error('Legacy password-based staff panel must remain hidden');
-          if (!section.includes('<div class="card"><h3>Google Verify ဖြင့် ဝန်ထမ်းအသစ်ထည့်ရန်</h3>')) throw new Error('Google-only employee invitation panel is missing');
-          if (!html.includes('async function createMerchantStaff()') || !html.includes('return false;') || html.includes('accounts:signUp') || html.includes('merchantCodeHash')) throw new Error('Legacy Merchant Code provisioning must stay disabled; Google-only staff login is required');
-          if (html.includes('staffGateway(') || html.includes('staffGateway(path')) throw new Error('Merchant Code staff flow still depends on Cloudflare Gateway');
-          if (!html.includes('batch.update(memberRef,{status:"suspended"') || !html.includes('batch.delete(db.collection("shopStaffSlots")')) throw new Error('Merchant Code revoke flow is missing');
-          if (!html.includes('<option value="staff" hidden>Legacy ဝန်ထမ်း (Merchant Code)</option>')) throw new Error('Legacy Merchant Code login must be retained but hidden for passwordless release');
-          if (!html.includes('<option value="staffGoogle">ဝန်ထမ်း (Google Verify)</option>') || !html.includes('id="staffGoogleFields"') || !html.includes('id="approveGoogleStaffBtn"')) throw new Error('Passwordless Google-verified employee invitation and login are missing');
-          if (!html.includes('<div class="card"><h3>Google Verify ဖြင့် ဝန်ထမ်းအသစ်ထည့်ရန်</h3>')) throw new Error('Google employee invitation panel must be visible to shop owners');
-          if (!html.includes('async function claimGoogleStaffInvite') || !html.includes('httpsCallable("createShopInviteCode")') || !html.includes('httpsCallable("claimShopInviteCode")') || !html.includes('maxlength="10"')) throw new Error('Google staff invitations and claims must use the secure server functions and ten-character code');
-          if (!html.includes('httpsCallable("removeShopStaff")')) throw new Error('Google staff removal must use the secure server function');
           const functions = fs.readFileSync('functions/index.js', 'utf8');
+          const section = html.match(/<section id="tab-staffManagement"[\s\S]*?<\/section>/)?.[0] || '';
+          if (!section || !section.includes('id="googleStaffRows"') || !section.includes('id="approveGoogleStaffBtn"')) throw new Error('Google-only staff control panel is missing');
+          if (!html.includes('id="googleLoginBtn"') || !html.includes('useCredentialManager:true')) throw new Error('One Google Credential Manager login path is missing');
+          for (const legacy of ['id="loginType"','id="loginBtn"','id="ownerGoogleBtn"','id="shopGoogleBtn"','id="staffGoogleBtn"','signInWithEmailAndPassword','type="password"','createMerchantStaff']) {
+            if (html.includes(legacy)) throw new Error('Legacy login or staff provisioning still present: ' + legacy);
+          }
+          if (!html.includes('async function claimGoogleStaffInvite') || !html.includes('httpsCallable("createShopInviteCode")') || !html.includes('httpsCallable("claimShopInviteCode")') || !html.includes('maxlength="10"')) throw new Error('Google staff invites and claims must use secure server functions and ten-character codes');
+          if (!html.includes('merchantStaff===true') || !html.includes('Legacy · Login ပိတ်ထားသည်') || !html.includes('httpsCallable("removeShopStaff")')) throw new Error('Legacy staff must be blocked from sign-in but owner-removable');
           if (!functions.includes('exports.createShopInviteCode') || !functions.includes('exports.claimShopInviteCode') || !functions.includes('status: "active", merchantStaff: false, canPrint: false')) throw new Error('Google staff membership must be active and role-bound after server claim');
-          if (!functions.includes('invite.status === "claimed" && invite.claimedBy === uid') || !functions.includes('invite.email || "").trim().toLowerCase() !== email')) throw new Error('Google staff claim must support safe repeat login and verify the invited Gmail');
-          if (!html.includes('.filter(m=>m.merchantStaff!==true&&["manager","cashier","employee"].includes(m.role))')) throw new Error('Google owner accounts must not be shown as removable employees');
+          if (!functions.includes('invite.status === "claimed" && invite.claimedBy === uid') || !functions.includes('invite.email || "").trim().toLowerCase() !== email')) throw new Error('Google staff claim must support safe repeat login and verify invited Gmail');
+          if (!html.includes('function resetSignedOutState') || !html.includes('async function performLogout') || !html.includes('resetSignedOutState();status("အကောင့်မှ ထွက်ပြီးပါပြီ။")')) throw new Error('Logout reset helper must be globally callable and wired');
           const excelStart = html.indexOf('function exportExcelWorkbook');
           const excelEnd = html.indexOf('async function shareTextPayload', excelStart);
           const excel = html.slice(excelStart, excelEnd);
@@ -74,14 +71,12 @@ jobs:
           const printerTestStart = html.indexOf('$("testPrinter").onclick=');
           const printerTestEnd = html.indexOf('$("systemPrint").onclick=', printerTestStart);
           if (printerTestStart < 0 || !html.slice(printerTestStart, printerTestEnd).includes('quickConnectPrinter')) throw new Error('Printer test must share the same native connection and print path');
-          if (html.includes('id="newPassword"') || !html.includes('id="newExpiry"') || !html.includes('async function createOwnerInvitesDirectly(email,secondEmail,shopName,industryType,expiryDate)') || !html.includes('await createOwnerInvitesDirectly(email,secondEmail,shopName,$("shopIndustry").value,expiryDate)') || !html.includes('id="secondOwnerEmail"') || !html.includes('Google Account ဖိတ်ကြားချက် ဖန်တီးနေသည်')) throw new Error('Google-only two-owner shop invitation flow is missing');
-          const functions = fs.readFileSync('functions/index.js', 'utf8');
+          if (!html.includes('id="newExpiry"') || !html.includes('async function createOwnerInvitesDirectly(email,secondEmail,shopName,industryType,expiryDate)') || !html.includes('await createOwnerInvitesDirectly(email,secondEmail,shopName,$("shopIndustry").value,expiryDate)') || !html.includes('id="secondOwnerEmail"')) throw new Error('Google-only shop-owner invitation with optional second Gmail is missing');
           if (!functions.includes('exports.createShopOwnerAccount') || !functions.includes('exports.claimOwnerProvisioning') || !functions.includes('sign_in_provider !== "google.com"')) throw new Error('Google-only owner provisioning and claim flow is missing');
           if (!functions.includes('if (secondEmail && (!/^[^ @]+@[^ @]+[.][^ @]+$/.test(secondEmail)')) throw new Error('Second owner Gmail must be optional');
-          if (!html.includes('httpsCallable("createShopOwnerAccount")') || !html.includes('httpsCallable("claimOwnerProvisioning")')) throw new Error('Owner invitations and Google claims must use secure server functions, not client Firestore writes');
-          if (!functions.includes('async function setShopMemberOwnerClaims(uid, shopId)') || !functions.includes('await setShopMemberOwnerClaims(context.auth.uid, shopId)')) throw new Error('Secondary owner must keep the primary shop tenant ID on every Google login');
-          console.log('Google-only Gmail owner invitation and manual expiry checks passed.');
-          console.log('Legacy Merchant Code provisioning is disabled; Google-verified passwordless employee login checks passed.');
+          if (!html.includes('httpsCallable("createShopOwnerAccount")') || !html.includes('httpsCallable("claimOwnerProvisioning")')) throw new Error('Owner invitation and claims must use secure server functions');
+          if (!functions.includes('async function setShopMemberOwnerClaims(uid, shopId)') || !functions.includes('await setShopMemberOwnerClaims(context.auth.uid, shopId)')) throw new Error('Secondary owner must keep primary shop tenant ID on every Google login');
+          console.log('Single Google login, automatic role routing, optional second owner, passwordless staff claim, safe legacy revocation and logout checks passed.');
           NODE
       - name: Verify purchase order, stock receiving, CSV and logout repairs
         run: |

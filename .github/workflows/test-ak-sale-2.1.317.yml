@@ -282,7 +282,7 @@ jobs:
           const end = html.indexOf('const dateText=d=>', start);
           if (start < 0 || end < 0) throw new Error('Shop currency formatter is missing.');
           const currencyCode = html.slice(start, end);
-          const createFormatters = new Function('window', currencyCode + '\\nreturn {currencyCode,money,moneyEquivalent};');
+          const createFormatters = new Function('window', currencyCode + '\nreturn {currencyCode,money,moneyEquivalent};');
           let format = createFormatters({});
           assert.equal(format.currencyCode(), 'MMK');
           assert.equal(format.money(1000), '1,000 ကျပ်');

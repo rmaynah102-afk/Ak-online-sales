@@ -10,7 +10,7 @@ Myanmar-first shop management system for AK Hardware & Electrical.
 - Shop owners sign in with the invited, verified Google Account. The first successful Google login claims the pending invitation.
 - A shop-owner Google Account must match the invited Gmail; an uninvited Google Account is rejected.
 - Each shop owner can create up to 3 staff accounts.
-- Staff sign in using a 12-character Merchant Code and password; personal Gmail is not required.
+- New staff sign in with their own Google account and a one-time owner-generated invitation code; no separate staff password is required. Legacy Merchant Code/password records are retained for compatibility, but the legacy login and account-creation panel are hidden in the current release.
 - Staff roles: manager, cashier and employee.
 - Each shop's POS data is stored under its own shop UID.
 - Platform Owner controls subscription activation, suspension and expiry.
@@ -31,7 +31,7 @@ Payments are handled outside the app. There is no in-app KPay, WavePay or paymen
 
 - Firebase Authentication and Firestore are authoritative for accounts and shop data.
 - Firestore Rules enforce tenant isolation and role permissions.
-- Cloudflare Worker provides owner account provisioning and Merchant Code staff provisioning using Firebase REST APIs.
+- Platform Owner creates both owner-Gmail invitations directly through Firestore transactions and Firestore Rules; new shop owners use Google Login only and no owner-set password. Google-verified employee invitations also use Firestore transactions and same-shop tenant rules. The Cloudflare Worker is used for public invoice links and retained legacy staff endpoints.
 - Worker health endpoint: `/health`.
 - Worker public endpoint: `https://ak-sale-backend.painglin102.workers.dev`.
 - The Worker does not store Firebase service-account credentials.
@@ -48,11 +48,11 @@ Products, Hardware/Electrical categories, SKU, camera Barcode/QR scanning, cost/
 
 ## Android build
 
-GitHub Actions builds a debug APK artifact from this directory. Debug APK is for installation/testing, not a signed production release. The Android APK includes native Bluetooth Classic ESC/POS and Wi-Fi RAW TCP 9100 printing, plus Android/System Print fallback. The exact printer model, paper width and Bluetooth pairing still require an on-device test.
+GitHub Actions builds a signed production APK when the release signing key is configured; otherwise the workflow produces a debug test APK. A signed public Release is published only after the same source commit passes regression tests. The Android APK includes native Bluetooth Classic ESC/POS and Wi-Fi RAW TCP 9100 printing, plus Android/System Print fallback. The exact printer model, paper width and Bluetooth pairing still require an on-device test.
 
 ## Release checks
 
-The repository CI validates JavaScript, POS adapter behavior and Firestore security rules, then builds the Android APK. The first on-device Google login, printer and scanner end-to-end tests are still required before treating the build as production-ready.
+The repository CI validates JavaScript, POS workflows, Cloudflare Worker authentication, Firestore security rules and signed APK packaging. Actual Google login on both owner accounts, staff login, Bluetooth/Wi-Fi printer hardware, scanner models, offline multi-device synchronization and install/update behavior still require real-device acceptance testing before national rollout.
 
 
 Owner sign-in is available directly on the login screen through the always-visible Google Owner button; selecting the login type is not required for Platform Owner access.
@@ -92,3 +92,11 @@ Owner sign-in is available directly on the login screen through the always-visib
 - Receiving a purchase order is online-only because it applies a stock increase under a server-confirmed transaction. Platform Owner account provisioning, staff Google invitations/verification, license changes, cloud backup/restore, marketplace publishing, invoice-link creation, and APK updates require connectivity.
 - Offline transactions are device-local until synchronization. Two disconnected devices can both sell from stale cached stock; queued stock increments synchronize, and the owner must check for negative stock / reconcile inventory after devices reconnect. Offline mode does not guarantee live stock coordination between disconnected devices.
 - Bluetooth ESC/POS printing can work without internet once the paired printer profile is saved on that device. Wi-Fi printer printing requires the printer and Android device to be reachable on the same local network. Android System Print depends on an installed/available print service.
+
+
+### Checkout discounts and employee reporting
+- Each sale can apply a fixed MMK discount. The value is checked against the subtotal, saved on the receipt and audit record, deducted from the net sale total, and included in profit calculation.
+- Owner and manager reports include sales, discounts, paid/balance amounts and sales totals grouped by cashier. The same employee summary is included in the Excel workbook.
+
+### Android update behavior
+- The in-app Update checker compares the installed release tag with the latest signed GitHub Release and opens the APK download. Android still requires the user to confirm installation; the app does not silently replace its own APK. Live automatic JavaScript replacement is not enabled in this release.

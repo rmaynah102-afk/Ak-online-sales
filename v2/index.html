@@ -86,6 +86,20 @@ th{background:linear-gradient(180deg,#e8edf2,#cbd5df);color:#183451}
 <div class="row" style="margin-top:10px"><button id="createShopBtn">ဆိုင်ရှင်အကောင့် ဖန်တီးမည်</button></div>
 <p class="muted">Platform Owner က ဆိုင်ရှင် Gmail တစ်ခုကို ခွင့်ပြုမည်။ အဲဒီ Gmail တစ်ခုတည်းဖြင့် ဖုန်း ၂ လုံးတွင် Google Login ဝင်ပြီး ဆိုင်တစ်ဆိုင်တည်းကို အသုံးပြုနိုင်သည်။ ဒုတိယဆိုင်ရှင် Gmail ထည့်ခြင်းသည် ရွေးချယ်နိုင်သော အပိုလုပ်ဆောင်ချက်သာ ဖြစ်သည်။ သက်တမ်းကုန်လျှင် ဒေတာမဖျက်ဘဲ ဝင်ခွင့်ပိတ်မည်။ ၃၀ ရက် Package သည် ၃၀,၀၀၀ ကျပ်ဖြစ်သည်။</p><div id="ownerStatus" class="muted"></div></div>
 <div class="card"><h2>ဆိုင်ရှင်စာရင်း / သက်တမ်းထိန်းချုပ်မှု</h2><div class="tablewrap"><table><thead><tr><th>ဆိုင် / Gmail</th><th>Package</th><th>သက်တမ်းကုန်ရက်</th><th>အခြေအနေ</th><th>လုပ်ဆောင်ချက်</th></tr></thead><tbody id="licenseRows"></tbody></table></div><div class="row" style="margin-top:10px;align-items:center"><button id="licensePrev" class="secondary" disabled>ယခင်စာမျက်နှာ</button><span id="licensePageInfo" class="muted">စာမျက်နှာ ၁</span><button id="licenseNext" class="secondary" disabled>နောက်စာမျက်နှာ</button></div></div>
+<div class="card hidden" id="ownerShopEditPanel">
+ <h2>ဆိုင်အကောင့် အသေးစိတ်ပြင်ဆင်ရန်</h2>
+ <input id="ownerShopEditUid" type="hidden">
+ <div class="grid">
+  <div><label>ဆိုင်အမည်</label><input id="ownerShopEditName" maxlength="100"></div>
+  <div><label>လုပ်ငန်းအမျိုးအစား</label><select id="ownerShopEditIndustry">
+   <option value="hardware">ကုန်မာ / လျှပ်စစ်ပစ္စည်း</option><option value="grocery">ကုန်စုံဆိုင်</option><option value="electronics">အီလက်ထရွန်နစ်ပစ္စည်း</option><option value="mobile">ဖုန်းနှင့် ဆက်စပ်ပစ္စည်း</option><option value="gold">ရွှေဆိုင် / လက်ဝတ်ရတနာ</option><option value="restaurant">စားသောက်ဆိုင်</option><option value="cosmetics">အလှကုန်ဆိုင်</option><option value="fashion">အဝတ်အထည်ဆိုင်</option><option value="auto_parts">ကား/ဆိုင်ကယ် အပိုပစ္စည်း</option><option value="pharmacy">ဆေးဆိုင်</option><option value="construction">ဆောက်လုပ်ရေးပစ္စည်း</option><option value="wholesale">လက်ကားဆိုင်</option><option value="general">အထွေထွေ လက်လီဆိုင်</option><option value="beauty">အလှပြင်ဆိုင်</option><option value="hotel">ဟိုတယ် / တည်းခိုခန်း</option><option value="laundry">အဝတ်လျှော်ဆိုင်</option><option value="stationery">စာရေးကိရိယာဆိုင်</option><option value="online">Online Shop</option><option value="other">အခြားလုပ်ငန်း</option>
+  </select></div>
+ </div>
+ <p id="ownerShopEditGmail" class="muted"></p>
+ <div class="row"><button id="saveOwnerShopEdit" type="button">ပြင်ဆင်မှု သိမ်းမည်</button><button id="cancelOwnerShopEdit" type="button" class="secondary">မပြင်တော့ပါ</button></div>
+ <div id="ownerShopEditStatus" class="muted" aria-live="polite"></div>
+ <p class="muted">Google Gmail / Firebase UID ကို မပြောင်းပါ။ Login identity မပျက်စေရန် ဆိုင်အမည်နှင့် လုပ်ငန်းအမျိုးအစားသာ ပြင်နိုင်သည်။ သက်တမ်းတိုးခြင်းနှင့် ပိတ်/ပြန်ဖွင့်ခြင်းကို သီးခြားခလုတ်များမှ ဆက်လုပ်နိုင်သည်။</p>
+</div>
 </section>
 <section id="shopPanel" class="hidden">
 <div class="card"><div class="row"><div style="flex:2"><h2 id="shopTitle">ဆိုင် Dashboard</h2><span class="pill" id="licenseBadge">Active</span></div><button id="ownerControlBtn" class="secondary hidden">Owner Control Center</button><button id="logoutShop" class="secondary">Logout</button></div>
@@ -568,13 +582,49 @@ async function loadLicenses(reset=true){
  });
  const count=Number(capacitySnap.data()?.activeShopCount);
  $("shopCount").textContent=Number.isFinite(count)?count:licenses.filter(x=>x.status==="active"&&x.expiresAt?.toDate?.().getTime?.()>Date.now()).length;
- const shopRows=licenses.map(x=>'<tr><td><b>'+esc(x.shopName||"ဆိုင်")+'</b><br>အဓိက Gmail: '+esc(x.email||x.id)+'<br>ဒုတိယ Gmail: '+esc(x.secondEmail||"မရှိ")+' · '+(x.secondaryOwnerVerified?"Google အတည်ပြုပြီး":"Google အတည်ပြုရန် စောင့်ဆိုင်း")+'</td><td>'+esc(x.plan||"-")+'</td><td>'+dateText(x.expiresAt)+'</td><td>'+esc(x.status||"-")+'</td><td><button class="secondary" onclick="renewLicense(\''+x.id+'\')">သက်တမ်းတိုး</button> <button class="danger" onclick="toggleLicense(\''+x.id+'\')">'+(x.status==="suspended"?"ပြန်ဖွင့်":"ပိတ်")+'</button></td></tr>').join("");
+ const shopRows=licenses.map(x=>'<tr><td><b>'+esc(x.shopName||"ဆိုင်")+'</b><br>အဓိက Gmail: '+esc(x.email||x.id)+'<br>ဒုတိယ Gmail: '+esc(x.secondEmail||"မရှိ")+' · '+(x.secondaryOwnerVerified?"Google အတည်ပြုပြီး":"Google အတည်ပြုရန် စောင့်ဆိုင်း")+'</td><td>'+esc(x.plan||"-")+'</td><td>'+dateText(x.expiresAt)+'</td><td>'+esc(x.status||"-")+'</td><td><button class="secondary" data-edit-shop-profile="'+esc(x.id)+'">အသေးစိတ်ပြင်ရန်</button> <button class="secondary" onclick="renewLicense(\''+x.id+'\')">သက်တမ်းတိုး</button> <button class="danger" onclick="toggleLicense(\''+x.id+'\')">'+(x.status==="suspended"?"ပြန်ဖွင့်":"ပိတ်")+'</button></td></tr>').join("");
  const pendingRows=inviteSnap.docs.map(d=>({id:d.id,...d.data()})).filter(x=>x.status==="pending"||x.status==="pending-secondary").map(x=>'<tr><td><b>'+esc(x.shopName||"ဆိုင်")+'</b><br>'+esc(x.email||x.id)+'</td><td>'+(x.secondaryOwner?"ဒုတိယ Gmail · Platform Owner":"ပထမ Gmail · Platform Owner")+'</td><td>'+dateText(x.expiresAt)+'</td><td>'+(x.status==="pending-secondary"&&!x.shopId?"ပထမ Gmail Login စောင့်ဆိုင်း":"Google Login စောင့်ဆိုင်း")+'</td><td><button class="danger" onclick="cancelOwnerInvite(\''+esc(x.id)+'\')">ဖိတ်ကြားချက်ပယ်ဖျက်</button></td></tr>').join("");
  $("licenseRows").innerHTML=shopRows+pendingRows||'<tr><td colspan="5">ဆိုင်အကောင့် မရှိသေးပါ</td></tr>';
+ $("licenseRows").querySelectorAll("[data-edit-shop-profile]").forEach(button=>{
+  button.onclick=()=>openOwnerShopEditor(button.dataset.editShopProfile);
+ });
  $("licensePrev").disabled=licensePageIndex===0;
  $("licenseNext").disabled=snap.size<100;
  $("licensePageInfo").textContent="စာမျက်နှာ "+(licensePageIndex+1)+" · ဤစာမျက်နှာ "+licenses.length+" ဆိုင်";
 }
+function openOwnerShopEditor(uid){
+ const shop=licenses.find(x=>x.id===String(uid));
+ if(!shop){alert("ဆိုင်အကောင့်ကို မတွေ့ပါ။ စာရင်းကို ပြန်ဖတ်ပါ။");return}
+ $("ownerShopEditUid").value=shop.id;
+ $("ownerShopEditName").value=shop.shopName||"";
+ $("ownerShopEditIndustry").value=shop.industryType||"general";
+ $("ownerShopEditGmail").textContent="Gmail: "+String(shop.email||shop.id)+" · UID: "+shop.id;
+ $("ownerShopEditStatus").textContent="";
+ $("ownerShopEditPanel").classList.remove("hidden");
+ $("ownerShopEditPanel").scrollIntoView({behavior:"smooth",block:"center"});
+}
+$("cancelOwnerShopEdit").onclick=()=>{
+ $("ownerShopEditPanel").classList.add("hidden");
+ $("ownerShopEditUid").value="";
+};
+$("saveOwnerShopEdit").onclick=async()=>{
+ const button=$("saveOwnerShopEdit");
+ if(button.disabled)return;
+ const uid=$("ownerShopEditUid").value.trim(),shopName=$("ownerShopEditName").value.trim(),industryType=$("ownerShopEditIndustry").value;
+ button.disabled=true;
+ try{
+  if(!uid||shopName.length<2||shopName.length>100)throw Error("ဆိုင်အမည်ကို ၂ လုံးမှ ၁၀၀ လုံးအတွင်း ဖြည့်ပါ။");
+  const token=await user.getIdTokenResult(true);
+  if(token?.claims?.firebase?.sign_in_provider!=="google.com"||user.emailVerified!==true)throw Error("Google Verify ပြန်လုပ်ရန်လိုသည်။");
+  const result=await firebase.functions().httpsCallable("updateShopAccountProfile")({uid,shopName,industryType});
+  if(!result.data?.ok)throw Error("Server မှ သိမ်းဆည်းမှု အတည်ပြုချက် မရပါ။");
+  $("ownerShopEditStatus").textContent="ဆိုင်အချက်အလက် ပြင်ဆင်ပြီးပါပြီ။ Audit Log တွင် မှတ်တမ်းတင်ပြီးပါပြီ။";
+  await loadLicenses(false);
+  const refreshed=licenses.find(x=>x.id===uid);
+  if(refreshed){$("ownerShopEditName").value=refreshed.shopName||shopName;$("ownerShopEditIndustry").value=refreshed.industryType||industryType}
+ }catch(e){$("ownerShopEditStatus").textContent="ဆိုင်အချက်အလက် ပြင်မရပါ: "+friendlyAuthError(e)}
+ finally{button.disabled=false}
+};
 $("licensePrev").onclick=async()=>{if(licensePageIndex>0){licensePageIndex--;await loadLicenses(false)}};
 $("licenseNext").onclick=async()=>{if(!$("licenseNext").disabled){licensePageIndex++;await loadLicenses(false)}};
 

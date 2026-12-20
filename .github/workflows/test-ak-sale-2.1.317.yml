@@ -54,9 +54,8 @@ jobs:
           const section = html.match(/<section id="tab-staffManagement"[\s\S]*?<\/section>/)?.[0] || '';
           if (!section || !section.includes('id="legacyMerchantStaffPanel" class="hidden"')) throw new Error('Legacy password-based staff panel must remain hidden');
           if (!section.includes('<div class="card"><h3>Google Verify ဖြင့် ဝန်ထမ်းအသစ်ထည့်ရန်</h3>')) throw new Error('Google-only employee invitation panel is missing');
-          if (!html.includes('async function createMerchantStaff') || !html.includes('accounts:signUp') || !html.includes('merchantCodeHash')) throw new Error('Direct Merchant Code account provisioning is incomplete');
+          if (!html.includes('async function createMerchantStaff()') || !html.includes('return false;') || html.includes('accounts:signUp') || html.includes('merchantCodeHash')) throw new Error('Legacy Merchant Code provisioning must stay disabled; Google-only staff login is required');
           if (html.includes('staffGateway(') || html.includes('staffGateway(path')) throw new Error('Merchant Code staff flow still depends on Cloudflare Gateway');
-          if (!html.includes('batch.set(db.collection("shopMembers")') || !html.includes('batch.set(db.collection("shopStaffSlots")')) throw new Error('Merchant Code Firestore membership transaction is missing');
           if (!html.includes('batch.update(memberRef,{status:"suspended"') || !html.includes('batch.delete(db.collection("shopStaffSlots")')) throw new Error('Merchant Code revoke flow is missing');
           if (!html.includes('<option value="staff" hidden>Legacy ဝန်ထမ်း (Merchant Code)</option>')) throw new Error('Legacy Merchant Code login must be retained but hidden for passwordless release');
           if (!html.includes('<option value="staffGoogle">ဝန်ထမ်း (Google Verify)</option>') || !html.includes('id="staffGoogleFields"') || !html.includes('id="approveGoogleStaffBtn"')) throw new Error('Passwordless Google-verified employee invitation and login are missing');
@@ -75,7 +74,7 @@ jobs:
           if (!functions.includes('exports.createShopOwnerAccount') || !functions.includes('exports.claimOwnerProvisioning') || !functions.includes('sign_in_provider !== "google.com"')) throw new Error('Google-only owner provisioning and claim flow is missing');
           if (!functions.includes('async function setShopMemberOwnerClaims(uid, shopId)') || !functions.includes('await setShopMemberOwnerClaims(context.auth.uid, shopId)')) throw new Error('Secondary owner must keep the primary shop tenant ID on every Google login');
           console.log('Google-only Gmail owner invitation and manual expiry checks passed.');
-          console.log('Legacy Merchant Code compatibility plus Google-verified passwordless employee login checks passed.');
+          console.log('Legacy Merchant Code provisioning is disabled; Google-verified passwordless employee login checks passed.');
           NODE
       - name: Verify purchase order, stock receiving, CSV and logout repairs
         run: |

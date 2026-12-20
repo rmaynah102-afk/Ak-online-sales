@@ -242,3 +242,35 @@ test("rejects expired or revoked public invoice tokens", async () => {
     assert.match(await response.text(),/သက်တမ်းကုန်/);
   } finally {globalThis.fetch=originalFetch}
 });
+
+
+test("serves the separate Company Control Center through Worker static assets", async () => {
+  const requestedPaths = [];
+  const env = {
+    ASSETS: {
+      async fetch(request) {
+        const path = new URL(request.url).pathname;
+        requestedPaths.push(path);
+        return new Response(path === "/company/"
+          ? '<!doctype html><script src="../firebase-config.js"></script><title>AK Company Control Center</title>'
+          : "asset:" + path, {
+          status: 200,
+          headers: { "Content-Type": path.endsWith(".svg") ? "image/svg+xml" : "text/html; charset=utf-8" }
+        });
+      }
+    }
+  };
+  const response = await worker.fetch(new Request("https://ak-sale-backend.painglin102.workers.dev/company"), env);
+  assert.equal(response.status, 200);
+  assert.match(await response.text(), /AK Company Control Center/);
+  assert.deepEqual(requestedPaths, ["/company/"]);
+
+  const icon = await worker.fetch(new Request("https://ak-sale-backend.painglin102.workers.dev/v2/icon.svg"), env);
+  assert.equal(icon.status, 404); // Only the /company subtree is routed to the asset binding.
+});
+
+test("reports a clear setup error if Company Control Center assets are not bound", async () => {
+  const response = await worker.fetch(new Request("https://ak-sale-backend.painglin102.workers.dev/company/"), {});
+  assert.equal(response.status, 503);
+  assert.equal((await response.json()).error, "company_portal_assets_unavailable");
+});

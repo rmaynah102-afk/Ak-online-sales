@@ -146,7 +146,7 @@ jobs:
             'printer.type==="usb"',
             '["bluetooth","wifi","usb"].includes(printer.type)',
             'function buildReceiptEscPos',
-            'const width=paper==="58mm"?384:576',
+            'width=paper==="58mm"?384:576',
             'sale.receipt_print',
             'copies:c.copies'
           ];

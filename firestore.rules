@@ -1249,6 +1249,13 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // Read-only live event feed for the verified Company Owner dashboard.
+    // Only trusted Cloud Functions may write platform audit entries.
+    match /platformAuditLogs/{logId} {
+      allow read: if isVerifiedOwner();
+      allow create, update, delete: if false;
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }

@@ -2464,3 +2464,101 @@ exports.updateShopAccountProfile = functions.https.onCall(async (data, context) 
   });
   return { ok: true, uid, shopName, industryType };
 });
+
+
+// Shop profile and single base-currency configuration.
+// Existing MMK records are never reinterpreted: changing MMK/CNY is allowed
+// only before the first product, sale or purchase exists in the tenant.
+exports.updateShopProfile = functions.https.onCall(async (data, context) => {
+  const identity = await workspaceIdentity(context);
+  await verifyWorkspaceMember(context, identity);
+  if (!["owner", "manager"].includes(identity.role)) {
+    throw new functions.https.HttpsError("permission-denied", "ဆိုင်အချက်အလက်ပြင်ခွင့် မရှိပါ။");
+  }
+
+  const shopName = String(data.shopName || "").trim();
+  const address = String(data.address || "").trim();
+  const phone = String(data.phone || "").trim();
+  const currencyCode = String(data.currencyCode || "MMK").trim().toUpperCase();
+  const rateRaw = data.cnyToMmk === null || data.cnyToMmk === undefined || data.cnyToMmk === ""
+    ? 0 : Number(data.cnyToMmk);
+
+  if (shopName.length < 2 || shopName.length > 100 || address.length > 250 || phone.length > 40) {
+    throw new functions.https.HttpsError("invalid-argument", "ဆိုင်အမည်၊ လိပ်စာနှင့် ဖုန်းနံပါတ်ကို စစ်ဆေးပါ။");
+  }
+  if (!["MMK", "CNY"].includes(currencyCode)) {
+    throw new functions.https.HttpsError("invalid-argument", "အခြေခံငွေကြေးကို MMK သို့မဟုတ် CNY ရွေးပါ။");
+  }
+  if (!Number.isFinite(rateRaw) || rateRaw < 0 || rateRaw > 100000000) {
+    throw new functions.https.HttpsError("invalid-argument", "၁ CNY = MMK ညွှန်းနှုန်း မမှန်ပါ။");
+  }
+  if (currencyCode === "CNY" && rateRaw <= 0) {
+    throw new functions.https.HttpsError("invalid-argument", "CNY သုံးမည်ဆိုပါက ၁ CNY = MMK ညွှန်းနှုန်းကို ကိုယ်တိုင်ထည့်ပါ။");
+  }
+
+  const profileRef = db.collection("shops").doc(identity.shopId)
+    .collection("pos").doc("settings").collection("records").doc("shopProfile");
+  const currentSnap = await profileRef.get();
+  const current = currentSnap.data() || {};
+  const currentCurrency = String(current.currencyCode || "MMK").toUpperCase();
+  const changingCurrency = currencyCode !== currentCurrency;
+
+  if (identity.role !== "owner" &&
+      (changingCurrency || rateRaw !== Number(current.cnyToMmk || 0))) {
+    throw new functions.https.HttpsError("permission-denied", "အခြေခံငွေကြေးနှင့် ငွေလဲနှုန်းကို ဆိုင်ရှင်သာ ပြင်နိုင်သည်။");
+  }
+
+  let hasHistory = current.currencyLocked === true;
+  if (changingCurrency && !hasHistory) {
+    const root = db.collection("shops").doc(identity.shopId).collection("pos");
+    const [products, sales, purchases] = await Promise.all([
+      root.doc("products").collection("records").limit(1).get(),
+      root.doc("sales").collection("records").limit(1).get(),
+      root.doc("purchases").collection("records").limit(1).get()
+    ]);
+    hasHistory = !products.empty || !sales.empty || !purchases.empty;
+    if (hasHistory) {
+      throw new functions.https.HttpsError(
+        "failed-precondition",
+        "ကုန်ပစ္စည်း၊ အရောင်း သို့မဟုတ် အဝယ်စာရင်း ရှိပြီးဖြစ်သောကြောင့် MMK/CNY ကို ပြောင်း၍မရပါ။ ရှိပြီးသားစာရင်း၏ ငွေကြေးတန်ဖိုး မပြောင်းလဲစေရန် ပိတ်ထားပါသည်။"
+      );
+    }
+  }
+
+  const profile = {
+    shopName, address, phone,
+    currencyCode,
+    cnyToMmk: rateRaw,
+    currencyLocked: hasHistory || current.currencyLocked === true,
+    currencySetAt: current.currencySetAt ||
+      (changingCurrency ? admin.firestore.FieldValue.serverTimestamp() : null),
+    updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+    updatedBy: context.auth.uid
+  };
+  await profileRef.set(profile, { merge: true });
+
+  const auditRef = db.collection("shops").doc(identity.shopId)
+    .collection("pos").doc("auditLogs").collection("records").doc();
+  await auditRef.set({
+    action: changingCurrency ? "shop.currency.changed" : "shop.profile.updated",
+    actorUid: context.auth.uid,
+    actorEmail: String(context.auth.token.email || ""),
+    details: {
+      shopName, currencyCode, cnyToMmk: rateRaw,
+      previousCurrencyCode: currentCurrency
+    },
+    createdAt: admin.firestore.FieldValue.serverTimestamp()
+  });
+  await db.collection("shops").doc(identity.shopId).collection("posMeta").doc("sync").set({
+    revision: admin.firestore.FieldValue.increment(1),
+    updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+    lastCollection: "settings",
+    lastChangeType: "updated"
+  }, { merge: true });
+
+  return {
+    ok: true, shopId: identity.shopId, shopName,
+    currencyCode, cnyToMmk: rateRaw,
+    currencyLocked: profile.currencyLocked
+  };
+});

@@ -377,7 +377,7 @@ async function boot(){
  $("loginBtn").disabled=false;$("ownerGoogleBtn").disabled=false;$("shopGoogleBtn").disabled=false;
  function resetSignedOutState(){
   if(shopLicenseExpiryInterval){clearInterval(shopLicenseExpiryInterval);shopLicenseExpiryInterval=null}
-  user=null;shopId="";staffRole="owner";pendingStaffInviteCode="";
+  stopShopRealtimeSync();user=null;shopId="";staffRole="owner";pendingStaffInviteCode="";
   products=[];sales=[];purchases=[];people=[];expenses=[];stocktakes=[];stockMovements=[];refunds=[];payments=[];cashClosings=[];auditLogs=[];
   editingProduct=null;licenses=[];licensePageIndex=0;licensePageEnds=[];
   $("userBadge").textContent="";
@@ -846,6 +846,47 @@ $("saveBranchBtn").onclick=async()=>{
 $("cancelBranchEdit").onclick=clearBranchForm;
 $("refreshBranchesBtn").onclick=loadShopBranches;
 
+
+let shopRealtimeUnsub=null,shopRealtimeBaseline=false,shopRealtimeRevision=0;
+let shopRealtimeTimer=null,shopRealtimeReloading=false,shopRealtimeNeedsReload=false;
+function stopShopRealtimeSync(){
+ if(shopRealtimeUnsub){try{shopRealtimeUnsub()}catch(_){}shopRealtimeUnsub=null}
+ if(shopRealtimeTimer){clearTimeout(shopRealtimeTimer);shopRealtimeTimer=null}
+ shopRealtimeBaseline=false;shopRealtimeRevision=0;shopRealtimeNeedsReload=false;
+}
+function queueShopRealtimeReload(){
+ if(shopRealtimeTimer||!user||!shopId)return;
+ shopRealtimeTimer=setTimeout(async()=>{
+  shopRealtimeTimer=null;
+  if(shopRealtimeReloading){shopRealtimeNeedsReload=true;return}
+  shopRealtimeReloading=true;
+  try{
+   await reloadAll();
+   const el=$("networkStatus");
+   if(el&&navigator.onLine!==false)el.textContent="Online · အခြားဖုန်း/စက်မှ ပြင်ဆင်ချက်များ အလိုအလျောက် Sync ပြီးပါပြီ။";
+  }catch(e){status("Realtime Sync မအောင်မြင်ပါ: "+errText(e))}
+  finally{
+   shopRealtimeReloading=false;
+   if(shopRealtimeNeedsReload){shopRealtimeNeedsReload=false;queueShopRealtimeReload()}
+  }
+ },650);
+}
+function startShopRealtimeSync(){
+ stopShopRealtimeSync();
+ if(!db||!user||!shopId)return;
+ const ref=db.collection("shops").doc(shopId).collection("posMeta").doc("sync");
+ shopRealtimeUnsub=ref.onSnapshot(snapshot=>{
+  if(!snapshot.exists){if(!shopRealtimeBaseline){shopRealtimeBaseline=true;shopRealtimeRevision=0}return}
+  const nextRevision=Number(snapshot.data()?.revision||0);
+  if(!Number.isFinite(nextRevision))return;
+  if(!shopRealtimeBaseline){shopRealtimeBaseline=true;shopRealtimeRevision=nextRevision;return}
+  if(nextRevision>shopRealtimeRevision){shopRealtimeRevision=nextRevision;queueShopRealtimeReload()}
+ },error=>{
+  console.warn("AK shop realtime sync listener:",error?.code||error?.message||error);
+  const el=$("networkStatus");
+  if(el)el.textContent="Realtime Signal ချိတ်မရပါ။ Local Offline Cache နှင့် Refresh ကို ဆက်သုံးနိုင်သည်။";
+ });
+}
 async function loadShop(){
  const platformOwner=isPlatformOwner();
  if(platformOwner){
@@ -863,7 +904,7 @@ async function loadShop(){
  show("shopPanel");await loadShopProfile();$("userBadge").textContent=platformOwner?"Platform Owner · POS":staffRole==="owner"?"ဆိုင်ရှင်":("ဝန်ထမ်း · "+staffRole);
  printerRender();receiptLoadForm();applyRoleUI();
  if(staffRole==="owner"&&!platformOwner){await loadGoogleStaff();}
- await loadShopBranches();await reloadAll();await syncPendingOfflineStocktakes();
+ await loadShopBranches();await reloadAll();startShopRealtimeSync();await syncPendingOfflineStocktakes();
 }
 async function getRecentRows(name,limit=500){const snap=await col(name).orderBy("createdAt","desc").limit(limit).get();return snap.docs.map(d=>({id:d.id,...d.data()}))}
 async function reloadAll(){const manager=staffRole==="owner"||staffRole==="manager",cashier=staffRole==="cashier";const [productRows,saleRows,purchaseRows,peopleRows,expenseRows]=await Promise.all([getRows("products"),(manager||cashier)?getRows("sales"):Promise.resolve([]),manager?getRows("purchases"):Promise.resolve([]),(manager||cashier)?getRows("people"):Promise.resolve([]),manager?getRows("expenses"):Promise.resolve([])]);products=productRows;sales=saleRows;purchases=purchaseRows;people=peopleRows;expenses=expenseRows;if(manager){const [costs,saleCostRows,st,sm,rf,pm,cc,al]=await Promise.all([getRows("productCosts"),getRows("saleCosts"),getRecentRows("stocktakes"),getRecentRows("stockMovements"),getRecentRows("refunds"),getRecentRows("payments"),getRecentRows("cashClosings"),getRecentRows("auditLogs")]);stocktakes=st;stockMovements=sm;refunds=rf;payments=pm;cashClosings=cc;auditLogs=al;const costMap=new Map(costs.map(x=>[x.id,x.cost||0])),saleCostMap=new Map(saleCostRows.map(x=>[x.id,x]));products=products.map(p=>({...p,cost:costMap.get(p.id)||0}));sales=sales.map(x=>({...x,cost:saleCostMap.get(x.id)?.cost||0,profit:saleCostMap.get(x.id)?.profit||0}))}else{stocktakes=[];stockMovements=[];refunds=[];payments=[];cashClosings=[];auditLogs=[];products=products.map(p=>({...p,cost:0}));sales=sales.map(x=>({...x,cost:0,profit:0}))}renderAll();renderBranchRows()}

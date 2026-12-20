@@ -2046,3 +2046,34 @@ exports.updateCompanySupportTicket = functions.https.onCall(async (data, context
   });
   return { ok: true, ticketId, status };
 });
+
+
+exports.setCompanyReleaseStatus = functions.https.onCall(async (data, context) => {
+  const actor = requireAdmin(context);
+  const releaseId = String(data.releaseId || "").trim();
+  const status = String(data.status || "").trim();
+  if (!releaseId || releaseId.length > 150 ||
+      !["draft", "published", "archived"].includes(status)) {
+    throw new functions.https.HttpsError("invalid-argument", "Release ID သို့မဟုတ် Status မမှန်ပါ။");
+  }
+  const ref = db.collection("platformReleases").doc(releaseId);
+  await db.runTransaction(async tx => {
+    const snap = await tx.get(ref);
+    if (!snap.exists) {
+      throw new functions.https.HttpsError("not-found", "Release မတွေ့ပါ။");
+    }
+    tx.update(ref, {
+      status,
+      updatedBy: actor,
+      updatedAt: admin.firestore.FieldValue.serverTimestamp()
+    });
+  });
+  await db.collection("platformAuditLogs").add({
+    action: "company_release_status_changed",
+    releaseId,
+    status,
+    actor,
+    createdAt: admin.firestore.FieldValue.serverTimestamp()
+  });
+  return { ok: true, releaseId, status };
+});

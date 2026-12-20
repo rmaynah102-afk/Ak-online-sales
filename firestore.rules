@@ -118,7 +118,7 @@ service cloud.firestore {
         || (collection == 'payments' && hasShopMemberRole(shopId, ['manager']))
         || (collection == 'settings' && hasShopMemberRole(shopId, ['manager']))
         || (collection == 'expenses' && hasShopMemberRole(shopId, ['manager']))
-        || (collection in ['productCosts','saleCosts'] && hasShopMemberRole(shopId, ['manager']));
+        || (collection in ['productCosts','saleCosts','stocktakes'] && hasShopMemberRole(shopId, ['manager']));
     }
 
     function canDeletePosCollection(shopId, collection) {
@@ -167,7 +167,12 @@ service cloud.firestore {
         && (collection != 'products' || isPosShopOwner(shopId)
           || hasShopMemberRole(shopId, ['manager'])
           || (hasShopMemberRole(shopId, ['cashier'])
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stock'])));
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stock'])))
+        && (collection != 'stocktakes' || (
+          (isPosShopOwner(shopId) || hasShopMemberRole(shopId, ['manager']))
+          && resource.data.syncStatus == 'pending'
+          && request.resource.data.syncStatus == 'synced'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['syncStatus','syncedAt'])));
       allow delete: if canDeletePosCollection(shopId, collection);
     }
 

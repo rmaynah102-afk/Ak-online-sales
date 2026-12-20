@@ -55,7 +55,8 @@ const permissions = [
   '    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />',
   '    <uses-permission android:name="android.permission.CAMERA" />',
   '    <uses-feature android:name="android.hardware.camera.any" android:required="false" />',
-  '    <uses-feature android:name="android.hardware.bluetooth" android:required="false" />'
+  '    <uses-feature android:name="android.hardware.bluetooth" android:required="false" />',
+  '    <uses-feature android:name="android.hardware.usb.host" android:required="false" />'
 ];
 for (const item of permissions) {
   const key = item.match(/android:name="([^"]+)"/)[1];
@@ -87,4 +88,4 @@ if (!manifest.includes('androidx.core.content.FileProvider')) {
 }
 
 fs.writeFileSync(manifestPath, manifest);
-console.log('AK Printer bridge installed: Bluetooth Classic SPP + Wi-Fi RAW TCP 9100 + receipt image sharing.');
+console.log('AK Printer bridge installed: Bluetooth Classic SPP + Wi-Fi RAW TCP 9100 + USB OTG ESC/POS + receipt image sharing.');

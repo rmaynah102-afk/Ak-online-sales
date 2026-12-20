@@ -47,11 +47,12 @@ jobs:
           for (const id of ['loginPanel','ownerPanel','shopPanel','licenseRows','productRows','saleRows','purchaseRows','reportProfit','exportData']) {
             if (!h.includes('id="' + id + '"')) throw new Error('Missing required app element: ' + id);
           }
-          for (const name of ['firebase-app-compat.js','firebase-auth-compat.js','firebase-firestore-compat.js','firebase-functions-compat.js','qrcode.min.js']) {
+          for (const name of ['firebase-app-compat.js','firebase-auth-compat.js','firebase-firestore-compat.js','qrcode.min.js']) {
             if (!h.includes(name) || !h.includes('./vendor/')) throw new Error('APK must load local asset: ' + name);
           }
           if (h.includes('src="https://www.gstatic.com') || h.includes('src="https://unpkg.com') || h.includes('src="https://cdnjs.cloudflare.com')) throw new Error('Runtime external script dependency breaks offline APK');
           if (!h.includes('x.src="./vendor/firebase-app-compat.js"')) throw new Error('Firebase App SDK must load from local APK assets');
+          if (h.includes('firebase-functions-compat.js') || h.includes('firebase.functions()') || h.includes('httpsCallable(')) throw new Error('Core POS owner/staff flows must not require Firebase Cloud Functions on Spark.');
           if (!h.includes('db.enablePersistence({synchronizeTabs:true})')) throw new Error('Firestore local persistence is missing');
           if (!h.includes('batch.commit()') || !h.includes('Offline အရောင်းအတွက်') || !h.includes('Offline အဝယ်အတွက်')) throw new Error('Offline sale/purchase queue fallback is missing');
           for (const token of ['id="receiptSettings"','id="receiptPaper"','id="receiptWidth"','id="receiptHeight"','id="receiptCopies"','function receiptMarkup','window.printSaleReceipt','window.shareSaleReceipt','data-share-receipt','makeReceiptShareCanvas']) {

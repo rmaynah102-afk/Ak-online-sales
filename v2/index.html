@@ -1052,6 +1052,17 @@ let saleCart=[];
 function saleDiscountFor(subtotal){const kind=$("saleDiscountType")?.value||"amount",raw=Math.max(0,Number($("saleDiscountValue")?.value)||0),value=kind==="percent"?Math.min(100,raw):raw,amount=Math.min(Math.max(0,subtotal),Math.round(kind==="percent"?subtotal*value/100:value));return {kind,value,amount,total:Math.max(0,subtotal-amount)}}
 function renderSaleCart(){const body=$("saleCartRows");if(!body)return;body.innerHTML=saleCart.map((x,i)=>'<tr><td>'+esc(x.name)+'</td><td>'+x.qty+' '+esc(x.unit||"ခု")+'</td><td>'+money(x.price)+'</td><td>'+money(x.price*x.qty)+'</td><td><button type="button" class="danger" data-cart-remove="'+i+'">ဖယ်ရန်</button></td></tr>').join("");const subtotal=saleCart.reduce((n,x)=>n+x.price*x.qty,0),discount=saleDiscountFor(subtotal);$("saleCartCount").textContent=String(saleCart.reduce((n,x)=>n+x.qty,0));$("saleDiscountAmount").textContent=money(discount.amount);$("saleCartTotal").textContent=money(discount.total);body.querySelectorAll("[data-cart-remove]").forEach(btn=>btn.onclick=()=>{saleCart.splice(Number(btn.dataset.cartRemove),1);renderSaleCart()})}
 $("saleDiscountType").addEventListener("change",renderSaleCart);$("saleDiscountValue").addEventListener("input",renderSaleCart);
+function normalizeProductCode(value){
+ return String(value??"").trim().replace(/\\s+/g,"").toUpperCase();
+}
+function findSaleProductByCode(code){
+ const key=normalizeProductCode(code);
+ if(!key)return null;
+ return products.find(product=>{
+  const codes=[product.sku,product.barcode,product.code,product.ean,product.upc,product.gtin];
+  return codes.some(value=>normalizeProductCode(value)===key);
+ })||null;
+}
 $("saleBarcodeInput").addEventListener("keydown",e=>{
  if(e.key!=="Enter")return;e.preventDefault();
  const field=$("saleBarcodeInput"),code=field.value.trim();if(!code)return;
@@ -1472,11 +1483,11 @@ async function akStartBarcodeScanner(target="product",cameraId=""){
    if(!akBarcodeActive||!raw)return;
    const code=String(raw).trim();await akStopBarcodeScanner();
    if(target==="sale"){
-    const found=products.find(p=>String(p.sku||"").trim().toLowerCase()===code.toLowerCase());
+    const found=findSaleProductByCode(code);
     if(!found){alert("ဒီ Barcode နှင့် ကိုက်ညီသော ပစ္စည်းမတွေ့ပါ: "+code);return}
     $("saleProduct").value=found.id;$("saleQty").focus();return;
    }
-   const found=products.find(p=>String(p.sku||"").trim().toLowerCase()===code.toLowerCase());
+   const found=findSaleProductByCode(code);
    if(found){editProduct(found.id);alert("ရှိပြီးသား Barcode ဖြစ်သည်။ ပစ္စည်းကို ပြင်ဆင်ရန် ဖွင့်ထားသည်။");return}
    $("pSku").value=code;$("pName").focus();
   };

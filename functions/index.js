@@ -2562,3 +2562,28 @@ exports.updateShopProfile = functions.https.onCall(async (data, context) => {
     currencyLocked: profile.currencyLocked
   };
 });
+
+
+// Lock the shop's base currency after the first product, sale or purchase is
+// stored. Legacy profiles without a currency code are treated as MMK.
+exports.lockShopCurrencyOnFirstRecord = functions.firestore
+  .document("shops/{shopId}/pos/{collection}/records/{documentId}")
+  .onCreate(async (snapshot, context) => {
+    const collection = String(context.params.collection || "");
+    if (!["products", "sales", "purchases"].includes(collection)) return null;
+    const shopId = String(context.params.shopId || "");
+    if (!shopId) return null;
+    const ref = db.collection("shops").doc(shopId)
+      .collection("pos").doc("settings").collection("records").doc("shopProfile");
+    await db.runTransaction(async tx => {
+      const current = await tx.get(ref);
+      const profile = current.data() || {};
+      tx.set(ref, {
+        currencyCode: String(profile.currencyCode || "MMK").toUpperCase() === "CNY" ? "CNY" : "MMK",
+        cnyToMmk: Number(profile.cnyToMmk || 0),
+        currencyLocked: true,
+        currencyLockedAt: profile.currencyLockedAt || admin.firestore.FieldValue.serverTimestamp()
+      }, { merge: true });
+    });
+    return null;
+  });

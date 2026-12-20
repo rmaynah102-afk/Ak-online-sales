@@ -255,7 +255,7 @@ jobs:
           const end = html.indexOf('$("saleBarcodeInput")', start);
           if (start < 0 || end < 0) throw new Error('Barcode lookup helpers are missing or malformed.');
           const helpers = html.slice(start, end);
-          const findProduct = new Function('products', helpers + '\\nreturn findSaleProductByCode;');
+          const findProduct = new Function('products', helpers + '\nreturn findSaleProductByCode;');
           const products = [
             { id: 'sku-1', sku: 'AK 001' },
             { id: 'ean-2', ean: '4901234567894' },
@@ -268,7 +268,7 @@ jobs:
           assert.equal(find('012345678905')?.id, 'upc-3');
           assert.equal(find('gtin-abc-04')?.id, 'gtin-4');
           assert.equal(find('NOT-FOUND'), null);
-          if (!helpers.includes('replace(/\\\\s+/g,"")')) throw new Error('Barcode whitespace normalization is incorrect.');
+          if (!helpers.includes('replace(/\\s+/g,"")')) throw new Error('Barcode whitespace normalization is incorrect.');
           console.log('SKU, EAN, UPC, GTIN lookup, case/space normalization and not-found behavior passed.');
           NODE
       - name: Validate Company Control Center portal JavaScript

@@ -13,22 +13,38 @@ const db = admin.firestore();
 
 exports.startTrial = functions.auth.user().onCreate(async (user) => {
   const email = String(user.email || "").trim().toLowerCase();
-  if (email) {
-    const ownerInvite = await db.collection("pendingOwnerInvites").doc(email).get();
-    if (ownerInvite.exists && ownerInvite.data()?.secondaryOwner === true &&
-        ownerInvite.data()?.platformOwnerApproved === true) return null;
-  }
-  const ref = db.collection("licenses").doc(user.uid);
-  const snap = await ref.get();
-  if (snap.exists) return null;
-
-  // New accounts stay locked until the owner verifies payment and approves.
-  await ref.create({
-    uid: user.uid,
-    email: user.email || "",
-    status: "pending_payment",
-    plan: "awaiting-owner-approval",
-    createdAt: admin.firestore.FieldValue.serverTimestamp()
+  const uid = String(user.uid || "").trim();
+  if (!uid || !email) return null;
+  const licenseRef = db.collection("licenses").doc(uid);
+  const memberRef = db.collection("shopMembers").doc(uid);
+  const ownerInviteRef = db.collection("pendingOwnerInvites").doc(email);
+  // Transactionally avoid creating a customer trial license for an invited
+  // shop owner or staff member. This also closes the sign-up / invite-claim race.
+  const staffInviteQuery = db.collection("shopInviteCodes")
+    .where("email", "==", email).limit(10);
+  await db.runTransaction(async tx => {
+    const [licenseSnap, memberSnap, ownerInviteSnap, staffInviteSnap] = await Promise.all([
+      tx.get(licenseRef), tx.get(memberRef), tx.get(ownerInviteRef), tx.get(staffInviteQuery)
+    ]);
+    if (licenseSnap.exists || memberSnap.exists) return null;
+    const now = Date.now();
+    const ownerInvite = ownerInviteSnap.data() || {};
+    const ownerPending = ownerInviteSnap.exists &&
+      ["pending", "pending-secondary"].includes(String(ownerInvite.status || "")) &&
+      ownerInvite.expiresAt && ownerInvite.expiresAt.toMillis() > now;
+    const staffPending = staffInviteSnap.docs.some(doc => {
+      const invite = doc.data() || {};
+      return invite.status === "pending" && invite.expiresAt &&
+        typeof invite.expiresAt.toMillis === "function" && invite.expiresAt.toMillis() > now;
+    });
+    if (ownerPending || staffPending) return null;
+    tx.create(licenseRef, {
+      uid, email: user.email || "",
+      status: "pending_payment",
+      plan: "awaiting-owner-approval",
+      createdAt: admin.firestore.FieldValue.serverTimestamp()
+    });
+    return null;
   });
   return null;
 });

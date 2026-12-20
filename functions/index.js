@@ -1998,27 +1998,68 @@ exports.listCompanyReleases = functions.https.onCall(async (data, context) => {
 });
 
 exports.createShopSupportTicket = functions.https.onCall(async (data, context) => {
-  const shopId = await requireActiveShop(context);
+  const identity = await workspaceIdentity(context);
+  await verifyWorkspaceMember(context, identity);
+  const shopId = identity.shopId;
   const title = String(data.title || "").trim().slice(0, 120);
   const message = String(data.message || "").trim().slice(0, 2000);
   const category = String(data.category || "general").trim().slice(0, 40);
+  const reportId = String(data.reportId || "").trim().slice(0, 80);
+  const appVersion = String(data.appVersion || "").trim().slice(0, 80);
+  const role = String(data.role || identity.role || "").trim().slice(0, 24);
+  const lastAction = String(data.lastAction || "").trim().slice(0, 200);
+  const device = String(data.device || "").trim().slice(0, 500);
+  const online = data.online === true;
+  const persistenceEnabled = data.persistenceEnabled === true;
+  const recentErrors = Array.isArray(data.recentErrors)
+    ? data.recentErrors.slice(-10).map(item => ({
+        at: String(item?.at || "").slice(0, 40),
+        source: String(item?.source || "").slice(0, 80),
+        message: String(item?.message || "").slice(0, 500)
+      }))
+    : [];
   if (title.length < 3 || message.length < 5) {
     throw new functions.https.HttpsError("invalid-argument", "ပြဿနာခေါင်းစဉ်နှင့် အသေးစိတ်ကို ထည့်ပါ။");
   }
   const license = await db.collection("licenses").doc(shopId).get();
   const lic = license.data() || {};
-  const ref = await db.collection("companySupportTickets").add({
-    shopId,
-    shopName: String(lic.shopName || ""),
-    email: String(context.auth.token.email || ""),
-    category,
-    title,
-    message,
-    status: "open",
-    createdAt: admin.firestore.FieldValue.serverTimestamp(),
-    updatedAt: admin.firestore.FieldValue.serverTimestamp()
+  const collection = db.collection("companySupportTickets");
+  const safeId = /^[A-Za-z0-9_-]{6,80}$/.test(reportId) ? "diag_" + reportId : "";
+  const ref = safeId ? collection.doc(safeId) : collection.doc();
+  const created = await db.runTransaction(async tx => {
+    const previous = await tx.get(ref);
+    if (previous.exists) return false;
+    tx.create(ref, {
+      shopId,
+      shopName: String(lic.shopName || ""),
+      email: String(context.auth.token.email || ""),
+      actorUid: context.auth.uid,
+      role,
+      category,
+      title,
+      message,
+      reportId: reportId || null,
+      appVersion,
+      lastAction,
+      device,
+      online,
+      persistenceEnabled,
+      recentErrors,
+      status: "open",
+      createdAt: admin.firestore.FieldValue.serverTimestamp(),
+      updatedAt: admin.firestore.FieldValue.serverTimestamp()
+    });
+    return true;
   });
-  return { ok: true, ticketId: ref.id };
+  if (created) {
+    await db.collection("platformAuditLogs").add({
+      action: "shop_support_ticket_created",
+      ticketId: ref.id, targetUid: shopId, targetEmail: String(context.auth.token.email || ""),
+      shopName: String(lic.shopName || ""), actor: String(context.auth.token.email || ""),
+      createdAt: admin.firestore.FieldValue.serverTimestamp()
+    });
+  }
+  return { ok: true, ticketId: ref.id, alreadyReceived: !created };
 });
 
 exports.listCompanySupportTickets = functions.https.onCall(async (data, context) => {
@@ -2038,6 +2079,13 @@ exports.listCompanySupportTickets = functions.https.onCall(async (data, context)
         message: String(x.message || ""),
         status: String(x.status || "open"),
         supportNote: String(x.supportNote || ""),
+        appVersion: String(x.appVersion || ""),
+        role: String(x.role || ""),
+        lastAction: String(x.lastAction || ""),
+        device: String(x.device || ""),
+        online: x.online === true,
+        persistenceEnabled: x.persistenceEnabled === true,
+        recentErrors: Array.isArray(x.recentErrors) ? x.recentErrors.slice(-10) : [],
         createdAt: x.createdAt && x.createdAt.toDate
           ? x.createdAt.toDate().toISOString() : ""
       };

@@ -201,9 +201,9 @@ footer{padding:24px 10px;text-align:center;color:#7f95ac;font-size:11px}
  }
  async function loadShops(reset=true){
   try{
-   const cursor=reset?"":state.shopCursor;
+   if(reset){state.shopPage=1;state.shopCursors=[""]}
+   const cursor=state.shopCursors[state.shopPage-1]||"";
    const x=await call("listCompanyShops",{limit:50,cursor});
-   if(reset)state.shopCursors=[];
    renderShops(x.shops||[]);
    state.shopCursor=x.nextCursor||"";
    $("nextShops").disabled=!state.shopCursor;
@@ -243,8 +243,8 @@ footer{padding:24px 10px;text-align:center;color:#7f95ac;font-size:11px}
   finally{b.disabled=false}
  };
  $("loadShops").onclick=()=>loadShops(true);
- $("prevShops").onclick=()=>{if(state.shopPage<=1)return;state.shopPage--;state.shopCursor=state.shopCursors.pop()||"";loadShops(false)};
- $("nextShops").onclick=()=>{if(!state.shopCursor)return;state.shopCursors.push(state.shopCursor);state.shopPage++;loadShops(false)};
+ $("prevShops").onclick=()=>{if(state.shopPage<=1)return;state.shopPage--;loadShops(false)};
+ $("nextShops").onclick=()=>{if(!state.shopCursor)return;state.shopCursors[state.shopPage]=state.shopCursor;state.shopPage++;loadShops(false)};
  async function loadPayments(){
   try{const x=await call("listCompanyPayments",{limit:150});$("paymentRows").innerHTML=(x.payments||[]).map(v=>'<tr><td>'+esc(dateText(v.receivedAt))+'</td><td>'+esc(v.shopName)+'</td><td>'+esc(v.email)+'</td><td>'+esc(money(v.amountMmk))+'</td><td>'+esc(v.method)+'</td><td>'+esc(v.reference)+'</td></tr>').join("")||'<tr><td colspan="6">မှတ်တမ်းမရှိပါ။</td></tr>'}catch(e){setStatus("paymentStatus","ငွေစာရင်းဖတ်မရပါ: "+safeError(e))}
  }
@@ -303,7 +303,19 @@ footer{padding:24px 10px;text-align:center;color:#7f95ac;font-size:11px}
   if(!window.AK_FIREBASE_PUBLIC_CONFIG?.apiKey)throw Error("Firebase public configuration မရှိပါ။");
   firebase.initializeApp(window.AK_FIREBASE_PUBLIC_CONFIG);
   auth=firebase.auth();fx=firebase.functions();
-  auth.onAuthStateChanged; // Keep initialization explicit before registering the owner gate.
+  auth.onAuthStateChanged(async user=>{
+   state.user=user;
+   if(!user){setVisible(false);return}
+   try{
+    const token=await user.getIdTokenResult(true);
+    if(!requireOwner(user)||token?.claims?.firebase?.sign_in_provider!=="google.com"){
+     await auth.signOut();setVisible(false);setStatus("loginStatus","ဤ Portal သည် Platform Owner အတည်ပြုထားသော Google Account သာ ဝင်နိုင်သည်။");return;
+    }
+    setVisible(true);activateView("dashboard");await loadDashboard();
+   }catch(e){
+    await auth.signOut().catch(()=>{});setVisible(false);setStatus("loginStatus","အတည်ပြုမရပါ: "+safeError(e));
+   }
+  });
  }catch(e){setStatus("loginStatus","Firebase စတင်မရပါ: "+safeError(e))}
 })();
 </script>

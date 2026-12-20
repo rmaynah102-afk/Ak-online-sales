@@ -782,16 +782,23 @@ async function loadShopProfile(){
  try{
   const snap=await col("settings").doc("shopProfile").get();
   window.akShopProfile=snap.exists?(snap.data()||{}):{};
-  const code=currencyCode();
+  const code=currencyCode(),currencyEditable=staffRole==="owner";
+  let historyLocked=window.akShopProfile.currencyLocked===true;
+  if(!historyLocked&&(staffRole==="owner"||staffRole==="manager")){
+   const [productHistory,saleHistory,purchaseHistory]=await Promise.all([
+    col("products").limit(1).get(),col("sales").limit(1).get(),col("purchases").limit(1).get()
+   ]);
+   historyLocked=!productHistory.empty||!saleHistory.empty||!purchaseHistory.empty;
+  }
+  window.akShopProfile.currencyLocked=historyLocked;
   $("profileShopName").value=window.akShopProfile.shopName||"";
   $("profileShopAddress").value=window.akShopProfile.address||"";
   $("profileShopPhone").value=window.akShopProfile.phone||"";
   $("profileCurrency").value=code;
   $("profileCnyRate").value=Number(window.akShopProfile.cnyToMmk||0)||"";
-  const currencyEditable=staffRole==="owner";
-  $("profileCurrency").disabled=!currencyEditable||window.akShopProfile.currencyLocked===true;
+  $("profileCurrency").disabled=!currencyEditable||historyLocked;
   $("profileCnyRate").disabled=!currencyEditable;
-  $("currencyHelp").textContent=(window.akShopProfile.currencyLocked===true
+  $("currencyHelp").textContent=(historyLocked
    ?"ကုန်ပစ္စည်း/အရောင်း/အဝယ်စာရင်း ရှိပြီးဖြစ်သောကြောင့် အခြေခံငွေကြေးကို ပြောင်းလဲ၍ မရပါ။ "
    :"")+
    "အခြေခံငွေကြေး: "+currencyLabel()+". ညွှန်းနှုန်းသည် ၁ CNY = "+(Number(window.akShopProfile.cnyToMmk||0)||"မသတ်မှတ်ရသေး")+" MMK ဖြစ်ပြီး ကိုယ်တိုင်သတ်မှတ်သော reference rate သာဖြစ်သည်။";

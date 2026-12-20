@@ -1109,3 +1109,51 @@ akReleaseTest("Firestore rejects negative product stock and permits non-negative
     await env.cleanup();
   }
 });
+
+
+test("cashiers can create ordinary sales but cannot apply bill discounts", async () => {
+  const { initializeTestEnvironment, assertSucceeds, assertFails } = require("@firebase/rules-unit-testing");
+  const { doc, setDoc, Timestamp, serverTimestamp } = require("firebase/firestore");
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const env = await initializeTestEnvironment({
+    projectId: "demo-ak-sale-cashier-discount",
+    firestore: { rules: fs.readFileSync(path.join(__dirname, "../../firestore.rules"), "utf8") }
+  });
+  try {
+    const shopId = "discount-shop-owner";
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const admin = ctx.firestore();
+      await setDoc(doc(admin, "licenses", shopId), {
+        uid: shopId, email: "discount.owner@example.com", status: "active",
+        plan: "owner-managed", expiresAt: Timestamp.fromDate(new Date(Date.now() + 86400000))
+      });
+      await setDoc(doc(admin, "shopMembers", "discount-cashier"), {
+        shopId, role: "cashier", status: "active", email: "cashier@example.com"
+      });
+    });
+    const cashierDb = env.authenticatedContext("discount-cashier", {
+      email: "cashier@example.com", email_verified: true,
+      shopId, shopRole: "cashier", firebase: { sign_in_provider: "google.com" }
+    }).firestore();
+    const salesPath = (id) => doc(cashierDb, "shops", shopId, "pos", "sales", "records", id);
+    await assertSucceeds(setDoc(salesPath("regular-sale"), {
+      subtotal: 1000, discount: 0, total: 1000, paid: 1000, due: 0,
+      createdAt: serverTimestamp()
+    }));
+    await assertFails(setDoc(salesPath("discounted-sale"), {
+      subtotal: 1000, discount: 100, total: 900, paid: 900, due: 0,
+      createdAt: serverTimestamp()
+    }));
+    const ownerDb = env.authenticatedContext(shopId, {
+      email: "discount.owner@example.com", email_verified: true,
+      firebase: { sign_in_provider: "google.com" }
+    }).firestore();
+    await assertSucceeds(setDoc(doc(ownerDb, "shops", shopId, "pos", "sales", "records", "manager-discount"), {
+      subtotal: 1000, discount: 100, total: 900, paid: 900, due: 0,
+      createdAt: serverTimestamp()
+    }));
+  } finally {
+    await env.cleanup();
+  }
+});

@@ -61,7 +61,11 @@ jobs:
           if (!html.includes('<option value="staff" hidden>Legacy ဝန်ထမ်း (Merchant Code)</option>')) throw new Error('Legacy Merchant Code login must be retained but hidden for passwordless release');
           if (!html.includes('<option value="staffGoogle">ဝန်ထမ်း (Google Verify)</option>') || !html.includes('id="staffGoogleFields"') || !html.includes('id="approveGoogleStaffBtn"')) throw new Error('Passwordless Google-verified employee invitation and login are missing');
           if (!html.includes('<div class="card"><h3>Google Verify ဖြင့် ဝန်ထမ်းအသစ်ထည့်ရန်</h3>')) throw new Error('Google employee invitation panel must be visible to shop owners');
-          if (!html.includes('async function claimGoogleStaffInvite') || !html.includes('await db.runTransaction(async tx=>') || !html.includes('tx.set(memberRef,{shopId:shop,role:invite.role')) throw new Error('Google staff claim must atomically reserve a slot and create membership');
+          if (!html.includes('async function claimGoogleStaffInvite') || !html.includes('httpsCallable("createShopInviteCode")') || !html.includes('httpsCallable("claimShopInviteCode")') || !html.includes('maxlength="10"')) throw new Error('Google staff invitations and claims must use the secure server functions and ten-character code');
+          if (!html.includes('httpsCallable("removeShopStaff")')) throw new Error('Google staff removal must use the secure server function');
+          const functions = fs.readFileSync('functions/index.js', 'utf8');
+          if (!functions.includes('exports.createShopInviteCode') || !functions.includes('exports.claimShopInviteCode') || !functions.includes('status: "active", merchantStaff: false, canPrint: false')) throw new Error('Google staff membership must be active and role-bound after server claim');
+          if (!functions.includes('invite.status === "claimed" && invite.claimedBy === uid') || !functions.includes('invite.email || "").trim().toLowerCase() !== email')) throw new Error('Google staff claim must support safe repeat login and verify the invited Gmail');
           if (!html.includes('.filter(m=>m.merchantStaff!==true&&["manager","cashier","employee"].includes(m.role))')) throw new Error('Google owner accounts must not be shown as removable employees');
           const excelStart = html.indexOf('function exportExcelWorkbook');
           const excelEnd = html.indexOf('async function shareTextPayload', excelStart);
@@ -73,6 +77,8 @@ jobs:
           if (html.includes('id="newPassword"') || !html.includes('id="newExpiry"') || !html.includes('async function createOwnerInvitesDirectly(email,secondEmail,shopName,industryType,expiryDate)') || !html.includes('await createOwnerInvitesDirectly(email,secondEmail,shopName,$("shopIndustry").value,expiryDate)') || !html.includes('id="secondOwnerEmail"') || !html.includes('Google Account ဖိတ်ကြားချက် ဖန်တီးနေသည်')) throw new Error('Google-only two-owner shop invitation flow is missing');
           const functions = fs.readFileSync('functions/index.js', 'utf8');
           if (!functions.includes('exports.createShopOwnerAccount') || !functions.includes('exports.claimOwnerProvisioning') || !functions.includes('sign_in_provider !== "google.com"')) throw new Error('Google-only owner provisioning and claim flow is missing');
+          if (!functions.includes('if (secondEmail && (!/^[^ @]+@[^ @]+[.][^ @]+$/.test(secondEmail)')) throw new Error('Second owner Gmail must be optional');
+          if (!html.includes('httpsCallable("createShopOwnerAccount")') || !html.includes('httpsCallable("claimOwnerProvisioning")')) throw new Error('Owner invitations and Google claims must use secure server functions, not client Firestore writes');
           if (!functions.includes('async function setShopMemberOwnerClaims(uid, shopId)') || !functions.includes('await setShopMemberOwnerClaims(context.auth.uid, shopId)')) throw new Error('Secondary owner must keep the primary shop tenant ID on every Google login');
           console.log('Google-only Gmail owner invitation and manual expiry checks passed.');
           console.log('Legacy Merchant Code provisioning is disabled; Google-verified passwordless employee login checks passed.');

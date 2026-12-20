@@ -936,3 +936,106 @@ describe('AK Sale Firestore security baseline', function () {
   });
 
 });
+
+
+// Additional release gates: a Platform Owner-approved second Google account must
+// join the exact same shop, and Firestore must reject negative stock.
+const { test: akReleaseTest } = require("node:test");
+akReleaseTest("Platform Owner-approved second Google Gmail joins the same shop as owner", async () => {
+  const { initializeTestEnvironment, assertSucceeds, assertFails } = require("@firebase/rules-unit-testing");
+  const { doc, setDoc, getDoc, runTransaction, serverTimestamp, Timestamp } = require("firebase/firestore");
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const env = await initializeTestEnvironment({
+    projectId: "demo-ak-sale-second-owner-claim",
+    firestore: { rules: fs.readFileSync(path.join(__dirname, "../../firestore.rules"), "utf8") }
+  });
+  try {
+    const shopId = "primary-owner-uid";
+    const secondEmail = "second.owner@example.com";
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const admin = ctx.firestore();
+      await setDoc(doc(admin, "licenses", shopId), {
+        uid: shopId, email: "primary.owner@example.com", status: "active",
+        plan: "owner-managed", expiresAt: Timestamp.fromDate(new Date(Date.now() + 86400000))
+      });
+      await setDoc(doc(admin, "pendingOwnerInvites", secondEmail), {
+        email: secondEmail, primaryEmail: "primary.owner@example.com",
+        shopId, primaryOwnerUid: shopId, shopName: "QA Hardware",
+        industryType: "hardware", status: "pending-secondary",
+        secondaryOwner: true, platformOwnerApproved: true,
+        createdByPlatformOwner: "painglin102@gmail.com",
+        expiresAt: Timestamp.fromDate(new Date(Date.now() + 86400000)),
+        invitedBy: "painglin102@gmail.com", updatedAt: serverTimestamp()
+      });
+    });
+    const secondDb = env.authenticatedContext("second-owner-uid", {
+      email: secondEmail, email_verified: true, firebase: { sign_in_provider: "google.com" }
+    }).firestore();
+    await assertSucceeds(getDoc(doc(secondDb, "licenses", shopId)));
+    await assertSucceeds(runTransaction(secondDb, async (tx) => {
+      const inviteRef = doc(secondDb, "pendingOwnerInvites", secondEmail);
+      const licenseRef = doc(secondDb, "licenses", shopId);
+      const memberRef = doc(secondDb, "shopMembers", "second-owner-uid");
+      const [invite, license, member] = await Promise.all([
+        tx.get(inviteRef), tx.get(licenseRef), tx.get(memberRef)
+      ]);
+      if (!invite.exists() || !license.exists() || member.exists()) throw new Error("Unexpected QA fixture state");
+      tx.set(memberRef, {
+        shopId, role: "owner", status: "active", email: secondEmail,
+        displayName: "Second Owner", createdBy: shopId,
+        createdAt: serverTimestamp(), merchantStaff: false, secondaryOwner: true
+      });
+      tx.update(inviteRef, {
+        status: "claimed-secondary", claimedUid: "second-owner-uid", claimedAt: serverTimestamp()
+      });
+    }));
+    const memberAfter = await getDoc(doc(secondDb, "shopMembers", "second-owner-uid"));
+    assert.equal(memberAfter.data().shopId, shopId);
+    assert.equal(memberAfter.data().role, "owner");
+    const inviteAfter = await getDoc(doc(secondDb, "pendingOwnerInvites", secondEmail));
+    assert.equal(inviteAfter.data().status, "claimed-secondary");
+
+    const intruderDb = env.authenticatedContext("intruder-uid", {
+      email: "intruder@example.com", email_verified: true, firebase: { sign_in_provider: "google.com" }
+    }).firestore();
+    await assertFails(setDoc(doc(intruderDb, "shopMembers", "intruder-uid"), {
+      shopId, role: "owner", status: "active", email: "intruder@example.com",
+      displayName: "Intruder", createdBy: shopId, createdAt: serverTimestamp(),
+      merchantStaff: false, secondaryOwner: true
+    }));
+  } finally {
+    await env.cleanup();
+  }
+});
+
+akReleaseTest("Firestore rejects negative product stock and permits non-negative stock", async () => {
+  const { initializeTestEnvironment, assertSucceeds, assertFails } = require("@firebase/rules-unit-testing");
+  const { doc, setDoc, Timestamp, serverTimestamp } = require("firebase/firestore");
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const env = await initializeTestEnvironment({
+    projectId: "demo-ak-sale-stock-floor",
+    firestore: { rules: fs.readFileSync(path.join(__dirname, "../../firestore.rules"), "utf8") }
+  });
+  try {
+    const shopId = "stock-owner-uid";
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), "licenses", shopId), {
+        uid: shopId, email: "stock.owner@example.com", status: "active",
+        plan: "owner-managed", expiresAt: Timestamp.fromDate(new Date(Date.now() + 86400000))
+      });
+    });
+    const db = env.authenticatedContext(shopId, {
+      email: "stock.owner@example.com", email_verified: true, firebase: { sign_in_provider: "google.com" }
+    }).firestore();
+    await assertFails(setDoc(doc(db, "shops", shopId, "pos", "products", "records", "negative-stock"), {
+      name: "Negative stock", stock: -1, price: 100, unit: "pcs", createdAt: serverTimestamp()
+    }));
+    await assertSucceeds(setDoc(doc(db, "shops", shopId, "pos", "products", "records", "valid-stock"), {
+      name: "Valid stock", stock: 2, price: 100, unit: "pcs", createdAt: serverTimestamp()
+    }));
+  } finally {
+    await env.cleanup();
+  }
+});

@@ -1193,6 +1193,7 @@ describe("Sale discount authorization", () => {
       const movementRef = doc(employeeDb, "shops", shopId, "pos", "stockMovements", "records", "sale-out-1");
       const auditRef = doc(employeeDb, "shops", shopId, "pos", "auditLogs", "records", "sale-audit-1");
       await assertSucceeds(updateDoc(productRef, { stock: 4 }));
+      await assertFails(updateDoc(productRef, { stock: -1 }));
       await assertFails(updateDoc(productRef, { stock: 4, retail: 900 }));
       await assertSucceeds(setDoc(salesRef("employee-sale"), {
         subtotal: 1000, discount: 0, total: 1000, paid: 1000, due: 0,

@@ -1077,7 +1077,15 @@ exports.createShopInviteCode = functions.https.onCall(async (data, context) => {
     throw new functions.https.HttpsError("invalid-argument", "ဝန်ထမ်းရာထူး မမှန်ပါ။");
   }
   const members = await db.collection("shopMembers").where("shopId", "==", ownerUid).get();
-  if (members.size >= 3) {
+  const activeMembers = members.docs.map(doc => ({uid:doc.id,...doc.data()}))
+    .filter(member => member.status === "active" && ["manager","cashier","employee"].includes(member.role));
+  if (activeMembers.some(member => String(member.email || "").trim().toLowerCase() === email)) {
+    throw new functions.https.HttpsError("already-exists", "ဤ Gmail သည် ဆိုင်တွင် ဝန်ထမ်းအဖြစ် ရှိပြီးသားဖြစ်သည်။");
+  }
+  if (role === "manager" && activeMembers.some(member => member.role === "manager")) {
+    throw new functions.https.HttpsError("resource-exhausted", "ဤဆိုင်တွင် မန်နေဂျာတစ်ဦး ရှိပြီးဖြစ်သည်။");
+  }
+  if (activeMembers.length >= 3) {
     throw new functions.https.HttpsError("resource-exhausted", "ဝန်ထမ်း ၃ ဦး ပြည့်နေပါပြီ။");
   }
   const code = crypto.randomBytes(5).toString("hex").toUpperCase();
@@ -1148,6 +1156,8 @@ exports.claimShopInviteCode = functions.https.onCall(async (data, context) => {
     tx.update(inviteRef, { status: "claimed", claimedBy: uid, claimedEmail: email, claimedAt: admin.firestore.FieldValue.serverTimestamp() });
     tx.set(memberRef, {
       uid, shopId: invite.shopId, email, role: invite.role,
+      status: "active", merchantStaff: false, canPrint: false,
+      createdAt: admin.firestore.FieldValue.serverTimestamp(),
       updatedAt: admin.firestore.FieldValue.serverTimestamp(), invitedBy: invite.createdBy
     }, { merge: true });
     return { shopId: invite.shopId, role: invite.role };

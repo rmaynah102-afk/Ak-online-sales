@@ -156,12 +156,14 @@ service cloud.firestore {
           && request.resource.data.userId == request.auth.uid
           && request.resource.data.description is string
           && request.resource.data.createdAt is timestamp))
+        && (collection != 'products' || (request.resource.data.stock is number && request.resource.data.stock >= 0))
         && ((collection != 'products' && collection != 'sales')
           || posRecordHasNoCostFields(request.resource.data))
         && (collection != 'stockMovements'
           || request.resource.data.keys().hasOnly(['productId','productName','type','quantity','reason','offlineQueued','createdAt','createdBy','referenceId']));
       allow update: if (collection != 'settings' || documentId == 'shopProfile')
         && canUpdatePosCollection(shopId, collection)
+        && (collection != 'products' || (request.resource.data.stock is number && request.resource.data.stock >= 0))
         && ((collection != 'products' && collection != 'sales')
           || posRecordHasNoCostFields(request.resource.data))
         && (collection != 'products' || isPosShopOwner(shopId)
@@ -193,7 +195,8 @@ service cloud.firestore {
     // invite and reserves one of three fixed slots in the same atomic batch.
     match /shopMembers/{memberUid} {
       allow read: if request.auth != null
-        && ((request.auth.uid == memberUid
+        && (isVerifiedOwner()
+          || (request.auth.uid == memberUid
             && !exists(/databases/$(database)/documents/shopMembers/$(memberUid)))
           || (request.auth.uid == memberUid
             && resource.data.status == 'active'
@@ -226,6 +229,29 @@ service cloud.firestore {
         && getAfter(/databases/$(database)/documents/shopStaffSlots/$(request.resource.data.slotId)).data.uid == memberUid
         && getAfter(/databases/$(database)/documents/shopStaffSlots/$(request.resource.data.slotId)).data.shopId == request.resource.data.shopId
         && getAfter(/databases/$(database)/documents/shopStaffSlots/$(request.resource.data.slotId)).data.inviteCode == request.resource.data.inviteCode
+      ) || (
+        request.auth != null
+        && request.auth.uid == memberUid
+        && request.auth.token.email_verified == true
+        && request.auth.token.firebase.sign_in_provider == 'google.com'
+        && request.resource.data.keys().hasOnly(['shopId','role','status','email','createdAt','createdBy','merchantStaff','displayName','secondaryOwner'])
+        && request.resource.data.shopId is string
+        && request.resource.data.role == 'owner'
+        && request.resource.data.status == 'active'
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.createdBy == request.resource.data.shopId
+        && request.resource.data.merchantStaff == false
+        && request.resource.data.secondaryOwner == true
+        && activeShopLicense(request.resource.data.shopId)
+        && exists(/databases/$(database)/documents/pendingOwnerInvites/$(request.auth.token.email))
+        && get(/databases/$(database)/documents/pendingOwnerInvites/$(request.auth.token.email)).data.email == request.auth.token.email
+        && get(/databases/$(database)/documents/pendingOwnerInvites/$(request.auth.token.email)).data.status == 'pending-secondary'
+        && get(/databases/$(database)/documents/pendingOwnerInvites/$(request.auth.token.email)).data.secondaryOwner == true
+        && get(/databases/$(database)/documents/pendingOwnerInvites/$(request.auth.token.email)).data.platformOwnerApproved == true
+        && get(/databases/$(database)/documents/pendingOwnerInvites/$(request.auth.token.email)).data.createdByPlatformOwner == 'painglin102@gmail.com'
+        && get(/databases/$(database)/documents/pendingOwnerInvites/$(request.auth.token.email)).data.shopId == request.resource.data.shopId
+        && get(/databases/$(database)/documents/pendingOwnerInvites/$(request.auth.token.email)).data.expiresAt > request.time
       ) || (
         request.auth != null
         && isPosShopOwner(request.resource.data.shopId)
@@ -472,22 +498,53 @@ service cloud.firestore {
           && request.auth.token.email_verified == true
           && request.auth.token.firebase.sign_in_provider == 'google.com'
           && request.auth.token.email == email
-          && resource.data.email == email);
-      allow create: if isVerifiedOwner()
-        && request.resource.data.keys().hasOnly(['email','shopName','industryType','status','expiresAt','invitedBy','updatedAt'])
-        && request.resource.data.email == email
-        && request.resource.data.email is string
-        && request.resource.data.email.matches('.*@.*')
-        && request.resource.data.email != 'painglin102@gmail.com'
-        && request.resource.data.shopName is string
-        && request.resource.data.shopName.size() >= 2
-        && request.resource.data.shopName.size() <= 100
-        && request.resource.data.industryType is string
-        && request.resource.data.status == 'pending'
-        && request.resource.data.expiresAt is timestamp
-        && request.resource.data.expiresAt > request.time
-        && request.resource.data.invitedBy == request.auth.token.email
-        && request.resource.data.updatedAt == request.time;
+          && resource.data.email == email)
+        || (request.auth != null
+          && request.auth.token.email_verified == true
+          && request.auth.token.firebase.sign_in_provider == 'google.com'
+          && resource.data.secondaryOwner == true
+          && resource.data.primaryEmail == request.auth.token.email);
+      allow create: if isVerifiedOwner() && (
+        (request.resource.data.keys().hasOnly(['email','secondEmail','shopName','industryType','status','platformOwnerApproved','expiresAt','invitedBy','updatedAt'])
+          && request.resource.data.email == email
+          && request.resource.data.email is string
+          && request.resource.data.email.matches('.*@.*')
+          && request.resource.data.email != 'painglin102@gmail.com'
+          && request.resource.data.shopName is string
+          && request.resource.data.shopName.size() >= 2
+          && request.resource.data.shopName.size() <= 100
+          && request.resource.data.industryType is string
+          && request.resource.data.status == 'pending'
+          && request.resource.data.expiresAt is timestamp
+          && request.resource.data.expiresAt > request.time
+          && request.resource.data.invitedBy == request.auth.token.email
+          && request.resource.data.updatedAt == request.time
+          && (!('secondEmail' in request.resource.data.keys())
+            || (request.resource.data.secondEmail is string
+              && request.resource.data.secondEmail != email
+              && request.resource.data.secondEmail != 'painglin102@gmail.com'))
+          && (!('platformOwnerApproved' in request.resource.data.keys())
+            || request.resource.data.platformOwnerApproved == true))
+        || (request.resource.data.keys().hasOnly(['email','primaryEmail','shopName','industryType','status','secondaryOwner','platformOwnerApproved','createdByPlatformOwner','expiresAt','invitedBy','updatedAt'])
+          && request.resource.data.email == email
+          && request.resource.data.email is string
+          && request.resource.data.email.matches('.*@.*')
+          && request.resource.data.email != 'painglin102@gmail.com'
+          && request.resource.data.primaryEmail is string
+          && request.resource.data.primaryEmail != email
+          && request.resource.data.shopName is string
+          && request.resource.data.shopName.size() >= 2
+          && request.resource.data.shopName.size() <= 100
+          && request.resource.data.industryType is string
+          && request.resource.data.status == 'pending-secondary'
+          && request.resource.data.secondaryOwner == true
+          && request.resource.data.platformOwnerApproved == true
+          && request.resource.data.createdByPlatformOwner == request.auth.token.email
+          && request.resource.data.expiresAt is timestamp
+          && request.resource.data.expiresAt > request.time
+          && request.resource.data.invitedBy == request.auth.token.email
+          && request.resource.data.updatedAt == request.time)
+      );
       allow update: if isVerifiedOwner()
         || (request.auth != null
           && request.auth.token.email_verified == true
@@ -500,7 +557,42 @@ service cloud.firestore {
           && request.resource.data.claimedUid == request.auth.uid
           && request.resource.data.claimedAt == request.time
           && getAfter(/databases/$(database)/documents/licenses/$(request.auth.uid)).data.email == email
-          && getAfter(/databases/$(database)/documents/licenses/$(request.auth.uid)).data.status == 'active');
+          && getAfter(/databases/$(database)/documents/licenses/$(request.auth.uid)).data.status == 'active')
+        || (request.auth != null
+          && request.auth.token.email_verified == true
+          && request.auth.token.firebase.sign_in_provider == 'google.com'
+          && request.auth.token.email == resource.data.primaryEmail
+          && resource.data.status == 'pending-secondary'
+          && resource.data.secondaryOwner == true
+          && resource.data.platformOwnerApproved == true
+          && resource.data.createdByPlatformOwner == 'painglin102@gmail.com'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['shopId','primaryOwnerUid','updatedAt'])
+          && request.resource.data.shopId == request.auth.uid
+          && request.resource.data.primaryOwnerUid == request.auth.uid
+          && request.resource.data.updatedAt == request.time
+          && getAfter(/databases/$(database)/documents/licenses/$(request.auth.uid)).data.email == request.auth.token.email
+          && getAfter(/databases/$(database)/documents/licenses/$(request.auth.uid)).data.status == 'active'
+          && getAfter(/databases/$(database)/documents/pendingOwnerInvites/$(request.auth.token.email)).data.status == 'claimed'
+          && getAfter(/databases/$(database)/documents/pendingOwnerInvites/$(request.auth.token.email)).data.claimedUid == request.auth.uid)
+        || (request.auth != null
+          && request.auth.token.email_verified == true
+          && request.auth.token.firebase.sign_in_provider == 'google.com'
+          && request.auth.token.email == email
+          && resource.data.email == email
+          && resource.data.status == 'pending-secondary'
+          && resource.data.secondaryOwner == true
+          && resource.data.platformOwnerApproved == true
+          && resource.data.createdByPlatformOwner == 'painglin102@gmail.com'
+          && resource.data.shopId is string
+          && resource.data.expiresAt is timestamp
+          && resource.data.expiresAt > request.time
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','claimedUid','claimedAt'])
+          && request.resource.data.status == 'claimed-secondary'
+          && request.resource.data.claimedUid == request.auth.uid
+          && request.resource.data.claimedAt == request.time
+          && getAfter(/databases/$(database)/documents/shopMembers/$(request.auth.uid)).data.shopId == resource.data.shopId
+          && getAfter(/databases/$(database)/documents/shopMembers/$(request.auth.uid)).data.role == 'owner'
+          && getAfter(/databases/$(database)/documents/shopMembers/$(request.auth.uid)).data.status == 'active');
       allow delete: if isVerifiedOwner();
     }
 
@@ -511,6 +603,14 @@ service cloud.firestore {
         || (exists(/databases/$(database)/documents/shopMembers/$(request.auth.uid))
           && get(/databases/$(database)/documents/shopMembers/$(request.auth.uid)).data.shopId == userId
           && get(/databases/$(database)/documents/shopMembers/$(request.auth.uid)).data.status == 'active'
+          && resource.data.status == 'active'
+          && resource.data.expiresAt is timestamp
+          && resource.data.expiresAt > request.time)
+        || (request.auth.token.email_verified == true
+          && request.auth.token.firebase.sign_in_provider == 'google.com'
+          && exists(/databases/$(database)/documents/pendingOwnerInvites/$(request.auth.token.email))
+          && get(/databases/$(database)/documents/pendingOwnerInvites/$(request.auth.token.email)).data.status == 'pending-secondary'
+          && get(/databases/$(database)/documents/pendingOwnerInvites/$(request.auth.token.email)).data.shopId == userId
           && resource.data.status == 'active'
           && resource.data.expiresAt is timestamp
           && resource.data.expiresAt > request.time)

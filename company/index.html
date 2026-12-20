@@ -288,7 +288,38 @@ footer{padding:24px 10px;text-align:center;color:#7f95ac;font-size:11px}
   try{const x=await call("listCompanyAuditLogs",{limit:100});$("auditRows").innerHTML=(x.logs||[]).map(v=>'<tr><td>'+esc(dateText(v.createdAt))+'</td><td>'+esc(v.action)+'</td><td>'+esc(v.targetUid)+'</td><td>'+esc(v.targetEmail)+'</td><td>'+esc(v.actor)+'</td></tr>').join("")||'<tr><td colspan="5">Audit Log မရှိသေးပါ။</td></tr>'}catch(e){setStatus("globalStatus","Audit Log ဖတ်မရပါ: "+safeError(e))}
  }
  $("loadAudit").onclick=loadAudit;
- $("refreshAll").onclick=async()=>{await loadDashboard();if($("view-shops").classList.contains("active"))await loadShops(true)};
+ function stopLiveMonitoring(){
+ if(liveAuditUnsub){try{liveAuditUnsub()}catch(_){}liveAuditUnsub=null}
+ if(liveRefreshTimer){clearInterval(liveRefreshTimer);liveRefreshTimer=null}
+}
+function refreshVisibleCompanyView(){
+ if(document.hidden||!state.user)return;
+ loadDashboard().catch(e=>setStatus("liveStatus","Dashboard Sync မအောင်မြင်: "+safeError(e)));
+ const view=document.querySelector(".view.active")?.id||"";
+ const loaders={
+  "view-shops":()=>loadShops(true),
+  "view-finance":()=>loadPayments(),
+  "view-market":async()=>{await loadAds();await loadMarketShops()},
+  "view-support":()=>loadTickets(),
+  "view-releases":()=>loadReleases(),
+  "view-audit":()=>loadAudit()
+ };
+ if(loaders[view])loaders[view]().catch(e=>setStatus("liveStatus","Live refresh မအောင်မြင်: "+safeError(e)));
+}
+function startLiveMonitoring(){
+ stopLiveMonitoring();
+ if(!db||!state.user)return;
+ liveAuditUnsub=db.collection("platformAuditLogs").orderBy("createdAt","desc").limit(1).onSnapshot(snapshot=>{
+  const latest=snapshot.docs[0]?.data()||null;
+  const stamp=latest?.createdAt?.toDate?latest.createdAt.toDate().toLocaleString("en-GB"):"";
+  setStatus("liveStatus",latest?"Live · နောက်ဆုံးဖြစ်ရပ်: "+String(latest.action||"Update")+" · "+stamp:"Live · စောင့်ကြည့်နေသည်။");
+  refreshVisibleCompanyView();
+ },error=>{
+  setStatus("liveStatus","Live Feed ချိတ်မရပါ။ Auto refresh ဖြင့် ဆက်လက်စစ်ဆေးနေသည်: "+safeError(error));
+ });
+ liveRefreshTimer=setInterval(refreshVisibleCompanyView,45000);
+}
+$("refreshAll").onclick=async()=>{await loadDashboard();if($("view-shops").classList.contains("active"))await loadShops(true)};
  $("payDate").value=new Date().toISOString().slice(0,10);
  $("newShopExpiry").value=new Date(Date.now()+30*86400000).toISOString().slice(0,10);
  try{

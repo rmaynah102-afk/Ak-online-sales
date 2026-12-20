@@ -129,7 +129,7 @@ th{background:linear-gradient(180deg,#e8edf2,#cbd5df);color:#183451}
 <div id="branchStatus" class="muted"></div>
 <div class="stats"><div class="stat">အသုံးပြုနိုင်သော ဆိုင်ခွဲ<b id="branchActiveCount">0</b></div><div class="stat">မှတ်တမ်းရှိသော ဆိုင်ခွဲ<b id="branchTotalCount">0</b></div><div class="stat">ဆိုင်ခွဲအားလုံး အရောင်း<b id="branchSalesTotal">0 ကျပ်</b></div></div>
 <div class="tablewrap"><table><thead><tr><th>Code</th><th>ဆိုင်ခွဲ</th><th>အခြေအနေ</th><th>အရောင်း</th><th>အဝယ်</th><th>လုပ်ဆောင်ချက်</th></tr></thead><tbody id="branchRows"></tbody></table></div>
-</section><section id="tab-shopinfo" class="card hidden"><h2>ဆိုင်အချက်အလက်</h2><p class="muted">ဆိုင်တစ်ဆိုင်ချင်းစီ၏ အမည်၊ လိပ်စာနှင့် ဖုန်းနံပါတ်ကို သိမ်းဆည်းမည်။ APK ခေါင်းစီးနှင့် ဘောင်ချာတွင် အလိုအလျောက်ပြမည်။</p><div class="grid"><div><label>ဆိုင်အမည်</label><input id="profileShopName" maxlength="100" placeholder="ဆိုင်အမည်"></div><div><label>ဆိုင်လိပ်စာ</label><input id="profileShopAddress" maxlength="250" placeholder="ဆိုင်လိပ်စာ"></div><div><label>ဖုန်းနံပါတ်</label><input id="profileShopPhone" maxlength="40" placeholder="09xxxxxxxxx"></div></div><div class="row"><button id="saveShopProfile">ဆိုင်အချက်အလက် သိမ်းမည်</button></div><div id="shopProfileStatus" class="muted"></div></section>
+</section><section id="tab-shopinfo" class="card hidden"><h2>ဆိုင်အချက်အလက်</h2><p class="muted">ဆိုင်တစ်ဆိုင်ချင်းစီ၏ အမည်၊ လိပ်စာနှင့် ဖုန်းနံပါတ်ကို သိမ်းဆည်းမည်။ APK ခေါင်းစီးနှင့် ဘောင်ချာတွင် အလိုအလျောက်ပြမည်။</p><div class="grid"><div><label>ဆိုင်အမည်</label><input id="profileShopName" maxlength="100" placeholder="ဆိုင်အမည်"></div><div><label>ဆိုင်လိပ်စာ</label><input id="profileShopAddress" maxlength="250" placeholder="ဆိုင်လိပ်စာ"></div><div><label>ဖုန်းနံပါတ်</label><input id="profileShopPhone" maxlength="40" placeholder="09xxxxxxxxx"></div><div><label>အခြေခံငွေကြေး</label><select id="profileCurrency"><option value="MMK">MMK · မြန်မာကျပ်</option><option value="CNY">CNY · တရုတ်ယွမ် (¥)</option></select></div><div><label>ညွှန်းငွေလဲနှုန်း (၁ CNY = MMK)</label><input id="profileCnyRate" type="number" min="0" step="0.01" placeholder="ကိုယ်တိုင်သတ်မှတ်ပါ"></div></div><p id="currencyHelp" class="muted">MMK/CNY ကို ဆိုင်တစ်ဆိုင်၏ အခြေခံငွေကြေးအဖြစ် သတ်မှတ်မည်။ ကုန်ပစ္စည်း၊ အရောင်း သို့မဟုတ် အဝယ်စာရင်းတစ်ခုခု သိမ်းပြီးပါက အခြေခံငွေကြေးကို ပြောင်းလဲခွင့်မရှိပါ။ ငွေလဲနှုန်းသည် ညွှန်းတန်ဖိုးအတွက်သာဖြစ်ပြီး live rate မဟုတ်ပါ။</p><div class="row"><button id="saveShopProfile">ဆိုင်အချက်အလက် သိမ်းမည်</button></div><div id="shopProfileStatus" class="muted"></div></section>
 <section id="tab-products" class="card">
 <h2>ကုန်ပစ္စည်းစာရင်း</h2><div class="grid no-print" style="margin-bottom:10px"><div><label>ပစ္စည်းအမည် / SKU / Barcode ရှာရန်</label><input id="productSearch" type="search" placeholder="အမည် သို့မဟုတ် Barcode ရိုက်ရှာပါ"></div><div><label>တစ်မျက်နှာပြလမည့်အရေအတွက်</label><select id="productPageSize"><option value="25">25</option><option value="50" selected>50</option><option value="100">100</option></select></div></div><div class="row no-print" style="justify-content:space-between"><span id="productPageInfo" class="muted">စာရင်းပြင်ဆင်နေသည်...</span><div><button type="button" class="secondary" id="productPrev">ရှေ့</button> <button type="button" class="secondary" id="productNext">နောက်</button></div></div><div id="productForm"><div class="grid"><div><label>ပစ္စည်းအမည်</label><input id="pName"></div><div><label>SKU / Barcode</label><input id="pSku"><button type="button" class="secondary" id="scanProductBtn">ကင်မရာဖြင့် ဖတ်ရန်</button></div><div><label>အမျိုးအစား</label><input id="pCategory" list="productCategoryOptions" maxlength="80" placeholder="ဥပမာ ကုန်မာ၊ လျှပ်စစ်၊ ကုန်စုံ"><datalist id="productCategoryOptions"><option value="ကုန်မာ"></option><option value="လျှပ်စစ်"></option><option value="ရေပိုက် / ပိုက်ဆက်"></option><option value="ဆောက်လုပ်ရေး"></option><option value="ကုန်စုံ"></option><option value="စားသောက်ကုန်"></option><option value="ဆေးဝါး"></option><option value="ဖုန်း / အီလက်ထရွန်နစ်"></option><option value="ကွန်ပျူတာ / ဆက်စပ်ပစ္စည်း"></option><option value="Printer / စက်ပစ္စည်း"></option><option value="ကား / ဆိုင်ကယ်အပိုပစ္စည်း"></option><option value="ရွှေ / လက်ဝတ်ရတနာ"></option><option value="အဝတ်အထည်"></option><option value="အလှကုန်"></option><option value="အိမ်သုံးပစ္စည်း"></option><option value="ပရိဘောဂ"></option><option value="စာရေးကိရိယာ"></option><option value="လယ်ယာ / မွေးမြူရေး"></option><option value="အခြား"></option></datalist></div><div><label>ဝယ်ဈေး</label><input id="pCost" type="number" min="0"></div><div><label>လက်လီဈေး</label><input id="pRetail" type="number" min="0"></div><div><label>လက်ကားဈေး</label><input id="pWholesale" type="number" min="0"></div><div><label>လက်ကျန်အရေအတွက်</label><input id="pStock" type="number" min="0" step="0.001"></div><div><label>ကုန်နည်းသတိပေးအဆင့်</label><input id="pAlert" type="number" min="0" step="0.001" value="5"></div><div><label>အရေအတွက်ယူနစ်</label><input id="pUnit" list="productUnitOptions" maxlength="20" value="ခု" placeholder="ခု / kg / မီတာ"><datalist id="productUnitOptions"><option value="ခု"></option><option value="pcs"></option><option value="kg"></option><option value="g"></option><option value="လီတာ"></option><option value="mL"></option><option value="မီတာ"></option><option value="ပေ"></option><option value="လက်မ"></option><option value="လိပ်"></option><option value="ဘူး"></option><option value="အထုပ်"></option><option value="အိတ်"></option><option value="ကတ်"></option><option value="ဒါဇင်"></option><option value="ပုလင်း"></option></datalist></div></div>
 <div class="row" style="margin-top:10px"><button id="saveProduct">ပစ္စည်းသိမ်းမည်</button><button id="clearProduct" class="secondary">ရှင်းမည်</button></div></div>
@@ -157,15 +157,15 @@ th{background:linear-gradient(180deg,#e8edf2,#cbd5df);color:#183451}
 </section>
 <section id="tab-payments" class="card hidden">
 <h2>ဖောက်သည်အကြွေး ပြန်ဆပ်ငွေ</h2><p class="muted">မဆပ်ရသေးသော ဘောင်ချာကို ရွေးပြီး တစ်စိတ်တစ်ပိုင်း သို့မဟုတ် အပြည့်ပေးချေမှုကို မှတ်တမ်းတင်မည်။ ကျန်အကြွေးကို Transaction ဖြင့် အလိုအလျောက်လျှော့မည်။</p>
-<div class="grid"><div><label>အကြွေးရှိသော ဘောင်ချာ</label><select id="debtSale"></select></div><div><label>ဆပ်ငွေ (MMK)</label><input id="debtPaymentAmount" type="number" min="1"></div><div><label>ငွေလက်ခံနည်းလမ်း</label><select id="debtPaymentMethod"><option value="cash">ငွေသား</option><option value="kpay">KPay</option><option value="wavepay">WavePay</option><option value="mmqr">MMQR</option><option value="bank">ဘဏ်လွှဲ</option></select></div><div><label>မှတ်ချက်</label><input id="debtPaymentNote" placeholder="ငွေလက်ခံမှတ်ချက်"></div></div>
+<div class="grid"><div><label>အကြွေးရှိသော ဘောင်ချာ</label><select id="debtSale"></select></div><div><label>ဆပ်ငွေ (" + currencyLabel() + ")</label><input id="debtPaymentAmount" type="number" min="1"></div><div><label>ငွေလက်ခံနည်းလမ်း</label><select id="debtPaymentMethod"><option value="cash">ငွေသား</option><option value="kpay">KPay</option><option value="wavepay">WavePay</option><option value="mmqr">MMQR</option><option value="bank">ဘဏ်လွှဲ</option></select></div><div><label>မှတ်ချက်</label><input id="debtPaymentNote" placeholder="ငွေလက်ခံမှတ်ချက်"></div></div>
 <button id="saveDebtPayment" style="margin-top:10px">အကြွေးဆပ်ငွေ သိမ်းမည်</button><div id="debtPaymentStatus" class="muted"></div>
-<h3>ပေးသွင်းသူကြွေး ပြန်ဆပ်ရန်</h3><div class="grid"><div><label>ပေးရန်ကျန်သော အဝယ်စာရင်း</label><select id="debtPurchase"></select></div><div><label>ပေးချေငွေ (MMK)</label><input id="supplierPaymentAmount" type="number" min="1"></div><div><label>ငွေပေးချေနည်းလမ်း</label><select id="supplierPaymentMethod"><option value="cash">ငွေသား</option><option value="kpay">KPay</option><option value="wavepay">WavePay</option><option value="mmqr">MMQR</option><option value="bank">ဘဏ်လွှဲ</option></select></div><div><label>မှတ်ချက်</label><input id="supplierPaymentNote" placeholder="ပေးသွင်းသူထံ ငွေပေးချေမှု"></div></div><button id="saveSupplierPayment" style="margin-top:10px">ပေးသွင်းသူငွေ ပေးချေမည်</button><div id="supplierPaymentStatus" class="muted"></div>
+<h3>ပေးသွင်းသူကြွေး ပြန်ဆပ်ရန်</h3><div class="grid"><div><label>ပေးရန်ကျန်သော အဝယ်စာရင်း</label><select id="debtPurchase"></select></div><div><label>ပေးချေငွေ (" + currencyLabel() + ")</label><input id="supplierPaymentAmount" type="number" min="1"></div><div><label>ငွေပေးချေနည်းလမ်း</label><select id="supplierPaymentMethod"><option value="cash">ငွေသား</option><option value="kpay">KPay</option><option value="wavepay">WavePay</option><option value="mmqr">MMQR</option><option value="bank">ဘဏ်လွှဲ</option></select></div><div><label>မှတ်ချက်</label><input id="supplierPaymentNote" placeholder="ပေးသွင်းသူထံ ငွေပေးချေမှု"></div></div><button id="saveSupplierPayment" style="margin-top:10px">ပေးသွင်းသူငွေ ပေးချေမည်</button><div id="supplierPaymentStatus" class="muted"></div>
 <h3>အကြွေးဆပ်ငွေ မှတ်တမ်း</h3><div class="tablewrap"><table><thead><tr><th>ရက်စွဲ</th><th>ဖောက်သည် / ပေးသွင်းသူ</th><th>စာရင်း ID</th><th>ပေးချေငွေ</th><th>မှတ်ချက်</th></tr></thead><tbody id="paymentRows"></tbody></table></div>
 </section>
 <section id="tab-cashclosing" class="card hidden">
 <h2>နေ့စဉ် ငွေစာရင်းပိတ်သိမ်းခြင်း</h2>
 <p class="muted">ငွေသားနှင့် KPay/WavePay/MMQR/ဘဏ်လွှဲတို့ကို သီးခြားတွက်ချက်မည်။ Refund ပြန်ပေးငွေကို ရွေးထားသော နည်းလမ်းအတိုင်း ငွေသား/ဒစ်ဂျစ်တယ် သီးခြားတွက်မည်။ ပိတ်သိမ်းချိန်တွင် လက်တွေ့ရှိသော ငွေသားကိုသာ ရေတွက်ထည့်ပါ။</p>
-<div class="grid"><div><label>အဖွင့်ငွေ (MMK)</label><input id="cashOpening" type="number" min="0" value="0"></div><div><label>လက်တွေ့ရေတွက်ငွေ (MMK)</label><input id="cashCounted" type="number" min="0" value="0"></div><div><label>မှတ်ချက်</label><input id="cashCloseNote" placeholder="နေ့စဉ်ငွေစာရင်းပိတ်"></div></div>
+<div class="grid"><div><label>အဖွင့်ငွေ (" + currencyLabel() + ")</label><input id="cashOpening" type="number" min="0" value="0"></div><div><label>လက်တွေ့ရေတွက်ငွေ (" + currencyLabel() + ")</label><input id="cashCounted" type="number" min="0" value="0"></div><div><label>မှတ်ချက်</label><input id="cashCloseNote" placeholder="နေ့စဉ်ငွေစာရင်းပိတ်"></div></div>
 <div class="stats"><div class="stat">ငွေသားဝင်<b id="cashReceived">0 ကျပ်</b></div><div class="stat">ဒစ်ဂျစ်တယ်ဝင်<b id="digitalReceived">0 ကျပ်</b></div><div class="stat">ငွေသားထွက်<b id="cashExpenses">0 ကျပ်</b></div><div class="stat">ဒစ်ဂျစ်တယ်ထွက်<b id="digitalExpenses">0 ကျပ်</b></div><div class="stat">မျှော်မှန်းငွေသား<b id="cashExpected">0 ကျပ်</b></div><div class="stat">ငွေသားကွာဟချက်<b id="cashDifference">0 ကျပ်</b></div></div>
 <button id="saveCashClosing" style="margin-top:10px">ယနေ့စာရင်းပိတ်သိမ်းမည်</button><div id="cashClosingStatus" class="muted"></div>
 <div class="tablewrap"><table><thead><tr><th>ရက်စွဲ</th><th>အဖွင့်ငွေ</th><th>မျှော်မှန်းငွေ</th><th>ရေတွက်ငွေ</th><th>ကွာဟချက်</th><th>မှတ်ချက်</th></tr></thead><tbody id="cashClosingRows"></tbody></table></div>
@@ -224,7 +224,7 @@ th{background:linear-gradient(180deg,#e8edf2,#cbd5df);color:#183451}
 </section>
 <section id="tab-backup" class="card hidden"><h2>ဒေတာအရန်သိမ်းဆည်းခြင်း / ပြန်လည်ရယူခြင်း</h2><p class="muted">ဆိုင်ဒေတာကို JSON ဖိုင်အဖြစ် သိမ်းနိုင်သည်။ Restore လုပ်ရာတွင် Backup ထဲရှိ ID များကို Update လုပ်ပြီး မပါသောအဟောင်းဒေတာများကို မဖျက်ပါ။</p><div class="row"><button id="exportData">ဒေတာအရန်ဖိုင် သိမ်းရန်</button><input id="importFile" type="file" accept="application/json"></div><button id="restoreData" class="danger">အရန်ဖိုင်မှ ဒေတာပြန်ယူရန်</button></section>
 </section>
-</main><footer>AK Sale Professional 2.1.317 · Hardware & Electrical · MMK</footer>
+</main><footer>AK Sale Professional 2.1.317 · Hardware & Electrical · <span id="footerCurrency">MMK</span></footer>
 <script>
 const AK_I18N={
  en:{
@@ -263,7 +263,23 @@ try{(function initAkLanguage(){
 })()}catch(languageInitError){console.warn("AK language module skipped; continuing app startup:",languageInitError)};
 const OWNER="painglin102@gmail.com", GATEWAY="https://ak-sale-backend.painglin102.workers.dev", PROJECT=window.AK_FIREBASE_PUBLIC_CONFIG;
 let auth,db,offlinePersistenceEnabled=false,firebaseInitError="",user,shopId="",staffRole="owner",pendingStaffInviteCode="",products=[],sales=[],purchases=[],people=[],expenses=[],stocktakes=[],stockMovements=[],refunds=[],payments=[],cashClosings=[],auditLogs=[],editingProduct=null,licenses=[],licensePageIndex=0,licensePageEnds=[];
-const $=id=>document.getElementById(id), money=n=>(Number(n)||0).toLocaleString("en-US")+" ကျပ်", dateText=d=>{const x=d?.toDate?d.toDate():new Date(d||Date.now());return isNaN(x)? "-":x.toLocaleDateString("en-GB")};
+const $=id=>document.getElementById(id);
+function currencyCode(){return String(window.akShopProfile?.currencyCode||"MMK").toUpperCase()==="CNY"?"CNY":"MMK"}
+function currencyLabel(){return currencyCode()==="CNY"?"CNY · ယွမ် (¥)":"MMK · ကျပ်"}
+function money(n){
+ const value=Number(n)||0;
+ return currencyCode()==="CNY"
+  ?"¥"+value.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})
+  :value.toLocaleString("en-US")+" ကျပ်";
+}
+function moneyEquivalent(n){
+ const rate=Number(window.akShopProfile?.cnyToMmk||0);if(!(rate>0))return "";
+ const value=Number(n)||0;
+ return currencyCode()==="CNY"
+  ?(value*rate).toLocaleString("en-US",{maximumFractionDigits:0})+" ကျပ်"
+  :"¥"+(value/rate).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+}
+const dateText=d=>{const x=d?.toDate?d.toDate():new Date(d||Date.now());return isNaN(x)? "-":x.toLocaleDateString("en-GB")};
 function status(msg,where="status"){ $(where).textContent=msg; }
 const AK_INSTALLED_RELEASE_TAG="v2.1.317-professional-808";
 const AK_DIAG_KEY="akSaleDiagnosticQueueV1",AK_ERROR_KEY="akSaleRecentErrorsV1";
@@ -762,8 +778,57 @@ function watchShopLicenseExpiry(expiresAt){
  check();
 }
 window.akShopProfile={};
-async function loadShopProfile(){try{const snap=await col("settings").doc("shopProfile").get();window.akShopProfile=snap.exists?(snap.data()||{}):{};$("profileShopName").value=window.akShopProfile.shopName||"";$("profileShopAddress").value=window.akShopProfile.address||"";$("profileShopPhone").value=window.akShopProfile.phone||"";if(window.akShopProfile.shopName)$("shopTitle").textContent=window.akShopProfile.shopName;receiptLoadForm()}catch(e){$("shopProfileStatus").textContent="ဆိုင်အချက်အလက် ဖတ်မရပါ: "+errText(e)}}
-$("saveShopProfile").onclick=async()=>{const b=$("saveShopProfile");b.disabled=true;try{if(!(staffRole==="owner"||staffRole==="manager"))throw Error("ဆိုင်အချက်အလက်ပြင်ခွင့် မရှိပါ။");const p={shopName:$("profileShopName").value.trim(),address:$("profileShopAddress").value.trim(),phone:$("profileShopPhone").value.trim(),updatedAt:firebase.firestore.FieldValue.serverTimestamp()};if(!p.shopName)throw Error("ဆိုင်အမည် ဖြည့်ပါ။");if(p.shopName.length>100||p.address.length>250||p.phone.length>40)throw Error("ဆိုင်အချက်အလက် အရှည်ကန့်သတ်ချက် ကျော်နေပါသည်။");await col("settings").doc("shopProfile").set(p,{merge:true});window.akShopProfile=p;$("shopTitle").textContent=p.shopName;$("receiptShopName").value=p.shopName;$("receiptAddress").value=p.address;$("receiptPhone").value=p.phone;$("shopProfileStatus").textContent="ဆိုင်အချက်အလက် သိမ်းပြီးပါပြီ။ ဘောင်ချာတွင်လည်း အသုံးပြုပါမည်။"}catch(e){$("shopProfileStatus").textContent="သိမ်းမရပါ: "+errText(e)}finally{b.disabled=false}};
+async function loadShopProfile(){
+ try{
+  const snap=await col("settings").doc("shopProfile").get();
+  window.akShopProfile=snap.exists?(snap.data()||{}):{};
+  const code=currencyCode();
+  $("profileShopName").value=window.akShopProfile.shopName||"";
+  $("profileShopAddress").value=window.akShopProfile.address||"";
+  $("profileShopPhone").value=window.akShopProfile.phone||"";
+  $("profileCurrency").value=code;
+  $("profileCnyRate").value=Number(window.akShopProfile.cnyToMmk||0)||"";
+  const currencyEditable=staffRole==="owner";
+  $("profileCurrency").disabled=!currencyEditable||window.akShopProfile.currencyLocked===true;
+  $("profileCnyRate").disabled=!currencyEditable;
+  $("currencyHelp").textContent=(window.akShopProfile.currencyLocked===true
+   ?"ကုန်ပစ္စည်း/အရောင်း/အဝယ်စာရင်း ရှိပြီးဖြစ်သောကြောင့် အခြေခံငွေကြေးကို ပြောင်းလဲ၍ မရပါ။ "
+   :"")+
+   "အခြေခံငွေကြေး: "+currencyLabel()+". ညွှန်းနှုန်းသည် ၁ CNY = "+(Number(window.akShopProfile.cnyToMmk||0)||"မသတ်မှတ်ရသေး")+" MMK ဖြစ်ပြီး ကိုယ်တိုင်သတ်မှတ်သော reference rate သာဖြစ်သည်။";
+  $("footerCurrency").textContent=currencyLabel();
+  if(window.akShopProfile.shopName)$("shopTitle").textContent=window.akShopProfile.shopName;
+  receiptLoadForm();
+ }catch(e){$("shopProfileStatus").textContent="ဆိုင်အချက်အလက် ဖတ်မရပါ: "+errText(e)}
+}
+$("saveShopProfile").onclick=async()=>{
+ const b=$("saveShopProfile");if(b.disabled)return;b.disabled=true;
+ try{
+  if(!(staffRole==="owner"||staffRole==="manager"))throw Error("ဆိုင်အချက်အလက်ပြင်ခွင့် မရှိပါ။");
+  const p={
+   shopName:$("profileShopName").value.trim(),
+   address:$("profileShopAddress").value.trim(),
+   phone:$("profileShopPhone").value.trim(),
+   currencyCode:$("profileCurrency").value,
+   cnyToMmk:Number($("profileCnyRate").value||0)
+  };
+  if(!p.shopName)throw Error("ဆိုင်အမည် ဖြည့်ပါ။");
+  if(p.shopName.length>100||p.address.length>250||p.phone.length>40)throw Error("ဆိုင်အချက်အလက် အရှည်ကန့်သတ်ချက် ကျော်နေပါသည်။");
+  if(p.currencyCode==="CNY"&&p.cnyToMmk<=0)throw Error("CNY အခြေခံငွေကြေး သုံးမည်ဆိုပါက ၁ CNY = MMK ညွှန်းနှုန်းကို ကိုယ်တိုင်ထည့်ပါ။");
+  if(p.cnyToMmk<0||p.cnyToMmk>100000000)throw Error("ငွေလဲနှုန်း မမှန်ပါ။");
+  const result=await firebase.functions().httpsCallable("updateShopProfile")(p);
+  if(!result.data?.ok)throw Error("Server မှ ဆိုင်အချက်အလက် သိမ်းဆည်းမှု အတည်ပြုချက် မရပါ။");
+  window.akShopProfile={...window.akShopProfile,...p,currencyLocked:result.data.currencyLocked};
+  $("shopTitle").textContent=p.shopName;
+  $("receiptShopName").value=p.shopName;$("receiptAddress").value=p.address;$("receiptPhone").value=p.phone;
+  $("footerCurrency").textContent=currencyLabel();
+  $("profileCurrency").disabled=staffRole!=="owner"||result.data.currencyLocked===true;
+  $("currencyHelp").textContent=(result.data.currencyLocked?"စာရင်းများရှိနေသဖြင့် အခြေခံငွေကြေးကို ထပ်မံပြောင်း၍မရပါ။ ":"")+
+   "အခြေခံငွေကြေး: "+currencyLabel()+". ညွှန်းနှုန်း: ၁ CNY = "+(p.cnyToMmk||"မသတ်မှတ်ရသေး")+" MMK (manual reference rate).";
+  $("shopProfileStatus").textContent="ဆိုင်အချက်အလက်နှင့် အခြေခံငွေကြေး သိမ်းပြီးပါပြီ။ ရှိပြီးသားမှတ်တမ်း၏ ငွေကြေးတန်ဖိုးကို အလိုအလျောက် မပြောင်းပါ။";
+  receiptLoadForm();
+ }catch(e){$("shopProfileStatus").textContent="သိမ်းမရပါ: "+errText(e)}
+ finally{b.disabled=false}
+};
 
 let shopBranches=[],editingBranchId="";
 function currentBranchName(branchId){

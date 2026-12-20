@@ -1249,6 +1249,14 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // Read-only low-payload POS revision signal. Raw business records remain
+    // protected by the tenant-scoped collection rules above.
+    match /shops/{shopId}/posMeta/{documentId} {
+      allow read: if documentId == 'sync'
+        && (isPosShopOwner(shopId) || isActiveShopMember(shopId));
+      allow create, update, delete: if false;
+    }
+
     // Read-only live event feed for the verified Company Owner dashboard.
     // Only trusted Cloud Functions may write platform audit entries.
     match /platformAuditLogs/{logId} {

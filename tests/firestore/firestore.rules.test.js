@@ -731,6 +731,39 @@ describe('AK Sale Firestore security baseline', function () {
     }, { merge: true }));
   });
 
+  it('allows managers to sync offline stocktakes but not edit completed stocktake results', async () => {
+    await seedLicense('shop-a');
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore(), 'shopMembers', 'manager-uid'), {
+        shopId: 'shop-a', role: 'manager', status: 'active',
+        email: 'manager@example.com', createdAt: Timestamp.now(),
+      });
+    });
+    const managerDb = testEnv.authenticatedContext('manager-uid', {
+      email: 'manager@example.com', email_verified: true,
+      firebase: { sign_in_provider: 'google.com' },
+    }).firestore();
+    const productRef = doc(managerDb, 'shops', 'shop-a', 'pos', 'products', 'records', 'wire');
+    const stocktakeRef = doc(managerDb, 'shops', 'shop-a', 'pos', 'stocktakes', 'records', 'take-001');
+    await assertSucceeds(setDoc(productRef, { name: 'Wire', stock: 10, category: 'Hardware' }));
+    await assertSucceeds(setDoc(stocktakeRef, {
+      productId: 'wire', productName: 'Wire',
+      previousStock: 10, actualStock: 7, difference: -3,
+      syncStatus: 'pending', createdAt: serverTimestamp(), createdBy: 'manager-uid',
+    }));
+    const sync = writeBatch(managerDb);
+    sync.update(productRef, { stock: 7 });
+    sync.update(stocktakeRef, {
+      syncStatus: 'synced', syncedAt: serverTimestamp(),
+    });
+    await assertSucceeds(sync.commit());
+    await assertFails(setDoc(stocktakeRef, {
+      productId: 'wire', productName: 'Wire',
+      previousStock: 10, actualStock: 8, difference: -2,
+      syncStatus: 'synced', createdAt: serverTimestamp(), createdBy: 'manager-uid',
+    }));
+  });
+
   it('allows a secondary shop owner to manage staff and issue Google employee invites for the same shop', async () => {
     await seedLicense('shop-a');
     await testEnv.withSecurityRulesDisabled(async (context) => {

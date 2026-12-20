@@ -71,13 +71,12 @@ th{background:linear-gradient(180deg,#e8edf2,#cbd5df);color:#183451}
 <header><button id="menuToggle" type="button" class="menu-toggle" aria-label="မီနူးဖွင့်ရန်" aria-expanded="false">☰</button><div class="brand"><img src="./icon.svg" alt="AK Hardware & Electrical Logo"><div><h1>AK Sale Professional 2.1.317</h1><small>Hardware & Electrical Shop Management</small></div></div><select id="languageSelect" aria-label="Language" title="Language"><option value="my">မြန်မာ</option><option value="en">English</option><option value="zh">中文</option></select><div id="userBadge" class="muted" style="color:#fff"></div><div id="networkStatus" class="muted" style="color:#fff;font-size:11px;max-width:230px"></div><button id="checkUpdateBtn" class="secondary" type="button" style="min-height:34px;padding:6px 9px;font-size:12px">Update စစ်ရန်</button><button id="reportIssueBtn" class="secondary" type="button" style="min-height:34px;padding:6px 9px;font-size:12px">ပြဿနာတင်ရန်</button></header>
 <main>
 <section id="loginPanel" class="card">
-<h2>အကောင့်ဝင်ရန်</h2>
-<div class="notice">Platform Owner၊ ဆိုင်ရှင်နှင့် ဝန်ထမ်းအားလုံးသည် Google Account ဖြင့်သာ ဝင်ပါ။ ဝန်ထမ်း Gmail ကို ဆိုင်ရှင်က အတည်ပြုပေးရမည်။ Password သီးခြားမလိုပါ။</div>
-<label>Login အမျိုးအစား</label><select id="loginType"><option value="shop">ဆိုင်ရှင် / Google အကောင့်</option><option value="owner">Platform Owner · Google</option><option value="staff" hidden>Legacy ဝန်ထမ်း (Merchant Code)</option><option value="staffGoogle">ဝန်ထမ်း (Google Verify)</option></select>
-<div class="grid"><div id="emailLoginFields" class="hidden"><label>ဆိုင်ရှင် Gmail</label><input id="email" type="email" autocomplete="username" placeholder="owner@gmail.com"></div><div id="staffLoginFields" class="hidden"><label>Merchant Code</label><input id="merchantCode" autocomplete="username" placeholder="ဥပမာ A1B2C3D4E5F6"></div><div id="staffGoogleFields" class="hidden"><label>ဝန်ထမ်းဖိတ်ကြားကုဒ်</label><input id="staffInviteCode" autocomplete="one-time-code" maxlength="10" placeholder="၁၀ လုံး ဖိတ်ကြားကုဒ်"></div><div id="passwordLoginFields" class="hidden"><label>Password</label><input id="password" type="password" autocomplete="current-password" placeholder="ဝန်ထမ်း Password"></div></div>
-<div class="row" style="margin-top:12px"><button id="loginBtn">ဝန်ထမ်း Login</button><button id="staffGoogleBtn" class="secondary hidden">Google ဖြင့် ဝန်ထမ်း Login ဝင်မည်</button><button id="shopGoogleBtn" class="secondary">Google ဖြင့် ဆိုင်ရှင် Login ဝင်မည်</button><button id="ownerGoogleBtn" class="secondary">Google ဖြင့် Platform Owner ဝင်မည်</button></div>
-<div id="status"></div>
-</section>
+<h2>AK Sale · Google အကောင့်ဝင်ရန်</h2>
+<div class="notice">Platform Owner၊ ဆိုင်ရှင်နှင့် ဝန်ထမ်းအားလုံးသည် Google Account တစ်ခုတည်းသော Login လမ်းကြောင်းကို သုံးပါ။ Google အတည်ပြုပြီးနောက် အကောင့်အမျိုးအစားကို Server က စစ်ဆေးပြီး သက်ဆိုင်ရာ Control Center သို့ အလိုအလျောက် ဝင်ပေးမည်။ ဝန်ထမ်းအသစ် ပထမဆုံးချိတ်ဆက်ချိန်တွင်သာ ဆိုင်ရှင်ပေးထားသော ၁၀ လုံး Invitation Code ကို ထည့်ပါ။</div>
+<label>ဝန်ထမ်းဖိတ်ကြားကုဒ် (ဝန်ထမ်းအသစ် ပထမဆုံးချိတ်ဆက်ချိန်တွင်သာ)</label>
+<input id="staffInviteCode" autocomplete="one-time-code" inputmode="text" maxlength="10" autocapitalize="characters" placeholder="ဝန်ထမ်းဖြစ်ပါက ၁၀ လုံး Code ထည့်ပါ၊ ဆိုင်ရှင် / Owner ဆိုလျှင် ဗလာထားပါ">
+<div class="row" style="margin-top:12px"><button id="googleLoginBtn" type="button">Google ဖြင့် ဝင်မည် / Verify</button></div>
+<div id="status" aria-live="polite"></div></section>
 <section id="ownerPanel" class="hidden">
 <div class="card"><div class="row"><h2 style="flex:2">Platform Owner Control Center</h2><button id="ownerPOSBtn" class="secondary">Owner POS သို့</button><button id="logoutOwner" class="secondary">Logout</button></div>
 <div class="stats"><div class="stat">အသုံးပြုနေသော ဆိုင်<b id="shopCount">0</b></div><div class="stat">ဆိုင်အများဆုံး<b>10,000</b></div></div>
@@ -357,12 +356,20 @@ async function claimOwnerInvite(u){
  if(!u||u.emailVerified!==true||!googleProvider||!email||email===OWNER)throw Error("ဆိုင်ရှင်သည် Platform Owner ခွင့်ပြုထားသော Google Gmail ဖြင့်သာ ဝင်ရပါမည်။");
  const call=firebase.functions().httpsCallable("claimOwnerProvisioning");
  const result=await call({});
+ await u.getIdToken(true);
  return result.data;
 }
 
 async function loadLocalFirebaseScript(path){await new Promise((resolve,reject)=>{const x=document.createElement("script");if(path==="./vendor/firebase-app-compat.js")x.src="./vendor/firebase-app-compat.js";else x.src=path;x.onload=resolve;x.onerror=()=>reject(Error("Firebase SDK ဖိုင်ဖွင့်မရပါ: "+path));document.head.appendChild(x)});}
+function resetSignedOutState(){
+ if(shopLicenseExpiryInterval){clearInterval(shopLicenseExpiryInterval);shopLicenseExpiryInterval=null}
+ stopShopRealtimeSync();user=null;shopId="";staffRole="owner";pendingStaffInviteCode="";
+ products=[];sales=[];purchases=[];people=[];expenses=[];stocktakes=[];stockMovements=[];refunds=[];payments=[];cashClosings=[];auditLogs=[];
+ editingProduct=null;licenses=[];licensePageIndex=0;licensePageEnds=[];
+ $("userBadge").textContent="";$("ownerControlBtn").classList.add("hidden");show("loginPanel");
+}
 async function boot(){
- $("loginBtn").disabled=true;$("ownerGoogleBtn").disabled=true;$("shopGoogleBtn").disabled=true;
+ $("googleLoginBtn").disabled=true;
  if(!PROJECT||!PROJECT.apiKey||!PROJECT.authDomain||!PROJECT.projectId)throw Error("Firebase Config မပြည့်စုံပါ။ firebase-config.js ကို APK ထဲထည့်ထားမှု စစ်ပါ။");
  await loadLocalFirebaseScript("./vendor/firebase-app-compat.js");
  if(!window.firebase||typeof firebase.initializeApp!=="function")throw Error("Firebase App SDK မတင်နိုင်ပါ။ APK vendor ဖိုင်ကို စစ်ပါ။");
@@ -374,21 +381,13 @@ async function boot(){
  try{await db.enablePersistence({synchronizeTabs:true});offlinePersistenceEnabled=true}catch(e){console.warn("Firestore offline persistence unavailable:",e?.code||e?.message||e)}
  try{await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL)}catch(persistenceError){console.warn("Auth persistence unavailable:",persistenceError?.code||persistenceError?.message||persistenceError)}
  refreshNetworkStatus();
- $("loginBtn").disabled=false;$("ownerGoogleBtn").disabled=false;$("shopGoogleBtn").disabled=false;
- function resetSignedOutState(){
-  if(shopLicenseExpiryInterval){clearInterval(shopLicenseExpiryInterval);shopLicenseExpiryInterval=null}
-  stopShopRealtimeSync();user=null;shopId="";staffRole="owner";pendingStaffInviteCode="";
-  products=[];sales=[];purchases=[];people=[];expenses=[];stocktakes=[];stockMovements=[];refunds=[];payments=[];cashClosings=[];auditLogs=[];
-  editingProduct=null;licenses=[];licensePageIndex=0;licensePageEnds=[];
-  $("userBadge").textContent="";
-  $("ownerControlBtn").classList.add("hidden");
-  show("loginPanel");
- }
+ $("googleLoginBtn").disabled=false;
  auth.onAuthStateChanged(async u=>{
   user=u;if(!u){resetSignedOutState();return}
   try{
    const email=(u.email||"").toLowerCase();
    if(email===OWNER){
+    pendingStaffInviteCode="";$("staffInviteCode").value="";
     const ownerAuthInfo=await u.getIdTokenResult(true);
     if(ownerAuthInfo?.claims?.firebase?.sign_in_provider!=="google.com"||u.emailVerified!==true){await auth.signOut();show("loginPanel");status("Platform Owner သည် အတည်ပြုပြီးသော Google Account ဖြင့်သာ ဝင်ရပါမည်။");return}
     staffRole="owner";shopId=u.uid;
@@ -407,8 +406,8 @@ async function boot(){
      shopId=member.shopId;staffRole=member.role||"employee";await loadShop()
     }else if(email.endsWith("@akstaff.app")||(await db.collection("shopMembers").doc(u.uid).get()).exists){
      const memberSnap=await db.collection("shopMembers").doc(u.uid).get(),member=memberSnap.data()||{};
-     const googleMember=member.merchantStaff!==true,provider=(await u.getIdTokenResult()).claims?.firebase?.sign_in_provider;
-     if(!memberSnap.exists||member.status!=="active"||!member.shopId||(googleMember&&(provider!=="google.com"||u.emailVerified!==true||String(member.email||"").toLowerCase()!==email))||(!googleMember&&member.merchantStaff!==true)){await auth.signOut();show("loginPanel");status("ဝန်ထမ်း Gmail အတည်ပြုချက် မရှိပါ သို့မဟုတ် အကောင့်ပိတ်ထားသည်။");return}
+     const provider=(await u.getIdTokenResult(true)).claims?.firebase?.sign_in_provider;
+     if(!memberSnap.exists||member.merchantStaff===true||provider!=="google.com"||u.emailVerified!==true||member.status!=="active"||!member.shopId||String(member.email||"").trim().toLowerCase()!==email){await auth.signOut();show("loginPanel");status("ဝန်ထမ်းအကောင့်ကို Google Verify ဖြင့် ချိတ်ဆက်ထားမှု မရှိပါ၊ သို့မဟုတ် ပိတ်ထားသည်။ ဆိုင်ရှင်ထံမှ Google Invitation Code အသစ်ရယူပါ။");return}
      shopId=member.shopId;staffRole=member.role||"employee";await loadShop()
     }else{
      const authInfo=await u.getIdTokenResult(true);
@@ -478,26 +477,33 @@ function friendlyAuthError(e){
  return map[code]||e?.message||String(e);
 }
 function isPlatformOwner(u=user){return !!u&&String(u.email||"").trim().toLowerCase()===OWNER}
-$("loginType").onchange=()=>{const m=$("loginType").value,st=m==="staff",gst=m==="staffGoogle",ow=m==="owner",sh=m==="shop";$("emailLoginFields").classList.toggle("hidden",!sh);$("staffLoginFields").classList.toggle("hidden",!st);$("staffGoogleFields").classList.toggle("hidden",!gst);$("passwordLoginFields").classList.toggle("hidden",!st);$("loginBtn").classList.toggle("hidden",ow||gst||sh);$("staffGoogleBtn").classList.toggle("hidden",!gst);$("loginBtn").textContent="ဝန်ထမ်း Login";$("shopGoogleBtn").classList.toggle("hidden",!sh);$("ownerGoogleBtn").classList.toggle("hidden",!ow);status(st?"Merchant Code နှင့် Password ဖြင့် ဝင်ပါ။":gst?"Platform Owner ခွင့်ပြုထားသော Gmail နှင့် ဖိတ်ကြားကုဒ်ဖြင့် Google Login ဝင်ပါ။":ow?"Platform Owner သည် Google Account ဖြင့်ဝင်ပါ။":"Platform Owner ခွင့်ပြုထားသော ဆိုင်ရှင် Gmail တစ်ခုဖြင့် Google Login ဝင်ပါ။ ဖုန်း ၂ လုံးတွင် Gmail တစ်ခုတည်းကို အသုံးပြုနိုင်သည်။")};
-async function googleSignIn(button,ownerOnly){try{if(!auth)throw Error(firebaseInitError||"Firebase မစတင်ရသေးပါ။ App စတင်မှုကို စစ်ဆေးပါ။");button.disabled=true;try{await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL)}catch(persistenceError){console.warn("Auth persistence unavailable:",persistenceError?.code||persistenceError?.message||persistenceError)}let signed;const cap=window.Capacitor,nativeAuth=cap&&cap.Plugins&&cap.Plugins.FirebaseAuthentication;if(cap&&typeof cap.isNativePlatform==="function"&&cap.isNativePlatform()){if(!nativeAuth||typeof nativeAuth.signInWithGoogle!=="function")throw Error("Native Google Login Plugin မပါပါ");try{await nativeAuth.signOut?.()}catch(_){}const result=await nativeAuth.signInWithGoogle({skipNativeAuth:true,useCredentialManager:false});const idToken=result&&result.credential&&result.credential.idToken;if(!idToken)throw Error("Google ID Token မရပါ");signed=await auth.signInWithCredential(firebase.auth.GoogleAuthProvider.credential(idToken))}else{const p=new firebase.auth.GoogleAuthProvider();p.setCustomParameters({prompt:"select_account"});signed=await auth.signInWithPopup(p)}const email=String(signed?.user?.email||"").trim().toLowerCase();if(!signed?.user||signed.user.emailVerified!==true||(ownerOnly?email!==OWNER:email===OWNER)){await auth.signOut();throw Error("ရွေးချယ်ထားသော Google Account မမှန်ပါ")}status("Google အတည်ပြုပြီးပါပြီ။ ခွင့်ပြုချက်နှင့် သက်တမ်းစစ်ဆေးနေသည်...")}catch(e){if(button.id==="staffGoogleBtn")pendingStaffInviteCode="";status("Google Login မအောင်မြင်: "+errText(e))}finally{button.disabled=false;button.textContent=ownerOnly?"Google ဖြင့် Platform Owner ဝင်မည်":button.id==="staffGoogleBtn"?"Google ဖြင့် ဝန်ထမ်း Login ဝင်မည်":"Google ဖြင့် ဆိုင်ရှင် Login ဝင်မည်"}}
-$("shopGoogleBtn").onclick=()=>googleSignIn($("shopGoogleBtn"),false);$("ownerGoogleBtn").onclick=()=>googleSignIn($("ownerGoogleBtn"),true);$("staffGoogleBtn").onclick=()=>{const code=$("staffInviteCode").value.trim().toUpperCase();if(!/^[A-F0-9]{10}$/.test(code)){status("ဝန်ထမ်းဖိတ်ကြားကုဒ် ၁၀ လုံး မှန်ကန်စွာ ထည့်ပါ။");return}pendingStaffInviteCode=code;googleSignIn($("staffGoogleBtn"),false)};
+async function googleSignIn(button){
+ const code=String($("staffInviteCode").value||"").trim().toUpperCase();
+ if(code&&!/^[A-F0-9]{10}$/.test(code)){status("ဝန်ထမ်း Invitation Code သည် အက္ခရာ/ဂဏန်း ၁၀ လုံးဖြစ်ရမည်။");return}
+ pendingStaffInviteCode=code;button.disabled=true;button.textContent="Google အတည်ပြုနေသည်...";
+ try{
+  if(!auth)throw Error(firebaseInitError||"Firebase မစတင်ရသေးပါ။");
+  try{await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL)}catch(e){console.warn("Auth persistence unavailable:",e?.code||e?.message||e)}
+  let signed;const cap=window.Capacitor,nativeAuth=cap?.Plugins?.FirebaseAuthentication;
+  if(cap&&typeof cap.isNativePlatform==="function"&&cap.isNativePlatform()){
+   if(!nativeAuth||typeof nativeAuth.signInWithGoogle!=="function")throw Error("Android Google Verify Plugin မပါပါ။ APK Build ကို စစ်ပါ။");
+   try{await nativeAuth.signOut?.()}catch(_){}
+   const result=await nativeAuth.signInWithGoogle({skipNativeAuth:true,useCredentialManager:true});
+   const idToken=result?.credential?.idToken||result?.idToken||"";
+   if(!idToken)throw Error("Google ID Token မရပါ။ Credential Manager နှင့် Firebase Android OAuth SHA-1/SHA-256 ကို စစ်ပါ။");
+   signed=await auth.signInWithCredential(firebase.auth.GoogleAuthProvider.credential(idToken));
+  }else{
+   const provider=new firebase.auth.GoogleAuthProvider();provider.setCustomParameters({prompt:"select_account"});
+   signed=await auth.signInWithPopup(provider);
+  }
+  if(!signed?.user||signed.user.emailVerified!==true){pendingStaffInviteCode="";try{await auth.signOut()}catch(_){}throw Error("Google Account အတည်ပြုချက် မရပါ။ Google Verify ပြီးသော Gmail ကို အသုံးပြုပါ။")}
+  status("Google Verify အောင်မြင်ပါပြီ။ ဆိုင်/ဝန်ထမ်း ခွင့်ပြုချက်နှင့် သက်တမ်းကို စစ်ဆေးပြီး ဝင်ပေးနေသည်...");
+ }catch(e){pendingStaffInviteCode="";status("Google Login မအောင်မြင်: "+friendlyAuthError(e))}
+ finally{button.disabled=false;button.textContent="Google ဖြင့် ဝင်မည် / Verify"}
+}
+$("googleLoginBtn").onclick=()=>googleSignIn($("googleLoginBtn"));
 $("ownerPOSBtn").onclick=async()=>{try{shopId=user.uid;staffRole="owner";await loadShop()}catch(e){status("Owner POS မဖွင့်နိုင်ပါ: "+errText(e),"ownerStatus")}};
 $("ownerControlBtn").onclick=async()=>{try{show("ownerPanel");$("userBadge").textContent="Platform Owner";await loadLicenses()}catch(e){status("Control Center မဖွင့်နိုင်ပါ: "+errText(e),"ownerStatus")}};
-$("loginType").onchange();
-$("loginBtn").onclick=async()=>{
- try{
-  const mode=$("loginType").value,password=$("password").value;
-  if(!auth)throw Error(firebaseInitError||"Firebase မစတင်ရသေးပါ။");
-  if(!password)throw Error("Password ဖြည့်ပါ");
-  if(mode==="shop")throw Error("ဆိုင်ရှင်သည် Password မသုံးပါ။ Google Login ကိုနှိပ်ပါ。");
-  if(mode==="staff"){
-   status("ဝန်ထမ်း Login စစ်ဆေးနေသည်...");
-   const code=$("merchantCode").value.trim().toUpperCase();
-   if(!/^[A-F0-9]{12}$/.test(code))throw Error("Merchant Code ၁၂ လုံး မှန်ကန်စွာထည့်ပါ");
-   await auth.signInWithEmailAndPassword("staff."+code.toLowerCase()+"@akstaff.app",password);
-  }else throw Error("Platform Owner သည် Google Login ကိုသာ အသုံးပြုပါ။")
- }catch(e){status("Login မအောင်မြင်: "+friendlyAuthError(e))}
-};
 async function performLogout(){
  const buttons=[$("logoutOwner"),$("logoutShop")];buttons.forEach(b=>{if(b)b.disabled=true});
  try{await auth.signOut();resetSignedOutState();status("အကောင့်မှ ထွက်ပြီးပါပြီ။")}
@@ -1876,6 +1882,6 @@ $("exportCsv").onclick=async()=>{try{
  }catch(e){alert("CSV Export မအောင်မြင်ပါ: "+errText(e))}
 };
 
-boot().catch(e=>{akRememberError(e,"startup");firebaseInitError=String(e?.message||e||"Unknown Firebase startup error");auth=null;db=null;$("loginBtn").disabled=false;$("ownerGoogleBtn").disabled=false;$("shopGoogleBtn").disabled=false;status("Firebase စတင်မရပါ: "+friendlyAuthError(e));console.error("AK Sale Firebase startup failed:",e);});
+boot().catch(e=>{akRememberError(e,"startup");firebaseInitError=String(e?.message||e||"Unknown Firebase startup error");auth=null;db=null;$("googleLoginBtn").disabled=false;status("Firebase စတင်မရပါ: "+friendlyAuthError(e));console.error("AK Sale Firebase startup failed:",e);});
 // Android APK uses bundled local assets; no PWA/service-worker runtime.
 </script></body></html>

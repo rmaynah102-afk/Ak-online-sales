@@ -432,6 +432,7 @@ jobs:
           const fs = require('node:fs');
           const html = fs.readFileSync('v2/index.html', 'utf8');
           const functions = fs.readFileSync('functions/index.js', 'utf8');
+          const rules = fs.readFileSync('firestore.rules', 'utf8');
           const nav = html.match(/<nav class="tabs no-print" id="tabs">([\s\S]*?)<\/nav>/)?.[1] || '';
           const tabs = [...nav.matchAll(/data-tab="([^"]+)"/g)].map(match => match[1]);
           if (tabs.length !== new Set(tabs).size) throw new Error('A menu tab appears more than once.');
@@ -443,6 +444,14 @@ jobs:
           }
           for (const token of ['id="saleProductSearch"','function renderSaleProductOptions()','p.barcode,p.code,p.ean,p.upc,p.gtin','$("saleProductSearch").value="";renderSaleProductOptions();','value="foc"','async function recordPrintAuditSafely','Receipt was sent but print history could not be saved:','FOC ခွင့်ပြုချက်သည် ဆိုင်ရှင် / မန်နေဂျာတွင်သာ ရှိသည်။','isFoc:!!x.isFoc','option[value="foc"]']) {
             if (!html.includes(token)) throw new Error('Missing POS control: ' + token);
+          }
+          if (!html.includes('focDiscount=items.reduce') || !html.includes('discount=focDiscount+discountInfo.amount') ||
+              !html.includes('const price=type==="wholesale"?Number(p.wholesale||0):Number(p.retail||0)')) {
+            throw new Error('FOC must retain original item price and enter the invoice discount total.');
+          }
+          if (!rules.includes('function cashierSaleDiscountIsZero(shopId, data)') ||
+              !rules.includes("(collection != 'sales' || cashierSaleDiscountIsZero(shopId, request.resource.data))")) {
+            throw new Error('Cashier and employee discount/FOC controls must be enforced by Firestore Rules.');
           }
           const saleStart = html.indexOf('$("saveSale").onclick=async()=>{');
           const saleEnd = html.indexOf('async function receivePurchaseOrder', saleStart);

@@ -1,5 +1,5 @@
 /* AK Sale offline app shell. Firestore owns data synchronization; this worker only caches static app files. */
-const CACHE_NAME = "ak-sale-shell-v2";
+const CACHE_NAME = "ak-sale-shell-v3";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -10,7 +10,8 @@ const APP_SHELL = [
   "./vendor/firebase-auth-compat.js",
   "./vendor/firebase-firestore-compat.js",
   "./vendor/firebase-functions-compat.js",
-  "./vendor/qrcode.min.js"
+  "./vendor/qrcode.min.js",
+  "./vendor/xlsx.full.min.js"
 ];
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE_NAME).then(async cache => {

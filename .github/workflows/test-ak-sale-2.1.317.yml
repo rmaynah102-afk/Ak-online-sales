@@ -214,6 +214,9 @@ jobs:
             'value="usb"',
             'value="system"',
             'id="printerUsbDevice"',
+            'id="salesPrinterPanel"',
+            'const requestedTab=b.dataset.tab,activeTab=requestedTab==="printer"?"sales":requestedTab',
+            'window.printSaleReceipt(saleRef.id,salePrintWindow)',
             'id="findUsbPrinters"',
             'listUsbDevices',
             'api.printUsb',
@@ -226,6 +229,9 @@ jobs:
           ];
           for (const token of requiredApp) {
             if (!html.includes(token)) throw new Error('Missing direct printer/receipt contract: ' + token);
+          }
+          for (const token of ['id="testPrinter"','id="quickConnectPrinter"','$ ("testPrinter")']) {
+            if (html.includes(token)) throw new Error('Test-only printer controls must not be present: ' + token);
           }
           for (const token of [
             'public void listUsbDevices(PluginCall call)',

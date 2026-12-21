@@ -386,9 +386,9 @@ jobs:
           for (const token of requiredHtml) {
             if (!html.includes(token)) throw new Error('Missing professional UI feature: ' + token);
           }
-          const shopProfileSaveStart = html.indexOf('$("#saveShopProfile").onclick=async()=>{');
-          const shopProfileSaveEnd = html.indexOf('$("#profileShopLogoFile").onchange=()=>{', shopProfileSaveStart);
-          const receiptSaveStart = html.indexOf('$("#saveReceiptSettings").onclick=async()=>{');
+          const shopProfileSaveStart = html.indexOf('$("saveShopProfile").onclick=async()=>{');
+          const shopProfileSaveEnd = html.indexOf('$("profileShopLogoFile").onchange=()=>{', shopProfileSaveStart);
+          const receiptSaveStart = html.indexOf('$("saveReceiptSettings").onclick=async()=>{');
           const receiptSaveEnd = html.indexOf('function receiptItems(s){', receiptSaveStart);
           const shopProfileSave = html.slice(shopProfileSaveStart, shopProfileSaveEnd);
           const receiptSave = html.slice(receiptSaveStart, receiptSaveEnd);

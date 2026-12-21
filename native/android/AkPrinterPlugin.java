@@ -146,6 +146,8 @@ public class AkPrinterPlugin extends Plugin {
                 BluetoothAdapter adapter = manager == null ? null : manager.getAdapter();
                 if (adapter == null || !adapter.isEnabled()) throw new IOException("Bluetooth ပိတ်ထားသည်။");
                 BluetoothDevice device = adapter.getRemoteDevice(address);
+                // Discovery competes with RFCOMM bandwidth and commonly causes thermal-printer timeouts.
+                adapter.cancelDiscovery();
                 try {
                     socket = device.createRfcommSocketToServiceRecord(SPP_UUID);
                     socket.connect();
@@ -155,22 +157,19 @@ public class AkPrinterPlugin extends Plugin {
                     socket.connect();
                 }
                 OutputStream output = socket.getOutputStream();
-                // Small paced writes are more reliable with low-cost Bluetooth ESC/POS boards.
-                final int chunkSize = 2048;
+                // Bounded, flushed writes avoid overflowing small Bluetooth ESC/POS buffers.
+                final int chunkSize = 1024;
                 for (int offset = 0; offset < bytes.length; offset += chunkSize) {
                     int count = Math.min(chunkSize, bytes.length - offset);
                     output.write(bytes, offset, count);
-                    if ((offset / chunkSize) % 8 == 7) {
-                        output.flush();
-                        try { Thread.sleep(12); }
-                        catch (InterruptedException interrupted) {
-                            Thread.currentThread().interrupt();
-                            throw new IOException("Bluetooth Print ကို ရပ်လိုက်သည်။", interrupted);
-                        }
+                    output.flush();
+                    try { Thread.sleep(4); }
+                    catch (InterruptedException interrupted) {
+                        Thread.currentThread().interrupt();
+                        throw new IOException("Bluetooth Print ကို ရပ်လိုက်သည်။", interrupted);
                     }
                 }
-                output.flush();
-                try { Thread.sleep(180); } catch (InterruptedException ignored) { Thread.currentThread().interrupt(); }
+                try { Thread.sleep(250); } catch (InterruptedException ignored) { Thread.currentThread().interrupt(); }
                 JSObject result = new JSObject();
                 result.put("ok", true);
                 result.put("bytesSent", bytes.length);

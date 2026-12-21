@@ -95,6 +95,15 @@ service cloud.firestore {
           && data.logoDataUrl.matches('data:image/jpeg;base64,[A-Za-z0-9+/=]+'));
     }
 
+    function validProductImageData(data) {
+      return !('imageUrl' in data)
+        || data.imageUrl == ''
+        || (data.imageUrl is string
+          && (data.imageUrl.size() <= 2048
+            || (data.imageUrl.size() <= 170000
+              && data.imageUrl.matches('data:image/jpeg;base64,[A-Za-z0-9+/=]+'))));
+    }
+
     function canReadPosCollection(shopId, collection) {
       return isPosShopOwner(shopId)
         || (collection == 'products' && hasShopMemberRole(shopId, ['manager','cashier','employee']))
@@ -181,6 +190,7 @@ service cloud.firestore {
           || (collection == 'supportReports'
             && (isPosShopOwner(shopId) || hasShopMemberRole(shopId, ['manager','cashier','employee']))))
         && (collection != 'settings' || validShopLogoData(request.resource.data))
+        && (collection != 'products' || validProductImageData(request.resource.data))
         && (collection != 'supportReports' || (
           request.resource.data.keys().hasOnly(['reportId','shopId','userId','role','appVersion','timestampClient','description','recentErrors','device','online','persistenceEnabled','lastAction','createdAt','status'])
           && request.resource.data.reportId == documentId
@@ -197,6 +207,7 @@ service cloud.firestore {
       allow update: if (collection != 'settings' || documentId == 'shopProfile')
         && canUpdatePosCollection(shopId, collection)
         && (collection != 'settings' || validShopLogoData(request.resource.data))
+        && (collection != 'products' || validProductImageData(request.resource.data))
         && (collection != 'settings'
           || documentId != 'shopProfile'
           || resource.data.currencyLocked != true

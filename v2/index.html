@@ -493,21 +493,16 @@ async function akFlushDiagnosticQueue(){
  const sentIds=new Set();
  for(const item of matching){
   try{
-   const call=firebase.functions().httpsCallable("createShopSupportTicket");
-   const result=await call({
-    reportId:item.reportId,
-    title:"AK Sale Diagnostic · "+String(item.appVersion||"Unknown"),
-    message:String(item.description||"ပြဿနာအချက်အလက်")+ "\nနောက်ဆုံးလုပ်ဆောင်ချက်: "+String(item.lastAction||""),
-    category:"app_diagnostic",
-    appVersion:item.appVersion,
-    role:item.role,
-    lastAction:item.lastAction,
-    device:item.device,
-    online:item.online,
-    persistenceEnabled:item.persistenceEnabled,
-    recentErrors:item.recentErrors
+   await col("supportReports").doc(item.reportId).set({
+    reportId:item.reportId,shopId:String(item.shopId),userId:String(item.userId),
+    role:String(item.role||"unknown"),appVersion:String(item.appVersion||"Unknown"),
+    timestampClient:String(item.timestampClient||item.createdAt||new Date().toISOString()),
+    description:String(item.description||"ပြဿနာအချက်အလက်").slice(0,12000),
+    recentErrors:Array.isArray(item.recentErrors)?item.recentErrors.slice(0,20):[],
+    device:String(item.device||"").slice(0,500),online:item.online===true,
+    persistenceEnabled:item.persistenceEnabled===true,lastAction:String(item.lastAction||"").slice(0,500),
+    createdAt:firebase.firestore.FieldValue.serverTimestamp(),status:"open"
    });
-   if(!result.data?.ok||!result.data?.ticketId)throw Error("Support Server သို့ လက်ခံရရှိကြောင်း အတည်မပြုနိုင်ပါ။");
    sentIds.add(item.reportId);
   }
   catch(e){console.warn("AK emergency support report remains queued:",e?.code||e?.message||e);break}
@@ -619,7 +614,7 @@ async function boot(){
  if(!PROJECT||!PROJECT.apiKey||!PROJECT.authDomain||!PROJECT.projectId)throw Error("Firebase Config မပြည့်စုံပါ။ firebase-config.js ကို APK ထဲထည့်ထားမှု စစ်ပါ။");
  await loadLocalFirebaseScript("./vendor/firebase-app-compat.js");
  if(!window.firebase||typeof firebase.initializeApp!=="function")throw Error("Firebase App SDK မတင်နိုင်ပါ။ APK vendor ဖိုင်ကို စစ်ပါ။");
- for(const name of ["firebase-auth-compat.js","firebase-firestore-compat.js","firebase-functions-compat.js"])await loadLocalFirebaseScript("./vendor/"+name);
+ for(const name of ["firebase-auth-compat.js","firebase-firestore-compat.js"])await loadLocalFirebaseScript("./vendor/"+name);
  if(typeof firebase.auth!=="function"||typeof firebase.firestore!=="function")throw Error("Firebase Auth/Firestore SDK မပြည့်စုံပါ။");
  if(!firebase.apps.length)firebase.initializeApp(PROJECT);
  auth=firebase.auth();db=firebase.firestore();auth.languageCode="my";

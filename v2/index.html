@@ -2085,13 +2085,13 @@ $("saveReceiptSettings").onclick=async()=>{
  try{
   if(!(staffRole==="owner"||staffRole==="manager"))throw Error("ဘောင်ချာ Setting ပြင်ဆင်ခွင့်သည် ဆိုင်ရှင်/မန်နေဂျာတွင်သာ ရှိသည်။");
   const c=receiptReadForm(),file=$("receiptLogo").files?.[0];
-  let logoDataUrl=window.akShopProfile.logoDataUrl||"";
-  if(file)logoDataUrl=await makeShopLogoDataUrl(file);
+  let logoDataUrl=window.akShopProfile.logoDataUrl||"",logoPath=window.akShopProfile.logoPath||"";
+  if(file){logoDataUrl=await makeShopLogoDataUrl(file);logoPath=""}
   const receiptSettings={paper:c.paper,width:c.width,height:c.height,margin:c.margin,font:c.font,orientation:c.orientation,copies:c.copies,design:c.design,footer:c.footer,shopName:c.shopName,address:c.address,phone:c.phone,qr:c.qr};
   const payload={
    shopName:window.akShopProfile.shopName||c.shopName,address:window.akShopProfile.address||c.address,
    phone:window.akShopProfile.phone||c.phone,themeId:"black-gold",
-   logoPath:"",logoDataUrl,currencyCode:currencyCode(),cnyToMmk:Number(window.akShopProfile.cnyToMmk||0),
+   logoPath,logoDataUrl,currencyCode:currencyCode(),cnyToMmk:Number(window.akShopProfile.cnyToMmk||0),
    currencyLocked:window.akShopProfile.currencyLocked===true,receiptSettings,
    updatedAt:firebase.firestore.FieldValue.serverTimestamp(),updatedBy:user.uid
   };

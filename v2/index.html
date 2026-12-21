@@ -316,6 +316,19 @@ function setProductPhotoPreview(url){const img=$("pPhotoPreview"),empty=$("pPhot
 async function loadProductPhotoStorage(){if(productPhotoStorage)return productPhotoStorage;if(!window.firebase?.storage){try{await loadLocalFirebaseScript("./vendor/firebase-storage-compat.js")}catch(localError){try{await loadLocalFirebaseScript("https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js")}catch(remoteError){throw Error("Firebase Storage SDK မတင်နိုင်ပါ။ Internet နှင့် APK SDK bundle ကို စစ်ပါ။")}}}if(!firebase.storage)throw Error("Firebase Storage SDK မရနိုင်ပါ။");productPhotoStorage=firebase.storage();return productPhotoStorage}
 async function compressProductPhoto(file){if(!file||!/^image\/(jpeg|png|webp)$/i.test(file.type))throw Error("JPG, PNG သို့မဟုတ် WebP ပုံဖိုင်သာ ရွေးပါ။");if(file.size>12*1024*1024)throw Error("မူရင်းပုံသည် 12MB ထက် မကြီးရပါ။");const image=await createImageBitmap(file);try{const scale=Math.min(1,1200/Math.max(image.width,image.height)),canvas=document.createElement("canvas");canvas.width=Math.max(1,Math.round(image.width*scale));canvas.height=Math.max(1,Math.round(image.height*scale));const ctx=canvas.getContext("2d");if(!ctx)throw Error("ပုံပြင်ဆင်ရန် Canvas မရနိုင်ပါ။");ctx.drawImage(image,0,0,canvas.width,canvas.height);const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/jpeg",0.78));if(!blob)throw Error("ပုံချုံ့မရပါ။");if(blob.size>900*1024)throw Error("ချုံ့ပြီးပုံသည် 900KB ကျော်နေသည်။ ပုံအသေးတစ်ပုံရွေးပါ။");return blob}finally{image.close?.()}}
 async function uploadProductPhoto(file,productId){if(navigator.onLine===false)throw Error("ပုံတင်ရန် Internet လိုအပ်ပါသည်။ အရင်ပုံရှိပါက ဆက်လက်အသုံးပြုနိုင်သည်။");const blob=await compressProductPhoto(file),storage=await loadProductPhotoStorage(),path="shopProductPhotos/"+shopId+"/"+productId+"/main.jpg",ref=storage.ref().child(path);await ref.put(blob,{contentType:"image/jpeg",cacheControl:"public,max-age=3600"});return await ref.getDownloadURL()}
+async function uploadShopLogo(file){
+ if(navigator.onLine===false)throw Error("ဆိုင် Logo တင်ရန် Internet လိုအပ်ပါသည်။");
+ const blob=await compressProductPhoto(file),storage=await loadProductPhotoStorage(),path="shopBranding/"+shopId+"/logo.jpg",ref=storage.ref().child(path);
+ await ref.put(blob,{contentType:"image/jpeg",cacheControl:"public,max-age=3600"});
+ return {path,url:await ref.getDownloadURL()};
+}
+function applyShopTheme(themeId){
+ const theme=["blue-gold","midnight-gold","steel-blue"].includes(String(themeId))?String(themeId):"blue-gold";
+ document.body.dataset.akTheme=theme;
+ return theme;
+}
+let shopLogoRemoveRequested=false;
+
 function currencyCode(){return String(window.akShopProfile?.currencyCode||"MMK").toUpperCase()==="CNY"?"CNY":"MMK"}
 function currencyLabel(){return currencyCode()==="CNY"?"CNY · ယွမ် (¥)":"MMK · ကျပ်"}
 function money(n){
@@ -834,6 +847,11 @@ async function loadShopProfile(){
  try{
   const snap=await col("settings").doc("shopProfile").get();
   window.akShopProfile=snap.exists?(snap.data()||{}):{};
+  applyShopTheme(window.akShopProfile.themeId||"blue-gold");
+  if(window.akShopProfile.logoPath){
+   try{const storage=await loadProductPhotoStorage();window.akShopProfile.logoUrl=await storage.ref().child(window.akShopProfile.logoPath).getDownloadURL()}
+   catch(logoError){window.akShopProfile.logoUrl="";console.warn("Shop logo load failed",logoError)}
+  }else window.akShopProfile.logoUrl="";
   const code=currencyCode(),currencyEditable=staffRole==="owner";
   let historyLocked=window.akShopProfile.currencyLocked===true;
   if(!historyLocked&&(staffRole==="owner"||staffRole==="manager")){
@@ -846,6 +864,10 @@ async function loadShopProfile(){
   $("profileShopName").value=window.akShopProfile.shopName||"";
   $("profileShopAddress").value=window.akShopProfile.address||"";
   $("profileShopPhone").value=window.akShopProfile.phone||"";
+  $("profileTheme").value=applyShopTheme(window.akShopProfile.themeId||"blue-gold");
+  $("profileShopLogoPreview").src=window.akShopProfile.logoUrl||"";
+  $("profileShopLogoPreview").classList.toggle("hidden",!window.akShopProfile.logoUrl);
+  $("profileShopLogoHint").textContent=window.akShopProfile.logoUrl?"Cloud Logo အသုံးပြုနေသည်။":"Logo မတင်ရသေးပါ။";
   $("profileCurrency").value=code;
   $("profileCnyRate").value=Number(window.akShopProfile.cnyToMmk||0)||"";
   $("profileCurrency").disabled=!currencyEditable||historyLocked;
@@ -867,6 +889,8 @@ $("saveShopProfile").onclick=async()=>{
    shopName:$("profileShopName").value.trim(),
    address:$("profileShopAddress").value.trim(),
    phone:$("profileShopPhone").value.trim(),
+   themeId:$("profileTheme").value,
+   logoPath:window.akShopProfile.logoPath||"",
    currencyCode:$("profileCurrency").value,
    cnyToMmk:Number($("profileCnyRate").value||0)
   };
@@ -874,9 +898,16 @@ $("saveShopProfile").onclick=async()=>{
   if(p.shopName.length>100||p.address.length>250||p.phone.length>40)throw Error("ဆိုင်အချက်အလက် အရှည်ကန့်သတ်ချက် ကျော်နေပါသည်။");
   if(p.currencyCode==="CNY"&&p.cnyToMmk<=0)throw Error("CNY အခြေခံငွေကြေး သုံးမည်ဆိုပါက ၁ CNY = MMK ညွှန်းနှုန်းကို ကိုယ်တိုင်ထည့်ပါ။");
   if(p.cnyToMmk<0||p.cnyToMmk>100000000)throw Error("ငွေလဲနှုန်း မမှန်ပါ။");
+  const logoFile=$("profileShopLogoFile").files?.[0];
+  if(logoFile){const uploaded=await uploadShopLogo(logoFile);p.logoPath=uploaded.path;window.akShopProfile.logoUrl=uploaded.url}
+  if(shopLogoRemoveRequested)p.logoPath="";
   const result=await firebase.functions().httpsCallable("updateShopProfile")(p);
   if(!result.data?.ok)throw Error("Server မှ ဆိုင်အချက်အလက် သိမ်းဆည်းမှု အတည်ပြုချက် မရပါ။");
   window.akShopProfile={...window.akShopProfile,...p,currencyLocked:result.data.currencyLocked};
+  applyShopTheme(p.themeId);shopLogoRemoveRequested=false;$("profileShopLogoFile").value="";
+  $("profileShopLogoPreview").src=window.akShopProfile.logoUrl||"";
+  $("profileShopLogoPreview").classList.toggle("hidden",!window.akShopProfile.logoUrl);
+  $("profileShopLogoHint").textContent=window.akShopProfile.logoUrl?"Cloud Logo အသုံးပြုနေသည်။":"Logo မတင်ရသေးပါ။";
   $("shopTitle").textContent=p.shopName;
   $("receiptShopName").value=p.shopName;$("receiptAddress").value=p.address;$("receiptPhone").value=p.phone;
   $("footerCurrency").textContent=currencyLabel();document.querySelectorAll(".currencyShort").forEach(el=>el.textContent=currencyCode());
@@ -888,6 +919,9 @@ $("saveShopProfile").onclick=async()=>{
  }catch(e){$("shopProfileStatus").textContent="သိမ်းမရပါ: "+errText(e)}
  finally{b.disabled=false}
 };
+$("profileShopLogoFile").onchange=()=>{const file=$("profileShopLogoFile").files?.[0];if(!file)return;const url=URL.createObjectURL(file);$("profileShopLogoPreview").src=url;$("profileShopLogoPreview").classList.remove("hidden");$("profileShopLogoHint").textContent="သိမ်းမည့် Logo အကြိုကြည့်ရှုမှု";shopLogoRemoveRequested=false};
+$("clearShopLogo").onclick=()=>{$("profileShopLogoFile").value="";shopLogoRemoveRequested=true;$("profileShopLogoPreview").src="";$("profileShopLogoPreview").classList.add("hidden");$("profileShopLogoHint").textContent="သိမ်းသောအခါ Logo ကို ဖယ်ရှားမည်။"};
+$("profileTheme").onchange=()=>applyShopTheme($("profileTheme").value);
 
 let shopBranches=[],editingBranchId="";
 function currentBranchName(branchId){

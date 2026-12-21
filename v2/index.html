@@ -1166,8 +1166,12 @@ function renderBranchRows(){
   const branchId=button.dataset.branchStatus,statusValue=button.dataset.status;
   if(!confirm(branchId+" ဆိုင်ခွဲကို "+(statusValue==="suspended"?"ပိတ်":"ပြန်ဖွင့်")+" မလား?"))return;
   button.disabled=true;
-  try{await firebase.functions().httpsCallable("setShopBranchStatus")({branchId,status:statusValue});await loadShopBranches();$("branchStatus").textContent="ဆိုင်ခွဲအခြေအနေ ပြင်ပြီးပါပြီ။"}
-  catch(e){$("branchStatus").textContent="အခြေအနေပြင်မရပါ: "+friendlyAuthError(e)}
+  try{
+   await db.collection("shops").doc(shopId).collection("branches").doc(branchId).update({
+    status:statusValue,updatedAt:firebase.firestore.FieldValue.serverTimestamp(),updatedBy:user.uid
+   });
+   await loadShopBranches();$("branchStatus").textContent="ဆိုင်ခွဲအခြေအနေကို Firestore မှ ပြင်ပြီးပါပြီ။";
+  }catch(e){$("branchStatus").textContent="အခြေအနေပြင်မရပါ: "+friendlyAuthError(e)}
   finally{button.disabled=false}
  });
 }
@@ -1183,10 +1187,17 @@ function updateBranchSelectors(){
 }
 async function loadShopBranches(){
  try{
-  const call=firebase.functions().httpsCallable("listShopBranches");
-  const result=(await call({})).data||{};
-  shopBranches=Array.isArray(result.branches)?result.branches:[];
-  if(!shopBranches.some(x=>x.id==="MAIN"))shopBranches.unshift({id:"MAIN",code:"MAIN",name:"ပင်မဆိုင်",status:"active",isPrimary:true});
+  const branchRef=db.collection("shops").doc(shopId).collection("branches");
+  let snap=await branchRef.orderBy("code").get();
+  if(!snap.docs.some(d=>d.id==="MAIN")){
+   await branchRef.doc("MAIN").set({
+    code:"MAIN",name:"ပင်မဆိုင်",address:"",phone:"",status:"active",isPrimary:true,
+    createdAt:firebase.firestore.FieldValue.serverTimestamp(),
+    updatedAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid
+   });
+   snap=await branchRef.orderBy("code").get();
+  }
+  shopBranches=snap.docs.map(d=>({id:d.id,...d.data()}));
   updateBranchSelectors();renderBranchRows();
  }catch(e){
   $("branchStatus").textContent="ဆိုင်ခွဲစာရင်းဖတ်မရပါ: "+friendlyAuthError(e);
@@ -1204,12 +1215,22 @@ $("saveBranchBtn").onclick=async()=>{
  try{
   const data={code:$("branchCode").value.trim().toUpperCase(),name:$("branchName").value.trim(),address:$("branchAddress").value.trim(),phone:$("branchPhone").value.trim()};
   if(!/^[A-Z0-9][A-Z0-9_-]{0,19}$/.test(data.code)||data.name.length<2)throw Error("ဆိုင်ခွဲ Code နှင့် အမည်ကို မှန်ကန်စွာ ဖြည့်ပါ။");
+  const branchRef=db.collection("shops").doc(shopId).collection("branches").doc(data.code);
   if(editingBranchId){
-   await firebase.functions().httpsCallable("updateShopBranch")({branchId:editingBranchId,...data});
-   $("branchStatus").textContent="ဆိုင်ခွဲအချက်အလက် ပြင်ဆင်ပြီးပါပြီ။";
+   if(editingBranchId!==data.code)throw Error("ဆိုင်ခွဲ Code ကို မပြောင်းနိုင်ပါ။");
+   await branchRef.update({
+    name:data.name,address:data.address,phone:data.phone,
+    updatedAt:firebase.firestore.FieldValue.serverTimestamp(),updatedBy:user.uid
+   });
+   $("branchStatus").textContent="ဆိုင်ခွဲအချက်အလက်ကို Firestore မှ ပြင်ပြီးပါပြီ။";
   }else{
-   await firebase.functions().httpsCallable("createShopBranch")(data);
-   $("branchStatus").textContent="ဆိုင်ခွဲအသစ် ဖန်တီးပြီးပါပြီ။";
+   if(shopBranches.some(x=>x.code===data.code))throw Error("ဤဆိုင်ခွဲ Code ရှိပြီးသားဖြစ်သည်။");
+   await branchRef.set({
+    ...data,status:"active",isPrimary:false,
+    createdAt:firebase.firestore.FieldValue.serverTimestamp(),
+    updatedAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid
+   });
+   $("branchStatus").textContent="ဆိုင်ခွဲအသစ်ကို Firestore မှ ဖန်တီးပြီးပါပြီ။";
   }
   clearBranchForm();await loadShopBranches();renderBranchRows();
  }catch(e){$("branchStatus").textContent="ဆိုင်ခွဲသိမ်းမရပါ: "+friendlyAuthError(e)}

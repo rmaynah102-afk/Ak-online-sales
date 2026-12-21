@@ -64,6 +64,22 @@ th{background:linear-gradient(180deg,#e8edf2,#cbd5df);color:#183451}
 @media(max-width:760px){#shopPanel{display:block}#shopPanel>#tabs{position:fixed;z-index:30;left:0;top:0;bottom:0;width:min(82vw,300px);height:100dvh;max-height:none;overflow-y:auto;transform:translateX(-105%);transition:transform .22s ease;display:flex;flex-direction:column;align-items:stretch;border-radius:0 14px 14px 0;padding:76px 10px 18px;box-shadow:8px 0 24px #020b1870}#shopPanel.menu-open>#tabs{transform:translateX(0)}#shopPanel>#tabs button{font-size:14px;padding:10px;min-height:42px;flex:0 0 auto}#shopPanel>section{padding:10px}#shopPanel>.card:first-child{padding:10px}.menu-backdrop{position:fixed;inset:0;z-index:25;background:#020b1880}header .menu-toggle{display:block}#shopPanel.menu-open #menuBackdrop{display:block}}
 @media(min-width:761px){#shopPanel>#tabs{transform:none!important}.menu-toggle{display:none!important}}
 @media(max-width:760px){header{flex-wrap:wrap}#networkStatus{order:10;flex:1 1 100%;max-width:none!important}#checkUpdateBtn,#reportIssueBtn{font-size:11px!important;padding:5px 7px!important;min-height:32px!important}}
+
+/* AK Sale Professional blue + gold shop theme */
+:root{--ak-gold:#c39a42;--ak-gold-light:#f5e5b8;--ak-navy:#071b36;--ak-blue:#173d68}
+body{background:radial-gradient(ellipse at 50% -12%,#f8f4e9 0%,#c6d0dc 16%,#18385e 42%,#06172d 78%) fixed}
+header{background:linear-gradient(120deg,#06172e 0%,#12385f 58%,#1a426b 100%);color:#f8efcf;border-bottom:3px solid var(--ak-gold)}
+header h1{color:var(--ak-gold-light)}header small{color:#e2e8ef}
+.card{border:1px solid #d2bd86;border-top:2px solid var(--ak-gold)}
+button{background:linear-gradient(180deg,#315d89,#0b2341);border:1px solid var(--ak-gold)}
+button.secondary{background:linear-gradient(180deg,#fffdf6,#eee4cb);color:#17324f;border:1px solid #c7a85d}
+.tabs button.active{background:linear-gradient(180deg,#f8e7b7,#d1ad5c);color:#102744;border-color:#8d6724}
+#shopPanel>#tabs .nav-group summary{background:linear-gradient(180deg,#fff9e8,#e4d3a8);border-bottom:1px solid #c8a75f;color:#173451}
+.stat{border-color:#d1bb80}.stat b{color:#9b7427}
+th{background:linear-gradient(180deg,#f7edcf,#e5d4a8);color:#183451}
+.pill{background:#f3e5bb;color:#765318;border:1px solid #d6b96d}
+body[data-ak-theme="midnight-gold"] header{background:linear-gradient(120deg,#030d1c,#0b2442 60%,#15385f)}
+body[data-ak-theme="steel-blue"] header{background:linear-gradient(120deg,#263b52,#3c5877 60%,#172d48)}
 </style>
 <!-- AK_SEPARATE_PRINT_MENU_V2 -->
 </head>
@@ -129,7 +145,21 @@ th{background:linear-gradient(180deg,#e8edf2,#cbd5df);color:#183451}
 <div id="branchStatus" class="muted"></div>
 <div class="stats"><div class="stat">အသုံးပြုနိုင်သော ဆိုင်ခွဲ<b id="branchActiveCount">0</b></div><div class="stat">မှတ်တမ်းရှိသော ဆိုင်ခွဲ<b id="branchTotalCount">0</b></div><div class="stat">ဆိုင်ခွဲအားလုံး အရောင်း<b id="branchSalesTotal">0 ကျပ်</b></div></div>
 <div class="tablewrap"><table><thead><tr><th>Code</th><th>ဆိုင်ခွဲ</th><th>အခြေအနေ</th><th>အရောင်း</th><th>အဝယ်</th><th>လုပ်ဆောင်ချက်</th></tr></thead><tbody id="branchRows"></tbody></table></div>
-</section><section id="tab-shopinfo" class="card hidden"><h2>ဆိုင်အချက်အလက်</h2><p class="muted">ဆိုင်တစ်ဆိုင်ချင်းစီ၏ အမည်၊ လိပ်စာနှင့် ဖုန်းနံပါတ်ကို သိမ်းဆည်းမည်။ APK ခေါင်းစီးနှင့် ဘောင်ချာတွင် အလိုအလျောက်ပြမည်။</p><div class="grid"><div><label>ဆိုင်အမည်</label><input id="profileShopName" maxlength="100" placeholder="ဆိုင်အမည်"></div><div><label>ဆိုင်လိပ်စာ</label><input id="profileShopAddress" maxlength="250" placeholder="ဆိုင်လိပ်စာ"></div><div><label>ဖုန်းနံပါတ်</label><input id="profileShopPhone" maxlength="40" placeholder="09xxxxxxxxx"></div><div><label>အခြေခံငွေကြေး</label><select id="profileCurrency"><option value="MMK">MMK · မြန်မာကျပ်</option><option value="CNY">CNY · တရုတ်ယွမ် (¥)</option></select></div><div><label>ညွှန်းငွေလဲနှုန်း (၁ CNY = MMK)</label><input id="profileCnyRate" type="number" min="0" step="0.01" placeholder="ကိုယ်တိုင်သတ်မှတ်ပါ"></div></div><p id="currencyHelp" class="muted">MMK/CNY ကို ဆိုင်တစ်ဆိုင်၏ အခြေခံငွေကြေးအဖြစ် သတ်မှတ်မည်။ ကုန်ပစ္စည်း၊ အရောင်း သို့မဟုတ် အဝယ်စာရင်းတစ်ခုခု သိမ်းပြီးပါက အခြေခံငွေကြေးကို ပြောင်းလဲခွင့်မရှိပါ။ ငွေလဲနှုန်းသည် ညွှန်းတန်ဖိုးအတွက်သာဖြစ်ပြီး live rate မဟုတ်ပါ။</p><div class="row"><button id="saveShopProfile">ဆိုင်အချက်အလက် သိမ်းမည်</button></div><div id="shopProfileStatus" class="muted"></div></section>
+</section><section id="tab-shopinfo" class="card hidden">
+<h2>ဆိုင်အချက်အလက်နှင့် ဒီဇိုင်းထိန်းချုပ်ရေး</h2>
+<p class="muted">ဆိုင်အမည်၊ လိပ်စာ၊ ဖုန်း၊ Logo၊ Theme နှင့် ငွေကြေးကို ဆိုင်အလိုက် သိမ်းမည်။ Logo ကို Cloud Storage တွင်သိမ်း၍ ခွင့်ပြုထားသော ဆိုင်ဖုန်းများတွင် အသုံးပြုနိုင်သည်။</p>
+<div class="grid">
+ <div><label>ဆိုင်အမည်</label><input id="profileShopName" maxlength="100" placeholder="ဆိုင်အမည်"></div>
+ <div><label>ဆိုင်လိပ်စာ</label><input id="profileShopAddress" maxlength="250" placeholder="ဆိုင်လိပ်စာ"></div>
+ <div><label>ဖုန်းနံပါတ်</label><input id="profileShopPhone" maxlength="40" placeholder="09xxxxxxxxx"></div>
+ <div><label>ဆိုင် Logo</label><input id="profileShopLogoFile" type="file" accept="image/jpeg,image/png,image/webp"><div class="row" style="align-items:center;margin-top:6px"><img id="profileShopLogoPreview" class="hidden" alt="ဆိုင် Logo" style="width:100px;height:80px;object-fit:contain;background:#fff;border:1px solid #c8a75f;border-radius:9px;padding:4px"><span id="profileShopLogoHint" class="muted">Logo မရွေးရသေးပါ</span></div><button id="clearShopLogo" type="button" class="secondary">Logo ဖယ်ရန်</button></div>
+ <div><label>အရောင်ဒီဇိုင်း</label><select id="profileTheme"><option value="blue-gold">Professional အပြာ + ရွှေ</option><option value="midnight-gold">နက်ပြာ + ရွှေ</option><option value="steel-blue">Steel Blue + Gold</option></select></div>
+ <div><label>အခြေခံငွေကြေး</label><select id="profileCurrency"><option value="MMK">MMK · မြန်မာကျပ်</option><option value="CNY">CNY · တရုတ်ယွမ် (¥)</option></select></div>
+ <div><label>ညွှန်းငွေလဲနှုန်း (၁ CNY = MMK)</label><input id="profileCnyRate" type="number" min="0" step="0.01" placeholder="ကိုယ်တိုင်သတ်မှတ်ပါ"></div>
+</div>
+<p id="currencyHelp" class="muted">MMK/CNY ကို ဆိုင်၏ အခြေခံငွေကြေးအဖြစ် သတ်မှတ်မည်။ ကုန်ပစ္စည်း၊ အရောင်း သို့မဟုတ် အဝယ်စာရင်းရှိပြီးနောက် ငွေကြေးပြောင်းလဲခွင့်မရှိပါ။ ငွေလဲနှုန်းသည် live rate မဟုတ်ပါ။</p>
+<div class="row"><button id="saveShopProfile">ဆိုင်အချက်အလက် သိမ်းမည်</button></div><div id="shopProfileStatus" class="muted"></div>
+</section>
 <section id="tab-products" class="card">
 <h2>ကုန်ပစ္စည်းစာရင်း</h2><div class="grid no-print" style="margin-bottom:10px"><div><label>ပစ္စည်းအမည် / SKU / Barcode ရှာရန်</label><input id="productSearch" type="search" placeholder="အမည် သို့မဟုတ် Barcode ရိုက်ရှာပါ"></div><div><label>တစ်မျက်နှာပြလမည့်အရေအတွက်</label><select id="productPageSize"><option value="25">25</option><option value="50" selected>50</option><option value="100">100</option></select></div></div><div class="row no-print" style="justify-content:space-between"><span id="productPageInfo" class="muted">စာရင်းပြင်ဆင်နေသည်...</span><div><button type="button" class="secondary" id="productPrev">ရှေ့</button> <button type="button" class="secondary" id="productNext">နောက်</button></div></div><div id="productForm"><div class="grid"><div><label>ပစ္စည်းဓာတ်ပုံ (JPG / PNG / WebP)</label><input id="pPhotoFile" type="file" accept="image/jpeg,image/png,image/webp"><div class="row" style="align-items:center;margin-top:6px"><img id="pPhotoPreview" class="hidden" alt="ပစ္စည်းပုံ အကြိုကြည့်ရန်" style="width:104px;height:104px;object-fit:contain;border:1px solid #aebdce;border-radius:10px;background:#fff;padding:4px"><span id="pPhotoEmpty" class="muted">ပုံမရွေးရသေးပါ</span></div><button type="button" class="secondary" id="clearProductPhoto">ပုံဖယ်ရန်</button><div id="pPhotoStatus" class="muted" aria-live="polite">ပုံကို အလိုအလျောက်ချုံ့ပြီး Cloud တွင် သိမ်းမည်။</div></div><div><label>ပစ္စည်းအမည်</label><input id="pName"></div><div><label>SKU / Barcode</label><input id="pSku"><button type="button" class="secondary" id="scanProductBtn">ကင်မရာဖြင့် ဖတ်ရန်</button></div><div><label>အမျိုးအစား</label><input id="pCategory" list="productCategoryOptions" maxlength="80" placeholder="ဥပမာ ကုန်မာ၊ လျှပ်စစ်၊ ကုန်စုံ"><datalist id="productCategoryOptions"><option value="ကုန်မာ"></option><option value="လျှပ်စစ်"></option><option value="ရေပိုက် / ပိုက်ဆက်"></option><option value="ဆောက်လုပ်ရေး"></option><option value="ကုန်စုံ"></option><option value="စားသောက်ကုန်"></option><option value="ဆေးဝါး"></option><option value="ဖုန်း / အီလက်ထရွန်နစ်"></option><option value="ကွန်ပျူတာ / ဆက်စပ်ပစ္စည်း"></option><option value="Printer / စက်ပစ္စည်း"></option><option value="ကား / ဆိုင်ကယ်အပိုပစ္စည်း"></option><option value="ရွှေ / လက်ဝတ်ရတနာ"></option><option value="အဝတ်အထည်"></option><option value="အလှကုန်"></option><option value="အိမ်သုံးပစ္စည်း"></option><option value="ပရိဘောဂ"></option><option value="စာရေးကိရိယာ"></option><option value="လယ်ယာ / မွေးမြူရေး"></option><option value="အခြား"></option></datalist></div><div><label>ဝယ်ဈေး</label><input id="pCost" type="number" min="0"></div><div><label>လက်လီဈေး</label><input id="pRetail" type="number" min="0"></div><div><label>လက်ကားဈေး</label><input id="pWholesale" type="number" min="0"></div><div><label>လက်ကျန်အရေအတွက်</label><input id="pStock" type="number" min="0" step="0.001"></div><div><label>ကုန်နည်းသတိပေးအဆင့်</label><input id="pAlert" type="number" min="0" step="0.001" value="5"></div><div><label>အရေအတွက်ယူနစ်</label><input id="pUnit" list="productUnitOptions" maxlength="20" value="ခု" placeholder="ခု / kg / မီတာ"><datalist id="productUnitOptions"><option value="ခု"></option><option value="pcs"></option><option value="kg"></option><option value="g"></option><option value="လီတာ"></option><option value="mL"></option><option value="မီတာ"></option><option value="ပေ"></option><option value="လက်မ"></option><option value="လိပ်"></option><option value="ဘူး"></option><option value="အထုပ်"></option><option value="အိတ်"></option><option value="ကတ်"></option><option value="ဒါဇင်"></option><option value="ပုလင်း"></option></datalist></div></div>
 <div class="row" style="margin-top:10px"><button id="saveProduct">ပစ္စည်းသိမ်းမည်</button><button id="clearProduct" class="secondary">ရှင်းမည်</button></div></div>
@@ -171,8 +201,17 @@ th{background:linear-gradient(180deg,#e8edf2,#cbd5df);color:#183451}
 <div class="tablewrap"><table><thead><tr><th>ရက်စွဲ</th><th>အဖွင့်ငွေ</th><th>မျှော်မှန်းငွေ</th><th>ရေတွက်ငွေ</th><th>ကွာဟချက်</th><th>မှတ်ချက်</th></tr></thead><tbody id="cashClosingRows"></tbody></table></div>
 </section>
 <section id="tab-audit" class="card hidden">
-<h2>လုပ်ဆောင်ချက်နှင့် ဘောင်ချာ Print မှတ်တမ်း</h2><p class="muted">အရောင်း၊ အဝယ်၊ Stocktake၊ Refund၊ ငွေစာရင်းပိတ်ခြင်းနှင့် ဘောင်ချာ Print ပြုလုပ်မှုများကို ဖတ်ရှုရန်။ ဘယ်သူက ဘယ်ဘောင်ချာကို ဘယ် Printer ဖြင့် မိတ္တူဘယ်နှစ်စောင် ထုတ်ခဲ့သည်ကို မှတ်တမ်းတင်မည်။ မှတ်တမ်းများကို ဤနေရာမှ မပြင်နိုင်၊ မဖျက်နိုင်ပါ။</p>
+<h2>စာရင်းစစ်ဆေးရေးစင်တာ</h2>
+<p class="muted">အရောင်း/အဝယ်၊ ငွေလက်ခံမှု၊ အကြွေး၊ Refund၊ ကုန်လက်ကျန်ပြောင်းလဲမှု၊ Stocktake၊ Cash Closing နှင့် အသုံးပြုသူလုပ်ဆောင်ချက်များကို စစ်ဆေးရန်။ မှတ်တမ်းများကို ဤနေရာမှ မပြင်နိုင်၊ မဖျက်နိုင်ပါ။</p>
+<div class="stats">
+ <div class="stat">အရောင်းမှတ်တမ်း<b id="auditSalesCount">0</b></div><div class="stat">ငွေစာရင်းကွာဟမှု<b id="auditCashVarianceCount">0</b></div><div class="stat">အရောင်းတွက်ချက်မှုကွာဟမှု<b id="auditSaleMismatchCount">0</b></div><div class="stat">လက်ကျန်အနုတ်<b id="auditNegativeStockCount">0</b></div><div class="stat">လုပ်ဆောင်ချက်မှတ်တမ်း<b id="auditLogCount">0</b></div>
+</div>
+<h3>အလိုအလျောက် စစ်ဆေးချက်</h3><div id="auditCheckRows" class="notice">စာရင်းစစ်ဆေးရန် အသင့်ဖြစ်နေသည်။</div>
+<h3>မှတ်တမ်းရှာဖွေရန်</h3>
+<div class="grid"><div><label>စကားလုံး / အသုံးပြုသူ / ဘောင်ချာ</label><input id="auditSearch" placeholder="Search..."></div><div><label>အမျိုးအစား</label><select id="auditActionFilter"><option value="all">အားလုံး</option><option value="sale">အရောင်း</option><option value="stock">ကုန်လက်ကျန် / Stocktake</option><option value="cash">ငွေစာရင်း</option><option value="refund">Refund</option><option value="receipt">ဘောင်ချာ Print</option></select></div><div><label>စတင်ရက်</label><input id="auditFrom" type="date"></div><div><label>ဆုံးရက်</label><input id="auditTo" type="date"></div></div>
+<div class="row"><button id="refreshAuditBtn" class="secondary" type="button">မှတ်တမ်းအသစ် ပြန်ဖတ်ရန်</button><button id="exportAuditBtn" class="secondary" type="button">စစ်ဆေးမှု CSV ထုတ်ရန်</button></div>
 <div class="tablewrap"><table><thead><tr><th>ရက်စွဲ</th><th>လုပ်ဆောင်ချက်</th><th>အသုံးပြုသူ</th><th>အသေးစိတ်</th></tr></thead><tbody id="auditRows"></tbody></table></div>
+<h3>ဘောင်ချာ Print History / ပြန်ထုတ်ရန်</h3><div class="tablewrap"><table><thead><tr><th>ရက်စွဲ</th><th>ဘောင်ချာ ID</th><th>Printer / Mode</th><th>Copies</th><th>လုပ်ဆောင်ချက်</th></tr></thead><tbody id="receiptPrintRows"></tbody></table></div>
 </section>
 <section id="tab-reports" class="card hidden"><h2>စာရင်းချုပ်</h2><div class="stats"><div class="stat">စုစုပေါင်းအရောင်း<b id="reportSales">0</b></div><div class="stat">စုစုပေါင်းအဝယ်<b id="reportPurchases">0</b></div><div class="stat">အသုံးစရိတ်<b id="reportExpenses">0</b></div><div class="stat">အကြမ်းအမြတ်ခန့်မှန်း<b id="reportProfit">0</b></div><div class="stat">ရရန်အကြွေး<b id="reportDebt">0</b></div><div class="stat">ပေးရန်ကျန်ငွေ<b id="reportSupplierDebt">0</b></div></div><p class="muted">အမြတ်တွက်ချက်မှုသည် သိမ်းထားသော ဝယ်ဈေးနှင့် အရောင်းမှတ်တမ်းအပေါ် မူတည်သည်။</p><div class="row"><button id="reportPrint" type="button" class="secondary">စာရင်း Print</button><label>Print မိတ္တူ <input id="reportCopies" type="number" min="1" max="20" value="1"></label><button id="exportExcel" type="button" class="secondary">Excel စာရင်းထုတ်ရန်</button><button id="shareReport" class="secondary">စာရင်းချုပ် Viber ပို့ရန်</button><button id="shareAllSales" class="secondary">အရောင်းအားလုံး Viber ပို့ရန်</button><button id="shareAllPurchases" class="secondary">အဝယ်အားလုံး Viber ပို့ရန်</button><button id="exportCsv" type="button" class="secondary">CSV Export</button></div></section>
 <section id="tab-printer" class="card hidden">
@@ -187,7 +226,7 @@ th{background:linear-gradient(180deg,#e8edf2,#cbd5df);color:#183451}
 <div><label>အကျယ် (mm)</label><input id="receiptWidth" type="number" min="30" max="300" value="80"></div>
 <div><label>အမြင့် (mm၊ 0 = အလိုအလျောက်)</label><input id="receiptHeight" type="number" min="0" max="1000" value="0"></div>
 <div><label>ဘောင်အနားလွတ် (mm)</label><input id="receiptMargin" type="number" min="0" max="30" value="3"></div>
-<div><label>စာလုံးအရွယ်အစား</label><select id="receiptFont"><option value="small">အသေး</option><option value="normal" selected>ပုံမှန်</option><option value="large">အကြီး</option></select></div>
+<div><label>ဘောင်ချာဒီဇိုင်း</label><select id="receiptDesign"><option value="classic">Classic · ရိုးရှင်း</option><option value="modern">Modern · Professional</option><option value="compact">Compact · ကျစ်လစ်</option></select></div><div><label>စာလုံးအရွယ်အစား</label><select id="receiptFont"><option value="small">အသေး</option><option value="normal" selected>ပုံမှန်</option><option value="large">အကြီး</option></select></div>
 <div><label>စာရွက်အနေအထား</label><select id="receiptOrientation"><option value="portrait" selected>ဒေါင်လိုက်</option><option value="landscape">အလျားလိုက်</option></select></div>
 <div><label>မိတ္တူအရေအတွက်</label><input id="receiptCopies" type="number" min="1" max="5" value="1"></div>
 <div><label>ဆိုင်အမည်</label><input id="receiptShopName" placeholder="AK Hardware & Electrical"></div>
@@ -195,6 +234,7 @@ th{background:linear-gradient(180deg,#e8edf2,#cbd5df);color:#183451}
 <div><label>ဖုန်းနံပါတ်</label><input id="receiptPhone" placeholder="09xxxxxxxxx"></div>
 <div><label>ဆိုင် Logo</label><input id="receiptLogo" type="file" accept="image/*"></div>
 <div><label>ဘောင်ချာ QR Code</label><select id="receiptQr"><option value="yes" selected>ထည့်မည်</option><option value="no">မထည့်ပါ</option></select></div>
+<div><label>ဘောင်ချာအောက်ခြေစာသား</label><input id="receiptFooter" maxlength="180" placeholder="ဝယ်ယူအားပေးမှုအတွက် ကျေးဇူးတင်ပါသည်။"></div>
 </div>
 <div class="row" style="margin-top:10px"><button id="saveReceiptSettings">ဘောင်ချာပုံစံ သိမ်းမည်</button><button id="previewReceipt" class="secondary">နမူနာကြည့်ရန်</button></div>
 <p class="muted">58/80 mm အပူခံစက္ကူနှင့် A5/A4 စာရွက်အတွက် စာသားအကျယ်ကို အလိုအလျောက်ညှိပေးမည်။ စက်၏ဖြတ်တောက်စနစ်ရှိမှသာ အလိုအလျောက်ဖြတ်တောက်မှု အလုပ်လုပ်မည်။</p>
@@ -222,7 +262,14 @@ th{background:linear-gradient(180deg,#e8edf2,#cbd5df);color:#183451}
 <div class="row"><label>Print မိတ္တူအရေအတွက် <input id="adCopies" type="number" min="1" max="20" value="1"></label></div>
 <canvas id="adCanvas" width="1080" height="1350" style="width:100%;max-width:560px;border-radius:12px;border:1px solid #dce4ef;background:#fff"></canvas><div id="adStatus" class="muted"></div>
 </section>
-<section id="tab-backup" class="card hidden"><h2>ဒေတာအရန်သိမ်းဆည်းခြင်း / ပြန်လည်ရယူခြင်း</h2><p class="muted">ဆိုင်ဒေတာကို JSON ဖိုင်အဖြစ် သိမ်းနိုင်သည်။ Restore လုပ်ရာတွင် Backup ထဲရှိ ID များကို Update လုပ်ပြီး မပါသောအဟောင်းဒေတာများကို မဖျက်ပါ။</p><div class="row"><button id="exportData">ဒေတာအရန်ဖိုင် သိမ်းရန်</button><input id="importFile" type="file" accept="application/json"></div><button id="restoreData" class="danger">အရန်ဖိုင်မှ ဒေတာပြန်ယူရန်</button></section>
+<section id="tab-backup" class="card hidden">
+<h2>သိမ်းဆည်းရေးစင်တာ</h2>
+<p class="muted">အရောင်း၊ အဝယ်၊ ကုန်ပစ္စည်း၊ အကြွေး၊ Refund၊ ငွေစာရင်း၊ Audit Log၊ ဘောင်ချာပုံစံ၊ ဆိုင် Profile နှင့် Printer Setting များကို ဆိုင် ID နှင့်အတူ Backup ဖိုင်ထုတ်နိုင်သည်။ ပစ္စည်းပုံနှင့် Logo ပုံများကို Cloud Storage တွင် သီးခြားသိမ်းထားပြီး Backup က ၎င်းတို့၏ path ကို ထိန်းသိမ်းသည်။</p>
+<div class="stats"><div class="stat">ကုန်ပစ္စည်း<b id="backupProductsCount">0</b></div><div class="stat">အရောင်း<b id="backupSalesCount">0</b></div><div class="stat">အဝယ်<b id="backupPurchasesCount">0</b></div><div class="stat">Audit<b id="backupAuditCount">0</b></div><div class="stat">ချိတ်ဆက်မှု<b id="backupNetworkState">စစ်ဆေးနေသည်</b></div><div class="stat">နောက်ဆုံး Backup<b id="backupLastTime">မရှိသေးပါ</b></div></div>
+<div class="notice" id="backupStorageNote">Cloud Firestore မှတ်တမ်းများကို Sync လုပ်ထားသည်။ ဖုန်းပြောင်းခြင်း/ပြန်တင်ခြင်းအတွက် JSON Backup ဖိုင်ကို ဖုန်းထဲ သီးခြားသိမ်းထားပါ။ Restore သည် ID တူသောစာရင်းကို Update လုပ်ပြီး Backup ထဲမပါသော မှတ်တမ်းများကို မဖျက်ပါ။</div>
+<div class="row"><button id="exportData">ဆိုင်ဒေတာ Backup ဖိုင်ထုတ်ရန်</button><input id="importFile" type="file" accept="application/json"></div>
+<div class="row"><button id="restoreData" class="danger">Backup ဖိုင်မှ ပြန်လည်ရယူရန်</button></div><div id="backupStatus" class="muted" aria-live="polite"></div>
+</section>
 </section>
 </main><footer>AK Sale Professional 2.1.317 · Hardware & Electrical · <span id="footerCurrency">MMK</span></footer>
 <script>

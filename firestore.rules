@@ -73,7 +73,11 @@ service cloud.firestore {
     function isPosShopOwner(shopId) {
       return request.auth != null
         && ((request.auth.uid == shopId && activeShopLicense(shopId))
-          || hasShopMemberRole(shopId, ['owner']));
+          || hasShopMemberRole(shopId, ['owner'])
+          || (request.auth.token.email_verified == true
+            && request.auth.token.shopId == shopId
+            && request.auth.token.shopRole == 'owner'
+            && activeShopLicense(shopId)));
     }
 
     function posRecordHasNoCostFields(data) {

@@ -374,7 +374,8 @@ jobs:
           const storage = fs.readFileSync('storage.rules', 'utf8');
           const requiredHtml = [
             'id="profileShopLogoFile"', 'id="profileShopLogoPreview"', 'id="profileTheme"',
-            'body[data-ak-theme="black-gold"]', 'var(--ak-gold)', 'shopBranding/"+shopId+"/logo.jpg',
+            'body[data-ak-theme="black-gold"]', 'var(--ak-gold)', 'async function makeShopLogoDataUrl(file)',
+            'blob.size<=160*1024', 'logoDataUrl',
             'id="receiptDesign"', 'id="receiptFooter"', 'design:$("receiptDesign").value',
             'receiptTitle=s.receiptTitle||"အရောင်းဘောင်ချာ"', 'async function printRefundReceipt',
             'refund.receipt_print', 'data-print-refund', 'id="auditCheckRows"', 'id="auditActionFilter"',
@@ -384,6 +385,24 @@ jobs:
           ];
           for (const token of requiredHtml) {
             if (!html.includes(token)) throw new Error('Missing professional UI feature: ' + token);
+          }
+          const shopProfileSaveStart = html.indexOf('$("#saveShopProfile").onclick=async()=>{');
+          const shopProfileSaveEnd = html.indexOf('$("#profileShopLogoFile").onchange=()=>{', shopProfileSaveStart);
+          const receiptSaveStart = html.indexOf('$("#saveReceiptSettings").onclick=async()=>{');
+          const receiptSaveEnd = html.indexOf('function receiptItems(s){', receiptSaveStart);
+          const shopProfileSave = html.slice(shopProfileSaveStart, shopProfileSaveEnd);
+          const receiptSave = html.slice(receiptSaveStart, receiptSaveEnd);
+          if (shopProfileSaveStart < 0 || receiptSaveStart < 0 ||
+              !shopProfileSave.includes('await col("settings").doc("shopProfile").set(p,{merge:true})') ||
+              !receiptSave.includes('await col("settings").doc("shopProfile").set(payload,{merge:true})') ||
+              shopProfileSave.includes('httpsCallable("updateShopProfile")') ||
+              receiptSave.includes('httpsCallable("updateShopProfile")') ||
+              shopProfileSave.includes('uploadShopLogo(') || receiptSave.includes('uploadShopLogo(')) {
+            throw new Error('Shop profile and receipt settings must save without Cloud Functions or Firebase Storage.');
+          }
+          if (!html.includes('window.akShopProfile.logoDataUrl') ||
+              !html.includes('window.akShopProfile?.logoDataUrl||window.akShopProfile?.logoUrl')) {
+            throw new Error('Firestore-hosted shop logo must be reused by the receipt preview and printer.');
           }
           if (!html.includes('async function writeAudit') || !html.includes('auditLogs.unshift({...record,id:ref.id})')) {
             throw new Error('New audit events must be reflected immediately in the audit center.');

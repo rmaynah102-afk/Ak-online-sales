@@ -274,45 +274,41 @@ jobs:
           if (!printer.includes('webView.loadDataWithBaseURL("https://localhost/"')) throw new Error('Android receipt printer cannot load bundled QR assets.');
           console.log('Keyboard barcode checkout, Myanmar payment methods, print audit and Android paper-size checks passed.');
           NODE
-      - name: Verify free-tier online invoice security
+      - name: Verify receipt-image sharing replaces online invoice links
         run: |
           node <<'NODE'
           const fs = require('node:fs');
           const html = fs.readFileSync('v2/index.html', 'utf8');
-          const worker = fs.readFileSync('cloudflare/worker.js', 'utf8');
+          if (html.includes('data-online-invoice') || html.includes('GATEWAY+"/invoice/create"') || html.includes('sale.online_invoice_create')) {
+            throw new Error('Online invoice links must not be shown or invoked in the POS UI.');
+          }
+          for (const token of ['data-share-receipt', 'window.shareSaleReceipt=async', 'shareReceiptImage']) {
+            if (!html.includes(token)) throw new Error('Receipt image sharing is missing: ' + token);
+          }
+          console.log('Sales history uses shareable receipt images; online invoice link action is absent.');
+          NODE
+      - name: Verify customer ledgers, stock history, ads and Excel features
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const html = fs.readFileSync('v2/index.html', 'utf8');
           const rules = fs.readFileSync('firestore.rules', 'utf8');
+          const indexes = JSON.parse(fs.readFileSync('firestore.indexes.json', 'utf8'));
           for (const token of [
-            'data-online-invoice',
-            'GATEWAY+"/invoice/create"',
-            'sale.online_invoice_create',
-            'ak-sale-backend\\.painglin102\\.workers\\.dev\\/invoice'
+            'customerLedgerSelect', 'supplierLedgerSelect', 'function renderCounterpartyLedgers',
+            'function loadStockLedger', 'orderBy("createdAt","desc")',
+            'function exportExcelWorkbook', 'bookType:"xlsx"', 'importProductExcel',
+            'downloadProductExcelTemplate', 'pcModeToggle', 'saveAdCampaign', 'adCampaigns'
           ]) {
-            if (!html.includes(token)) throw new Error('Missing online invoice UI: ' + token);
+            if (!html.includes(token)) throw new Error('Missing POS business feature: ' + token);
           }
-          for (const token of [
-            'async function createPublicInvoice',
-            'async function publicInvoicePage',
-            'crypto.getRandomValues(random)',
-            'async function sha256Hex',
-            '30*24*60*60*1000',
-            'if(!/^[a-f0-9]{48}$/.test(token))',
-            'if(!lookup.ok||!account?.localId||account.emailVerified!==true'
-          ]) {
-            if (!worker.includes(token)) throw new Error('Missing Worker invoice security: ' + token);
+          if (!rules.includes("collection == 'adCampaigns'")) throw new Error('Ad campaign security rules are missing.');
+          if (!indexes.indexes.some(x => x.collectionGroup === 'records' &&
+              x.fields.some(f => f.fieldPath === 'productId') &&
+              x.fields.some(f => f.fieldPath === 'createdAt' && f.order === 'DESCENDING'))) {
+            throw new Error('Product stock ledger composite index is missing.');
           }
-          const publicHandler = worker.slice(worker.indexOf('async function publicInvoicePage'));
-          if (publicHandler.includes('customerPhone')) throw new Error('Public invoice must not expose customer phone numbers.');
-          for (const token of [
-            'match /publicInvoices/{tokenHash}',
-            'allow get: if resource.data.tokenHash == tokenHash',
-            'allow list: if false',
-            'allow create: if request.auth != null',
-            'request.resource.data.items == get(',
-            "duration.value(30, 'd')"
-          ]) {
-            if (!rules.includes(token)) throw new Error('Missing public invoice Firestore rule: ' + token);
-          }
-          console.log('Free-tier Worker online invoice, random token, 30-day expiry, no-list and tenant-sale binding checks passed.');
+          console.log('Individual customer/supplier accounts, stock movement history, manager ad drafts, desktop mode and real .xlsx import/export verified.');
           NODE
       - name: Functionally test SKU and barcode-to-sale matching
         run: |

@@ -365,6 +365,57 @@ jobs:
           console.log('Company Control Center structure and callable integration checks passed');
           NODE
           node --check /tmp/ak-company-portal-check.js
+      - name: Verify professional theme, shared shop branding, receipt and control centers
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const html = fs.readFileSync('v2/index.html', 'utf8');
+          const functions = fs.readFileSync('functions/index.js', 'utf8');
+          const storage = fs.readFileSync('storage.rules', 'utf8');
+          const requiredHtml = [
+            'id="profileShopLogoFile"', 'id="profileShopLogoPreview"', 'id="profileTheme"',
+            'body[data-ak-theme="midnight-gold"]', 'var(--ak-gold)', 'shopBranding/"+shopId+"/logo.jpg',
+            'id="receiptDesign"', 'id="receiptFooter"', 'design:$("receiptDesign").value',
+            'receiptTitle=s.receiptTitle||"အရောင်းဘောင်ချာ"', 'async function printRefundReceipt',
+            'refund.receipt_print', 'data-print-refund', 'id="auditCheckRows"', 'id="auditActionFilter"',
+            'id="receiptPrintRows"', 'function renderAuditCenter()', 'function renderBackupCenter()',
+            'version:3', 'shopProfile:backupSerialize(profile)', 'downloadBackupFile("before-restore")',
+            'if(d.version)', 'Backup ထဲပါသော ID'
+          ];
+          for (const token of requiredHtml) {
+            if (!html.includes(token)) throw new Error('Missing professional UI feature: ' + token);
+          }
+          if (!html.includes('async function writeAudit') || !html.includes('auditLogs.unshift({...record,id:ref.id})')) {
+            throw new Error('New audit events must be reflected immediately in the audit center.');
+          }
+          if (!html.includes('if(!shopId||!d.shopId||String(d.shopId)!==String(shopId))')) {
+            throw new Error('Restore must be restricted to the same shop ID.');
+          }
+          if (!html.includes('Backup ဖိုင်မှ ပြန်လည်ရယူရန်') || !html.includes('Backup ထဲမပါသော မှတ်တမ်းများကို မဖျက်ပါ')) {
+            throw new Error('Restore must be merge-only and state that existing records are not deleted.');
+          }
+          for (const token of [
+            'const themeId = data.themeId', 'logoPath !== ("shopBranding/" + identity.shopId + "/logo.jpg")',
+            'const allowed = ["paper","width","height","margin","font","orientation","copies","design","footer","shopName","address","phone","qr"]',
+            'receiptSettings'
+          ]) {
+            if (!functions.includes(token)) throw new Error('Server profile validation is missing: ' + token);
+          }
+          if (!storage.includes('match /shopBranding/{shopId}/{fileName}') ||
+              !storage.includes('allow read: if canReadShopProductPhotos(shopId);') ||
+              !storage.includes('allow create, update: if canManageShopProductPhotos(shopId)') ||
+              !storage.includes('request.resource.size < 1024 * 1024') ||
+              !storage.includes("request.resource.contentType == 'image/jpeg'")) {
+            throw new Error('Shop logo Storage access must be licensed, shop-scoped and role restricted.');
+          }
+          const auditStart = html.indexOf('function renderAuditCenter()');
+          const auditEnd = html.indexOf('function renderBackupCenter()', auditStart);
+          const audit = html.slice(auditStart, auditEnd);
+          for (const token of ['cashClosings.filter','sales.filter','products.filter','auditActionFilter','receiptPrintRows','data-reprint-sale']) {
+            if (!audit.includes(token)) throw new Error('Audit center reconciliation/filter missing: ' + token);
+          }
+          console.log('Professional theme, shop logo permissions, cloud-saved receipt settings, sales/refund printing, audit reconciliation and safe backup/restore checks passed.');
+          NODE
       - name: Install isolated Firestore test dependencies
         run: npm --prefix tests/firestore install
       - name: Run Firestore Security Rules emulator tests

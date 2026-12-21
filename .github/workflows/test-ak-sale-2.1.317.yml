@@ -371,7 +371,7 @@ jobs:
           format = createFormatters({akShopProfile:{currencyCode:'MMK',cnyToMmk:4500}});
           assert.equal(format.moneyEquivalent(4500), '¥1.00');
 
-          for (const token of ['id="profileCurrency"','id="profileCnyRate"','httpsCallable("updateShopProfile")']) {
+          for (const token of ['id="profileCurrency"','id="profileCnyRate"','await col("settings").doc("shopProfile").set(p,{merge:true})']) {
             if (!html.includes(token)) throw new Error('Shop currency UI/callable is missing: ' + token);
           }
           const profileFn = functions.slice(functions.indexOf('exports.updateShopProfile'), functions.indexOf('exports.lockShopCurrencyOnFirstRecord'));

@@ -131,6 +131,38 @@ jobs:
           if (!html.includes('existing.has(key)')) throw new Error('CSV import must reject duplicate existing SKUs.');
           console.log('Purchase-order receiving, accounting separation, bulk CSV and logout checks passed.');
           NODE
+      - name: Verify product photo upload, secure shop sharing and thumbnails
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const html = fs.readFileSync('v2/index.html', 'utf8');
+          const storage = fs.readFileSync('storage.rules', 'utf8');
+          const required = [
+            'id="pPhotoFile"',
+            'id="pPhotoPreview"',
+            'id="pPhotoStatus"',
+            'async function compressProductPhoto',
+            'async function uploadProductPhoto',
+            'firebase-storage-compat.js',
+            'shopProductPhotos/"+shopId+"/"+productId+"/main.jpg',
+            'data.imageUrl=await uploadProductPhoto(photoFile,id)',
+            'class="product-thumb"',
+            'loading="lazy"',
+            'setProductPhotoPreview(p.imageUrl||"")',
+            'id="clearProductPhoto"'
+          ];
+          for (const token of required) if (!html.includes(token)) throw new Error('Missing product-photo feature: ' + token);
+          const productTable = html.slice(html.indexOf('function renderProductTable'), html.indexOf('async function saveInlineProductField'));
+          if (!productTable.includes('<th>ပုံ</th>') || !productTable.includes('p.imageUrl||""') || !productTable.includes('colspan="8"')) throw new Error('Product photo table layout is incomplete.');
+          if (!storage.includes('match /shopProductPhotos/{shopId}/{productId}/{fileName}') ||
+              !storage.includes('activeShopLicense(shopId)') ||
+              !storage.includes('activeShopMember(shopId)') ||
+              !storage.includes("data.role in ['owner','manager']") ||
+              !storage.includes("request.resource.contentType == 'image/jpeg'")) {
+            throw new Error('Shared product photo Storage rules are missing required shop/role checks.');
+          }
+          console.log('Product photo picker, compression, upload, preview, shared thumbnails and shop-role Storage rules passed.');
+          NODE
       - name: Verify direct ESC/POS Bluetooth, Wi-Fi and USB OTG printing
         run: |
           node <<'NODE'

@@ -2500,12 +2500,14 @@ exports.updateShopProfile = functions.https.onCall(async (data, context) => {
     .collection("pos").doc("settings").collection("records").doc("shopProfile");
   const currentSnap = await profileRef.get();
   const current = currentSnap.data() || {};
-  const themeId = data.themeId === undefined
-    ? String(current.themeId || "blue-gold")
-    : String(data.themeId || "blue-gold");
-  if (!["blue-gold", "midnight-gold", "steel-blue"].includes(themeId)) {
+  const requestedThemeId = data.themeId === undefined
+    ? String(current.themeId || "black-gold")
+    : String(data.themeId || "black-gold");
+  if (!["blue-gold", "midnight-gold", "steel-blue", "black-gold"].includes(requestedThemeId)) {
     throw new functions.https.HttpsError("invalid-argument", "Theme ဒီဇိုင်း မမှန်ပါ။");
   }
+  // Accept legacy profile payloads, but normalize all saved profiles to the current theme.
+  const themeId = "black-gold";
   const logoPath = data.logoPath === undefined
     ? String(current.logoPath || "")
     : String(data.logoPath || "");

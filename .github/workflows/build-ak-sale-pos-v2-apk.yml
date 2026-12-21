@@ -303,7 +303,7 @@ jobs:
           if-no-files-found: error
           retention-days: 30
       - name: Publish public release after matching regression tests pass
-        if: steps.signing.outputs.ready == 'true' && github.ref_name == 'ak-pos-2.1.317-professional-base'
+        if: steps.signing.outputs.ready == 'true' && contains(fromJSON('["ak-pos-2.1.317-professional-base","work/company-control-center-v1"]'), github.ref_name)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

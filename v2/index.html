@@ -1225,7 +1225,7 @@ $("productNext").onclick=()=>{productPage++;renderProductTable()};
 function renderSaleProductOptions(){
  const select=$("saleProduct");if(!select)return;
  const query=String($("saleProductSearch")?.value||"").trim().toLowerCase(),previous=select.value;
- const rows=products.filter(p=>!query||[p.name,p.sku,p.category].some(value=>String(value||"").toLowerCase().includes(query)));
+ const rows=products.filter(p=>!query||[p.name,p.sku,p.category,p.barcode,p.code,p.ean,p.upc,p.gtin].some(value=>String(value||"").toLowerCase().includes(query)));
  select.innerHTML=rows.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+' · '+esc(p.sku||"SKU—")+' · လက်ကျန် '+Number(p.stock||0)+' '+esc(p.unit||"ခု")+' · လက်လီ '+money(p.retail||0)+' · လက်ကား '+money(p.wholesale||0)+'</option>').join("")||'<option value="">ရှာဖွေမှုနှင့် ကိုက်ညီသော ပစ္စည်းမရှိပါ</option>';
  if(rows.some(p=>p.id===previous))select.value=previous;
 }
@@ -1396,7 +1396,7 @@ $("saleBarcodeInput").addEventListener("keydown",e=>{
  const field=$("saleBarcodeInput"),code=field.value.trim();if(!code)return;
  const product=findSaleProductByCode(code);
  if(!product){alert("Barcode / SKU မတွေ့ပါ: "+code);field.select();return}
- $("saleProduct").value=product.id;$("saleQty").value="1";$("addSaleItem").click();
+ $("saleProductSearch").value="";renderSaleProductOptions();$("saleProduct").value=product.id;$("saleQty").value="1";$("addSaleItem").click();
  field.value="";field.focus();
 });
 $("addSaleItem").onclick=()=>{try{const id=$("saleProduct").value,qty=Number($("saleQty").value),type=$("salePriceType").value,p=products.find(x=>x.id===id);if(!p)throw Error("ပစ္စည်းရွေးပါ။");if(!Number.isFinite(qty)||qty<=0||Math.abs(qty*1000-Math.round(qty*1000))>1e-7)throw Error("အရေအတွက်ကို 0.001 ယူနစ်အဆင့်အထိ မှန်ကန်စွာဖြည့်ပါ။");const isFoc=type==="foc";if(isFoc&&!(staffRole==="owner"||staffRole==="manager"))throw Error("FOC ခွင့်ပြုချက်သည် ဆိုင်ရှင် / မန်နေဂျာတွင်သာ ရှိသည်။");const price=isFoc?0:type==="wholesale"?Number(p.wholesale||0):Number(p.retail||0);if(!isFoc&&(!Number.isFinite(price)||price<=0))throw Error("ရောင်းဈေး မသတ်မှတ်ရသေးပါ။");const line=saleCart.find(x=>x.productId===id&&x.priceType===type);if(line)line.qty+=qty;else saleCart.push({productId:id,name:p.name,unit:p.unit||"ခု",qty,price,priceType:type,isFoc});renderSaleCart()}catch(e){alert(errText(e))}};
@@ -1841,7 +1841,7 @@ async function akStartBarcodeScanner(target="product",cameraId=""){
    if(target==="sale"){
     const found=findSaleProductByCode(code);
     if(!found){alert("ဒီ Barcode နှင့် ကိုက်ညီသော ပစ္စည်းမတွေ့ပါ: "+code);return}
-    $("saleProduct").value=found.id;$("saleQty").focus();return;
+    $("saleProductSearch").value="";renderSaleProductOptions();$("saleProduct").value=found.id;$("saleQty").focus();return;
    }
    const found=findSaleProductByCode(code);
    if(found){editProduct(found.id);alert("ရှိပြီးသား Barcode ဖြစ်သည်။ ပစ္စည်းကို ပြင်ဆင်ရန် ဖွင့်ထားသည်။");return}

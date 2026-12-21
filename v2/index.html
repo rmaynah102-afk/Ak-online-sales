@@ -401,9 +401,8 @@ try{(function initAkLanguage(){
 const OWNER="painglin102@gmail.com", GATEWAY="https://ak-sale-backend.painglin102.workers.dev", PROJECT=window.AK_FIREBASE_PUBLIC_CONFIG;
 let auth,db,offlinePersistenceEnabled=false,firebaseInitError="",user,shopId="",staffRole="owner",pendingStaffInviteCode="",products=[],sales=[],purchases=[],people=[],expenses=[],stocktakes=[],stockMovements=[],refunds=[],payments=[],cashClosings=[],auditLogs=[],editingProduct=null,licenses=[],licensePageIndex=0,licensePageEnds=[];
 const $=id=>document.getElementById(id);
-let productPhotoStorage=null,productPhotoPreviewUrl="",productPhotoRemoveRequested=false;
+let productPhotoPreviewUrl="",productPhotoRemoveRequested=false;
 function setProductPhotoPreview(url){const img=$("pPhotoPreview"),empty=$("pPhotoEmpty");if(img){img.src=url||"";img.classList.toggle("hidden",!url)}if(empty)empty.classList.toggle("hidden",!!url)}
-async function loadProductPhotoStorage(){if(productPhotoStorage)return productPhotoStorage;if(!window.firebase?.storage){try{await loadLocalFirebaseScript("./vendor/firebase-storage-compat.js")}catch(localError){try{await loadLocalFirebaseScript("https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js")}catch(remoteError){throw Error("Firebase Storage SDK မတင်နိုင်ပါ။ Internet နှင့် APK SDK bundle ကို စစ်ပါ။")}}}if(!firebase.storage)throw Error("Firebase Storage SDK မရနိုင်ပါ။");productPhotoStorage=firebase.storage();return productPhotoStorage}
 async function compressProductPhoto(file){
  if(!file||!/^image\/(jpeg|png|webp)$/i.test(file.type))throw Error("JPG, PNG သို့မဟုတ် WebP ပုံဖိုင်သာ ရွေးပါ။");
  if(file.size>12*1024*1024)throw Error("မူရင်းပုံသည် 12MB ထက် မကြီးရပါ။");
@@ -997,10 +996,10 @@ async function loadShopProfile(){
   applyShopTheme(window.akShopProfile.themeId);
   if(typeof window.akShopProfile.logoDataUrl==="string"&&window.akShopProfile.logoDataUrl.startsWith("data:image/jpeg;base64,")){
    window.akShopProfile.logoUrl=window.akShopProfile.logoDataUrl;
-  }else if(window.akShopProfile.logoPath){
-   try{const storage=await loadProductPhotoStorage();window.akShopProfile.logoUrl=await storage.ref().child(window.akShopProfile.logoPath).getDownloadURL()}
-   catch(logoError){window.akShopProfile.logoUrl="";console.warn("Legacy Storage logo could not be loaded; reselect the logo to migrate it to Firestore:",logoError)}
-  }else window.akShopProfile.logoUrl="";
+  }else{
+   window.akShopProfile.logoUrl="";
+   if(window.akShopProfile.logoPath)console.warn("Legacy Storage logo is unavailable on Spark; reselect the logo to migrate it into Firestore.");
+  }
   const code=currencyCode(),currencyEditable=staffRole==="owner";
   let historyLocked=window.akShopProfile.currencyLocked===true;
   if(!historyLocked&&(staffRole==="owner"||staffRole==="manager")){

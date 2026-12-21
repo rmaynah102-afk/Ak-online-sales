@@ -2536,6 +2536,40 @@ exports.updateShopProfile = functions.https.onCall(async (data, context) => {
         (typeof receiptSettings.footer !== "string" || receiptSettings.footer.length > 180)) {
       throw new functions.https.HttpsError("invalid-argument", "ဘောင်ချာအောက်ခြေစာသား အရှည်ကန့်သတ်ချက် ကျော်နေသည်။");
     }
+    if (receiptSettings.width !== undefined &&
+        (!Number.isFinite(Number(receiptSettings.width)) || Number(receiptSettings.width) < 30 || Number(receiptSettings.width) > 300)) {
+      throw new functions.https.HttpsError("invalid-argument", "ဘောင်ချာအကျယ် မမှန်ပါ။");
+    }
+    if (receiptSettings.height !== undefined &&
+        (!Number.isFinite(Number(receiptSettings.height)) || Number(receiptSettings.height) < 0 || Number(receiptSettings.height) > 1000)) {
+      throw new functions.https.HttpsError("invalid-argument", "ဘောင်ချာအမြင့် မမှန်ပါ။");
+    }
+    if (receiptSettings.margin !== undefined &&
+        (!Number.isFinite(Number(receiptSettings.margin)) || Number(receiptSettings.margin) < 0 || Number(receiptSettings.margin) > 30)) {
+      throw new functions.https.HttpsError("invalid-argument", "ဘောင်ချာအနားလွတ် မမှန်ပါ။");
+    }
+    if (receiptSettings.copies !== undefined &&
+        (!Number.isInteger(Number(receiptSettings.copies)) || Number(receiptSettings.copies) < 1 || Number(receiptSettings.copies) > 5)) {
+      throw new functions.https.HttpsError("invalid-argument", "ဘောင်ချာမိတ္တူအရေအတွက် မမှန်ပါ။");
+    }
+    if (receiptSettings.font !== undefined &&
+        !["small", "normal", "large"].includes(String(receiptSettings.font))) {
+      throw new functions.https.HttpsError("invalid-argument", "ဘောင်ချာစာလုံးအရွယ်အစား မမှန်ပါ။");
+    }
+    if (receiptSettings.orientation !== undefined &&
+        !["portrait", "landscape"].includes(String(receiptSettings.orientation))) {
+      throw new functions.https.HttpsError("invalid-argument", "ဘောင်ချာစာရွက်အနေအထား မမှန်ပါ။");
+    }
+    if (receiptSettings.qr !== undefined &&
+        !["yes", "no"].includes(String(receiptSettings.qr))) {
+      throw new functions.https.HttpsError("invalid-argument", "ဘောင်ချာ QR Setting မမှန်ပါ။");
+    }
+    for (const [key, max] of [["shopName",100],["address",250],["phone",40]]) {
+      if (receiptSettings[key] !== undefined &&
+          (typeof receiptSettings[key] !== "string" || receiptSettings[key].length > max)) {
+        throw new functions.https.HttpsError("invalid-argument", "ဘောင်ချာဆိုင်အချက်အလက် မမှန်ပါ။");
+      }
+    }
   }
   const currentCurrency = String(current.currencyCode || "MMK").toUpperCase();
   const changingCurrency = currencyCode !== currentCurrency;

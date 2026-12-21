@@ -1271,37 +1271,74 @@ describe("Sale discount authorization", () => {
 
 
   it('allows verified secondary shop owners with owner claims to manage their linked shop data', async () => {
-    await seedLicense('shop-a');
-    const secondaryOwner = testEnv.authenticatedContext('secondary-owner', {
-      email: 'secondary@example.com', email_verified: true, shopId: 'shop-a', shopRole: 'owner',
-      firebase: { sign_in_provider: 'google.com' },
-    }).firestore();
-    const productRef = doc(secondaryOwner, 'shops', 'shop-a', 'pos', 'products', 'records', 'p1');
-    const profileRef = doc(secondaryOwner, 'shops', 'shop-a', 'pos', 'settings', 'records', 'shopProfile');
-    await assertSucceeds(setDoc(productRef, { name: 'Linked shop product', stock: 4 }));
-    await assertSucceeds(setDoc(profileRef, {
-      shopName: 'Linked shop', address: '', phone: '', themeId: 'black-gold',
-      currencyCode: 'MMK', currencyLocked: false, logoDataUrl: ''
-    }));
+    const { initializeTestEnvironment, assertSucceeds } = require("@firebase/rules-unit-testing");
+    const { doc, setDoc, Timestamp } = require("firebase/firestore");
+    const fs = require("node:fs");
+    const path = require("node:path");
+    const env = await initializeTestEnvironment({
+      projectId: "demo-ak-sale-secondary-owner-claims",
+      firestore: { rules: fs.readFileSync(path.join(__dirname, "../../firestore.rules"), "utf8") }
+    });
+    try {
+      await env.withSecurityRulesDisabled(async ctx => {
+        await setDoc(doc(ctx.firestore(), "licenses", "shop-a"), {
+          uid: "shop-a", status: "active", expiresAt: Timestamp.fromDate(new Date(Date.now() + 86400000))
+        });
+      });
+      const secondaryOwner = env.authenticatedContext("secondary-owner", {
+        email: "secondary@example.com", email_verified: true, shopId: "shop-a", shopRole: "owner",
+        firebase: { sign_in_provider: "google.com" }
+      }).firestore();
+      await assertSucceeds(setDoc(doc(secondaryOwner, "shops", "shop-a", "pos", "products", "records", "p1"), {
+        name: "Linked shop product", stock: 4
+      }));
+      await assertSucceeds(setDoc(doc(secondaryOwner, "shops", "shop-a", "pos", "settings", "records", "shopProfile"), {
+        shopName: "Linked shop", address: "", phone: "", themeId: "black-gold",
+        currencyCode: "MMK", currencyLocked: false, logoDataUrl: ""
+      }));
+    } finally {
+      await env.cleanup();
+    }
   });
 
   it('restricts saved advertisement drafts to managers and shop owners', async () => {
-    await seedLicense('shop-a');
-    await seedMember('manager-a', 'shop-a', 'manager');
-    await seedMember('cashier-a', 'shop-a', 'cashier');
-    const manager = testEnv.authenticatedContext('manager-a', {
-      email: 'manager-a@example.com', email_verified: true,
-    }).firestore();
-    const cashier = testEnv.authenticatedContext('cashier-a', {
-      email: 'cashier-a@example.com', email_verified: true,
-    }).firestore();
-    const managerAd = doc(manager, 'shops', 'shop-a', 'pos', 'adCampaigns', 'records', 'draft-1');
-    const cashierAd = doc(cashier, 'shops', 'shop-a', 'pos', 'adCampaigns', 'records', 'draft-2');
-    await assertSucceeds(setDoc(managerAd, { headline: 'Seasonal offer', status: 'draft' }));
-    await assertSucceeds(updateDoc(managerAd, { status: 'published' }));
-    await assertSucceeds(deleteDoc(managerAd));
-    await assertFails(setDoc(cashierAd, { headline: 'Not allowed', status: 'draft' }));
-    await assertFails(getDoc(cashierAd));
+    const { initializeTestEnvironment, assertSucceeds, assertFails } = require("@firebase/rules-unit-testing");
+    const { doc, setDoc, getDoc, updateDoc, deleteDoc, Timestamp } = require("firebase/firestore");
+    const fs = require("node:fs");
+    const path = require("node:path");
+    const env = await initializeTestEnvironment({
+      projectId: "demo-ak-sale-ad-campaign-roles",
+      firestore: { rules: fs.readFileSync(path.join(__dirname, "../../firestore.rules"), "utf8") }
+    });
+    try {
+      await env.withSecurityRulesDisabled(async ctx => {
+        const admin = ctx.firestore();
+        await setDoc(doc(admin, "licenses", "shop-a"), {
+          uid: "shop-a", status: "active", expiresAt: Timestamp.fromDate(new Date(Date.now() + 86400000))
+        });
+        await setDoc(doc(admin, "shopMembers", "manager-a"), {
+          shopId: "shop-a", role: "manager", status: "active", email: "manager-a@example.com"
+        });
+        await setDoc(doc(admin, "shopMembers", "cashier-a"), {
+          shopId: "shop-a", role: "cashier", status: "active", email: "cashier-a@example.com"
+        });
+      });
+      const manager = env.authenticatedContext("manager-a", {
+        email: "manager-a@example.com", email_verified: true
+      }).firestore();
+      const cashier = env.authenticatedContext("cashier-a", {
+        email: "cashier-a@example.com", email_verified: true
+      }).firestore();
+      const managerAd = doc(manager, "shops", "shop-a", "pos", "adCampaigns", "records", "draft-1");
+      const cashierAd = doc(cashier, "shops", "shop-a", "pos", "adCampaigns", "records", "draft-2");
+      await assertSucceeds(setDoc(managerAd, { headline: "Seasonal offer", status: "draft" }));
+      await assertSucceeds(updateDoc(managerAd, { status: "published" }));
+      await assertSucceeds(deleteDoc(managerAd));
+      await assertFails(setDoc(cashierAd, { headline: "Not allowed", status: "draft" }));
+      await assertFails(getDoc(cashierAd));
+    } finally {
+      await env.cleanup();
+    }
   });
 
 });

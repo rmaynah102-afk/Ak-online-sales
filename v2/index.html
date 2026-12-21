@@ -129,6 +129,27 @@ td{color:#e8edf3!important;border-bottom-color:#303a48!important}
  th{background:#eee!important}
 }
 
+
+/* AK_BLACK_GOLD_WORKSTATION_V2 */
+body[data-ak-theme="black-gold"]{background:radial-gradient(ellipse at 50% -18%,#202630 0%,#10151d 38%,#080a0e 78%) fixed!important;color:#edf1f6!important}
+body[data-ak-theme="black-gold"] .card,body[data-ak-theme="black-gold"] .stat{background:linear-gradient(155deg,#171d26,#11151c)!important;color:#edf1f6!important;border-color:#354151!important}
+body[data-ak-theme="black-gold"] th{background:#242d39!important;color:#f0d99f!important}
+body[data-ak-theme="black-gold"] td{color:#e8edf3!important}
+.pos-quick-actions{display:flex;gap:7px;flex-wrap:wrap;margin:8px 0}
+.pos-quick-actions button{flex:1 1 130px}
+@media(max-width:760px){
+ #posQuickActions{position:sticky;top:72px;z-index:4;background:#080a0e;padding:6px 0}
+ #posQuickActions button{min-width:0;flex:1 1 calc(50% - 8px);font-size:13px;padding:9px 7px}
+ #shopPanel>#tabs{width:min(86vw,320px)}
+}
+@media print{
+ html,body,main{background:#fff!important;color:#111!important}
+ header,.tabs,.no-print,button{display:none!important}
+ .card,.stat{background:#fff!important;color:#111!important;box-shadow:none!important;border-color:#ddd!important}
+ h2,h3,th,td,label{color:#111!important}th{background:#eee!important}
+ #status,footer{color:#555!important}
+}
+
 </style>
 <!-- AK_SEPARATE_PRINT_MENU_V2 -->
 </head>
@@ -169,11 +190,31 @@ td{color:#e8edf3!important;border-bottom-color:#303a48!important}
 <section id="shopPanel" class="hidden">
 <div class="card"><div class="row"><div style="flex:2"><h2 id="shopTitle">ဆိုင် Dashboard</h2><span class="pill" id="licenseBadge">Active</span></div><button id="ownerControlBtn" class="secondary hidden">Owner Control Center</button><button id="logoutShop" class="secondary">Logout</button></div>
 <div class="stats"><div class="stat">ကုန်ပစ္စည်း<b id="productCount">0</b></div><div class="stat">ယနေ့အရောင်း<b id="todaySales">0 ကျပ်</b></div><div class="stat">လက်ကျန်တန်ဖိုး<b id="stockValue">0 ကျပ်</b></div><div class="stat">ကုန်နည်း<b id="lowStock">0</b></div></div></div>
-<div id="menuBackdrop" class="menu-backdrop hidden"></div><nav class="tabs no-print" id="tabs">
- <details class="nav-group" open><summary>လုပ်ငန်းများ</summary><div class="nav-group-items"><button data-tab="products" class="active">ကုန်ပစ္စည်း</button><button data-tab="sales">အရောင်း</button><span class="muted nav-subheading">အရောင်းဆိုင်ရာ လုပ်ဆောင်ချက်များ</span><button data-tab="refunds">Refund</button><button data-tab="payments">အကြွေးဆပ်ငွေ</button><button data-tab="cashclosing">ငွေစာရင်းပိတ်</button><button data-tab="purchases">အဝယ်</button><button data-tab="people">ဖောက်သည်/ပေးသွင်းသူ</button><button data-tab="expenses">အသုံးစရိတ်</button></div></details>
- <details class="nav-group"><summary>ဝန်ထမ်းစီမံခန့်ခွဲမှု</summary><div class="nav-group-items"><button data-tab="staffManagement">ဝန်ထမ်းအကောင့် စီမံခန့်ခွဲမှု</button><button data-tab="branches">ဆိုင်ခွဲစီမံခန့်ခွဲမှု</button></div></details>
- <details class="nav-group"><summary>စာရင်းနှင့် စာရင်းစစ်</summary><div class="nav-group-items"><button data-tab="stocktake">Stocktake</button><button data-tab="audit">စာရင်းစစ်ဆေးရေးစင်တာ</button><button data-tab="reports">စာရင်းချုပ်</button></div></details>
- <details class="nav-group"><summary>စနစ်နှင့် ချိတ်ဆက်မှု</summary><div class="nav-group-items"><button data-tab="printer">Printer</button><button data-tab="ads">ကြော်ငြာ</button><button data-tab="backup">သိမ်းဆည်းရေးစင်တာ</button><button data-tab="shopinfo">ဆိုင်အချက်အလက်</button></div></details>
+<div class="row no-print pos-quick-actions" id="posQuickActions"><button type="button" data-open-tab="sales">အရောင်းအသစ်</button><button type="button" class="secondary" data-open-tab="products">ကုန်ပစ္စည်း</button><button type="button" class="secondary" data-open-tab="purchases">အဝယ်</button><button type="button" class="secondary" data-open-tab="printer">ဘောင်ချာ / Printer</button></div><div id="menuBackdrop" class="menu-backdrop hidden"></div><nav class="tabs no-print" id="tabs">
+ <details class="nav-group" open><summary>အရောင်း POS နှင့် ငွေလက်ခံမှု</summary><div class="nav-group-items">
+  <button data-tab="sales">အရောင်း POS</button><button data-tab="refunds">အရောင်းပြန်အမ်း / Return</button><button data-tab="payments">အကြွေးလက်ခံ / Debt Payment</button>
+ </div></details>
+ <details class="nav-group"><summary>အဝယ်နှင့် ကုန်မှာယူမှု</summary><div class="nav-group-items">
+  <button data-tab="purchases">အဝယ် / Purchase Order</button>
+ </div></details>
+ <details class="nav-group"><summary>ကုန်ပစ္စည်းနှင့် Stock စီမံမှု</summary><div class="nav-group-items">
+  <button data-tab="products" class="active">ကုန်ပစ္စည်း / Barcode</button><button data-tab="stocktake">Stocktake / လက်ကျန်စစ်</button><button data-tab="branches">ဆိုင်ခွဲ / Location</button>
+ </div></details>
+ <details class="nav-group"><summary>ဖောက်သည်နှင့် ပေးသွင်းသူ</summary><div class="nav-group-items">
+  <button data-tab="people">Customer / Supplier</button>
+ </div></details>
+ <details class="nav-group"><summary>စာရင်းကိုင်နှင့် ငွေကြေးစီမံမှု</summary><div class="nav-group-items">
+  <button data-tab="cashclosing">နေ့စဉ် Cash Closing</button><button data-tab="expenses">အသုံးစရိတ် / Expense</button>
+ </div></details>
+ <details class="nav-group"><summary>အစီရင်ခံစာနှင့် စာရင်းစစ်</summary><div class="nav-group-items">
+  <button data-tab="reports">စာရင်းချုပ် / Reports</button><button data-tab="audit">စာရင်းစစ်ဆေးရေးစင်တာ</button>
+ </div></details>
+ <details class="nav-group"><summary>ဆိုင်နှင့် ဝန်ထမ်းစီမံခန့်ခွဲမှု</summary><div class="nav-group-items">
+  <button data-tab="staffManagement">ဝန်ထမ်းအကောင့်</button><button data-tab="shopinfo">ဆိုင်အချက်အလက်</button>
+ </div></details>
+ <details class="nav-group"><summary>Printer၊ Backup နှင့် စနစ်</summary><div class="nav-group-items">
+  <button data-tab="printer">ဘောင်ချာ / Printer</button><button data-tab="backup">သိမ်းဆည်းရေးစင်တာ</button><button data-tab="ads">ကြော်ငြာ</button>
+ </div></details>
 </nav>
 <section id="tab-staffManagement" class="card hidden"><h2>ဝန်ထမ်းအကောင့် စီမံခန့်ခွဲမှု</h2>
 <p class="muted">ဝန်ထမ်းအသစ်သည် Gmail ကို Google Verify လုပ်ပြီး ဆိုင်ရှင်ထုတ်ပေးသော ၁၀ လုံး Invitation Code ဖြင့် တစ်ကြိမ်ချိတ်ဆက်ရမည်။ ချိတ်ဆက်ပြီးနောက် Gmail တစ်ခုတည်းဖြင့် ဖုန်းအများအပြားတွင် ဝင်နိုင်သည်။ Password မလိုပါ။ အကောင့်ဟောင်းများကို မှတ်တမ်းအဖြစ် ထိန်းထားပြီး Login ကို ပိတ်ထားသည်။</p>
@@ -202,7 +243,7 @@ td{color:#e8edf3!important;border-bottom-color:#303a48!important}
  <div><label>ဆိုင်လိပ်စာ</label><input id="profileShopAddress" maxlength="250" placeholder="ဆိုင်လိပ်စာ"></div>
  <div><label>ဖုန်းနံပါတ်</label><input id="profileShopPhone" maxlength="40" placeholder="09xxxxxxxxx"></div>
  <div><label>ဆိုင် Logo</label><input id="profileShopLogoFile" type="file" accept="image/jpeg,image/png,image/webp"><div class="row" style="align-items:center;margin-top:6px"><img id="profileShopLogoPreview" class="hidden" alt="ဆိုင် Logo" style="width:100px;height:80px;object-fit:contain;background:#fff;border:1px solid #c8a75f;border-radius:9px;padding:4px"><span id="profileShopLogoHint" class="muted">Logo မရွေးရသေးပါ</span></div><button id="clearShopLogo" type="button" class="secondary">Logo ဖယ်ရန်</button></div>
- <div><label>အရောင်ဒီဇိုင်း</label><select id="profileTheme"><option value="blue-gold">Professional အပြာ + ရွှေ</option><option value="midnight-gold">နက်ပြာ + ရွှေ</option><option value="steel-blue">Steel Blue + Gold</option></select></div>
+ <div><label>အရောင်ဒီဇိုင်း</label><select id="profileTheme"><option value="black-gold" selected>Professional အနက်ရောင် + ရွှေ</option></select></div>
  <div><label>အခြေခံငွေကြေး</label><select id="profileCurrency"><option value="MMK">MMK · မြန်မာကျပ်</option><option value="CNY">CNY · တရုတ်ယွမ် (¥)</option></select></div>
  <div><label>ညွှန်းငွေလဲနှုန်း (၁ CNY = MMK)</label><input id="profileCnyRate" type="number" min="0" step="0.01" placeholder="ကိုယ်တိုင်သတ်မှတ်ပါ"></div>
 </div>
@@ -372,7 +413,8 @@ async function uploadShopLogo(file){
  return {path,url:await ref.getDownloadURL()};
 }
 function applyShopTheme(themeId){
- const theme=["blue-gold","midnight-gold","steel-blue"].includes(String(themeId))?String(themeId):"blue-gold";
+ // AK Sale Professional uses one consistent black-and-gold theme.
+ const theme="black-gold";
  document.body.dataset.akTheme=theme;
  return theme;
 }
@@ -535,7 +577,7 @@ async function boot(){
  auth.onAuthStateChanged(async u=>{
   user=u;if(!u){resetSignedOutState();return}
   try{
-   const email=(u.email||"").toLowerCase();
+   const email=String(u.email||"").trim().toLowerCase();
    if(email===OWNER){
     pendingStaffInviteCode="";$("staffInviteCode").value="";
     const ownerAuthInfo=await u.getIdTokenResult(true);
@@ -595,7 +637,7 @@ async function boot(){
     await akFlushDiagnosticQueue();
   }catch(e){
    akRememberError(e,"authentication");
-   const email=(u.email||"").toLowerCase();
+   const email=String(u.email||"").trim().toLowerCase();
    if(email===OWNER){
     show("ownerPanel");$("userBadge").textContent="Platform Owner";
     $("ownerStatus").textContent="Owner Login အောင်မြင်သော်လည်း Dashboard ဒေတာဖတ်မရပါ: "+friendlyAuthError(e);
@@ -896,7 +938,7 @@ async function loadShopProfile(){
  try{
   const snap=await col("settings").doc("shopProfile").get();
   window.akShopProfile=snap.exists?(snap.data()||{}):{};
-  applyShopTheme(window.akShopProfile.themeId||"blue-gold");
+  applyShopTheme(window.akShopProfile.themeId);
   if(window.akShopProfile.logoPath){
    try{const storage=await loadProductPhotoStorage();window.akShopProfile.logoUrl=await storage.ref().child(window.akShopProfile.logoPath).getDownloadURL()}
    catch(logoError){window.akShopProfile.logoUrl="";console.warn("Shop logo load failed",logoError)}
@@ -913,7 +955,7 @@ async function loadShopProfile(){
   $("profileShopName").value=window.akShopProfile.shopName||"";
   $("profileShopAddress").value=window.akShopProfile.address||"";
   $("profileShopPhone").value=window.akShopProfile.phone||"";
-  $("profileTheme").value=applyShopTheme(window.akShopProfile.themeId||"blue-gold");
+  $("profileTheme").value=applyShopTheme(window.akShopProfile.themeId);
   $("profileShopLogoPreview").src=window.akShopProfile.logoUrl||"";
   $("profileShopLogoPreview").classList.toggle("hidden",!window.akShopProfile.logoUrl);
   $("profileShopLogoHint").textContent=window.akShopProfile.logoUrl?"Cloud Logo အသုံးပြုနေသည်။":"Logo မတင်ရသေးပါ။";
@@ -1659,7 +1701,8 @@ let menuTouchStart=null;
 document.addEventListener("touchstart",e=>{if(e.touches?.length)menuTouchStart={x:e.touches[0].clientX,y:e.touches[0].clientY}},{passive:true});
 document.addEventListener("touchend",e=>{if(!menuTouchStart||!e.changedTouches?.length)return;const dx=e.changedTouches[0].clientX-menuTouchStart.x,dy=e.changedTouches[0].clientY-menuTouchStart.y;if(Math.abs(dy)<70){if(menuTouchStart.x<28&&dx>65)openShopMenu();else if($("shopPanel")?.classList.contains("menu-open")&&dx< -65)closeShopMenu()}menuTouchStart=null},{passive:true});
 $("salesRefundShortcut").onclick=()=>{const b=$("tabs").querySelector('button[data-tab="refunds"]');if(b)b.click()};
-$("tabs").onclick=e=>{const b=e.target.closest("button[data-tab]");if(!b||b.classList.contains("hidden"))return;const group=b.closest("details.nav-group");if(group){document.querySelectorAll("#tabs details.nav-group").forEach(x=>{if(x!==group)x.open=false});group.open=true}document.querySelectorAll("#tabs button").forEach(x=>x.classList.toggle("active",x===b));["products","sales","purchases","people","expenses","stocktake","refunds","payments","cashclosing","audit","reports","printer","ads","backup","shopinfo","staffManagement"].forEach(t=>{const panel=$("tab-"+t);if(panel)panel.classList.toggle("hidden",t!==b.dataset.tab)});closeShopMenu()};
+$("tabs").onclick=e=>{const b=e.target.closest("button[data-tab]");if(!b||b.classList.contains("hidden"))return;const group=b.closest("details.nav-group");if(group){document.querySelectorAll("#tabs details.nav-group").forEach(x=>{if(x!==group)x.open=false});group.open=true}document.querySelectorAll("#tabs button").forEach(x=>x.classList.toggle("active",x===b));document.querySelectorAll("#shopPanel > section[id^='tab-']").forEach(panel=>{const tab=panel.id.slice(4),navButton=Array.from(document.querySelectorAll("#tabs button[data-tab]")).find(x=>x.dataset.tab===tab);panel.classList.toggle("hidden",tab!==b.dataset.tab||!navButton||navButton.classList.contains("hidden"))});closeShopMenu()};
+$("shopPanel").addEventListener("click",e=>{const quick=e.target.closest("[data-open-tab]");if(!quick||quick.classList.contains("hidden"))return;const target=Array.from(document.querySelectorAll("#tabs button[data-tab]")).find(x=>x.dataset.tab===quick.dataset.openTab);if(target&&!target.classList.contains("hidden"))target.click()});
 function backupSerialize(value){
  if(value&&typeof value.toDate==="function")return value.toDate().toISOString();
  if(Array.isArray(value))return value.map(backupSerialize);
@@ -1726,7 +1769,7 @@ $("restoreData").onclick=async()=>{
   const put=async(ref,data)=>{batch.set(ref,data);ops++;restored++;if(ops>=400)await flush()};
   if(d.shopProfile||d.receiptSettings){
    const saved=d.shopProfile||{},receiptSettings=d.receiptSettings||saved.receiptSettings||window.akShopProfile.receiptSettings||null;
-   const profilePayload={shopName:String(saved.shopName||window.akShopProfile.shopName||"ဆိုင်အမည်"),address:String(saved.address??window.akShopProfile.address??""),phone:String(saved.phone??window.akShopProfile.phone??""),themeId:String(saved.themeId||window.akShopProfile.themeId||"blue-gold"),logoPath:String(saved.logoPath??window.akShopProfile.logoPath??""),currencyCode:(products.length||sales.length||purchases.length)?currencyCode():String(saved.currencyCode||currencyCode()),cnyToMmk:(products.length||sales.length||purchases.length)?Number(window.akShopProfile.cnyToMmk||0):Number(saved.cnyToMmk||window.akShopProfile.cnyToMmk||0),receiptSettings};
+   const profilePayload={shopName:String(saved.shopName||window.akShopProfile.shopName||"ဆိုင်အမည်"),address:String(saved.address??window.akShopProfile.address??""),phone:String(saved.phone??window.akShopProfile.phone??""),themeId:"black-gold",logoPath:String(saved.logoPath??window.akShopProfile.logoPath??""),currencyCode:(products.length||sales.length||purchases.length)?currencyCode():String(saved.currencyCode||currencyCode()),cnyToMmk:(products.length||sales.length||purchases.length)?Number(window.akShopProfile.cnyToMmk||0):Number(saved.cnyToMmk||window.akShopProfile.cnyToMmk||0),receiptSettings};
    const result=await firebase.functions().httpsCallable("updateShopProfile")(profilePayload);
    if(!result.data?.ok)throw Error("ဆိုင် Profile / ဘောင်ချာ Setting ပြန်သိမ်းမရပါ။");
   }
@@ -1979,7 +2022,7 @@ $("saveReceiptSettings").onclick=async()=>{
   let logoPath=window.akShopProfile.logoPath||"";
   if(file){const uploaded=await uploadShopLogo(file);logoPath=uploaded.path;window.akShopProfile.logoUrl=uploaded.url}
   const receiptSettings={paper:c.paper,width:c.width,height:c.height,margin:c.margin,font:c.font,orientation:c.orientation,copies:c.copies,design:c.design,footer:c.footer,shopName:c.shopName,address:c.address,phone:c.phone,qr:c.qr};
-  const payload={shopName:window.akShopProfile.shopName||c.shopName,address:window.akShopProfile.address||c.address,phone:window.akShopProfile.phone||c.phone,themeId:window.akShopProfile.themeId||"blue-gold",logoPath,currencyCode:currencyCode(),cnyToMmk:Number(window.akShopProfile.cnyToMmk||0),receiptSettings};
+  const payload={shopName:window.akShopProfile.shopName||c.shopName,address:window.akShopProfile.address||c.address,phone:window.akShopProfile.phone||c.phone,themeId:"black-gold",logoPath,currencyCode:currencyCode(),cnyToMmk:Number(window.akShopProfile.cnyToMmk||0),receiptSettings};
   const result=await firebase.functions().httpsCallable("updateShopProfile")(payload);
   if(!result.data?.ok)throw Error("Server မှ ဘောင်ချာ Setting သိမ်းဆည်းမှု အတည်ပြုချက် မရပါ။");
   window.akShopProfile={...window.akShopProfile,...payload};

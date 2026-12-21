@@ -146,8 +146,11 @@ public class AkPrinterPlugin extends Plugin {
                 BluetoothAdapter adapter = manager == null ? null : manager.getAdapter();
                 if (adapter == null || !adapter.isEnabled()) throw new IOException("Bluetooth ပိတ်ထားသည်။");
                 BluetoothDevice device = adapter.getRemoteDevice(address);
-                // Discovery competes with RFCOMM bandwidth and commonly causes thermal-printer timeouts.
-                adapter.cancelDiscovery();
+                // Stop discovery only when Android has the runtime scan permission; Android 12+ can print using CONNECT alone.
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+                    getContext().checkSelfPermission(Manifest.permission.BLUETOOTH_SCAN) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                    adapter.cancelDiscovery();
+                }
                 try {
                     socket = device.createRfcommSocketToServiceRecord(SPP_UUID);
                     socket.connect();

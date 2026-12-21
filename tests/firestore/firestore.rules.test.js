@@ -436,11 +436,11 @@ describe('AK Sale Firestore security baseline', function () {
     }));
   });
 
-  async function seedInvite(shopId, code, role = 'cashier', days = 1) {
+  async function seedInvite(shopId, code, role = 'cashier', days = 1, slotId = '') {
     await testEnv.withSecurityRulesDisabled(async (context) => {
       await setDoc(doc(context.firestore(), 'shopInvites', code), {
         shopId, role, email: 'staff-a@example.com', status: 'open', createdAt: Timestamp.now(),
-        expiresAt: futureTimestamp(days), createdBy: shopId,
+        expiresAt: futureTimestamp(days), createdBy: shopId, ...(slotId ? {slotId} : {}),
       });
     });
   }
@@ -514,6 +514,17 @@ describe('AK Sale Firestore security baseline', function () {
       '0123456789ABCDEF0123456789ABCDEF');
     await assertSucceeds(getDoc(doc(db, 'shopMembers', 'staff-a')));
     await assertSucceeds(getDoc(doc(db, 'shops', 'shop-a', 'workspace', 'current')));
+  });
+
+  it('binds a Google staff invite to the owner-reserved Firestore slot', async () => {
+    await seedLicense('shop-a');
+    await seedInvite('shop-a','ABABABABABABABABABABABABABABABAB','cashier',1,'shop-a_2');
+    await assertFails(claimInvite('staff-wrong-slot','staff-a@example.com','shop-a',
+      'ABABABABABABABABABABABABABABABAB',1));
+    const db=await claimInvite('staff-right-slot','staff-a@example.com','shop-a',
+      'ABABABABABABABABABABABABABABABAB',2);
+    await assertSucceeds(getDoc(doc(db,'shopMembers','staff-right-slot')));
+    await assertSucceeds(getDoc(doc(db,'shopStaffSlots','shop-a_2')));
   });
 
   it('denies reading an expired invite code', async () => {

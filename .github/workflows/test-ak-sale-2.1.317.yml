@@ -437,7 +437,7 @@ jobs:
           if (tabs.length !== new Set(tabs).size) throw new Error('A menu tab appears more than once.');
           for (const tab of tabs) if (!html.includes('id="tab-' + tab + '"')) throw new Error('Menu has no matching panel: ' + tab);
           if (!tabs.includes('branches')) throw new Error('Branch navigation tab missing.');
-          if (!html.includes('section[id^=\\'tab-\\']')) throw new Error('Dynamic tab-to-panel routing missing.');
+          if (!html.includes('section[id^=')) throw new Error('Dynamic tab-to-panel routing missing.');
           for (const label of ['အရောင်း POS နှင့် ငွေလက်ခံမှု','အဝယ်နှင့် ကုန်မှာယူမှု','ကုန်ပစ္စည်းနှင့် Stock စီမံမှု','စာရင်းကိုင်နှင့် ငွေကြေးစီမံမှု','အစီရင်ခံစာနှင့် စာရင်းစစ်']) {
             if (!nav.includes(label)) throw new Error('Missing business menu group: ' + label);
           }

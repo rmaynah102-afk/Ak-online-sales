@@ -28,6 +28,24 @@ nav{display:flex;gap:7px;flex-wrap:wrap;margin:14px 0}nav button{font-size:13px}
 .item{border:1px solid #2d4864;border-radius:10px;padding:12px;margin:8px 0;background:#0a1b2e}.item p{margin:6px 0;white-space:pre-wrap;overflow-wrap:anywhere}
 footer{padding:24px 10px;text-align:center;color:#7f95ac;font-size:11px}
 @media(max-width:650px){main{padding:9px}header{padding:10px}.brand strong{font-size:14px}header .row{gap:5px}header button{min-height:36px;padding:6px 8px;font-size:12px}.card{padding:12px}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.stat b{font-size:19px}nav button{flex:1 1 calc(50% - 7px)}}
+
+/* AK_COMPANY_BLACK_GOLD_V2 */
+:root{color-scheme:dark;--navy:#080a0e;--blue:#111720;--gold:#c5a45b;--line:#354151;--text:#edf1f6;--muted:#a8b2c0}
+html,body{background:#080a0e!important;color:#edf1f6!important}
+header{background:linear-gradient(110deg,#050608,#111722 65%,#1a202a)!important;border-bottom:2px solid #b8954d!important}
+#login,.card,.item,.stat{background:linear-gradient(155deg,#171d26,#11151c)!important;color:#edf1f6!important;border-color:#354151!important}
+h1,h2,h3{color:#e5d3a1!important}
+label,.muted,footer{color:#a8b2c0!important}
+input,select,textarea{background:#090d13!important;color:#f1f4f8!important;border-color:#465365!important;max-width:100%}
+button{background:linear-gradient(180deg,#333d4b,#171e28)!important;color:#f4f6f8!important;border-color:#b8954d!important}
+button.secondary{background:linear-gradient(180deg,#252d38,#141a23)!important;color:#e8d6a5!important;border-color:#596678!important}
+button.danger{background:linear-gradient(180deg,#8e3038,#511b22)!important;border-color:#c45b64!important}
+nav button.active{background:linear-gradient(180deg,#e2c77f,#a9853c)!important;color:#101318!important}
+table{background:#0c1118!important}th{background:#242d39!important;color:#f0d99f!important}td{color:#e8edf3!important;border-bottom-color:#303a48!important}
+.notice{background:#1a222d!important;color:#d7dfe8!important;border-color:#465365!important}
+@media(max-width:650px){main{width:100%;max-width:none;padding:8px}.card{min-width:0}.grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr))}.tablewrap{max-width:100%;overflow-x:auto;overscroll-behavior-x:contain}}
+@media(max-width:380px){.grid{grid-template-columns:minmax(0,1fr)}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}header{flex-wrap:wrap}}
+
 </style>
 </head>
 <body>
@@ -45,7 +63,7 @@ footer{padding:24px 10px;text-align:center;color:#7f95ac;font-size:11px}
 <section id="app" class="hidden">
  <div class="card">
   <div class="row"><div class="grow"><h1>Company Overview</h1><div class="muted">AK Software POS Company · စီမံခန့်ခွဲရေးဗဟို</div><div id="liveStatus" class="muted">Live Feed စောင့်ဆိုင်းနေသည်...</div></div><button id="refreshAll" class="secondary">ပြန်လည်စစ်ဆေး</button></div>
-  <div class="notice">ဤ Portal သည် ဆိုင်အကောင့်၊ License၊ ငွေလက်ခံမှတ်တမ်း၊ APK Release၊ Market အတည်ပြုမှု၊ Support နှင့် Audit Log ကိုသာ စီမံသည်။ ဆိုင်တစ်ဆိုင်ချင်း၏ အရောင်း၊ ကုန်ကျန်၊ အကြွေးနှင့် ဖောက်သည်ကို အလိုအလျောက် မဖတ်ပါ။</div>
+  <div class="notice">ဤ Portal သည် Company Owner အတွက်သာ ဖြစ်သည်။ ဆိုင်အကောင့်အသစ်ဖန်တီးခြင်း၊ အကောင့်ပိတ်/ပြန်ဖွင့်ခြင်း၊ License သက်တမ်းတိုးခြင်းနှင့် Audit Log ကြည့်ခြင်းကို ထိန်းချုပ်နိုင်သည်။ ဆိုင်တစ်ဆိုင်ချင်း၏ အရောင်း၊ ကုန်ကျန်၊ အကြွေးနှင့် ဖောက်သည်ဒေတာကို ခွင့်ပြုချက်မရှိဘဲ မဖတ်ပါ။ အကောင့်ပိတ်ခြင်းသည် ဒေတာမဖျက်ဘဲ အသုံးပြုခွင့်ကိုသာ ပိတ်သည်။</div>
  </div>
  <nav id="nav">
   <button data-view="dashboard" class="active">ပင်မ Dashboard</button>
@@ -205,7 +223,7 @@ footer{padding:24px 10px;text-align:center;color:#7f95ac;font-size:11px}
   }catch(e){setStatus("globalStatus","ဆိုင်စာရင်းဖတ်မရပါ: "+safeError(e))}
  }
  function renderShops(rows){
-  $("shopRows").innerHTML=rows.map(x=>'<tr><td><b>'+esc(x.shopName||"ဆိုင်")+'</b><br>'+esc(x.email||"")+'<br><span class="muted">UID: '+esc(x.uid)+'</span></td><td>'+esc(x.plan||"—")+(x.trial?' · Trial':'')+'</td><td>'+esc(dateText(x.expiresAt))+'</td><td><span class="pill '+statusClass(x.status)+'">'+esc(x.status)+'</span></td><td><div class="actions"><button class="secondary" data-expiry="'+esc(x.uid)+'" data-email="'+esc(x.email)+'">သက်တမ်း</button>'+(x.status==="suspended"?'<button data-reactivate="'+esc(x.uid)+'">ပြန်ဖွင့်</button>':'<button class="danger" data-suspend="'+esc(x.uid)+'">ပိတ်</button>')+'<button class="secondary" data-copy="'+esc(x.uid)+'">UID ကူး</button></div></td></tr>').join("")||'<tr><td colspan="5">ဆိုင်အကောင့် မရှိသေးပါ။</td></tr>';
+  $("shopRows").innerHTML=rows.map(x=>'<tr><td><b>'+esc(x.shopName||"ဆိုင်")+'</b><br>'+esc(x.email||"")+'<br><span class="muted">UID: '+esc(x.uid)+'</span></td><td>'+esc(x.plan||"—")+(x.trial?' · Trial':'')+'</td><td>'+esc(dateText(x.expiresAt))+'</td><td><span class="pill '+statusClass(x.status)+'">'+esc(x.status)+'</span></td><td><div class="actions"><button class="secondary" data-expiry="'+esc(x.uid)+'" data-email="'+esc(x.email)+'">သက်တမ်း</button>'+(x.status==="suspended"?'<button data-reactivate="'+esc(x.uid)+'">အကောင့်ပြန်ဖွင့်</button>':'<button class="danger" data-suspend="'+esc(x.uid)+'">အကောင့်ပိတ်</button>')+'<button class="secondary" data-copy="'+esc(x.uid)+'">UID ကူး</button></div></td></tr>').join("")||'<tr><td colspan="5">ဆိုင်အကောင့် မရှိသေးပါ။</td></tr>';
   $("shopRows").querySelectorAll("[data-expiry]").forEach(b=>b.onclick=async()=>{
    const defaultDate=new Date(Date.now()+30*86400000).toISOString().slice(0,10);
    const date=prompt("သက်တမ်းကုန်မည့်ရက် YYYY-MM-DD ထည့်ပါ",defaultDate);if(!date)return;

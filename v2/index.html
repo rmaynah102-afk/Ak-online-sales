@@ -265,7 +265,7 @@ body[data-ak-theme="steel-blue"] header{background:linear-gradient(120deg,#263b5
 <section id="tab-backup" class="card hidden">
 <h2>သိမ်းဆည်းရေးစင်တာ</h2>
 <p class="muted">အရောင်း၊ အဝယ်၊ ကုန်ပစ္စည်း၊ အကြွေး၊ Refund၊ ငွေစာရင်း၊ Audit Log၊ ဘောင်ချာပုံစံ၊ ဆိုင် Profile နှင့် Printer Setting များကို ဆိုင် ID နှင့်အတူ Backup ဖိုင်ထုတ်နိုင်သည်။ ပစ္စည်းပုံနှင့် Logo ပုံများကို Cloud Storage တွင် သီးခြားသိမ်းထားပြီး Backup က ၎င်းတို့၏ path ကို ထိန်းသိမ်းသည်။</p>
-<div class="stats"><div class="stat">ကုန်ပစ္စည်း<b id="backupProductsCount">0</b></div><div class="stat">အရောင်း<b id="backupSalesCount">0</b></div><div class="stat">အဝယ်<b id="backupPurchasesCount">0</b></div><div class="stat">Audit<b id="backupAuditCount">0</b></div><div class="stat">ချိတ်ဆက်မှု<b id="backupNetworkState">စစ်ဆေးနေသည်</b></div><div class="stat">နောက်ဆုံး Backup<b id="backupLastTime">မရှိသေးပါ</b></div></div>
+<div class="stats"><div class="stat">ကုန်ပစ္စည်း<b id="backupProductsCount">0</b></div><div class="stat">အရောင်း<b id="backupSalesCount">0</b></div><div class="stat">အဝယ်<b id="backupPurchasesCount">0</b></div><div class="stat">Audit<b id="backupAuditCount">0</b></div><div class="stat">ချိတ်ဆက်မှု<b id="backupNetworkState">စစ်ဆေးနေသည်</b></div><div class="stat">ဒီဖုန်း၏ နောက်ဆုံး Backup<b id="backupLastTime">မရှိသေးပါ</b></div></div>
 <div class="notice" id="backupStorageNote">Cloud Firestore မှတ်တမ်းများကို Sync လုပ်ထားသည်။ ဖုန်းပြောင်းခြင်း/ပြန်တင်ခြင်းအတွက် JSON Backup ဖိုင်ကို ဖုန်းထဲ သီးခြားသိမ်းထားပါ။ Restore သည် ID တူသောစာရင်းကို Update လုပ်ပြီး Backup ထဲမပါသော မှတ်တမ်းများကို မဖျက်ပါ။</div>
 <div class="row"><button id="exportData">ဆိုင်ဒေတာ Backup ဖိုင်ထုတ်ရန်</button><input id="importFile" type="file" accept="application/json"></div>
 <div class="row"><button id="restoreData" class="danger">Backup ဖိုင်မှ ပြန်လည်ရယူရန်</button></div><div id="backupStatus" class="muted" aria-live="polite"></div>
@@ -903,8 +903,8 @@ $("saveShopProfile").onclick=async()=>{
   const oldLogoPath=window.akShopProfile.logoPath||"";
   if(shopLogoRemoveRequested){p.logoPath="";window.akShopProfile.logoUrl=""}
   const result=await firebase.functions().httpsCallable("updateShopProfile")(p);
-  if(shopLogoRemoveRequested&&oldLogoPath){try{const storage=await loadProductPhotoStorage();await storage.ref().child(oldLogoPath).delete()}catch(deleteError){console.warn("Old shop logo cleanup failed",deleteError)}}
   if(!result.data?.ok)throw Error("Server မှ ဆိုင်အချက်အလက် သိမ်းဆည်းမှု အတည်ပြုချက် မရပါ။");
+  if(shopLogoRemoveRequested&&oldLogoPath){try{const storage=await loadProductPhotoStorage();await storage.ref().child(oldLogoPath).delete()}catch(deleteError){console.warn("Old shop logo cleanup failed",deleteError)}}
   window.akShopProfile={...window.akShopProfile,...p,currencyLocked:result.data.currencyLocked};
   applyShopTheme(p.themeId);shopLogoRemoveRequested=false;$("profileShopLogoFile").value="";
   $("profileShopLogoPreview").src=window.akShopProfile.logoUrl||"";

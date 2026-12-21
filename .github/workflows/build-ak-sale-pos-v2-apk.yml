@@ -66,6 +66,8 @@ jobs:
           cp v2/icon.svg www/icon.svg
           for name in firebase-app-compat.js firebase-auth-compat.js firebase-firestore-compat.js; do curl -fsSL "https://www.gstatic.com/firebasejs/10.12.2/$name" -o "www/vendor/$name"; done
           curl -fsSL "https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" -o "www/vendor/qrcode.min.js"
+          curl -fsSL "https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js" -o "www/vendor/xlsx.full.min.js"
+          test -s www/vendor/xlsx.full.min.js
           node - <<'NODE'
           const fs=require('fs');
           let html=fs.readFileSync('www/index.html','utf8');
@@ -75,6 +77,7 @@ jobs:
           }
           // Inline public config before app code to avoid relative-file loading issues in Android WebView.
           html=html.replace(/<script\s+src=["']\.\/firebase-config\.js["']\s*><\/script>/, '<script>\n'+config+'\n<\/script>');
+          html=html.replace('https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js','./vendor/xlsx.full.min.js');
           fs.writeFileSync('www/index.html',html);
           if(!html.includes('window.AK_FIREBASE_PUBLIC_CONFIG = Object.freeze({')) throw new Error('Firebase config was not inlined into APK HTML');
           for(const key of ['apiKey','authDomain','projectId','appId']) {

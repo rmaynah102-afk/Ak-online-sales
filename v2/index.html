@@ -504,7 +504,7 @@ async function akFlushDiagnosticQueue(){
    await reportRef.set({
     reportId:String(item.reportId),shopId:String(shopId),userId:String(user.uid),
     role:String(item.role||"unknown"),appVersion:String(item.appVersion||"").slice(0,80),
-    timestampClient:String(item.at||"").slice(0,80),description:String(item.description||"").slice(0,1000),
+    timestampClient:String(item.timestampClient||item.at||"").slice(0,80),description:String(item.description||"").slice(0,1000),
     recentErrors:Array.isArray(item.recentErrors)?item.recentErrors.slice(-10):[],
     device:String(item.device||"").slice(0,500),online:item.online===true,
     persistenceEnabled:item.persistenceEnabled===true,lastAction:String(item.lastAction||"").slice(0,200),

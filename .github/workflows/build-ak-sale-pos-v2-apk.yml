@@ -64,7 +64,7 @@ jobs:
           cp firebase-config.js www/firebase-config.js
           mkdir -p www/vendor
           cp v2/icon.svg www/icon.svg
-          for name in firebase-app-compat.js firebase-auth-compat.js firebase-firestore-compat.js firebase-functions-compat.js; do curl -fsSL "https://www.gstatic.com/firebasejs/10.12.2/$name" -o "www/vendor/$name"; done
+          for name in firebase-app-compat.js firebase-auth-compat.js firebase-firestore-compat.js firebase-functions-compat.js firebase-storage-compat.js; do curl -fsSL "https://www.gstatic.com/firebasejs/10.12.2/$name" -o "www/vendor/$name"; done
           curl -fsSL "https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" -o "www/vendor/qrcode.min.js"
           node - <<'NODE'
           const fs=require('fs');

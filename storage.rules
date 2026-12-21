@@ -1,6 +1,36 @@
 rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
+    function activeShopLicense(shopId) {
+      return request.auth != null
+        && firestore.exists(/databases/(default)/documents/licenses/$(shopId))
+        && firestore.get(/databases/(default)/documents/licenses/$(shopId)).data.status == 'active'
+        && firestore.get(/databases/(default)/documents/licenses/$(shopId)).data.expiresAt is timestamp
+        && firestore.get(/databases/(default)/documents/licenses/$(shopId)).data.expiresAt > request.time;
+    }
+    function activeShopMember(shopId) {
+      return request.auth != null
+        && firestore.exists(/databases/(default)/documents/shopMembers/$(request.auth.uid))
+        && firestore.get(/databases/(default)/documents/shopMembers/$(request.auth.uid)).data.shopId == shopId
+        && firestore.get(/databases/(default)/documents/shopMembers/$(request.auth.uid)).data.status == 'active';
+    }
+    function canReadShopProductPhotos(shopId) {
+      return request.auth != null && activeShopLicense(shopId)
+        && (request.auth.uid == shopId || activeShopMember(shopId));
+    }
+    function canManageShopProductPhotos(shopId) {
+      return request.auth != null && activeShopLicense(shopId)
+        && (request.auth.uid == shopId
+          || (activeShopMember(shopId)
+            && firestore.get(/databases/(default)/documents/shopMembers/$(request.auth.uid)).data.role in ['owner','manager']));
+    }
+    match /shopProductPhotos/{shopId}/{productId}/{fileName} {
+      allow read: if canReadShopProductPhotos(shopId);
+      allow create, update: if canManageShopProductPhotos(shopId)
+        && request.resource.size < 1024 * 1024
+        && request.resource.contentType == 'image/jpeg';
+      allow delete: if canManageShopProductPhotos(shopId);
+    }
     match /productPhotos/{userId}/{productId}/{fileName} {
       allow read: if request.auth != null && request.auth.uid == userId;
       allow create, update: if request.auth != null

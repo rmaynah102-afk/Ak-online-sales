@@ -31,6 +31,13 @@ service firebase.storage {
         && request.resource.contentType == 'image/jpeg';
       allow delete: if canManageShopProductPhotos(shopId);
     }
+    match /shopBranding/{shopId}/{fileName} {
+      allow read: if canReadShopProductPhotos(shopId);
+      allow create, update: if canManageShopProductPhotos(shopId)
+        && request.resource.size < 1024 * 1024
+        && request.resource.contentType == 'image/jpeg';
+      allow delete: if canManageShopProductPhotos(shopId);
+    }
     match /productPhotos/{userId}/{productId}/{fileName} {
       allow read: if request.auth != null && request.auth.uid == userId;
       allow create, update: if request.auth != null

@@ -2563,7 +2563,7 @@ exports.updateShopProfile = functions.https.onCall(async (data, context) => {
         Buffer.byteLength(JSON.stringify(raw), "utf8") > 12000) {
       throw new functions.https.HttpsError("invalid-argument", "ဘောင်ချာ Setting ပုံစံ/အရွယ်အစား မမှန်ပါ။");
     }
-    const allowed = ["paper","width","height","margin","font","orientation","copies","design","footer","shopName","address","phone","qr"];
+    const allowed = ["paper","width","height","margin","font","orientation","copies","autoCut","cutMode","feedLines","design","footer","shopName","address","phone","qr"];
     receiptSettings = {};
     for (const key of allowed) {
       if (raw[key] !== undefined) receiptSettings[key] = raw[key];
@@ -2595,6 +2595,17 @@ exports.updateShopProfile = functions.https.onCall(async (data, context) => {
     if (receiptSettings.copies !== undefined &&
         (!Number.isInteger(Number(receiptSettings.copies)) || Number(receiptSettings.copies) < 1 || Number(receiptSettings.copies) > 5)) {
       throw new functions.https.HttpsError("invalid-argument", "ဘောင်ချာမိတ္တူအရေအတွက် မမှန်ပါ။");
+    }
+    if (receiptSettings.autoCut !== undefined && typeof receiptSettings.autoCut !== "boolean") {
+      throw new functions.https.HttpsError("invalid-argument", "အလိုအလျောက် စက္ကူဖြတ်ခြင်း Setting မမှန်ပါ။");
+    }
+    if (receiptSettings.cutMode !== undefined &&
+        !["full", "partial"].includes(String(receiptSettings.cutMode))) {
+      throw new functions.https.HttpsError("invalid-argument", "စက္ကူဖြတ်တောက်ပုံ Setting မမှန်ပါ။");
+    }
+    if (receiptSettings.feedLines !== undefined &&
+        (!Number.isInteger(Number(receiptSettings.feedLines)) || Number(receiptSettings.feedLines) < 0 || Number(receiptSettings.feedLines) > 8)) {
+      throw new functions.https.HttpsError("invalid-argument", "စက္ကူရွှေ့တင်မှုလိုင်း အရေအတွက် မမှန်ပါ။");
     }
     if (receiptSettings.font !== undefined &&
         !["small", "normal", "large"].includes(String(receiptSettings.font))) {

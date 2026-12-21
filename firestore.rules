@@ -175,6 +175,40 @@ service cloud.firestore {
       return isPosShopOwner(shopId) || hasShopMemberRole(shopId, ['manager','cashier']);
     }
 
+    match /shops/{shopId}/branches/{branchId} {
+      allow read: if isPosShopOwner(shopId) || hasShopMemberRole(shopId, ['manager']);
+      allow create: if (isPosShopOwner(shopId) || hasShopMemberRole(shopId, ['manager']))
+        && request.resource.data.keys().hasOnly(['code','name','address','phone','status','isPrimary','createdAt','updatedAt','createdBy'])
+        && request.resource.data.code == branchId
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 2
+        && request.resource.data.name.size() <= 100
+        && request.resource.data.address is string
+        && request.resource.data.address.size() <= 250
+        && request.resource.data.phone is string
+        && request.resource.data.phone.size() <= 40
+        && request.resource.data.status == 'active'
+        && request.resource.data.isPrimary == (branchId == 'MAIN')
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.createdBy == request.auth.uid;
+      allow update: if (isPosShopOwner(shopId) || hasShopMemberRole(shopId, ['manager']))
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['name','address','phone','status','updatedAt','updatedBy'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 2
+        && request.resource.data.name.size() <= 100
+        && request.resource.data.address is string
+        && request.resource.data.address.size() <= 250
+        && request.resource.data.phone is string
+        && request.resource.data.phone.size() <= 40
+        && request.resource.data.status in ['active','suspended']
+        && (branchId != 'MAIN' || request.resource.data.status == 'active')
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.updatedBy == request.auth.uid;
+      allow delete: if false;
+    }
+
     // Tenant-scoped POS data: collection-level rules enforce role permissions.
     // APK migration must split the legacy appData blob before using these paths.
     match /shops/{shopId}/pos/{collection}/records/{documentId} {

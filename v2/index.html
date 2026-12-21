@@ -1614,13 +1614,26 @@ $("saveProduct").onclick=async()=>{
    }
   }else if(productPhotoRemoveRequested){data.imageUrl="";data.imagePath=""}
   else if(previous?.imageUrl){data.imageUrl=previous.imageUrl;data.imagePath=previous.imagePath||""}
-  const batch=db.batch();batch.set(col("products").doc(id),data);
-  const previousStock=Number(previous?.stock||0),stockDelta=data.stock-previousStock;
-  if(stockDelta){const movementRef=col("stockMovements").doc(),movementType=previous?"MANUAL_ADJUSTMENT":"OPENING_STOCK";batch.set(movementRef,{productId:id,productName:name,type:movementType,quantity:stockDelta,reason:previous?"Product edit stock correction":"Opening stock",createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid});const stockAuditRef=col("auditLogs").doc();batch.set(stockAuditRef,{action:previous?"stock.manual_adjustment":"stock.opening_balance",actorUid:user.uid,actorEmail:user.email||"",details:{productId:id,productName:name,previousStock,newStock:data.stock,delta:stockDelta},createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid})}
-  await batch.commit();
-  let costWarning="";try{await col("productCosts").doc(id).set({cost:+$("pCost").value||0},{merge:true})}catch(costError){costWarning=errText(costError);console.warn("Product saved; purchase-cost record write failed:",costError)}
-  try{await writeAudit("product.save",{productId:id,name,hasPhoto:!!data.imageUrl,costSaved:!costWarning})}catch(auditError){console.warn("Product saved; audit log write failed:",auditError)}
-  editingProduct=null;productPhotoRemoveRequested=false;["pName","pSku","pCost","pRetail","pWholesale","pStock","pPhotoFile"].forEach(field=>$(field).value="");$("pUnit").value="ခု";$("pPhotoStatus").textContent=costWarning?"ပစ္စည်းသိမ်းပြီးပါပြီ။ ဝယ်ဈေးသိမ်းမရသေးပါ: "+costWarning:photoWarning?"ပစ္စည်းအချက်အလက် သိမ်းပြီးပါပြီ။ ဓာတ်ပုံတင်မရသေးပါ: "+photoWarning:"ပစ္စည်းသိမ်းပြီးပါပြီ။";setProductPhotoPreview(data.imageUrl||"");
+  const duplicateSku=String(data.sku||"").trim().toLocaleLowerCase();
+  if(duplicateSku&&products.some(x=>x.id!==id&&String(x.sku||"").trim().toLocaleLowerCase()===duplicateSku))throw Error("ဤ SKU / Barcode ကို အခြားပစ္စည်းတွင် အသုံးပြုပြီးဖြစ်သည်။");
+  const costValue=Number($("pCost").value||0);if(!Number.isFinite(costValue)||costValue<0)throw Error("ဝယ်ဈေး တန်ဖိုးမမှန်ပါ။");
+  const productRef=col("products").doc(id),costRef=col("productCosts").doc(id),movementRef=col("stockMovements").doc(),auditRef=col("auditLogs").doc();
+  let savedStock=Number(data.stock||0);
+  await db.runTransaction(async tx=>{
+   const snap=await tx.get(productRef);
+   if(previous&&!snap.exists)throw Error("ပြင်ဆင်မည့် ပစ္စည်းကို Cloud စာရင်းတွင် မတွေ့ပါ။ ပြန်ဖတ်ပြီး ထပ်လုပ်ပါ။");
+   const liveStock=snap.exists?Number(snap.data().stock||0):0;
+   const stockWasEdited=!previous||Number(data.stock)!==Number(previous.stock||0);
+   savedStock=stockWasEdited?Number(data.stock||0):liveStock;
+   const delta=savedStock-liveStock,finalData={...data,stock:savedStock};
+   tx.set(productRef,finalData);
+   tx.set(costRef,{cost:costValue},{merge:true});
+   if(delta){
+    tx.set(movementRef,{productId:id,productName:name,type:previous?"MANUAL_ADJUSTMENT":"OPENING_STOCK",quantity:delta,reason:previous?"Product edit stock correction":"Opening stock",createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid});
+    tx.set(auditRef,{action:previous?"stock.manual_adjustment":"stock.opening_balance",actorUid:user.uid,actorEmail:user.email||"",details:{productId:id,productName:name,previousStock:liveStock,newStock:savedStock,delta},createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid});
+   }
+  });
+  editingProduct=null;productPhotoRemoveRequested=false;["pName","pSku","pCost","pRetail","pWholesale","pStock","pPhotoFile"].forEach(field=>$(field).value="");$("pUnit").value="ခု";$("pPhotoStatus").textContent=photoWarning?"ပစ္စည်းအချက်အလက် သိမ်းပြီးပါပြီ။ ဓာတ်ပုံတင်မရသေးပါ: "+photoWarning:"ပစ္စည်းသိမ်းပြီးပါပြီ။";setProductPhotoPreview(data.imageUrl||"");
   try{await reloadAll()}catch(refreshError){console.warn("Product saved; list refresh failed:",refreshError);$("pPhotoStatus").textContent="ပစ္စည်းသိမ်းပြီးပါပြီ။ စာရင်းပြန်ဖတ်ရန် Refresh လုပ်ပါ။"}
   if(photoWarning)alert("ပစ္စည်းအချက်အလက်ကို သိမ်းပြီးပါပြီ။ ဓာတ်ပုံတစ်ခုသာ Cloud သို့ မတင်နိုင်သေးပါ။ နောက်မှ ပြန်တင်နိုင်သည်။\nအကြောင်းရင်း: "+photoWarning);
  }catch(e){$("pPhotoStatus").textContent=errText(e);alert(errText(e))}

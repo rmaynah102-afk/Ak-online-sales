@@ -702,7 +702,14 @@ service cloud.firestore {
         && request.resource.data.expiresAt is timestamp
         && request.resource.data.plan in ['owner-managed','trial-5-days','30-days','90-days','180-days','365-days']
         && request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly(['status','plan','expiresAt','updatedAt']))
+          .hasOnly(['status','plan','expiresAt','updatedAt','shopName','industryType'])
+        && (!('shopName' in request.resource.data)
+          || (request.resource.data.shopName is string
+            && request.resource.data.shopName.size() >= 2
+            && request.resource.data.shopName.size() <= 100))
+        && (!('industryType' in request.resource.data)
+          || (request.resource.data.industryType is string
+            && request.resource.data.industryType.size() <= 40)))
         || (request.auth != null
           && request.auth.uid == userId
           && request.auth.token.email_verified == true

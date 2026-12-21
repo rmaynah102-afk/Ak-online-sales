@@ -2542,12 +2542,20 @@ exports.updateShopProfile = functions.https.onCall(async (data, context) => {
   }
   // Accept legacy profile payloads, but normalize all saved profiles to the current theme.
   const themeId = "black-gold";
-  const logoPath = data.logoPath === undefined
+  let logoPath = data.logoPath === undefined
     ? String(current.logoPath || "")
     : String(data.logoPath || "");
+  const logoDataUrl = data.logoDataUrl === undefined
+    ? String(current.logoDataUrl || "")
+    : String(data.logoDataUrl || "");
   if (logoPath && logoPath !== ("shopBranding/" + identity.shopId + "/logo.jpg")) {
     throw new functions.https.HttpsError("invalid-argument", "ဆိုင် Logo path မမှန်ပါ။");
   }
+  if (logoDataUrl && (logoDataUrl.length > 220000 ||
+      !/^data:image\\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(logoDataUrl))) {
+    throw new functions.https.HttpsError("invalid-argument", "ဆိုင် Logo Data ပုံအရွယ်အစား သို့မဟုတ် ပုံစံ မမှန်ပါ။");
+  }
+  if (data.logoDataUrl !== undefined && logoDataUrl) logoPath = "";
   let receiptSettings = current.receiptSettings || null;
   if (data.receiptSettings !== undefined) {
     const raw = data.receiptSettings;
@@ -2634,7 +2642,7 @@ exports.updateShopProfile = functions.https.onCall(async (data, context) => {
 
   const profile = {
     shopName, address, phone,
-    themeId, logoPath, receiptSettings,
+    themeId, logoPath, logoDataUrl, receiptSettings,
     currencyCode,
     cnyToMmk: rateRaw,
     currencyLocked: hasHistory || current.currencyLocked === true,

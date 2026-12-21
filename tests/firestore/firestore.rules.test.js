@@ -259,6 +259,13 @@ describe('AK Sale Firestore security baseline', function () {
     });
     await assertSucceeds(reactivate.commit());
 
+    await assertSucceeds(setDoc(doc(ownerDb,'licenses','google-shop-a'),{
+      shopName:'Updated Hardware',industryType:'hardware',updatedAt:serverTimestamp()
+    },{merge:true}));
+    await assertFails(setDoc(doc(ownerDb,'licenses','google-shop-a'),{
+      email:'changed@example.com',updatedAt:serverTimestamp()
+    },{merge:true}));
+
     const shopDb = testEnv.authenticatedContext('google-shop-a', {
       email: 'shop-a@example.com', email_verified: true,
       firebase: { sign_in_provider: 'google.com' },

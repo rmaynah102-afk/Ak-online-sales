@@ -1627,7 +1627,7 @@ $("saveProduct").onclick=async()=>{
    const stockWasEdited=!previous||Number(data.stock)!==Number(previous.stock||0);
    savedStock=stockWasEdited?Number(data.stock||0):liveStock;
    const delta=savedStock-liveStock,finalData={...data,stock:savedStock};
-   tx.set(productRef,finalData);
+   tx.set(productRef,finalData,{merge:true});
    tx.set(costRef,{cost:costValue},{merge:true});
    if(delta){
     tx.set(movementRef,{productId:id,productName:name,type:previous?"MANUAL_ADJUSTMENT":"OPENING_STOCK",quantity:delta,reason:previous?"Product edit stock correction":"Opening stock",createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid});

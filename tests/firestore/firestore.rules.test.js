@@ -1112,7 +1112,11 @@ akReleaseTest("Firestore rejects negative product stock and permits non-negative
       name: "Negative stock", stock: -1, price: 100, unit: "pcs", createdAt: serverTimestamp()
     }));
     await assertSucceeds(setDoc(doc(db, "shops", shopId, "pos", "products", "records", "valid-stock"), {
-      name: "Valid stock", stock: 2, price: 100, unit: "pcs", createdAt: serverTimestamp()
+      name: "Valid stock", stock: 2, price: 100, unit: "pcs",
+      imageUrl: "data:image/jpeg;base64,Zm9v", createdAt: serverTimestamp()
+    }));
+    await assertFails(setDoc(doc(db, "shops", shopId, "pos", "products", "records", "oversized-image"), {
+      name: "Oversized image", stock: 1, imageUrl: "data:image/jpeg;base64," + "A".repeat(170001)
     }));
   } finally {
     await env.cleanup();

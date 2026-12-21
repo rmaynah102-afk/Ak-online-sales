@@ -208,7 +208,7 @@ body[data-ak-theme="steel-blue"] header{background:linear-gradient(120deg,#263b5
 </div>
 <h3>အလိုအလျောက် စစ်ဆေးချက်</h3><div id="auditCheckRows" class="notice">စာရင်းစစ်ဆေးရန် အသင့်ဖြစ်နေသည်။</div>
 <h3>မှတ်တမ်းရှာဖွေရန်</h3>
-<div class="grid"><div><label>စကားလုံး / အသုံးပြုသူ / ဘောင်ချာ</label><input id="auditSearch" placeholder="Search..."></div><div><label>အမျိုးအစား</label><select id="auditActionFilter"><option value="all">အားလုံး</option><option value="sale">အရောင်း</option><option value="stock">ကုန်လက်ကျန် / Stocktake</option><option value="cash">ငွေစာရင်း</option><option value="refund">Refund</option><option value="receipt">ဘောင်ချာ Print</option></select></div><div><label>စတင်ရက်</label><input id="auditFrom" type="date"></div><div><label>ဆုံးရက်</label><input id="auditTo" type="date"></div></div>
+<div class="grid"><div><label>စကားလုံး / အသုံးပြုသူ / ဘောင်ချာ</label><input id="auditSearch" placeholder="Search..."></div><div><label>အမျိုးအစား</label><select id="auditActionFilter"><option value="all">အားလုံး</option><option value="sale">အရောင်း</option><option value="purchase">အဝယ်</option><option value="stock">ကုန်လက်ကျန် / Stocktake</option><option value="cash">ငွေစာရင်း</option><option value="refund">Refund</option><option value="receipt">ဘောင်ချာ Print</option></select></div><div><label>စတင်ရက်</label><input id="auditFrom" type="date"></div><div><label>ဆုံးရက်</label><input id="auditTo" type="date"></div></div>
 <div class="row"><button id="refreshAuditBtn" class="secondary" type="button">မှတ်တမ်းအသစ် ပြန်ဖတ်ရန်</button><button id="exportAuditBtn" class="secondary" type="button">စစ်ဆေးမှု CSV ထုတ်ရန်</button></div>
 <div class="tablewrap"><table><thead><tr><th>ရက်စွဲ</th><th>လုပ်ဆောင်ချက်</th><th>အသုံးပြုသူ</th><th>အသေးစိတ်</th></tr></thead><tbody id="auditRows"></tbody></table></div>
 <h3>ဘောင်ချာ Print History / ပြန်ထုတ်ရန်</h3><div class="tablewrap"><table><thead><tr><th>ရက်စွဲ</th><th>ဘောင်ချာ ID</th><th>Printer / Mode</th><th>Copies</th><th>လုပ်ဆောင်ချက်</th></tr></thead><tbody id="receiptPrintRows"></tbody></table></div>
@@ -1157,7 +1157,7 @@ function renderAuditCenter(){
  const filtered=auditLogs.filter(x=>{
   const action=String(x.action||"").toLowerCase(),details=JSON.stringify(x.details||{}),who=String(x.actorEmail||x.actorUid||"");
   if(search&&!((action+" "+details+" "+who).toLowerCase().includes(search)))return false;
-  if(filter==="sale"&&!action.includes("sale"))return false;if(filter==="stock"&&!/(stock|product)/.test(action))return false;if(filter==="cash"&&!/(cash|payment|debt)/.test(action))return false;if(filter==="refund"&&!action.includes("refund"))return false;if(filter==="receipt"&&!action.includes("receipt"))return false;
+  if(filter==="sale"&&!action.includes("sale"))return false;if(filter==="purchase"&&!/(purchase|supplier)/.test(action))return false;if(filter==="stock"&&!/(stock|product)/.test(action))return false;if(filter==="cash"&&!/(cash|payment|debt)/.test(action))return false;if(filter==="refund"&&!action.includes("refund"))return false;if(filter==="receipt"&&!action.includes("receipt"))return false;
   const d=auditDateValue(x.createdAt);if(from&&(!d||d<new Date(from+"T00:00:00")))return false;if(to&&(!d||d>new Date(to+"T23:59:59")))return false;return true;
  });
  $("auditRows").innerHTML=filtered.map(x=>'<tr><td>'+dateText(x.createdAt)+'</td><td>'+esc(x.action||"")+'</td><td>'+esc(x.actorEmail||x.actorUid||"")+'</td><td>'+esc(JSON.stringify(x.details||{}))+'</td></tr>').join("")||'<tr><td colspan="4">ကိုက်ညီသော မှတ်တမ်းမရှိပါ</td></tr>';
@@ -1176,7 +1176,6 @@ $("auditSearch").addEventListener("input",renderAuditCenter);["auditActionFilter
 $("refreshAuditBtn").onclick=async()=>{try{await reloadAll()}catch(e){alert("စာရင်းပြန်ဖတ်မရပါ: "+errText(e))}};
 $("exportAuditBtn").onclick=()=>{const rows=[["createdAt","action","actorEmail","actorUid","details"],...auditLogs.map(x=>[dateText(x.createdAt),x.action||"",x.actorEmail||"",x.actorUid||"",JSON.stringify(x.details||{})])];const csv=rows.map(row=>row.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\r\n");const url=URL.createObjectURL(new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8"})),a=document.createElement("a");a.href=url;a.download="ak-sale-audit-"+new Date().toISOString().slice(0,10)+".csv";a.click();setTimeout(()=>URL.revokeObjectURL(url),1500)};
 $("refundRows").addEventListener("click",async e=>{const b=e.target.closest("[data-print-refund]");if(!b)return;try{b.disabled=true;await printRefundReceipt(b.dataset.printRefund)}catch(error){alert("ပြန်အမ်းဘောင်ချာ Print မရပါ: "+errText(error))}finally{b.disabled=false}});
-$("refundRows").addEventListener("click",e=>{const b=e.target.closest("[data-print-refund]");if(b){}});
 window.addEventListener("online",renderBackupCenter);window.addEventListener("offline",renderBackupCenter);
 $("saveProduct").onclick=async()=>{
  const button=$("saveProduct");if(button.disabled)return;button.disabled=true;const previous=products.find(x=>x.id===editingProduct);

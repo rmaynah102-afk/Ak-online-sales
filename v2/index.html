@@ -625,14 +625,14 @@ async function claimGoogleStaffInvite(u,code){
   if(invite.status!=="open"||!invite.expiresAt||invite.expiresAt.toDate()<=new Date())throw Error("Invitation Code အသုံးပြုပြီး သို့မဟုတ် သက်တမ်းကုန်နေသည်။");
   if(memberSnap.exists)throw Error("ဤ Gmail သည် ဆိုင်ဝန်ထမ်းအကောင့်နှင့် ချိတ်ထားပြီးဖြစ်သည်။");
   const shop=String(invite.shopId||""),slotId=String(invite.slotId||"");
-  if(!shop||!new RegExp("^"+shop.replace(/[.*+?^${}()|[\\]\\\\]/g,"\\async function loadLocalFirebaseScript(path){")+"_[123]$").test(slotId))throw Error("ဝန်ထမ်း Slot မမှန်ပါ။ ဆိုင်ရှင်ထံမှ Code အသစ်ရယူပါ။");
+  if(!shop||![shop+"_1",shop+"_2",shop+"_3"].includes(slotId))throw Error("ဝန်ထမ်း Slot မမှန်ပါ။ ဆိုင်ရှင်ထံမှ Code အသစ်ရယူပါ။");
   const slot=Number(slotId.slice(slotId.lastIndexOf("_")+1)),slotRef=db.collection("shopStaffSlots").doc(slotId);
-  tx.create(memberRef,{
+  tx.set(memberRef,{
    shopId:shop,role:String(invite.role||"cashier"),status:"active",email,
    createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:shop,
    inviteCode,slotId,canPrint:true
   });
-  tx.create(slotRef,{shopId:shop,uid:u.uid,slot,createdAt:firebase.firestore.FieldValue.serverTimestamp(),inviteCode});
+  tx.set(slotRef,{shopId:shop,uid:u.uid,slot,createdAt:firebase.firestore.FieldValue.serverTimestamp(),inviteCode});
   tx.update(inviteRef,{status:"claimed",claimedBy:u.uid,claimedAt:firebase.firestore.FieldValue.serverTimestamp()});
   return {ok:true,shopId:shop,role:String(invite.role||"cashier")};
  });
@@ -645,7 +645,7 @@ async function loadGoogleStaff(){
   $("googleStaffRows").innerHTML=members.map(x=>'<tr><td>'+esc(x.email||x.id)+'</td><td>'+esc(x.role||"employee")+'</td><td>'+esc(x.status||"unknown")+'</td><td><button type="button" class="secondary" data-staff-print="'+esc(x.id)+'">'+(x.canPrint===false?"Print ခွင့်ပေးမည်":"Print ပိတ်မည်")+'</button> <button type="button" class="danger" data-staff-remove="'+esc(x.id)+'">ဖယ်ရှားမည်</button></td></tr>').join("")||'<tr><td colspan="4">ဝန်ထမ်းမရှိသေးပါ</td></tr>';
   $("googleStaffRows").querySelectorAll("[data-staff-print]").forEach(button=>button.onclick=async()=>{
    const member=members.find(x=>x.id===button.dataset.staffPrint);if(!member)return;
-   try{button.disabled=true;await db.collection("shopMembers").doc(member.id).update({canPrint:member.canPrint===false,updatedAt:firebase.firestore.FieldValue.serverTimestamp()});await loadGoogleStaff()}
+   try{button.disabled=true;await db.collection("shopMembers").doc(member.id).update({canPrint:member.canPrint===false});await loadGoogleStaff()}
    catch(e){$("googleStaffStatus").textContent="Print ခွင့်ပြုချက် ပြင်မရပါ: "+errText(e)}finally{button.disabled=false}
   });
   $("googleStaffRows").querySelectorAll("[data-staff-remove]").forEach(button=>button.onclick=async()=>{

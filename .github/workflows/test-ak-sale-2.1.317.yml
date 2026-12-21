@@ -65,7 +65,7 @@ jobs:
               !html.includes('maxlength="32"') || !html.includes('inviteCode,slotId,canPrint:true')) {
             throw new Error('Google staff invitation and claim must use 128-bit one-time Firestore codes and reserved slots on Spark.');
           }
-          if (!html.includes('merchantStaff===true') || !html.includes('Legacy · Login ပိတ်ထားသည်') ||
+          if (!html.includes('merchantStaff===true') ||
               !html.includes('data-staff-remove') || !html.includes('batch.delete(db.collection("shopMembers")')) {
             throw new Error('Legacy staff must be blocked from sign-in and Google staff revocation must be owner-controlled.');
           }

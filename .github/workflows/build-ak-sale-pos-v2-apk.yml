@@ -121,7 +121,7 @@ jobs:
           const scripts=[...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)].filter(([,a])=>!/\bsrc\s*=/.test(a));
           if(!scripts.length)throw new Error('No inline JavaScript found');
           scripts.forEach(([, , code],i)=>new vm.Script(code,{filename:'v2-inline-'+(i+1)}));
-          if(!html.includes('id="reportIssueBtn"')||!html.includes('id="checkUpdateBtn"')||!html.includes('AK_DIAG_KEY')||!html.includes('createShopSupportTicket')||!html.includes('akFlushDiagnosticQueue')) throw new Error('In-app diagnostics or emergency support queue is missing');
+          if(!html.includes('id="reportIssueBtn"')||!html.includes('id="checkUpdateBtn"')||!html.includes('AK_DIAG_KEY')||!html.includes('collection("supportReports")')||!html.includes('akFlushDiagnosticQueue')) throw new Error('In-app diagnostics or Spark Firestore support queue is missing');
           if(!html.includes('id="googleLoginBtn"')||!html.includes('nativeAuth.signInWithGoogle({skipNativeAuth:true,useCredentialManager:true})')||!html.includes('GoogleAuthProvider.credential(idToken)')||!html.includes('async function googleSignIn')) throw new Error('Single native Google Credential Manager login bridge is missing');
           if(!html.includes('function isPlatformOwner')||!html.includes('AK Hardware & Electrical · Owner POS')||!html.includes('ownerControlBtn')) throw new Error('Separate Owner POS and Control Center routing is missing');
           if(!html.includes('id="tab-quotation"')||!html.includes('window.akQuoteRead')||!html.includes('window.akQuoteKey')||!html.includes('data-tab="quotation"')) throw new Error('APK quotation module or backup integration is missing');

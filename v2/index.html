@@ -160,7 +160,7 @@ body[data-ak-theme="black-gold"] td{color:#e8edf3!important}
 <h2>AK Sale · Google အကောင့်ဝင်ရန်</h2>
 <div class="notice">Platform Owner၊ ဆိုင်ရှင်နှင့် ဝန်ထမ်းအားလုံးသည် Google Account တစ်ခုတည်းသော Login လမ်းကြောင်းကို သုံးပါ။ Google အတည်ပြုပြီးနောက် အကောင့်အမျိုးအစားကို Server က စစ်ဆေးပြီး သက်ဆိုင်ရာ Control Center သို့ အလိုအလျောက် ဝင်ပေးမည်။ ဝန်ထမ်းအသစ် ပထမဆုံးချိတ်ဆက်ချိန်တွင်သာ ဆိုင်ရှင်ပေးထားသော ၁၀ လုံး Invitation Code ကို ထည့်ပါ။</div>
 <label>ဝန်ထမ်းဖိတ်ကြားကုဒ် (ဝန်ထမ်းအသစ် ပထမဆုံးချိတ်ဆက်ချိန်တွင်သာ)</label>
-<input id="staffInviteCode" autocomplete="one-time-code" inputmode="text" maxlength="10" autocapitalize="characters" placeholder="ဝန်ထမ်းဖြစ်ပါက ၁၀ လုံး Code ထည့်ပါ၊ ဆိုင်ရှင် / Owner ဆိုလျှင် ဗလာထားပါ">
+<input id="staffInviteCode" autocomplete="one-time-code" inputmode="text" maxlength="32" autocapitalize="characters" placeholder="ဝန်ထမ်းဖြစ်ပါက ၃၂ လုံး Invitation Code ထည့်ပါ၊ ဆိုင်ရှင် / Owner ဆိုလျှင် ဗလာထားပါ">
 <div class="row" style="margin-top:12px"><button id="googleLoginBtn" type="button">Google ဖြင့် ဝင်မည် / Verify</button></div>
 <div id="status" aria-live="polite"></div></section>
 <section id="ownerPanel" class="hidden">
@@ -806,7 +806,7 @@ function friendlyAuthError(e){
 function isPlatformOwner(u=user){return !!u&&String(u.email||"").trim().toLowerCase()===OWNER}
 async function googleSignIn(button){
  const code=String($("staffInviteCode").value||"").trim().toUpperCase();
- if(code&&!/^[A-F0-9]{10}$/.test(code)){status("ဝန်ထမ်း Invitation Code သည် အက္ခရာ/ဂဏန်း ၁၀ လုံးဖြစ်ရမည်။");return}
+ if(code&&!/^[A-F0-9]{32}$/.test(code)){status("ဝန်ထမ်း Invitation Code သည် အက္ခရာ/ဂဏန်း ၃၂ လုံးဖြစ်ရမည်။");return}
  pendingStaffInviteCode=code;button.disabled=true;button.textContent="Google အတည်ပြုနေသည်...";
  try{
   if(!auth)throw Error(firebaseInitError||"Firebase မစတင်ရသေးပါ။");

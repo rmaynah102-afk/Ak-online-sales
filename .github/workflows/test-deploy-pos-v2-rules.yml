@@ -53,8 +53,11 @@ jobs:
         if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/ak-pos-2.1.317-professional-base' || github.ref == 'refs/heads/work/company-control-center-v1')
         run: firebase deploy --only firestore:rules,firestore:indexes --project ak-onlin-sales --non-interactive
       - name: Deploy Storage rules after the Firebase Storage bucket is initialized
-        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/ak-pos-2.1.317-professional-base' || github.ref == 'refs/heads/work/company-control-center-v1') && (vars.AK_ENABLE_STORAGE_DEPLOY == 'true' || github.ref == 'refs/heads/work/company-control-center-v1')
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/ak-pos-2.1.317-professional-base' || github.ref == 'refs/heads/work/company-control-center-v1') && vars.AK_ENABLE_STORAGE_DEPLOY == 'true'
         run: firebase deploy --only storage --project ak-onlin-sales --non-interactive
+      - name: Explain why Storage deployment is skipped
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/ak-pos-2.1.317-professional-base' || github.ref == 'refs/heads/work/company-control-center-v1') && vars.AK_ENABLE_STORAGE_DEPLOY != 'true'
+        run: echo 'Storage deployment skipped. Initialize Firebase Storage in the Firebase Console; Cloud Storage for Firebase requires the Blaze billing plan. Then enable AK_ENABLE_STORAGE_DEPLOY=true.'
       - name: Deploy Firebase Cloud Functions (paid Blaze plan only)
         if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/ak-pos-2.1.317-professional-base' || github.ref == 'refs/heads/work/company-control-center-v1') && vars.AK_ENABLE_FUNCTIONS_DEPLOY == 'true'
         run: firebase deploy --only functions --project ak-onlin-sales --non-interactive

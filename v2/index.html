@@ -1713,6 +1713,47 @@ $("importProductCsv").onclick=async()=>{
  }catch(e){statusBox.textContent="CSV ထည့်မရပါ။ "+errText(e)+(imported?" သိမ်းပြီးသား "+imported+" ခု ရှိသည်။":"")}
  finally{button.disabled=false}
 };
+$("downloadProductExcelTemplate").onclick=()=>{
+ try{
+  const XLSX=window.XLSX;if(!XLSX?.utils)throw Error("Excel Engine မရသေးပါ။");
+  const wb=XLSX.utils.book_new(),ws=XLSX.utils.aoa_to_sheet([
+   ["name","sku","category","unit","cost","retail","wholesale","stock","alert"],
+   ["Example item","AK-0001","Hardware","pcs",1000,1500,1300,20,5]
+  ]);
+  XLSX.utils.book_append_sheet(wb,ws,"Products");
+  XLSX.writeFile(wb,"AK-Sale-product-import-template.xlsx");
+ }catch(e){alert(errText(e))}
+};
+$("importProductExcel").onclick=async()=>{
+ const button=$("importProductExcel"),statusBox=$("productCsvStatus");if(button.disabled)return;button.disabled=true;let imported=0;
+ try{
+  if(!(staffRole==="owner"||staffRole==="manager"))throw Error("ဆိုင်ရှင် သို့မဟုတ် မန်နေဂျာသာ Excel ဖြင့် ပစ္စည်းထည့်နိုင်သည်။");
+  const XLSX=window.XLSX;if(!XLSX?.read)throw Error("Excel Engine မရသေးပါ။ App ကို Internet ရှိချိန် ပြန်ဖွင့်ပါ။");
+  const file=$("productExcelFile").files?.[0];if(!file)throw Error("Excel ဖိုင်ရွေးပါ။");
+  if(file.size>10*1024*1024)throw Error("Excel ဖိုင်သည် 10MB ထက် မကြီးရပါ။");
+  const wb=XLSX.read(await file.arrayBuffer(),{type:"array"}),sheet=wb.Sheets[wb.SheetNames[0]];
+  if(!sheet)throw Error("Excel ထဲတွင် ပစ္စည်းစာရင်း Sheet မတွေ့ပါ။");
+  const items=parseProductCsv(XLSX.utils.sheet_to_csv(sheet));
+  if(items.length>2000)throw Error("တစ်ကြိမ်လျှင် ပစ္စည်း 2,000 ခုထက် မပိုရပါ။");
+  const seen=new Set(),existing=new Set(products.map(p=>String(p.sku||"").trim().toLowerCase()).filter(Boolean));
+  for(const item of items){const key=item.sku.toLowerCase();if(seen.has(key))throw Error("Excel ထဲတွင် SKU ထပ်နေသည်: "+item.sku);if(existing.has(key))throw Error("ရှိပြီးသား SKU ဖြစ်နေသည်: "+item.sku);seen.add(key)}
+  if(!confirm(items.length+" ခုသော ပစ္စည်းအသစ်ကို Excel မှ ထည့်မည်။ ရှိပြီးသား SKU များကို မပြင်ပါ။ ဆက်လုပ်မလား?"))return;
+  statusBox.textContent="Excel ဖိုင်စစ်ဆေးပြီးပါပြီ။ Cloud တွင် သိမ်းနေသည်...";
+  for(let start=0;start<items.length;start+=100){
+   const batch=db.batch(),chunk=items.slice(start,start+100);
+   for(const item of chunk){
+    const id=col("products").doc().id;
+    batch.set(col("products").doc(id),{name:item.name,sku:item.sku,category:item.category,unit:item.unit||"ခု",retail:item.retail,wholesale:item.wholesale,stock:item.stock,alert:item.alert});
+    batch.set(col("productCosts").doc(id),{cost:item.cost});
+    if(item.stock>0)batch.set(col("stockMovements").doc(),{productId:id,productName:item.name,type:"OPENING_STOCK",quantity:item.stock,reason:"Excel import opening stock",createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid});
+    batch.set(col("auditLogs").doc(),{action:"product.excel_import",details:{productId:id,sku:item.sku,name:item.name,openingStock:item.stock},actorUid:user.uid,actorEmail:user.email||"",createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+   }
+   await batch.commit();imported+=chunk.length;statusBox.textContent="သိမ်းပြီး "+imported+" / "+items.length+" ခု";
+  }
+  await reloadAll();$("productExcelFile").value="";statusBox.textContent="Excel မှ ပစ္စည်း "+imported+" ခု ထည့်သွင်းပြီးပါပြီ။";
+ }catch(e){statusBox.textContent="Excel ထည့်မရပါ: "+errText(e)+(imported?" · သိမ်းပြီးသား "+imported+" ခု ရှိသည်။":"")}
+ finally{button.disabled=false}
+};
 window.editProduct=id=>{const p=products.find(x=>x.id===id);if(!p)return;editingProduct=id;productPhotoRemoveRequested=false;$("pName").value=p.name;$("pSku").value=p.sku||"";$("pCategory").value=p.category;$("pUnit").value=p.unit||"ခု";$("pRetail").value=p.retail;$("pWholesale").value=p.wholesale;$("pStock").value=p.stock;$("pAlert").value=p.alert;$("pPhotoFile").value="";setProductPhotoPreview(p.imageUrl||"");$("pPhotoStatus").textContent=p.imageUrl?"ရှိပြီးသားပုံကို အသုံးပြုနေသည်။ ပုံအသစ်ရွေးလျှင် အစားထိုးမည်။":"ပုံမရှိသေးပါ။";col("productCosts").doc(id).get().then(s=>$("pCost").value=s.data()?.cost||0);$("productForm").scrollIntoView({behavior:"smooth",block:"start"})};
 $("pPhotoFile").onchange=()=>{const file=$("pPhotoFile").files?.[0];if(file)productPhotoRemoveRequested=false;if(!file){setProductPhotoPreview(products.find(x=>x.id===editingProduct)?.imageUrl||"");return}if(productPhotoPreviewUrl)URL.revokeObjectURL(productPhotoPreviewUrl);productPhotoPreviewUrl=URL.createObjectURL(file);setProductPhotoPreview(productPhotoPreviewUrl);$("pPhotoStatus").textContent="ပုံအကြိုကြည့်ရှုရန် ပြင်ဆင်ပြီးပါပြီ။ သိမ်းချိန်တွင် ချုံ့ပြီးတင်မည်။"};
 $("clearProductPhoto").onclick=()=>{$("pPhotoFile").value="";productPhotoRemoveRequested=!!editingProduct&&!!products.find(x=>x.id===editingProduct)?.imageUrl;setProductPhotoPreview("");$("pPhotoStatus").textContent=productPhotoRemoveRequested?"သိမ်းလိုက်လျှင် ရှိပြီးသားပုံကို ဖယ်ရှားမည်။":"ပုံအသစ်ရွေးရန် အသင့်ဖြစ်ပါပြီ။"};
@@ -2603,25 +2644,59 @@ $("printAd").onclick=async()=>{
 function xmlEscape(v){return String(v??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&apos;")}
 function excelCell(v){if(typeof v==="number")return '<Cell><Data ss:Type="Number">'+v+'</Data></Cell>';return '<Cell><Data ss:Type="String">'+xmlEscape(v??"")+'</Data></Cell>'}
 function excelSheet(name,rows){return '<Worksheet ss:Name="'+xmlEscape(name)+'"><Table>'+rows.map(row=>'<Row>'+row.map(excelCell).join("")+'</Row>').join("")+'</Table></Worksheet>'}
-function exportExcelWorkbook(){
- const productRows=[["ပစ္စည်းအမည်","အမျိုးအစား","ယူနစ်","SKU/Barcode","လက်ကျန်","ဝယ်ဈေး","လက်လီဈေး","လက်ကားဈေး","ကုန်နည်းသတိပေး"],...products.map(p=>[p.name,p.category,p.unit||"ခု",p.sku||"",Number(p.stock||0),p.costKnown===false?"":(p.cost??""),Number(p.retail||0),Number(p.wholesale||0),Number(p.alert||0)])];
- const saleRows=[["ရက်စွဲ","ဘောင်ချာနံပါတ်","ပစ္စည်း","အရေအတွက်","တစ်ခုဈေး","ပစ္စည်းစုစုပေါင်း","ဘောင်ချာစုစုပေါင်း","ရရှိငွေ","ကျန်ငွေ","ဖောက်သည်","ဖုန်း","ပြန်အမ်း"],...sales.flatMap(x=>receiptItems(x).map((it,i)=>[dateText(x.createdAt),x.id,it.name||it.productName||x.productName,Number(it.qty||0)+" "+(it.unit||"ခု"),Number(it.price||0),Number(it.total??(Number(it.qty||0)*Number(it.price||0))),i===0?Number(x.total||0):"",i===0?Number(x.paid||0):"",i===0?Number(x.due||0):"",i===0?(x.customer||""):"",i===0?(x.customerPhone||""):"",i===0?(x.refunded?"ပြန်အမ်းပြီး":""):""]))];
- const purchaseRows=[["ရက်စွဲ","ပစ္စည်း","အရေအတွက် / ယူနစ်","တစ်ခုဝယ်ဈေး","စုစုပေါင်း","ပေးပြီး","ကျန်ပေးရန်","ပေးသွင်းသူ","ဖုန်း"],...purchases.filter(x=>!x.orderOnly).map(x=>[dateText(x.createdAt),x.productName,Number(x.qty||0)+" "+(x.unit||"ခု"),x.costKnown===false?"":(x.cost??""),x.total??"",x.paid??"",x.due??"",x.supplier||"",x.supplierPhone||""])];
- const expenseRows=[["ရက်စွဲ","အကြောင်းအရာ","ငွေပမာဏ"],...expenses.map(x=>[dateText(x.createdAt),x.name,Number(x.amount||0)])];
- const peopleRows=[["အမည်","အမျိုးအစား","ဖုန်း"],...people.map(x=>[x.name,x.type,x.phone||""])];
- const paymentRows=[["ရက်စွဲ","အမျိုးအစား","အရောင်း/အဝယ် ID","အမည်","ပစ္စည်း","ငွေပမာဏ","မှတ်ချက်"],...payments.map(x=>[dateText(x.createdAt),x.type||"",x.saleId||x.purchaseId||"",x.customer||x.supplier||"",x.productName||"",Number(x.amount||0),x.note||""])];
- const refundRows=[["ရက်စွဲ","အရောင်း ID","ပြန်ပေးနည်းလမ်း","ငွေပမာဏ","အကြောင်းပြချက်"],...refunds.map(x=>[dateText(x.createdAt),x.saleId||x.id||"",x.method||"cash",Number(x.amount||0),x.reason||""])];
- const stocktakeRows=[["ရက်စွဲ","ပစ္စည်း","အရင်လက်ကျန်","ရေတွက်လက်ကျန်","ကွာဟချက်","မှတ်ချက်"],...stocktakes.map(x=>[dateText(x.createdAt),x.productName||x.productId||"",Number(x.previousStock||0),Number(x.actualStock||0),Number(x.difference||0),x.note||""])];
- const cashRows=[["ရက်စွဲ","ဖွင့်ငွေ","ငွေသားဝင်","ဒစ်ဂျစ်တယ်ဝင်","ငွေသားထွက်","ဒစ်ဂျစ်တယ်ထွက်","Refund စုစုပေါင်း","ငွေသား Refund","ဒစ်ဂျစ်တယ် Refund","မျှော်မှန်းငွေ","အမှန်ရေတွက်ငွေ","ကွာဟချက်","မှတ်ချက်"],...cashClosings.map(x=>[x.dateKey||dateText(x.createdAt),Number(x.openingCash||0),Number(x.cashReceived??x.received??0),Number(x.digitalReceived||0),Number(x.cashSpent||0),Number(x.digitalSpent||0),Number(x.refundPayouts||0),Number(x.cashRefunds||0),Number(x.digitalRefunds||0),Number(x.expectedCash||0),Number(x.countedCash||0),Number(x.difference||0),x.note||""])];
- const auditRows=[["ရက်စွဲ","လုပ်ဆောင်ချက်","အသုံးပြုသူ","အီးမေးလ်","အသေးစိတ်"],...auditLogs.map(x=>[dateText(x.createdAt),x.action||"",x.actorUid||"",x.actorEmail||"",JSON.stringify(x.details||{})])];
- const reportRows=[["အမျိုးအစား","စုစုပေါင်း ("+currencyLabel()+")"],["အရောင်း",sales.filter(x=>!x.refunded).reduce((a,x)=>a+Number(x.total||0),0)],["အဝယ်",purchases.filter(x=>!x.orderOnly).reduce((a,x)=>a+Number(x.total||0),0)],["အသုံးစရိတ်",expenses.reduce((a,x)=>a+Number(x.amount||0),0)],["ရရန်အကြွေး",sales.filter(x=>!x.refunded).reduce((a,x)=>a+Number(x.due||0),0)],["ပေးရန်အကြွေး",purchases.filter(x=>!x.orderOnly).reduce((a,x)=>a+Number(x.due||0),0)],["အမြတ်ခန့်မှန်း (သိရှိနိုင်သော ဝယ်ဈေးသာ)",sales.filter(x=>!x.refunded).reduce((a,x)=>a+Number(x.profit||0),0)-expenses.reduce((a,x)=>a+Number(x.amount||0),0)]];
- const sheets=[excelSheet("ပစ္စည်းစာရင်း",productRows),excelSheet("အရောင်းစာရင်း",saleRows),excelSheet("အဝယ်စာရင်း",purchaseRows),excelSheet("အသုံးစရိတ်",expenseRows),excelSheet("ဖောက်သည်",peopleRows),excelSheet("ငွေပေးချေမှု",paymentRows),excelSheet("ပြန်အမ်းစာရင်း",refundRows),excelSheet("စာရင်းစစ်",stocktakeRows),excelSheet("နေ့စဉ်ငွေစာရင်း",cashRows),excelSheet("လုပ်ဆောင်ချက်မှတ်တမ်း",auditRows),excelSheet("အစီရင်ခံစာ",reportRows)];
- const xml='<?xml version="1.0" encoding="UTF-8"?><?mso-application progid="Excel.Sheet"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">'+sheets.join("")+'</Workbook>';
- const blob=new Blob(["\uFEFF",xml],{type:"application/vnd.ms-excel;charset=utf-8"}),fileName="AK-Sale-စာရင်း-"+new Date().toISOString().slice(0,10)+".xls",file=new File([blob],fileName,{type:"application/vnd.ms-excel"}),api=window.Capacitor?.isNativePlatform?.()&&window.Capacitor?.Plugins?.AkPrinter;
- if(api?.shareFile){const reader=new FileReader();reader.onload=async()=>{try{await api.shareFile({data:String(reader.result).split(",")[1],fileName,mimeType:"application/vnd.ms-excel",title:"AK Sale Excel စာရင်း"});status("Excel ဖိုင်မျှဝေရန် ဖွင့်ထားပါသည်။ Save/Download ကိုရွေးပါ။")}catch(e){status("Excel ဖိုင်မျှဝေမရပါ: "+errText(e))}};reader.readAsDataURL(blob);return}
- if(navigator.canShare?.({files:[file]})&&navigator.share){navigator.share({files:[file],title:"AK Sale Excel စာရင်း"}).catch(e=>{if(e.name!=="AbortError")alert("Excel မျှဝေမရပါ: "+errText(e))});return}
- const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=fileName;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);
+async function exportExcelWorkbook(){
+ try{
+  const XLSX=window.XLSX;if(!XLSX?.utils?.book_new)throw Error("Excel Engine မရသေးပါ။ အင်တာနက်ပြန်ချိတ်ပြီး App ကို ပြန်ဖွင့်ပါ။");
+  status("Excel Workbook ပြင်ဆင်နေသည်။");
+  const stockHistory=await getRows("stockMovements");
+  const productRows=[["Product Name","Category","Unit","SKU / Barcode","Stock","Cost","Retail","Wholesale","Low Stock Alert"],...products.map(p=>[p.name,p.category,p.unit||"ခု",p.sku||"",Number(p.stock||0),p.costKnown===false?"":Number(p.cost||0),Number(p.retail||0),Number(p.wholesale||0),Number(p.alert||0)])];
+  const saleRows=[["Date","Receipt ID","Product","Quantity","Unit Price","Line Total","Receipt Total","Paid","Due","Customer","Phone","Payment Method","Cashier","Refunded"],...sales.flatMap(x=>receiptItems(x).map((it,i)=>[dateText(x.createdAt),x.id,it.name||it.productName||x.productName,Number(it.qty||0),Number(it.price||0),Number(it.total??(Number(it.qty||0)*Number(it.price||0))),i===0?Number(x.total||0):"",i===0?Number(x.paid||0):"",i===0?Number(x.due||0):"",i===0?(x.customer||""):"",i===0?(x.customerPhone||""):"",i===0?(x.paidMethod||x.payment||""):"",i===0?(x.cashier||""):"",i===0?(x.refunded?"Yes":"No"):""]))];
+  const purchaseRows=[["Date","Purchase ID","Product","Quantity","Unit","Unit Cost","Total","Paid","Due","Supplier","Phone","Branch"],...purchases.filter(x=>!x.orderOnly).map(x=>[dateText(x.createdAt),x.id,x.productName,Number(x.qty||0),x.unit||"ခု",x.costKnown===false?"":Number(x.cost||0),x.total??"",x.paid??"",x.due??"",x.supplier||"",x.supplierPhone||"",x.branchId||"MAIN"])];
+  const movementRows=[["Date","Product","Product ID","Movement Type","Quantity Change","Branch","Reference ID","Reason","Created By","Offline Queued"],...stockHistory.map(x=>[dateText(x.createdAt),x.productName||"",x.productId||"",x.type||"",Number(x.quantity||0),x.branchId||"MAIN",x.referenceId||"",x.reason||"",x.createdBy||"",x.offlineQueued?"Yes":"No"])];
+  const customerSummary=collectLedgerParties("customer").map(p=>{
+   const rows=sales.filter(x=>!x.refunded&&ledgerPartyKey(x.customer,x.customerPhone)===p.key);
+   return [p.name,p.phone,rows.length,rows.reduce((a,x)=>a+Number(x.total||0),0),rows.reduce((a,x)=>a+Number(x.paid||0),0),rows.reduce((a,x)=>a+Number(x.due||0),0)];
+  });
+  const customerDetails=[["Customer","Phone","Date","Receipt ID","Items","Total","Paid","Due"],...sales.filter(x=>String(x.customer||x.customerPhone||"").trim()).map(x=>[x.customer||"",x.customerPhone||"",dateText(x.createdAt),x.id,receiptItems(x).map(it=>(it.name||it.productName||"")+" × "+it.qty).join("; "),Number(x.total||0),Number(x.paid||0),Number(x.due||0)])];
+  const supplierSummary=collectLedgerParties("supplier").map(p=>{
+   const rows=purchases.filter(x=>!x.orderOnly&&ledgerPartyKey(x.supplier,x.supplierPhone)===p.key);
+   return [p.name,p.phone,rows.length,rows.reduce((a,x)=>a+Number(x.total||0),0),rows.reduce((a,x)=>a+Number(x.paid||0),0),rows.reduce((a,x)=>a+Number(x.due||0),0)];
+  });
+  const paymentRows=[["Date","Type","Sale ID","Purchase ID","Customer","Supplier","Product","Amount","Method","Note"],...payments.map(x=>[dateText(x.createdAt),x.type||"",x.saleId||"",x.purchaseId||"",x.customer||"",x.supplier||"",x.productName||"",Number(x.amount||0),x.method||"",x.note||""])];
+  const contactRows=[["Name","Type","Phone","Created"],...people.map(x=>[x.name||"",x.type||"",x.phone||"",dateText(x.createdAt)])];
+  const expenseRows=[["Date","Description","Amount","Payment Method"],...expenses.map(x=>[dateText(x.createdAt),x.name||"",Number(x.amount||0),x.paymentMethod||""])];
+  const stocktakeRows=[["Date","Product","Product ID","Previous Stock","Counted Stock","Difference","Reason","Sync Status"],...stocktakes.map(x=>[dateText(x.createdAt),x.productName||"",x.productId||"",Number(x.previousStock||0),Number(x.actualStock||0),Number(x.difference||0),x.note||"",x.syncStatus||""]) ];
+  const cashRows=[["Date","Opening Cash","Cash Received","Digital Received","Cash Spent","Digital Spent","Refunds","Expected Cash","Counted Cash","Difference","Note"],...cashClosings.map(x=>[x.dateKey||dateText(x.createdAt),Number(x.openingCash||0),Number(x.cashReceived??x.received??0),Number(x.digitalReceived||0),Number(x.cashSpent||0),Number(x.digitalSpent||0),Number(x.refundPayouts||0),Number(x.expectedCash||0),Number(x.countedCash||0),Number(x.difference||0),x.note||""])];
+  const auditRows=[["Date","Action","User ID","Email","Details"],...auditLogs.map(x=>[dateText(x.createdAt),x.action||"",x.actorUid||"",x.actorEmail||"",JSON.stringify(x.details||{})])];
+  const adRows=[["Date","Headline","Product","Price","Offer","Description","Contact","Valid Until","Status"],...adCampaigns.map(x=>[dateText(x.createdAt),x.headline||"",x.name||"",x.price??"",x.offer||"",x.description||"",x.contact||"",x.validUntil||"",x.status||"draft"])];
+  const reportRows=[["Category","Amount ("+currencyLabel()+")"],["Sales",sales.filter(x=>!x.refunded).reduce((a,x)=>a+Number(x.total||0),0)],["Purchases",purchases.filter(x=>!x.orderOnly).reduce((a,x)=>a+Number(x.total||0),0)],["Expenses",expenses.reduce((a,x)=>a+Number(x.amount||0),0)],["Customer Receivables",sales.filter(x=>!x.refunded).reduce((a,x)=>a+Number(x.due||0),0)],["Supplier Payables",purchases.filter(x=>!x.orderOnly).reduce((a,x)=>a+Number(x.due||0),0)],["Estimated Profit",sales.filter(x=>!x.refunded).reduce((a,x)=>a+Number(x.profit||0),0)-expenses.reduce((a,x)=>a+Number(x.amount||0),0)]];
+  const wb=XLSX.utils.book_new();
+  const addSheet=(name,rows)=>{
+   const ws=XLSX.utils.aoa_to_sheet(rows);
+   const sample=rows.slice(0,300);
+   ws["!cols"]=(sample[0]||[]).map((_,i)=>({wch:Math.min(42,Math.max(12,...sample.map(r=>String(r[i]??"").length+2)))}));
+   if(rows.length>1&&rows[0].length)ws["!autofilter"]={ref:XLSX.utils.encode_range({s:{r:0,c:0},e:{r:rows.length-1,c:rows[0].length-1}})};
+   XLSX.utils.book_append_sheet(wb,ws,name);
+  };
+  addSheet("Products",productRows);addSheet("Sales",saleRows);addSheet("Purchases",purchaseRows);
+  addSheet("Stock Ledger",movementRows);addSheet("Customers",[["Customer","Phone","Invoices","Total Sales","Paid","Balance Due"],...customerSummary]);
+  addSheet("Customer Invoices",customerDetails);addSheet("Suppliers",[["Supplier","Phone","Purchases","Total Purchases","Paid","Balance Payable"],...supplierSummary]);
+  addSheet("Payments",paymentRows);addSheet("Contacts",contactRows);addSheet("Expenses",expenseRows);
+  addSheet("Stock Counts",stocktakeRows);addSheet("Cash Closing",cashRows);addSheet("Audit Log",auditRows);addSheet("Ad Drafts",adRows);addSheet("Summary",reportRows);
+  const output=XLSX.write(wb,{bookType:"xlsx",type:"array",compression:true});
+  const blob=new Blob([output],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+  const fileName="AK-Sale-စာရင်း-"+new Date().toISOString().slice(0,10)+".xlsx";
+  const api=window.Capacitor?.isNativePlatform?.()&&window.Capacitor?.Plugins?.AkPrinter;
+  if(api?.shareFile){
+   const reader=new FileReader();const data=await new Promise((resolve,reject)=>{reader.onload=()=>resolve(String(reader.result).split(",")[1]);reader.onerror=reject;reader.readAsDataURL(blob)});
+   await api.shareFile({data,fileName,mimeType:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",title:"AK Sale Excel စာရင်း"});
+   status("Excel .xlsx ဖိုင်ကို သိမ်းရန်/မျှဝေရန် ဖွင့်ထားပါသည်။");return;
+  }
+  const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=fileName;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);
+  status("Excel .xlsx Workbook ထုတ်ပြီးပါပြီ။ စာရင်း "+stockHistory.length+" ခု၏ ကုန်ဝင်/ကုန်ထွက်မှတ်တမ်းကိုပါ ထည့်ထားသည်။");
+ }catch(e){alert("Excel ထုတ်မရပါ: "+errText(e))}
 }
+
 async function shareTextPayload(title,body){
  const api=window.Capacitor?.isNativePlatform?.()&&window.Capacitor?.Plugins?.AkPrinter;
  if(api?.shareText){await api.shareText({title:title,text:body});return}

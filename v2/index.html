@@ -585,10 +585,37 @@ async function claimOwnerInvite(u){
  const email=String(u?.email||"").trim().toLowerCase();
  const googleProvider=(u?.providerData||[]).some(p=>p.providerId==="google.com");
  if(!u||u.emailVerified!==true||!googleProvider||!email||email===OWNER)throw Error("ဆိုင်ရှင်သည် Platform Owner ခွင့်ပြုထားသော Google Gmail ဖြင့်သာ ဝင်ရပါမည်။");
- const call=firebase.functions().httpsCallable("claimOwnerProvisioning");
- const result=await call({});
- await u.getIdToken(true);
- return result.data;
+ const inviteRef=db.collection("pendingOwnerInvites").doc(email),licenseRef=db.collection("licenses").doc(u.uid),capacityRef=db.collection("platformMeta").doc("shopCapacity");
+ const result=await db.runTransaction(async tx=>{
+  const [inviteSnap,licenseSnap,capacitySnap]=await Promise.all([tx.get(inviteRef),tx.get(licenseRef),tx.get(capacityRef)]);
+  if(!inviteSnap.exists)throw Error("ဤ Gmail အတွက် Platform Owner ဖိတ်ကြားချက် မရှိပါ။");
+  const invite=inviteSnap.data()||{},existing=licenseSnap.data()||{};
+  if(invite.status==="claimed"&&invite.claimedUid===u.uid&&licenseSnap.exists&&existing.email===email&&existing.status==="active"&&existing.expiresAt?.toDate?.()>new Date()){
+   return {ok:true,status:"active",shopId:u.uid,role:"owner"};
+  }
+  if(invite.email!==email||invite.status!=="pending")throw Error("ဤ Gmail ဖိတ်ကြားချက်ကို ပိတ်ထားသည် သို့မဟုတ် အသုံးပြုပြီးဖြစ်သည်။");
+  if(!invite.expiresAt||invite.expiresAt.toDate()<=new Date())throw Error("ဆိုင်အကောင့်ဖိတ်ကြားချက် သက်တမ်းကုန်နေသည်။ Platform Owner ထံ ဆက်သွယ်ပါ။");
+  if(licenseSnap.exists&&existing.email&&String(existing.email).toLowerCase()!==email)throw Error("ဤ Firebase အကောင့်သည် အခြား Gmail ဆိုင်အကောင့်နှင့် ချိတ်ထားပြီးဖြစ်သည်။");
+  if(!capacitySnap.exists)throw Error("ဆိုင်အကောင့် Capacity ကို Platform Owner က အရင်စတင်သတ်မှတ်ရန် လိုအပ်သည်။");
+  const capacity=capacitySnap.data()||{},count=Number(capacity.activeShopCount);
+  if(!Number.isInteger(count)||count<0||count>=10000)throw Error("အသက်ဝင်နေသော ဆိုင်အကောင့် Capacity ပြည့်နေသည်။");
+  tx.set(licenseRef,{
+   uid:u.uid,email,secondEmail:String(invite.secondEmail||""),
+   primaryOwnerVerified:true,primaryOwnerVerifiedAt:firebase.firestore.FieldValue.serverTimestamp(),
+   secondaryOwnerVerified:false,shopName:String(invite.shopName||""),industryType:String(invite.industryType||"general"),
+   status:"active",plan:"owner-managed",expiresAt:invite.expiresAt,
+   provisionedBy:String(invite.invitedBy||OWNER),provisionedAt:firebase.firestore.FieldValue.serverTimestamp(),
+   updatedAt:firebase.firestore.FieldValue.serverTimestamp()
+  },{merge:true});
+  tx.update(inviteRef,{status:"claimed",claimedUid:u.uid,claimedAt:firebase.firestore.FieldValue.serverTimestamp()});
+  if(invite.secondEmail){
+   const secondaryRef=db.collection("pendingOwnerInvites").doc(String(invite.secondEmail).toLowerCase());
+   tx.set(secondaryRef,{shopId:u.uid,primaryOwnerUid:u.uid,updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
+  }
+  tx.update(capacityRef,{activeShopCount:count+1,lastIssuedUid:u.uid,updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
+  return {ok:true,status:"active",shopId:u.uid,role:"owner"};
+ });
+ return result;
 }
 
 async function loadLocalFirebaseScript(path){await new Promise((resolve,reject)=>{const x=document.createElement("script");if(path==="./vendor/firebase-app-compat.js")x.src="./vendor/firebase-app-compat.js";else x.src=path;x.onload=resolve;x.onerror=()=>reject(Error("Firebase SDK ဖိုင်ဖွင့်မရပါ: "+path));document.head.appendChild(x)});}
@@ -755,9 +782,29 @@ async function createOwnerInvitesDirectly(email,secondEmail,shopName,industryTyp
  if(!user||String(user.email||"").toLowerCase()!==OWNER)throw Error("Platform Owner သာ ဆိုင်အကောင့်ဖိတ်ကြားချက် ဖန်တီးနိုင်သည်။");
  const token=await user.getIdTokenResult(true);
  if(token?.claims?.firebase?.sign_in_provider!=="google.com"||user.emailVerified!==true)throw Error("Platform Owner ကို Google Account ဖြင့် ပြန်လည်အတည်ပြုပြီးမှ ဆက်လုပ်ပါ။");
- const call=firebase.functions().httpsCallable("createShopOwnerAccount");
- const result=await call({email,secondEmail:secondEmail||"",shopName,industryType,expiresOn:expiryDate.toISOString().slice(0,10)});
- return result.data;
+ await ensureCapacity();
+ const inviteRef=db.collection("pendingOwnerInvites").doc(email);
+ const secondRef=secondEmail?db.collection("pendingOwnerInvites").doc(secondEmail):null;
+ await db.runTransaction(async tx=>{
+  const refs=[inviteRef];if(secondRef)refs.push(secondRef);
+  const snaps=await Promise.all(refs.map(ref=>tx.get(ref)));
+  if(snaps[0].exists&&["pending","claimed","pending-secondary","claimed-secondary"].includes(String(snaps[0].data()?.status||"")))throw Error("ဤ Gmail ကို ဆိုင်တစ်ဆိုင်နှင့် ချိတ်ထားပြီးဖြစ်သည်။");
+  if(secondRef&&snaps[1].exists&&["pending","claimed","pending-secondary","claimed-secondary"].includes(String(snaps[1].data()?.status||"")))throw Error("ဒုတိယ Gmail ကို အခြားဆိုင်နှင့် ချိတ်ထားပြီးဖြစ်သည်။");
+  const expiresAt=firebase.firestore.Timestamp.fromDate(expiryDate);
+  tx.set(inviteRef,{
+   email,secondEmail:secondEmail||"",shopName,industryType:String(industryType||"general"),
+   status:"pending",platformOwnerApproved:true,expiresAt,invitedBy:OWNER,
+   updatedAt:firebase.firestore.FieldValue.serverTimestamp()
+  });
+  if(secondRef)tx.set(secondRef,{
+   email:secondEmail,primaryEmail:email,shopName,industryType:String(industryType||"general"),
+   status:"pending-secondary",secondaryOwner:true,platformOwnerApproved:true,
+   createdByPlatformOwner:OWNER,expiresAt,invitedBy:OWNER,
+   updatedAt:firebase.firestore.FieldValue.serverTimestamp()
+  });
+ });
+ try{await db.collection("platformAuditLogs").add({action:"shop_owner_email_invited",targetEmail:email,secondOwnerEmail:secondEmail||null,shopName,industryType,expiresAt:firebase.firestore.Timestamp.fromDate(expiryDate),actor:OWNER,createdAt:firebase.firestore.FieldValue.serverTimestamp()})}catch(auditError){console.warn("Owner invite created; audit log write failed:",auditError)}
+ return {ok:true,email,secondEmail:secondEmail||null,shopName,industryType,expiresAt:expiryDate.toISOString(),invitationPending:true};
 }
 $("createShopBtn").onclick=async()=>{
  const out=$("ownerStatus"),button=$("createShopBtn");

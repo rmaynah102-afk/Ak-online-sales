@@ -441,7 +441,7 @@ jobs:
           for (const label of ['အရောင်း POS နှင့် ငွေလက်ခံမှု','အဝယ်နှင့် ကုန်မှာယူမှု','ကုန်ပစ္စည်းနှင့် Stock စီမံမှု','စာရင်းကိုင်နှင့် ငွေကြေးစီမံမှု','အစီရင်ခံစာနှင့် စာရင်းစစ်']) {
             if (!nav.includes(label)) throw new Error('Missing business menu group: ' + label);
           }
-          for (const token of ['id="saleProductSearch"','function renderSaleProductOptions()','p.barcode,p.code,p.ean,p.upc,p.gtin','$("saleProductSearch").value="";renderSaleProductOptions();','value="foc"','FOC ခွင့်ပြုချက်သည် ဆိုင်ရှင် / မန်နေဂျာတွင်သာ ရှိသည်။','isFoc:!!x.isFoc','option[value="foc"]']) {
+          for (const token of ['id="saleProductSearch"','function renderSaleProductOptions()','p.barcode,p.code,p.ean,p.upc,p.gtin','$("saleProductSearch").value="";renderSaleProductOptions();','value="foc"','async function recordPrintAuditSafely','Receipt was sent but print history could not be saved:','FOC ခွင့်ပြုချက်သည် ဆိုင်ရှင် / မန်နေဂျာတွင်သာ ရှိသည်။','isFoc:!!x.isFoc','option[value="foc"]']) {
             if (!html.includes(token)) throw new Error('Missing POS control: ' + token);
           }
           const saleStart = html.indexOf('$("saveSale").onclick=async()=>{');

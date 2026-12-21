@@ -2500,6 +2500,43 @@ exports.updateShopProfile = functions.https.onCall(async (data, context) => {
     .collection("pos").doc("settings").collection("records").doc("shopProfile");
   const currentSnap = await profileRef.get();
   const current = currentSnap.data() || {};
+  const themeId = data.themeId === undefined
+    ? String(current.themeId || "blue-gold")
+    : String(data.themeId || "blue-gold");
+  if (!["blue-gold", "midnight-gold", "steel-blue"].includes(themeId)) {
+    throw new functions.https.HttpsError("invalid-argument", "Theme ဒီဇိုင်း မမှန်ပါ။");
+  }
+  const logoPath = data.logoPath === undefined
+    ? String(current.logoPath || "")
+    : String(data.logoPath || "");
+  if (logoPath && logoPath !== ("shopBranding/" + identity.shopId + "/logo.jpg")) {
+    throw new functions.https.HttpsError("invalid-argument", "ဆိုင် Logo path မမှန်ပါ။");
+  }
+  let receiptSettings = current.receiptSettings || null;
+  if (data.receiptSettings !== undefined) {
+    const raw = data.receiptSettings;
+    if (!raw || typeof raw !== "object" || Array.isArray(raw) ||
+        Buffer.byteLength(JSON.stringify(raw), "utf8") > 12000) {
+      throw new functions.https.HttpsError("invalid-argument", "ဘောင်ချာ Setting ပုံစံ/အရွယ်အစား မမှန်ပါ။");
+    }
+    const allowed = ["paper","width","height","margin","font","orientation","copies","design","footer","shopName","address","phone","qr"];
+    receiptSettings = {};
+    for (const key of allowed) {
+      if (raw[key] !== undefined) receiptSettings[key] = raw[key];
+    }
+    if (receiptSettings.paper !== undefined &&
+        !["58mm","80mm","A5","A4","custom"].includes(String(receiptSettings.paper))) {
+      throw new functions.https.HttpsError("invalid-argument", "ဘောင်ချာစာရွက်အရွယ်အစား မမှန်ပါ။");
+    }
+    if (receiptSettings.design !== undefined &&
+        !["classic","modern","compact"].includes(String(receiptSettings.design))) {
+      throw new functions.https.HttpsError("invalid-argument", "ဘောင်ချာဒီဇိုင်း မမှန်ပါ။");
+    }
+    if (receiptSettings.footer !== undefined &&
+        (typeof receiptSettings.footer !== "string" || receiptSettings.footer.length > 180)) {
+      throw new functions.https.HttpsError("invalid-argument", "ဘောင်ချာအောက်ခြေစာသား အရှည်ကန့်သတ်ချက် ကျော်နေသည်။");
+    }
+  }
   const currentCurrency = String(current.currencyCode || "MMK").toUpperCase();
   const changingCurrency = currencyCode !== currentCurrency;
 
@@ -2527,6 +2564,7 @@ exports.updateShopProfile = functions.https.onCall(async (data, context) => {
 
   const profile = {
     shopName, address, phone,
+    themeId, logoPath, receiptSettings,
     currencyCode,
     cnyToMmk: rateRaw,
     currencyLocked: hasHistory || current.currencyLocked === true,

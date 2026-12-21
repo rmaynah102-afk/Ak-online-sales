@@ -874,8 +874,9 @@ $("saveOwnerShopEdit").onclick=async()=>{
   if(!uid||shopName.length<2||shopName.length>100)throw Error("ဆိုင်အမည်ကို ၂ လုံးမှ ၁၀၀ လုံးအတွင်း ဖြည့်ပါ။");
   const token=await user.getIdTokenResult(true);
   if(token?.claims?.firebase?.sign_in_provider!=="google.com"||user.emailVerified!==true)throw Error("Google Verify ပြန်လုပ်ရန်လိုသည်။");
-  const result=await firebase.functions().httpsCallable("updateShopAccountProfile")({uid,shopName,industryType});
-  if(!result.data?.ok)throw Error("Server မှ သိမ်းဆည်းမှု အတည်ပြုချက် မရပါ။");
+  await db.collection("licenses").doc(uid).update({
+   shopName,industryType,updatedAt:firebase.firestore.FieldValue.serverTimestamp()
+  });
   $("ownerShopEditStatus").textContent="ဆိုင်အချက်အလက် ပြင်ဆင်ပြီးပါပြီ။ Audit Log တွင် မှတ်တမ်းတင်ပြီးပါပြီ။";
   await loadLicenses(false);
   const refreshed=licenses.find(x=>x.id===uid);
@@ -924,8 +925,10 @@ window.renewLicense=async id=>{
   }
   const expiresOn=new Date(expires.getTime()+390*60000).toISOString().slice(0,10);
   const plan=isDays?days+"-days":(cached.plan||"owner-managed");
-  const result=await firebase.functions().httpsCallable("updateCompanyShopExpiry")({uid:id,expiresOn,plan});
-  if(!result.data?.ok)throw Error("Server မှ သက်တမ်းတိုးမှု အတည်ပြုချက် မရပါ။");
+  await db.collection("licenses").doc(id).update({
+   expiresAt:firebase.firestore.Timestamp.fromDate(expires),plan,
+   updatedAt:firebase.firestore.FieldValue.serverTimestamp()
+  });
   await loadLicenses();
   alert("သက်တမ်းတိုးပြီးပါပြီ။ ကုန်ဆုံးမည့်ရက်: "+expiresOn);
  }catch(e){alert("သက်တမ်းတိုးမအောင်မြင်ပါ: "+friendlyAuthError(e))}
@@ -933,244 +936,30 @@ window.renewLicense=async id=>{
 window.toggleLicense=async id=>{
  const cached=licenses.find(x=>x.id===id);
  if(!cached)return alert("ဆိုင်အကောင့်စာရင်းကို ပြန်ဖတ်ပြီးမှ ထပ်လုပ်ပါ။");
- const next=cached.status==="suspended"?"reactivate":"suspend";
- const label=cached.shopName||cached.email||id;
+ const next=cached.status==="suspended"?"reactivate":"suspend",label=cached.shopName||cached.email||id;
  if(!confirm((next==="suspend"?"ဤဆိုင်အကောင့်ကို ပိတ်မည်လား? ":"ဤဆိုင်အကောင့်ကို ပြန်ဖွင့်မည်လား? ")+label+" · ဒေတာများကို မဖျက်ပါ။"))return;
  try{
-  let serverUpdated=false;
-  try{
-   const result=await firebase.functions().httpsCallable("setPlatformUserAccess")({uid:id,action:next});
-   serverUpdated=!!result.data?.ok;
-  }catch(functionError){console.warn("Platform access callable unavailable; trying owner-authorized Firestore license update:",functionError)}
-  if(!serverUpdated){
+  await ensureCapacity();
+  const licenseRef=db.collection("licenses").doc(id),capacityRef=db.collection("platformMeta").doc("shopCapacity");
+  await db.runTransaction(async tx=>{
+   const [licenseSnap,capacitySnap]=await Promise.all([tx.get(licenseRef),tx.get(capacityRef)]);
+   if(!licenseSnap.exists)throw Error("ဆိုင် License မတွေ့ပါ။");
+   const current=licenseSnap.data()||{},capacity=capacitySnap.data()||{};
+   if(current.status!=="active"&&current.status!=="suspended")throw Error("လက်ရှိအကောင့်အခြေအနေကို ပြောင်းလို့မရပါ: "+String(current.status||"unknown"));
    if(next==="reactivate"){
-    const expiry=cached.expiresAt?.toDate?cached.expiresAt.toDate():new Date(cached.expiresAt);
-    if(!Number.isFinite(expiry.getTime())||expiry.getTime()<=Date.now())throw Error("သက်တမ်းကုန်နေသော ဆိုင်ကို ပြန်ဖွင့်၍မရပါ။ အရင် သက်တမ်းတိုးပါ။");
+    const expiry=current.expiresAt?.toDate?.();
+    if(!expiry||expiry<=new Date())throw Error("သက်တမ်းကုန်နေသော ဆိုင်ကို ပြန်ဖွင့်၍မရပါ။ အရင် သက်တမ်းတိုးပါ။");
+    if(Number(capacity.activeShopCount)>=10000)throw Error("ဆိုင်အကောင့် Capacity ပြည့်နေသည်။");
    }
-   await db.collection("licenses").doc(id).update({
-    status:next==="suspend"?"suspended":"active",
-    updatedAt:firebase.firestore.FieldValue.serverTimestamp()
-   });
-  }
+   const count=Number(capacity.activeShopCount);
+   if(!Number.isInteger(count)||count<0||count>10000)throw Error("ဆိုင်အကောင့် Capacity စာရင်း မမှန်ပါ။");
+   tx.update(licenseRef,{status:next==="suspend"?"suspended":"active",updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
+   tx.update(capacityRef,{activeShopCount:Math.max(0,count+(next==="suspend"?-1:1)),updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
+  });
   await loadLicenses();
-  if(!serverUpdated)alert("ဆိုင်အကောင့်အခြေအနေကို Firestore Owner ခွင့်ပြုချက်ဖြင့် ပြောင်းပြီးပါပြီ။ Firebase Login ကို ပိတ်ခြင်းမဟုတ်ဘဲ AK Sale ဝင်ရောက်ခွင့်ကို ပိတ်/ဖွင့်ထားခြင်းဖြစ်သည်။");
+  alert(next==="suspend"?"ဆိုင်အကောင့်ကို ပိတ်ပြီးပါပြီ။":"ဆိုင်အကောင့်ကို ပြန်ဖွင့်ပြီးပါပြီ။");
  }catch(e){alert("အကောင့်အခြေအနေ မပြောင်းနိုင်ပါ: "+friendlyAuthError(e))}
 };
-
-function applyRoleUI(){
- const manager=staffRole==="owner"||staffRole==="manager",cashier=staffRole==="cashier";
- $("tab-staffManagement").classList.toggle("hidden",staffRole!=="owner"||isPlatformOwner());
- $("productForm").classList.toggle("hidden",!manager);$("saleDiscountPanel").classList.toggle("hidden",!manager);
- const focOption=$("salePriceType").querySelector('option[value="foc"]');if(focOption)focOption.hidden=!manager;if(!manager&&$("salePriceType").value==="foc")$("salePriceType").value="retail";
- $("productCsvTools").classList.toggle("hidden",!manager);
- const salesUser=manager||cashier||staffRole==="employee";
- const allowed={products:true,sales:salesUser,purchases:manager,people:manager||cashier,expenses:manager,stocktake:manager,refunds:manager,payments:manager,cashclosing:manager,audit:manager,reports:manager,printer:manager,ads:manager,backup:staffRole==="owner",shopinfo:manager,staffManagement:staffRole==="owner"&&!isPlatformOwner(),branches:manager};
- for(const [tab,ok] of Object.entries(allowed)){const b=document.querySelector('#tabs button[data-tab="'+tab+'"]');if(b)b.classList.toggle("hidden",!ok);const panel=$("tab-"+tab);if(panel)panel.classList.toggle("hidden",!ok||tab!=="products")}
- document.querySelectorAll("#tabs button").forEach(b=>{if(!b.classList.contains("hidden"))b.classList.toggle("active",b.dataset.tab==="products")});document.querySelectorAll("#tabs details.nav-group").forEach(g=>g.classList.toggle("hidden",![...g.querySelectorAll("button[data-tab]")].some(b=>!b.classList.contains("hidden"))));
- document.querySelectorAll("[data-open-tab]").forEach(q=>{const target=Array.from(document.querySelectorAll("#tabs button[data-tab]")).find(x=>x.dataset.tab===q.dataset.openTab);q.classList.toggle("hidden",!target||target.classList.contains("hidden"))});
- ["saveSale","savePurchase","savePerson","saveExpense","saveStocktake","saveRefund","saveCashClosing"].forEach(id=>{const b=$(id);if(b)b.disabled=(id==="saveSale"?! (salesUser):id==="savePerson"?! (manager||cashier):!manager)});
-}
-$("approveGoogleStaffBtn").onclick=async()=>{
- const button=$("approveGoogleStaffBtn"),email=$("googleStaffEmail").value.trim().toLowerCase(),role=$("googleStaffRole").value;
- button.disabled=true;$("googleStaffStatus").textContent="Google ဝန်ထမ်းဖိတ်ကြားချက် ဖန်တီးနေသည်...";
- try{
-  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw Error("ဝန်ထမ်း၏ Google Account Gmail မှန်ကန်စွာ ထည့်ပါ။");
-  if(email===String(user?.email||"").toLowerCase())throw Error("ဆိုင်ရှင်၏ Gmail ကို ဝန်ထမ်းအဖြစ် ထည့်၍မရပါ။");
-  if(!["manager","cashier","employee"].includes(role))throw Error("ဝန်ထမ်းရာထူး မမှန်ပါ။");
-  const result=await firebase.functions().httpsCallable("createShopInviteCode")({email,role});
-  const code=String(result.data?.code||"");
-  if(!/^[A-F0-9]{10}$/.test(code))throw Error("Server မှ ဝန်ထမ်းဖိတ်ကြားကုဒ် မမှန်ပါ။");
-  $("googleStaffStatus").textContent="ဖိတ်ကြားကုဒ် ဖန်တီးပြီးပါပြီ။ "+email+" · "+role+" · ၂၄ နာရီအတွင်း အသုံးပြုပါ။ Code: "+code+" · ဝန်ထမ်းက APK ရှိ Google Login တွင် Code ထည့်ပြီး Verify လုပ်ရမည်။";
-  try{await navigator.clipboard.writeText(code)}catch(_){}
-  $("googleStaffEmail").value="";await loadGoogleStaff();
- }catch(e){$("googleStaffStatus").textContent="ဖိတ်ကြားမရပါ: "+friendlyAuthError(e)}
- finally{button.disabled=false}
-};
-async function claimGoogleStaffInvite(u,code){
- const token=await u.getIdTokenResult(true);
- if(token?.claims?.firebase?.sign_in_provider!=="google.com"||u.emailVerified!==true)throw Error("Google အတည်ပြုထားသော Gmail ဖြင့် Login ဝင်ပါ။");
- const email=String(u.email||"").trim().toLowerCase();
- if(!email||!/^[A-F0-9]{10}$/.test(String(code||"").trim().toUpperCase()))throw Error("ဝန်ထမ်းဖိတ်ကြားကုဒ် ၁၀ လုံး မမှန်ပါ။");
- const result=await firebase.functions().httpsCallable("claimShopInviteCode")({code:String(code).trim().toUpperCase()});
- await u.getIdToken(true);
- const member=result.data||{};
- if(!member.shopId||!["manager","cashier","employee"].includes(member.role))throw Error("ဝန်ထမ်းအကောင့် ချိတ်ဆက်မှု မပြီးပါ။");
- return member;
-}
-async function loadGoogleStaff(){
- try{
-  const snap=await db.collection("shopMembers").where("shopId","==",shopId).limit(10).get();
-  const rows=snap.docs.map(d=>({uid:d.id,...d.data()})).filter(m=>m.merchantStaff===true||["manager","cashier","employee"].includes(m.role));
-  $("googleStaffRows").innerHTML=rows.map(m=>{
-   const legacy=m.merchantStaff===true;
-   const label=legacy?"Legacy · Login ပိတ်ထားသည်":String(m.status||"");
-   const role=legacy?(String(m.role||"employee")+" · Legacy"):String(m.role||"");
-   return '<tr><td>'+esc(m.email||m.name||"")+'</td><td>'+esc(role)+'</td><td>'+esc(label)+'</td><td><button class="danger" data-remove-google-staff="'+esc(m.uid)+'">ဖယ်ရှား</button></td></tr>';
-  }).join("")||'<tr><td colspan="4">ဝန်ထမ်း မရှိသေးပါ</td></tr>';
-  $("googleStaffRows").querySelectorAll("[data-remove-google-staff]").forEach(b=>b.onclick=async()=>{
-   if(!confirm("ဤဝန်ထမ်းအကောင့်ကို ဆိုင်မှ ဖယ်ရှားမလား?"))return;
-   b.disabled=true;
-   try{
-    await firebase.functions().httpsCallable("removeShopStaff")({memberUid:b.dataset.removeGoogleStaff});
-    await loadGoogleStaff();$("googleStaffStatus").textContent="ဝန်ထမ်းအသုံးပြုခွင့်ကို Server မှ ဖယ်ရှားပြီးပါပြီ။";
-   }catch(e){$("googleStaffStatus").textContent="ဖယ်ရှားမရပါ: "+friendlyAuthError(e)}
-   finally{b.disabled=false}
-  });
- }catch(e){$("googleStaffStatus").textContent="ဝန်ထမ်းစာရင်း ဖတ်မရပါ: "+friendlyAuthError(e)}
-}
-$("refreshGoogleStaffBtn").onclick=loadGoogleStaff;
-const col=name=>db.collection("shops").doc(shopId).collection("pos").doc(name).collection("records");
-async function getRows(name){const ref=col(name),rows=[];let query=ref.limit(500),last=null;while(true){const snap=await (last?query.startAfter(last).get():query.get());rows.push(...snap.docs.map(d=>({id:d.id,...d.data()})));if(snap.size<500)break;last=snap.docs[snap.docs.length-1]}return rows}
-let shopLicenseExpiryInterval=null;
-function watchShopLicenseExpiry(expiresAt){
- if(shopLicenseExpiryInterval)clearInterval(shopLicenseExpiryInterval);
- const expiry=expiresAt instanceof Date?expiresAt.getTime():new Date(expiresAt).getTime();
- if(!Number.isFinite(expiry))return;
- const check=async()=>{
-  if(Date.now()<expiry)return;
-  clearInterval(shopLicenseExpiryInterval);shopLicenseExpiryInterval=null;
-  try{await auth.signOut()}catch(_){}
-  show("loginPanel");status("ဆိုင်သက်တမ်းကုန်သွားပါပြီ။ စာရင်းများကို မဖျက်ထားပါ။ Owner ထံ သက်တမ်းတိုးရန် ဆက်သွယ်ပါ။");
- };
- shopLicenseExpiryInterval=setInterval(check,10000);
- check();
-}
-window.akShopProfile={};
-async function loadShopProfile(){
- try{
-  const snap=await col("settings").doc("shopProfile").get();
-  window.akShopProfile=snap.exists?(snap.data()||{}):{};
-  applyShopTheme(window.akShopProfile.themeId);
-  if(typeof window.akShopProfile.logoDataUrl==="string"&&window.akShopProfile.logoDataUrl.startsWith("data:image/jpeg;base64,")){
-   window.akShopProfile.logoUrl=window.akShopProfile.logoDataUrl;
-  }else{
-   window.akShopProfile.logoUrl="";
-   if(window.akShopProfile.logoPath)console.warn("Legacy Storage logo is unavailable on Spark; reselect the logo to migrate it into Firestore.");
-  }
-  const code=currencyCode(),currencyEditable=staffRole==="owner";
-  let historyLocked=window.akShopProfile.currencyLocked===true;
-  if(!historyLocked&&(staffRole==="owner"||staffRole==="manager")){
-   const [productHistory,saleHistory,purchaseHistory]=await Promise.all([
-    col("products").limit(1).get(),col("sales").limit(1).get(),col("purchases").limit(1).get()
-   ]);
-   historyLocked=!productHistory.empty||!saleHistory.empty||!purchaseHistory.empty;
-  }
-  window.akShopProfile.currencyLocked=historyLocked;
-  $("profileShopName").value=window.akShopProfile.shopName||"";
-  $("profileShopAddress").value=window.akShopProfile.address||"";
-  $("profileShopPhone").value=window.akShopProfile.phone||"";
-  $("profileTheme").value=applyShopTheme(window.akShopProfile.themeId);
-  $("profileShopLogoPreview").src=window.akShopProfile.logoUrl||"";
-  $("profileShopLogoPreview").classList.toggle("hidden",!window.akShopProfile.logoUrl);
-  $("profileShopLogoHint").textContent=window.akShopProfile.logoUrl?"Cloud Logo အသုံးပြုနေသည်။":"Logo မတင်ရသေးပါ။";
-  $("profileCurrency").value=code;
-  $("profileCnyRate").value=Number(window.akShopProfile.cnyToMmk||0)||"";
-  $("profileCurrency").disabled=!currencyEditable||historyLocked;
-  $("profileCnyRate").disabled=!currencyEditable;
-  $("currencyHelp").textContent=(historyLocked
-   ?"ကုန်ပစ္စည်း/အရောင်း/အဝယ်စာရင်း ရှိပြီးဖြစ်သောကြောင့် အခြေခံငွေကြေးကို ပြောင်းလဲ၍ မရပါ။ "
-   :"")+
-   "အခြေခံငွေကြေး: "+currencyLabel()+". ညွှန်းနှုန်းသည် ၁ CNY = "+(Number(window.akShopProfile.cnyToMmk||0)||"မသတ်မှတ်ရသေး")+" MMK ဖြစ်ပြီး ကိုယ်တိုင်သတ်မှတ်သော reference rate သာဖြစ်သည်။";
-  $("footerCurrency").textContent=currencyLabel();document.querySelectorAll(".currencyShort").forEach(el=>el.textContent=currencyCode());
-  if(window.akShopProfile.shopName)$("shopTitle").textContent=window.akShopProfile.shopName;
-  receiptLoadForm();
- }catch(e){$("shopProfileStatus").textContent="ဆိုင်အချက်အလက် ဖတ်မရပါ: "+errText(e)}
-}
-$("saveShopProfile").onclick=async()=>{
- const b=$("saveShopProfile");if(b.disabled)return;b.disabled=true;
- try{
-  if(!(staffRole==="owner"||staffRole==="manager"))throw Error("ဆိုင်အချက်အလက်ပြင်ခွင့် မရှိပါ။");
-  const p={
-   shopName:$("profileShopName").value.trim(),
-   address:$("profileShopAddress").value.trim(),
-   phone:$("profileShopPhone").value.trim(),
-   themeId:"black-gold",
-   logoPath:window.akShopProfile.logoPath||"",
-   logoDataUrl:window.akShopProfile.logoDataUrl||"",
-   currencyCode:$("profileCurrency").value,
-   cnyToMmk:Number($("profileCnyRate").value||0)
-  };
-  if(p.shopName.length<2)throw Error("ဆိုင်အမည် အနည်းဆုံး ၂ လုံး ဖြည့်ပါ။");
-  if(p.shopName.length>100||p.address.length>250||p.phone.length>40)throw Error("ဆိုင်အချက်အလက် အရှည်ကန့်သတ်ချက် ကျော်နေပါသည်။");
-  if(!["MMK","CNY"].includes(p.currencyCode))throw Error("အခြေခံငွေကြေးကို MMK သို့မဟုတ် CNY ရွေးပါ။");
-  if(p.currencyCode==="CNY"&&p.cnyToMmk<=0)throw Error("CNY အခြေခံငွေကြေး သုံးမည်ဆိုပါက ၁ CNY = MMK ညွှန်းနှုန်းကို ကိုယ်တိုင်ထည့်ပါ။");
-  if(p.cnyToMmk<0||p.cnyToMmk>100000000)throw Error("ငွေလဲနှုန်း မမှန်ပါ။");
-  const [productHistory,saleHistory,purchaseHistory]=await Promise.all([
-   col("products").limit(1).get(),col("sales").limit(1).get(),col("purchases").limit(1).get()
-  ]);
-  const historyLocked=window.akShopProfile.currencyLocked===true||!productHistory.empty||!saleHistory.empty||!purchaseHistory.empty;
-  if(historyLocked&&p.currencyCode!==currencyCode())throw Error("စာရင်းရှိပြီးဖြစ်သောကြောင့် အခြေခံငွေကြေးကို ပြောင်း၍မရပါ။");
-  p.currencyLocked=historyLocked;
-  const logoFile=$("profileShopLogoFile").files?.[0];
-  if(logoFile){p.logoDataUrl=await makeShopLogoDataUrl(logoFile);p.logoPath="";}
-  if(shopLogoRemoveRequested){p.logoDataUrl="";p.logoPath="";}
-  p.updatedAt=firebase.firestore.FieldValue.serverTimestamp();p.updatedBy=user.uid;
-  await col("settings").doc("shopProfile").set(p,{merge:true});
-  window.akShopProfile={...window.akShopProfile,...p,logoUrl:p.logoDataUrl||""};
-  try{await writeAudit("shop.profile.updated",{shopName:p.shopName,currencyCode:p.currencyCode,logoUpdated:!!logoFile,logoRemoved:shopLogoRemoveRequested})}catch(auditError){console.warn("Shop profile saved; audit event skipped:",auditError)}
-  applyShopTheme(p.themeId);shopLogoRemoveRequested=false;$("profileShopLogoFile").value="";
-  $("profileShopLogoPreview").src=window.akShopProfile.logoUrl||"";
-  $("profileShopLogoPreview").classList.toggle("hidden",!window.akShopProfile.logoUrl);
-  $("profileShopLogoHint").textContent=window.akShopProfile.logoUrl?"Firestore Cloud ထဲတွင် သိမ်းထားသည်။":"Logo မတင်ရသေးပါ။";
-  $("shopTitle").textContent=p.shopName;
-  $("receiptShopName").value=p.shopName;$("receiptAddress").value=p.address;$("receiptPhone").value=p.phone;
-  $("footerCurrency").textContent=currencyLabel();document.querySelectorAll(".currencyShort").forEach(el=>el.textContent=currencyCode());
-  $("profileCurrency").disabled=staffRole!=="owner"||p.currencyLocked===true;
-  $("currencyHelp").textContent=(p.currencyLocked?"စာရင်းများရှိနေသဖြင့် အခြေခံငွေကြေးကို ထပ်မံပြောင်း၍မရပါ။ ":"")+
-   "အခြေခံငွေကြေး: "+currencyLabel()+". ညွှန်းနှုန်း: ၁ CNY = "+(p.cnyToMmk||"မသတ်မှတ်ရသေး")+" MMK (manual reference rate).";
-  $("shopProfileStatus").textContent="ဆိုင်အချက်အလက်နှင့် Logo ကို Firestore Cloud ထဲတွင် သိမ်းပြီးပါပြီ။ ရှိပြီးသားစာရင်း၏ ငွေကြေးတန်ဖိုး မပြောင်းပါ။";
-  receiptLoadForm();
- }catch(e){$("shopProfileStatus").textContent="သိမ်းမရပါ: "+errText(e)}
- finally{b.disabled=false}
-};
-$("profileShopLogoFile").onchange=()=>{const file=$("profileShopLogoFile").files?.[0];if(!file)return;const url=URL.createObjectURL(file);$("profileShopLogoPreview").src=url;$("profileShopLogoPreview").classList.remove("hidden");$("profileShopLogoHint").textContent="သိမ်းမည့် Logo အကြိုကြည့်ရှုမှု";shopLogoRemoveRequested=false};
-$("clearShopLogo").onclick=()=>{$("profileShopLogoFile").value="";shopLogoRemoveRequested=true;$("profileShopLogoPreview").src="";$("profileShopLogoPreview").classList.add("hidden");$("profileShopLogoHint").textContent="သိမ်းသောအခါ Logo ကို ဖယ်ရှားမည်။"};
-$("profileTheme").onchange=()=>applyShopTheme($("profileTheme").value);
-
-let shopBranches=[],editingBranchId="";
-function currentBranchName(branchId){
- const branch=shopBranches.find(x=>x.id===String(branchId||"MAIN"));
- return branch?.name||"ပင်မဆိုင်";
-}
-function renderBranchRows(){
- const body=$("branchRows");if(!body)return;
- const active=shopBranches.filter(x=>x.status==="active");
- const total=sales.reduce((n,x)=>n+Number(x.total||0),0);
- $("branchActiveCount").textContent=String(active.length);
- $("branchTotalCount").textContent=String(shopBranches.length);
- $("branchSalesTotal").textContent=money(total);
- body.innerHTML=shopBranches.map(b=>{
-  const rows=sales.filter(x=>String(x.branchId||"MAIN")===b.id);
-  const buys=purchases.filter(x=>!x.orderOnly&&String(x.branchId||"MAIN")===b.id);
-  const saleTotal=rows.reduce((n,x)=>n+Number(x.total||0),0);
-  const purchaseTotal=buys.reduce((n,x)=>n+Number(x.total||0),0);
-  return '<tr><td>'+esc(b.code)+'</td><td>'+esc(b.name)+'<div class="muted">'+esc(b.address||"")+' · '+esc(b.phone||"")+'</div></td><td>'+esc(b.status)+'</td><td>'+money(saleTotal)+'</td><td>'+money(purchaseTotal)+'</td><td><button class="secondary" data-branch-edit="'+esc(b.id)+'">ပြင်ရန်</button>'+(b.isPrimary?'':' <button class="danger" data-branch-status="'+esc(b.id)+'" data-status="'+(b.status==="active"?"suspended":"active")+'">'+(b.status==="active"?"ပိတ်ရန်":"ပြန်ဖွင့်ရန်")+'</button>')+'</td></tr>';
- }).join("")||'<tr><td colspan="6">ဆိုင်ခွဲစာရင်းမရှိသေးပါ။</td></tr>';
- body.querySelectorAll("[data-branch-edit]").forEach(button=>button.onclick=()=>{
-  const b=shopBranches.find(x=>x.id===button.dataset.branchEdit);if(!b)return;
-  editingBranchId=b.id;$("branchCode").value=b.code;$("branchCode").disabled=true;
-  $("branchName").value=b.name;$("branchAddress").value=b.address||"";$("branchPhone").value=b.phone||"";
-  $("saveBranchBtn").textContent="ဆိုင်ခွဲပြင်ဆင်မှု သိမ်းမည်";$("cancelBranchEdit").classList.remove("hidden");
- });
- body.querySelectorAll("[data-branch-status]").forEach(button=>button.onclick=async()=>{
-  const branchId=button.dataset.branchStatus,statusValue=button.dataset.status;
-  if(!confirm(branchId+" ဆိုင်ခွဲကို "+(statusValue==="suspended"?"ပိတ်":"ပြန်ဖွင့်")+" မလား?"))return;
-  button.disabled=true;
-  try{await firebase.functions().httpsCallable("setShopBranchStatus")({branchId,status:statusValue});await loadShopBranches();$("branchStatus").textContent="ဆိုင်ခွဲအခြေအနေ ပြင်ပြီးပါပြီ။"}
-  catch(e){$("branchStatus").textContent="အခြေအနေပြင်မရပါ: "+friendlyAuthError(e)}
-  finally{button.disabled=false}
- });
-}
-function updateBranchSelectors(){
- const active=shopBranches.filter(x=>x.status==="active");
- const fallback=active.some(x=>x.id===editingBranchId)?editingBranchId:(active.some(x=>x.id==="MAIN")?"MAIN":active[0]?.id||"MAIN");
- for(const id of ["saleBranch","purchaseBranch"]){
-  const select=$(id);if(!select)continue;
-  const prior=select.value||fallback;
-  select.innerHTML=active.map(b=>'<option value="'+esc(b.id)+'">'+esc(b.name)+' · '+esc(b.code)+'</option>').join("")||'<option value="MAIN">ပင်မဆိုင်</option>';
-  select.value=active.some(b=>b.id===prior)?prior:fallback;
- }
-}
 async function loadShopBranches(){
  try{
   const call=firebase.functions().httpsCallable("listShopBranches");

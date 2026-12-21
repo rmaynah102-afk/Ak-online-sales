@@ -2129,16 +2129,21 @@ $("saveReceiptSettings").onclick=async()=>{
  try{
   if(!(staffRole==="owner"||staffRole==="manager"))throw Error("ဘောင်ချာ Setting ပြင်ဆင်ခွင့်သည် ဆိုင်ရှင်/မန်နေဂျာတွင်သာ ရှိသည်။");
   const c=receiptReadForm(),file=$("receiptLogo").files?.[0];
-  let logoPath=window.akShopProfile.logoPath||"";
-  if(file){const uploaded=await uploadShopLogo(file);logoPath=uploaded.path;window.akShopProfile.logoUrl=uploaded.url}
+  let logoDataUrl=String(window.akShopProfile.logoDataUrl||"");
+  if(file)logoDataUrl=await makeShopLogoDataUrl(file);
   const receiptSettings={paper:c.paper,width:c.width,height:c.height,margin:c.margin,font:c.font,orientation:c.orientation,copies:c.copies,design:c.design,footer:c.footer,shopName:c.shopName,address:c.address,phone:c.phone,qr:c.qr};
-  const payload={shopName:window.akShopProfile.shopName||c.shopName,address:window.akShopProfile.address||c.address,phone:window.akShopProfile.phone||c.phone,themeId:"midnight-gold",logoPath,currencyCode:currencyCode(),cnyToMmk:Number(window.akShopProfile.cnyToMmk||0),receiptSettings};
-  const result=await firebase.functions().httpsCallable("updateShopProfile")(payload);
-  if(!result.data?.ok)throw Error("Server မှ ဘောင်ချာ Setting သိမ်းဆည်းမှု အတည်ပြုချက် မရပါ။");
-  window.akShopProfile={...window.akShopProfile,...payload};
+  const payload={
+   shopName:window.akShopProfile.shopName||c.shopName,address:window.akShopProfile.address||c.address,
+   phone:window.akShopProfile.phone||c.phone,themeId:"black-gold",logoPath:"",
+   logoDataUrl,currencyCode:currencyCode(),cnyToMmk:Number(window.akShopProfile.cnyToMmk||0),
+   currencyLocked:window.akShopProfile.currencyLocked===true,receiptSettings,
+   updatedAt:firebase.firestore.FieldValue.serverTimestamp(),updatedBy:user.uid
+  };
+  await col("settings").doc("shopProfile").set(payload,{merge:true});
+  window.akShopProfile={...window.akShopProfile,...payload,logoUrl:logoDataUrl||""};
   localStorage.setItem("ak_pos_receipt_settings_"+(shopId||user?.uid||"local"),JSON.stringify(receiptSettings));
   $("receiptLogo").value="";
-  $("receiptSettingsStatus").textContent="ဘောင်ချာဒီဇိုင်းနှင့် Setting ကို Cloud တွင် ဆိုင်အလိုက် သိမ်းပြီးပါပြီ။";
+  $("receiptSettingsStatus").textContent="ဘောင်ချာဒီဇိုင်းနှင့် Setting ကို Firestore Cloud တွင် ဆိုင်အလိုက် သိမ်းပြီးပါပြီ။";
   receiptLoadForm();
  }catch(e){$("receiptSettingsStatus").textContent="ဘောင်ချာ Setting သိမ်းမရပါ: "+errText(e)}
  finally{button.disabled=false}

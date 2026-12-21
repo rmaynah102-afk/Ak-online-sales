@@ -2193,7 +2193,7 @@ $("saveReceiptSettings").onclick=async()=>{
   const receiptSettings={paper:c.paper,width:c.width,height:c.height,margin:c.margin,font:c.font,orientation:c.orientation,copies:c.copies,design:c.design,footer:c.footer,shopName:c.shopName,address:c.address,phone:c.phone,qr:c.qr};
   const payload={
    shopName:window.akShopProfile.shopName||c.shopName,address:window.akShopProfile.address||c.address,
-   phone:window.akShopProfile.phone||c.phone,themeId:"black-gold",logoPath:"",
+   phone:window.akShopProfile.phone||c.phone,themeId:"black-gold",logoPath:file?"":String(window.akShopProfile.logoPath||""),
    logoDataUrl,currencyCode:currencyCode(),cnyToMmk:Number(window.akShopProfile.cnyToMmk||0),
    currencyLocked:window.akShopProfile.currencyLocked===true,receiptSettings,
    updatedAt:firebase.firestore.FieldValue.serverTimestamp(),updatedBy:user.uid

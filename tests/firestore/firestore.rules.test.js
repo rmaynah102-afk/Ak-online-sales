@@ -376,12 +376,15 @@ describe('AK Sale Firestore security baseline', function () {
     });
     const manager=testEnv.authenticatedContext('manager-a',{email:'manager-a@akstaff.app',email_verified:true}).firestore();
     await assertSucceeds(setDoc(doc(manager,'shops','shop-a','pos','settings','records','shopProfile'),{
-      shopName:'Test Shop',address:'Mandalay',phone:'09',
+      shopName:'Test Shop',address:'Mandalay',phone:'09',currencyCode:'MMK',currencyLocked:true,
       logoDataUrl:'data:image/jpeg;base64,Zm9v'
     }));
     await assertFails(setDoc(doc(manager,'shops','shop-a','pos','settings','records','shopProfile'),{
+      currencyCode:'CNY',currencyLocked:true
+    },{merge:true}));
+    await assertFails(setDoc(doc(manager,'shops','shop-a','pos','settings','records','shopProfile'),{
       shopName:'Test Shop',logoDataUrl:'data:image/jpeg;base64,'+'A'.repeat(220001)
-    }));
+    },{merge:true}));
     const cashier=testEnv.authenticatedContext('cashier-a',{email:'cashier-a@akstaff.app',email_verified:true}).firestore();
     await assertSucceeds(getDoc(doc(cashier,'shops','shop-a','pos','settings','records','shopProfile')));
     await assertFails(setDoc(doc(cashier,'shops','shop-a','pos','settings','records','shopProfile'),{shopName:'No edit'}));

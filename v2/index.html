@@ -1151,8 +1151,8 @@ function renderAuditCenter(){
  const saleMismatches=sales.filter(x=>!x.refunded&&Math.abs(Number(x.total||0)-Number(x.paid||0)-Number(x.due||0))>0.02);
  const negative=products.filter(x=>Number(x.stock||0)<0);
  $("auditSalesCount").textContent=sales.length;$("auditCashVarianceCount").textContent=variances.length;$("auditSaleMismatchCount").textContent=saleMismatches.length;$("auditNegativeStockCount").textContent=negative.length;$("auditLogCount").textContent=auditLogs.length;
- const checks=[["ငွေစာရင်းပိတ်သိမ်းမှု ကွာဟချက်",variances.length],["အရောင်းစုစုပေါင်းနှင့် ပေးချေ/ကျန်ငွေ မကိုက်ညီမှု",saleMismatches.length],["လက်ကျန်အနုတ်ဖြစ်နေသော ကုန်ပစ္စည်း",negative.length],["အသုံးပြုသူလုပ်ဆောင်ချက်မှတ်တမ်း",auditLogs.length]];
- $("auditCheckRows").innerHTML=checks.map(x=>'<div style="padding:7px 0;border-bottom:1px solid #d6dce5"><b>'+esc(x[0])+'</b> · '+x[1]+' '+(x[1]?"<span class='pill'>ပြန်စစ်ရန်</span>":"<span class='pill'>ကွာဟမှုမတွေ့</span>")+'</div>').join("");
+ const checks=[["ငွေစာရင်းပိတ်သိမ်းမှု ကွာဟချက်",variances.length,"warning"],["အရောင်းစုစုပေါင်းနှင့် ပေးချေ/ကျန်ငွေ မကိုက်ညီမှု",saleMismatches.length,"warning"],["လက်ကျန်အနုတ်ဖြစ်နေသော ကုန်ပစ္စည်း",negative.length,"warning"],["လုပ်ဆောင်ချက်မှတ်တမ်း",auditLogs.length,"info"]];
+ $("auditCheckRows").innerHTML=checks.map(x=>'<div style="padding:7px 0;border-bottom:1px solid #d6dce5"><b>'+esc(x[0])+'</b> · '+x[1]+' '+(x[2]==="warning"&&x[1]?"<span class='pill'>ပြန်စစ်ရန်</span>":x[2]==="info"?"<span class='pill'>မှတ်တမ်း</span>":"<span class='pill'>ကွာဟမှုမတွေ့</span>")+'</div>').join("");
  const search=String($("auditSearch")?.value||"").trim().toLowerCase(),filter=$("auditActionFilter")?.value||"all",from=$("auditFrom")?.value||"",to=$("auditTo")?.value||"";
  const filtered=auditLogs.filter(x=>{
   const action=String(x.action||"").toLowerCase(),details=JSON.stringify(x.details||{}),who=String(x.actorEmail||x.actorUid||"");
@@ -1413,7 +1413,13 @@ $("savePerson").onclick=async()=>{try{if(!$("personName").value.trim())throw Err
 $("saveExpense").onclick=async()=>{try{if(!$("expenseName").value.trim()||+$("expenseAmount").value<=0)throw Error("အချက်အလက် ဖြည့်ပါ");const name=$("expenseName").value.trim(),amount=+$("expenseAmount").value,paymentMethod=$("expensePaymentMethod").value;await col("expenses").add({name,amount,paymentMethod,createdAt:firebase.firestore.FieldValue.serverTimestamp()});await writeAudit("expense.create",{name,amount});await reloadAll()}catch(e){alert(errText(e))}};
 
 // Manager-only inventory control, full-sale refunds, daily cash closing and immutable audit entries.
-async function writeAudit(action,details={}){try{await col("auditLogs").add({action,details,actorUid:user?.uid||"",actorEmail:user?.email||"",createdAt:firebase.firestore.FieldValue.serverTimestamp()})}catch(e){console.warn("Audit log write failed",e)}}
+async function writeAudit(action,details={}){
+ try{
+  const record={action,details,actorUid:user?.uid||"",actorEmail:user?.email||"",createdAt:new Date()};
+  const ref=await col("auditLogs").add({...record,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+  if(Array.isArray(auditLogs)){auditLogs.unshift({...record,id:ref.id});if(auditLogs.length>500)auditLogs.length=500;renderAuditCenter()}
+ }catch(e){console.warn("Audit log write failed",e)}
+}
 async function syncPendingOfflineStocktakes(){
  if(navigator.onLine===false||!user||!(staffRole==="owner"||staffRole==="manager"))return;
  try{

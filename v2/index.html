@@ -956,9 +956,14 @@ window.toggleLicense=async id=>{
 };
 async function loadShopBranches(){
  try{
-  const call=firebase.functions().httpsCallable("listShopBranches");
-  const result=(await call({})).data||{};
-  shopBranches=Array.isArray(result.branches)?result.branches:[];
+  const root=db.collection("shops").doc(shopId).collection("branches"),mainRef=root.doc("MAIN");
+  const main=await mainRef.get();
+  if(!main.exists)await mainRef.set({
+   code:"MAIN",name:"ပင်မဆိုင်",address:"",phone:"",status:"active",isPrimary:true,
+   createdAt:firebase.firestore.FieldValue.serverTimestamp(),updatedAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid
+  });
+  const snap=await root.orderBy("code","asc").limit(50).get();
+  shopBranches=snap.docs.map(d=>({id:d.id,...d.data()}));
   if(!shopBranches.some(x=>x.id==="MAIN"))shopBranches.unshift({id:"MAIN",code:"MAIN",name:"ပင်မဆိုင်",status:"active",isPrimary:true});
   updateBranchSelectors();renderBranchRows();
  }catch(e){
@@ -977,11 +982,19 @@ $("saveBranchBtn").onclick=async()=>{
  try{
   const data={code:$("branchCode").value.trim().toUpperCase(),name:$("branchName").value.trim(),address:$("branchAddress").value.trim(),phone:$("branchPhone").value.trim()};
   if(!/^[A-Z0-9][A-Z0-9_-]{0,19}$/.test(data.code)||data.name.length<2)throw Error("ဆိုင်ခွဲ Code နှင့် အမည်ကို မှန်ကန်စွာ ဖြည့်ပါ။");
+  if(!shopId||!(staffRole==="owner"||staffRole==="manager"))throw Error("ဆိုင်ခွဲပြင်ဆင်ခွင့် မရှိပါ။");
+  if(editingBranchId==="MAIN"&&data.code!=="MAIN")throw Error("ပင်မဆိုင် Code ကို ပြောင်း၍မရပါ။");
+  const root=db.collection("shops").doc(shopId).collection("branches"),ref=root.doc(editingBranchId||data.code);
   if(editingBranchId){
-   await firebase.functions().httpsCallable("updateShopBranch")({branchId:editingBranchId,...data});
+   await ref.update({name:data.name,address:data.address,phone:data.phone,updatedAt:firebase.firestore.FieldValue.serverTimestamp(),updatedBy:user.uid});
+   try{await writeAudit("branch.update",{branchId:editingBranchId,...data})}catch(auditError){console.warn("Branch updated; audit skipped:",auditError)}
    $("branchStatus").textContent="ဆိုင်ခွဲအချက်အလက် ပြင်ဆင်ပြီးပါပြီ။";
   }else{
-   await firebase.functions().httpsCallable("createShopBranch")(data);
+   if(data.code==="MAIN")throw Error("MAIN Code ကို ပင်မဆိုင်အတွက် သီးသန့်ထားသည်။");
+   const existing=await ref.get();if(existing.exists)throw Error("ဤဆိုင်ခွဲ Code ရှိပြီးသားဖြစ်သည်။");
+   const all=await root.limit(51).get();if(all.size>=50)throw Error("ဆိုင်ခွဲအများဆုံး ၅၀ ခုအထိသာ ဖန်တီးနိုင်သည်။");
+   await ref.set({...data,status:"active",isPrimary:false,createdAt:firebase.firestore.FieldValue.serverTimestamp(),updatedAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid});
+   try{await writeAudit("branch.create",{branchId:data.code,...data})}catch(auditError){console.warn("Branch created; audit skipped:",auditError)}
    $("branchStatus").textContent="ဆိုင်ခွဲအသစ် ဖန်တီးပြီးပါပြီ။";
   }
   clearBranchForm();await loadShopBranches();renderBranchRows();

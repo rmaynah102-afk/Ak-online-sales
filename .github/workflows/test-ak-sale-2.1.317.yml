@@ -407,8 +407,15 @@ jobs:
           if (!html.includes('async function writeAudit') || !html.includes('auditLogs.unshift({...record,id:ref.id})')) {
             throw new Error('New audit events must be reflected immediately in the audit center.');
           }
+          const restoreStart = html.indexOf('$("restoreData").onclick=async()=>{');
+          const restoreEnd = html.indexOf('// Barcode / QR camera scanner', restoreStart);
+          const restoreHandler = html.slice(restoreStart, restoreEnd);
           if (!html.includes('if(!shopId||!d.shopId||String(d.shopId)!==String(shopId))')) {
             throw new Error('Restore must be restricted to the same shop ID.');
+          }
+          if (!restoreHandler.includes('await col("settings").doc("shopProfile").set(profilePayload,{merge:true})') ||
+              restoreHandler.includes('httpsCallable("updateShopProfile")')) {
+            throw new Error('Backup restore must save shop profile directly to Firestore without Cloud Functions.');
           }
           if (!html.includes('Backup ဖိုင်မှ ပြန်လည်ရယူရန်') || !html.includes('Backup ထဲမပါသော မှတ်တမ်းများကို မဖျက်ပါ')) {
             throw new Error('Restore must be merge-only and state that existing records are not deleted.');

@@ -117,7 +117,7 @@ jobs:
               !renewCode.includes('db.collection("licenses").doc(id).update') ||
               !toggleCode.includes('db.collection("licenses").doc(id).update') ||
               !branchCode.includes('collection("branches")') || branchCode.includes('httpsCallable(') ||
-              !diagnosticCode.includes('doc("supportReports")') || diagnosticCode.includes('httpsCallable(') ||
+              !diagnosticCode.includes('col("supportReports").doc(item.reportId)') || diagnosticCode.includes('httpsCallable(') ||
               html.includes('firebase-functions-compat.js') || html.includes('firebase.functions().httpsCallable')) {
             throw new Error('Core shop, staff, diagnostics, branch and owner operations must not depend on Firebase Functions on Spark.');
           }

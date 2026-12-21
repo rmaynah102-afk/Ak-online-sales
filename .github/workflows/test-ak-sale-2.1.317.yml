@@ -151,7 +151,10 @@ jobs:
             'class="product-thumb"',
             'loading="lazy"',
             'setProductPhotoPreview(p.imageUrl||"")',
-            'id="clearProductPhoto"'
+            'id="clearProductPhoto"',
+            'productPhotoRemoveRequested=false',
+            'else if(productPhotoRemoveRequested)',
+            'သိမ်းလိုက်လျှင် ရှိပြီးသားပုံကို ဖယ်ရှားမည်။'
           ];
           for (const token of required) if (!html.includes(token)) throw new Error('Missing product-photo feature: ' + token);
           const productTable = html.slice(html.indexOf('function renderProductTable'), html.indexOf('async function saveInlineProductField'));

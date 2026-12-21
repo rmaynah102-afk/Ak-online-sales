@@ -852,9 +852,9 @@ $("saveOwnerShopEdit").onclick=async()=>{
   if(!uid||shopName.length<2||shopName.length>100)throw Error("ဆိုင်အမည်ကို ၂ လုံးမှ ၁၀၀ လုံးအတွင်း ဖြည့်ပါ။");
   const token=await user.getIdTokenResult(true);
   if(token?.claims?.firebase?.sign_in_provider!=="google.com"||user.emailVerified!==true)throw Error("Google Verify ပြန်လုပ်ရန်လိုသည်။");
-  const result=await firebase.functions().httpsCallable("updateShopAccountProfile")({uid,shopName,industryType});
-  if(!result.data?.ok)throw Error("Server မှ သိမ်းဆည်းမှု အတည်ပြုချက် မရပါ။");
-  $("ownerShopEditStatus").textContent="ဆိုင်အချက်အလက် ပြင်ဆင်ပြီးပါပြီ။ Audit Log တွင် မှတ်တမ်းတင်ပြီးပါပြီ။";
+  await db.collection("licenses").doc(uid).update({shopName,industryType,updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
+  try{await db.collection("platformAuditLogs").add({action:"shop_account_profile_updated",targetUid:uid,shopName,industryType,actor:user.uid,createdAt:firebase.firestore.FieldValue.serverTimestamp()})}catch(auditError){console.warn("Shop account updated; audit log skipped:",auditError)}
+  $("ownerShopEditStatus").textContent="ဆိုင်အချက်အလက်ကို Firestore မှ ပြင်ဆင်ပြီးပါပြီ။";
   await loadLicenses(false);
   const refreshed=licenses.find(x=>x.id===uid);
   if(refreshed){$("ownerShopEditName").value=refreshed.shopName||shopName;$("ownerShopEditIndustry").value=refreshed.industryType||industryType}
@@ -902,8 +902,10 @@ window.renewLicense=async id=>{
   }
   const expiresOn=new Date(expires.getTime()+390*60000).toISOString().slice(0,10);
   const plan=isDays?days+"-days":(cached.plan||"owner-managed");
-  const result=await firebase.functions().httpsCallable("updateCompanyShopExpiry")({uid:id,expiresOn,plan});
-  if(!result.data?.ok)throw Error("Server မှ သက်တမ်းတိုးမှု အတည်ပြုချက် မရပါ။");
+  await db.collection("licenses").doc(id).update({
+   expiresAt:firebase.firestore.Timestamp.fromDate(expires),plan,
+   updatedAt:firebase.firestore.FieldValue.serverTimestamp()
+  });
   await loadLicenses();
   alert("သက်တမ်းတိုးပြီးပါပြီ။ ကုန်ဆုံးမည့်ရက်: "+expiresOn);
  }catch(e){alert("သက်တမ်းတိုးမအောင်မြင်ပါ: "+friendlyAuthError(e))}
@@ -915,23 +917,16 @@ window.toggleLicense=async id=>{
  const label=cached.shopName||cached.email||id;
  if(!confirm((next==="suspend"?"ဤဆိုင်အကောင့်ကို ပိတ်မည်လား? ":"ဤဆိုင်အကောင့်ကို ပြန်ဖွင့်မည်လား? ")+label+" · ဒေတာများကို မဖျက်ပါ။"))return;
  try{
-  let serverUpdated=false;
-  try{
-   const result=await firebase.functions().httpsCallable("setPlatformUserAccess")({uid:id,action:next});
-   serverUpdated=!!result.data?.ok;
-  }catch(functionError){console.warn("Platform access callable unavailable; trying owner-authorized Firestore license update:",functionError)}
-  if(!serverUpdated){
-   if(next==="reactivate"){
-    const expiry=cached.expiresAt?.toDate?cached.expiresAt.toDate():new Date(cached.expiresAt);
-    if(!Number.isFinite(expiry.getTime())||expiry.getTime()<=Date.now())throw Error("သက်တမ်းကုန်နေသော ဆိုင်ကို ပြန်ဖွင့်၍မရပါ။ အရင် သက်တမ်းတိုးပါ။");
-   }
-   await db.collection("licenses").doc(id).update({
-    status:next==="suspend"?"suspended":"active",
-    updatedAt:firebase.firestore.FieldValue.serverTimestamp()
-   });
+  if(next==="reactivate"){
+   const expiry=cached.expiresAt?.toDate?cached.expiresAt.toDate():new Date(cached.expiresAt);
+   if(!Number.isFinite(expiry.getTime())||expiry.getTime()<=Date.now())throw Error("သက်တမ်းကုန်နေသော ဆိုင်ကို ပြန်ဖွင့်၍မရပါ။ အရင် သက်တမ်းတိုးပါ။");
   }
+  await db.collection("licenses").doc(id).update({
+   status:next==="suspend"?"suspended":"active",
+   updatedAt:firebase.firestore.FieldValue.serverTimestamp()
+  });
   await loadLicenses();
-  if(!serverUpdated)alert("ဆိုင်အကောင့်အခြေအနေကို Firestore Owner ခွင့်ပြုချက်ဖြင့် ပြောင်းပြီးပါပြီ။ Firebase Login ကို ပိတ်ခြင်းမဟုတ်ဘဲ AK Sale ဝင်ရောက်ခွင့်ကို ပိတ်/ဖွင့်ထားခြင်းဖြစ်သည်။");
+  alert("ဆိုင်အကောင့်အခြေအနေကို Firestore မှ ပြောင်းပြီးပါပြီ။ Firebase Login ကို ပိတ်ခြင်းမဟုတ်ဘဲ AK Sale ဝင်ရောက်ခွင့်ကို ပိတ်/ဖွင့်ထားခြင်းဖြစ်သည်။");
  }catch(e){alert("အကောင့်အခြေအနေ မပြောင်းနိုင်ပါ: "+friendlyAuthError(e))}
 };
 

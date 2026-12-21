@@ -500,24 +500,18 @@ async function akFlushDiagnosticQueue(){
  const sentIds=new Set();
  for(const item of matching){
   try{
-   const call=firebase.functions().httpsCallable("createShopSupportTicket");
-   const result=await call({
-    reportId:item.reportId,
-    title:"AK Sale Diagnostic · "+String(item.appVersion||"Unknown"),
-    message:String(item.description||"ပြဿနာအချက်အလက်")+ "\nနောက်ဆုံးလုပ်ဆောင်ချက်: "+String(item.lastAction||""),
-    category:"app_diagnostic",
-    appVersion:item.appVersion,
-    role:item.role,
-    lastAction:item.lastAction,
-    device:item.device,
-    online:item.online,
-    persistenceEnabled:item.persistenceEnabled,
-    recentErrors:item.recentErrors
+   const reportRef=db.collection("shops").doc(String(shopId)).collection("pos").doc("supportReports").collection("records").doc(String(item.reportId));
+   await reportRef.set({
+    reportId:String(item.reportId),shopId:String(shopId),userId:String(user.uid),
+    role:String(item.role||"unknown"),appVersion:String(item.appVersion||"").slice(0,80),
+    timestampClient:String(item.at||"").slice(0,80),description:String(item.description||"").slice(0,1000),
+    recentErrors:Array.isArray(item.recentErrors)?item.recentErrors.slice(-10):[],
+    device:String(item.device||"").slice(0,500),online:item.online===true,
+    persistenceEnabled:item.persistenceEnabled===true,lastAction:String(item.lastAction||"").slice(0,200),
+    createdAt:firebase.firestore.FieldValue.serverTimestamp(),status:"new"
    });
-   if(!result.data?.ok||!result.data?.ticketId)throw Error("Support Server သို့ လက်ခံရရှိကြောင်း အတည်မပြုနိုင်ပါ။");
    sentIds.add(item.reportId);
-  }
-  catch(e){console.warn("AK emergency support report remains queued:",e?.code||e?.message||e);break}
+  }catch(e){console.warn("AK emergency support report remains queued:",e?.code||e?.message||e);break}
  }
  if(sentIds.size)akSavePendingDiagnostics(queue.filter(item=>!sentIds.has(item.reportId)));
  return sentIds.size;

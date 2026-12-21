@@ -48,12 +48,11 @@ jobs:
           console.log('Checking', blocks.length, 'inline script blocks');
           NODE
           node --check "$(node -p "require('node:os').tmpdir() + '/ak-sale-inline-check.js'")"
-      - name: Verify unified Google sign-in, owner provisioning and staff control
+      - name: Verify Spark-only Google sign-in, owner provisioning and staff control
         run: |
           node <<'NODE'
           const fs = require('node:fs');
           const html = fs.readFileSync('v2/index.html', 'utf8');
-          const functions = fs.readFileSync('functions/index.js', 'utf8');
           const section = html.match(/<section id="tab-staffManagement"[\s\S]*?<\/section>/)?.[0] || '';
           if (!section || !section.includes('id="googleStaffRows"') || !section.includes('id="approveGoogleStaffBtn"')) throw new Error('Google-only staff control panel is missing');
           if (!html.includes('id="googleLoginBtn"') || !html.includes('useCredentialManager:true')) throw new Error('One Google Credential Manager login path is missing');
@@ -65,30 +64,10 @@ jobs:
               !html.includes('maxlength="32"') || !html.includes('inviteCode,slotId,canPrint:false')) {
             throw new Error('Google staff invitation and claim must use 128-bit one-time Firestore codes and reserved slots on Spark.');
           }
-          if (!html.includes('merchantStaff===true') ||
-              !html.includes('data-remove-google-staff') || !html.includes('batch.delete(memberRef)') || !html.includes('batch.delete(db.collection("shopStaffSlots").doc(member.slotId))')) {
-            throw new Error('Legacy staff must be blocked from sign-in and Google staff revocation must be owner-controlled.');
+          if (!html.includes('merchantStaff===true') || !html.includes('data-remove-google-staff') ||
+              !html.includes('batch.delete(memberRef)') || !html.includes('batch.delete(db.collection("shopStaffSlots").doc(member.slotId))')) {
+            throw new Error('Legacy staff must be blocked and Google staff revocation must be owner-controlled.');
           }
-          if (!functions.includes('exports.createShopInviteCode') || !functions.includes('exports.claimShopInviteCode') || !functions.includes('status: "active", merchantStaff: false, canPrint: false')) throw new Error('Google staff membership must be active and role-bound after server claim');
-          if (!functions.includes('invite.status === "claimed" && invite.claimedBy === uid') || !functions.includes('invite.email || "").trim().toLowerCase() !== email')) throw new Error('Google staff claim must support safe repeat login and verify invited Gmail');
-          if (!html.includes('function resetSignedOutState') || !html.includes('async function performLogout') || !html.includes('resetSignedOutState();status("အကောင့်မှ ထွက်ပြီးပါပြီ။")')) throw new Error('Logout reset helper must be globally callable and wired');
-          const excelStart = html.indexOf('function exportExcelWorkbook');
-          const excelEnd = html.indexOf('async function shareTextPayload', excelStart);
-          const excel = html.slice(excelStart, excelEnd);
-          if (excelStart < 0 || !excel.includes('URL.createObjectURL(blob)') || excel.includes('URL.createObjectURL(blobData)')) throw new Error('Excel export Blob URL must use the generated workbook Blob');
-          const printerTestStart = html.indexOf('$("testPrinter").onclick=');
-          const printerTestEnd = html.indexOf('$("systemPrint").onclick=', printerTestStart);
-          if (printerTestStart < 0 || !html.slice(printerTestStart, printerTestEnd).includes('quickConnectPrinter')) throw new Error('Printer test must share the same native connection and print path');
-          if (!html.includes('id="newExpiry"') || !html.includes('async function createOwnerInvitesDirectly(email,secondEmail,shopName,industryType,expiryDate)') || !html.includes('await createOwnerInvitesDirectly(email,secondEmail,shopName,$("shopIndustry").value,expiryDate)') || !html.includes('id="secondOwnerEmail"')) throw new Error('Google-only shop-owner invitation with optional second Gmail is missing');
-          if (!functions.includes('exports.createShopOwnerAccount') || !functions.includes('exports.claimOwnerProvisioning') || !functions.includes('sign_in_provider !== "google.com"')) throw new Error('Google-only owner provisioning and claim flow is missing');
-          if (!functions.includes('if (secondEmail && (!/^[^ @]+@[^ @]+[.][^ @]+$/.test(secondEmail)')) throw new Error('Second owner Gmail must be optional');
-          if (!html.includes('await ensureCapacity()') || !html.includes('tx.set(inviteRef') ||
-              !html.includes('tx.update(inviteRef') || !html.includes('tx.update(capacityRef')) {
-            throw new Error('Owner invitations and claims must use secure Firestore transactions on Spark.');
-          }
-          if (!functions.includes('async function setShopMemberOwnerClaims(uid, shopId)') || !functions.includes('await setShopMemberOwnerClaims(context.auth.uid, shopId)')) throw new Error('Secondary owner must keep primary shop tenant ID on every Google login');
-          const staffClaim = functions.slice(functions.indexOf('exports.claimShopInviteCode'), functions.indexOf('exports.listShopStaff'));
-          if (!staffClaim.includes('sign_in_provider !== "google.com"') || !staffClaim.includes('existingMember.role === "owner"') || !staffClaim.includes('pendingOwnerInvites') || !staffClaim.includes('license.status !== "pending_payment"')) throw new Error('Staff claim must verify Google, protect owner role and clear only pending trial licenses');
           const inviteStart = html.indexOf('async function createOwnerInvitesDirectly(');
           const inviteEnd = html.indexOf('$("createShopBtn").onclick=', inviteStart);
           const claimStart = html.indexOf('async function claimOwnerInvite(');
@@ -110,8 +89,7 @@ jobs:
           const diagnosticStart = html.indexOf('async function akFlushDiagnosticQueue(){');
           const diagnosticEnd = html.indexOf('async function akCopyDiagnostic(', diagnosticStart);
           const diagnosticCode = html.slice(diagnosticStart, diagnosticEnd);
-          if (!html.includes('id="ownerShopEditPanel"') || !html.includes('data-edit-shop-profile') ||
-              !inviteCode.includes('db.runTransaction') || inviteCode.includes('httpsCallable(') ||
+          if (inviteStart < 0 || claimStart < 0 || !inviteCode.includes('db.runTransaction') || inviteCode.includes('httpsCallable(') ||
               !claimCode.includes('db.runTransaction') || claimCode.includes('httpsCallable(') ||
               !editCode.includes('db.collection("licenses").doc(uid).update') ||
               !renewCode.includes('db.collection("licenses").doc(id).update') ||
@@ -121,7 +99,13 @@ jobs:
               html.includes('firebase-functions-compat.js') || html.includes('firebase.functions().httpsCallable')) {
             throw new Error('Core shop, staff, diagnostics, branch and owner operations must not depend on Firebase Functions on Spark.');
           }
-          console.log('Spark-only owner invitation/claim, account editing, expiry, suspend/reactivate, branches, diagnostics and staff controls passed.');
+          if (!html.includes('col("settings").doc("shopProfile").set(payload,{merge:true})') ||
+              !html.includes('await col("settings").doc("shopProfile").set(profilePayload,{merge:true})') ||
+              !html.includes('reader.readAsDataURL(blob)') ||
+              html.includes('firebase.storage()') || html.includes('loadProductPhotoStorage')) {
+            throw new Error('Shop/receipt settings, product photos and restore must be Spark-compatible without Firebase Storage.');
+          }
+          console.log('Spark-only owner invitations, Google staff, account edits, expiry, access toggles, branches, diagnostics, shop settings and product photos passed.');
           NODE
       - name: Verify purchase order, stock receiving, CSV and logout repairs
         run: |

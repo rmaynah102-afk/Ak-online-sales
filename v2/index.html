@@ -851,9 +851,23 @@ window.toggleLicense=async id=>{
  const label=cached.shopName||cached.email||id;
  if(!confirm((next==="suspend"?"ဤဆိုင်အကောင့်ကို ပိတ်မည်လား? ":"ဤဆိုင်အကောင့်ကို ပြန်ဖွင့်မည်လား? ")+label+" · ဒေတာများကို မဖျက်ပါ။"))return;
  try{
-  const result=await firebase.functions().httpsCallable("setPlatformUserAccess")({uid:id,action:next});
-  if(!result.data?.ok)throw Error("Server မှ အကောင့်အခြေအနေ အတည်ပြုချက် မရပါ။");
+  let serverUpdated=false;
+  try{
+   const result=await firebase.functions().httpsCallable("setPlatformUserAccess")({uid:id,action:next});
+   serverUpdated=!!result.data?.ok;
+  }catch(functionError){console.warn("Platform access callable unavailable; trying owner-authorized Firestore license update:",functionError)}
+  if(!serverUpdated){
+   if(next==="reactivate"){
+    const expiry=cached.expiresAt?.toDate?cached.expiresAt.toDate():new Date(cached.expiresAt);
+    if(!Number.isFinite(expiry.getTime())||expiry.getTime()<=Date.now())throw Error("သက်တမ်းကုန်နေသော ဆိုင်ကို ပြန်ဖွင့်၍မရပါ။ အရင် သက်တမ်းတိုးပါ။");
+   }
+   await db.collection("licenses").doc(id).update({
+    status:next==="suspend"?"suspended":"active",
+    updatedAt:firebase.firestore.FieldValue.serverTimestamp()
+   });
+  }
   await loadLicenses();
+  if(!serverUpdated)alert("ဆိုင်အကောင့်အခြေအနေကို Firestore Owner ခွင့်ပြုချက်ဖြင့် ပြောင်းပြီးပါပြီ။ Firebase Login ကို ပိတ်ခြင်းမဟုတ်ဘဲ AK Sale ဝင်ရောက်ခွင့်ကို ပိတ်/ဖွင့်ထားခြင်းဖြစ်သည်။");
  }catch(e){alert("အကောင့်အခြေအနေ မပြောင်းနိုင်ပါ: "+friendlyAuthError(e))}
 };
 

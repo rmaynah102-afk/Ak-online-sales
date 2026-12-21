@@ -982,7 +982,7 @@ $("saveShopProfile").onclick=async()=>{
    shopName:$("profileShopName").value.trim(),
    address:$("profileShopAddress").value.trim(),
    phone:$("profileShopPhone").value.trim(),
-   themeId:$("profileTheme").value,
+   themeId:"midnight-gold",
    logoPath:window.akShopProfile.logoPath||"",
    currencyCode:$("profileCurrency").value,
    cnyToMmk:Number($("profileCnyRate").value||0)
@@ -1784,7 +1784,7 @@ $("restoreData").onclick=async()=>{
   const put=async(ref,data)=>{batch.set(ref,data);ops++;restored++;if(ops>=400)await flush()};
   if(d.shopProfile||d.receiptSettings){
    const saved=d.shopProfile||{},receiptSettings=d.receiptSettings||saved.receiptSettings||window.akShopProfile.receiptSettings||null;
-   const profilePayload={shopName:String(saved.shopName||window.akShopProfile.shopName||"ဆိုင်အမည်"),address:String(saved.address??window.akShopProfile.address??""),phone:String(saved.phone??window.akShopProfile.phone??""),themeId:"black-gold",logoPath:String(saved.logoPath??window.akShopProfile.logoPath??""),currencyCode:(products.length||sales.length||purchases.length)?currencyCode():String(saved.currencyCode||currencyCode()),cnyToMmk:(products.length||sales.length||purchases.length)?Number(window.akShopProfile.cnyToMmk||0):Number(saved.cnyToMmk||window.akShopProfile.cnyToMmk||0),receiptSettings};
+   const profilePayload={shopName:String(saved.shopName||window.akShopProfile.shopName||"ဆိုင်အမည်"),address:String(saved.address??window.akShopProfile.address??""),phone:String(saved.phone??window.akShopProfile.phone??""),themeId:"midnight-gold",logoPath:String(saved.logoPath??window.akShopProfile.logoPath??""),currencyCode:(products.length||sales.length||purchases.length)?currencyCode():String(saved.currencyCode||currencyCode()),cnyToMmk:(products.length||sales.length||purchases.length)?Number(window.akShopProfile.cnyToMmk||0):Number(saved.cnyToMmk||window.akShopProfile.cnyToMmk||0),receiptSettings};
    const result=await firebase.functions().httpsCallable("updateShopProfile")(profilePayload);
    if(!result.data?.ok)throw Error("ဆိုင် Profile / ဘောင်ချာ Setting ပြန်သိမ်းမရပါ။");
   }
@@ -2037,7 +2037,7 @@ $("saveReceiptSettings").onclick=async()=>{
   let logoPath=window.akShopProfile.logoPath||"";
   if(file){const uploaded=await uploadShopLogo(file);logoPath=uploaded.path;window.akShopProfile.logoUrl=uploaded.url}
   const receiptSettings={paper:c.paper,width:c.width,height:c.height,margin:c.margin,font:c.font,orientation:c.orientation,copies:c.copies,design:c.design,footer:c.footer,shopName:c.shopName,address:c.address,phone:c.phone,qr:c.qr};
-  const payload={shopName:window.akShopProfile.shopName||c.shopName,address:window.akShopProfile.address||c.address,phone:window.akShopProfile.phone||c.phone,themeId:"black-gold",logoPath,currencyCode:currencyCode(),cnyToMmk:Number(window.akShopProfile.cnyToMmk||0),receiptSettings};
+  const payload={shopName:window.akShopProfile.shopName||c.shopName,address:window.akShopProfile.address||c.address,phone:window.akShopProfile.phone||c.phone,themeId:"midnight-gold",logoPath,currencyCode:currencyCode(),cnyToMmk:Number(window.akShopProfile.cnyToMmk||0),receiptSettings};
   const result=await firebase.functions().httpsCallable("updateShopProfile")(payload);
   if(!result.data?.ok)throw Error("Server မှ ဘောင်ချာ Setting သိမ်းဆည်းမှု အတည်ပြုချက် မရပါ။");
   window.akShopProfile={...window.akShopProfile,...payload};

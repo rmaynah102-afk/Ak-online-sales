@@ -2552,7 +2552,7 @@ exports.updateShopProfile = functions.https.onCall(async (data, context) => {
     throw new functions.https.HttpsError("invalid-argument", "ဆိုင် Logo path မမှန်ပါ။");
   }
   if (logoDataUrl && (logoDataUrl.length > 220000 ||
-      !/^data:image\\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(logoDataUrl))) {
+      !/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(logoDataUrl))) {
     throw new functions.https.HttpsError("invalid-argument", "ဆိုင် Logo Data ပုံအရွယ်အစား သို့မဟုတ် ပုံစံ မမှန်ပါ။");
   }
   if (data.logoDataUrl !== undefined && logoDataUrl) logoPath = "";

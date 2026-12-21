@@ -843,39 +843,73 @@ exports.setPlatformUserAccess = functions.https.onCall(async (data, context) => 
   if (uid === context.auth.uid) {
     throw new functions.https.HttpsError("permission-denied", "Owner အကောင့်ကို ဒီနေရာမှ ပိတ်၍မရပါ။");
   }
-  const target = await admin.auth().getUser(uid);
-  if (String(target.email || "").trim().toLowerCase() === OWNER_EMAIL ||
-      target.customClaims?.platformAdmin === true) {
-    throw new functions.https.HttpsError("permission-denied", "ဤအကောင့်ကို Customer အဖြစ် မစီမံနိုင်ပါ။");
-  }
-  const licenseRef = db.collection("licenses").doc(uid);
-  await db.runTransaction(async tx => {
-    const snap = await tx.get(licenseRef);
-    if (action === "suspend") {
-      tx.set(licenseRef, {
-        uid, email: target.email || "", status: "suspended",
-        suspendedAt: admin.firestore.FieldValue.serverTimestamp(),
-        suspendedBy: actor, updatedAt: admin.firestore.FieldValue.serverTimestamp()
-      }, { merge: true });
-    } else {
-      const license = snap.data() || {};
-      const expiry = license.expiresAt;
-      if (!snap.exists || !expiry || typeof expiry.toMillis !== "function" || expiry.toMillis() <= Date.now()) {
-        throw new functions.https.HttpsError("failed-precondition", "Subscription သက်တမ်းကုန်နေသည်။ သက်တမ်းတိုးပြီးမှ ပြန်ဖွင့်ပါ။");
+
+  try {
+    let target;
+    try {
+      target = await admin.auth().getUser(uid);
+    } catch (error) {
+      if (error && error.code === "auth/user-not-found") {
+        throw new functions.https.HttpsError("not-found", "ဤဆိုင်ရှင်၏ Firebase Authentication အကောင့်ကို မတွေ့ပါ။");
       }
-      await enforceCustomerShopCapacity(tx, uid, snap);
-      tx.update(licenseRef, {
-        status: "active", reactivatedAt: admin.firestore.FieldValue.serverTimestamp(),
-        reactivatedBy: actor, updatedAt: admin.firestore.FieldValue.serverTimestamp()
-      });
+      throw error;
     }
-  });
-  await db.collection("platformAuditLogs").add({
-    action: action === "suspend" ? "customer_suspended" : "customer_reactivated",
-    targetUid: uid, targetEmail: target.email || "", actor,
-    createdAt: admin.firestore.FieldValue.serverTimestamp()
-  });
-  return { ok: true, uid, action };
+    if (String(target.email || "").trim().toLowerCase() === OWNER_EMAIL ||
+        target.customClaims?.platformAdmin === true) {
+      throw new functions.https.HttpsError("permission-denied", "ဤအကောင့်ကို Customer အဖြစ် မစီမံနိုင်ပါ။");
+    }
+
+    const licenseRef = db.collection("licenses").doc(uid);
+    await db.runTransaction(async tx => {
+      const snap = await tx.get(licenseRef);
+      if (action === "suspend") {
+        if (!snap.exists) {
+          throw new functions.https.HttpsError("not-found", "ဤဆိုင်အတွက် License စာရင်း မတွေ့ပါ။");
+        }
+        tx.update(licenseRef, {
+          status: "suspended",
+          suspendedAt: admin.firestore.FieldValue.serverTimestamp(),
+          suspendedBy: actor,
+          updatedAt: admin.firestore.FieldValue.serverTimestamp()
+        });
+      } else {
+        const license = snap.data() || {};
+        const expiry = license.expiresAt;
+        if (!snap.exists || !expiry || typeof expiry.toMillis !== "function" || expiry.toMillis() <= Date.now()) {
+          throw new functions.https.HttpsError("failed-precondition", "Subscription သက်တမ်းကုန်နေသည်။ သက်တမ်းတိုးပြီးမှ ပြန်ဖွင့်ပါ။");
+        }
+        await enforceCustomerShopCapacity(tx, uid, snap);
+        tx.update(licenseRef, {
+          status: "active",
+          reactivatedAt: admin.firestore.FieldValue.serverTimestamp(),
+          reactivatedBy: actor,
+          updatedAt: admin.firestore.FieldValue.serverTimestamp()
+        });
+      }
+    });
+
+    // Keep Firebase Authentication access in sync with the license status.
+    await admin.auth().updateUser(uid, { disabled: action === "suspend" });
+
+    await db.collection("platformAuditLogs").add({
+      action: action === "suspend" ? "customer_suspended" : "customer_reactivated",
+      targetUid: uid, targetEmail: target.email || "", actor,
+      createdAt: admin.firestore.FieldValue.serverTimestamp()
+    });
+    return { ok: true, uid, action };
+  } catch (error) {
+    if (error instanceof functions.https.HttpsError) throw error;
+    console.error("setPlatformUserAccess failed", {
+      uid, action, code: error && error.code ? String(error.code) : "",
+      message: error && error.message ? String(error.message) : String(error)
+    });
+    throw new functions.https.HttpsError(
+      "internal",
+      action === "suspend"
+        ? "ဆိုင်အကောင့်ပိတ်ရာတွင် Server အမှားဖြစ်နေသည်။ Firebase Function Logs ကို စစ်ဆေးရန်လိုသည်။"
+        : "ဆိုင်အကောင့်ပြန်ဖွင့်ရာတွင် Server အမှားဖြစ်နေသည်။ Firebase Function Logs ကို စစ်ဆေးရန်လိုသည်။"
+    );
+  }
 });
 
 exports.rejectPaymentRequest = functions.https.onCall(async (data, context) => {

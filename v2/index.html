@@ -2,7 +2,7 @@
 <html lang="my">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#071a34"><meta name="description" content="AK Sale Professional 2.1.317 — Hardware & Electrical shop management">
+<meta name="theme-color" content="#080a0e"><meta name="description" content="AK Sale Professional 2.1.317 — Hardware & Electrical shop management">
 <link rel="manifest" href="./manifest.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>AK Sale Professional 2.1.317</title>
 <script src="./firebase-config.js"></script>
@@ -80,6 +80,55 @@ th{background:linear-gradient(180deg,#f7edcf,#e5d4a8);color:#183451}
 .pill{background:#f3e5bb;color:#765318;border:1px solid #d6b96d}
 body[data-ak-theme="midnight-gold"] header{background:linear-gradient(120deg,#030d1c,#0b2442 60%,#15385f)}
 body[data-ak-theme="steel-blue"] header{background:linear-gradient(120deg,#263b52,#3c5877 60%,#172d48)}
+
+/* AK_BLACK_PRO_THEME_V1: consistent black workstation theme for phone, tablet and desktop */
+:root{
+ --ak-black:#080a0e;--ak-panel:#11151c;--ak-panel-2:#171d26;--ak-border:#303a48;
+ --ak-text:#edf1f6;--ak-muted:#a8b2c0;--ak-gold:#c5a45b;--ak-gold-soft:#e5d3a1;
+ --bg:#080a0e;--ink:#edf1f6;--muted:#a8b2c0;--line:#303a48;
+ color-scheme:dark;
+}
+html,body{background:#080a0e!important;color:#edf1f6}
+body{background:radial-gradient(ellipse at 50% -18%,#202630 0%,#10151d 38%,#080a0e 78%) fixed!important}
+header{background:linear-gradient(110deg,#050608 0%,#111722 65%,#1a202a 100%)!important;color:#f2f4f7;border-bottom:2px solid #b8954d!important}
+header h1{color:#e5d3a1!important}header small,#networkStatus{color:#c0c8d2!important}
+.card,.stat{background:linear-gradient(155deg,#171d26 0%,#11151c 100%)!important;color:#edf1f6!important;border:1px solid #303a48!important;box-shadow:0 8px 24px #0008,inset 0 1px #ffffff08!important}
+h2,h3{color:#e5d3a1!important}
+label{color:#c3ccd7!important}
+input,select,textarea{background:#090d13!important;color:#f1f4f8!important;border:1px solid #465365!important}
+input::placeholder,textarea::placeholder{color:#7f8b9a!important}
+button{background:linear-gradient(180deg,#333d4b,#171e28)!important;color:#f4f6f8!important;border:1px solid #b8954d!important}
+button.secondary{background:linear-gradient(180deg,#252d38,#141a23)!important;color:#e8d6a5!important;border:1px solid #596678!important}
+button.danger{background:linear-gradient(180deg,#8e3038,#511b22)!important;border-color:#c45b64!important}
+.tabs button.active{background:linear-gradient(180deg,#e2c77f,#a9853c)!important;color:#101318!important;border-color:#f1d995!important}
+#shopPanel>#tabs{background:#0d1219!important;border-color:#303a48!important}
+#shopPanel>#tabs .nav-group{background:#111720!important;border-color:#394453!important}
+#shopPanel>#tabs .nav-group summary{background:linear-gradient(180deg,#252d38,#171d26)!important;color:#e5d3a1!important;border-color:#465365!important}
+th{background:#242d39!important;color:#f0d99f!important}
+td{color:#e8edf3!important;border-bottom-color:#303a48!important}
+.notice{background:#1a222d!important;color:#d7dfe8!important;border-color:#465365!important}
+#status,.muted{color:#a8b2c0!important}
+.pill{background:#273323!important;color:#d4e7b7!important;border-color:#607a43!important}
+#languageSelect{background:#111720!important;color:#f1f4f8!important;border-color:#596678!important}
+.product-thumb{background:#fff!important;border-color:#596678!important}
+#shopPanel>#tabs .nav-group-items button{color:#f1f4f8!important}
+@media(max-width:760px){
+ #shopPanel>#tabs{background:#0b1017!important;box-shadow:8px 0 24px #000b!important}
+ #shopPanel>section{min-width:0;width:100%}
+ .tablewrap{max-width:100%;overscroll-behavior-x:contain}
+}
+@media(min-width:761px){
+ main{max-width:1600px}
+ #shopPanel{grid-template-columns:minmax(190px,230px) minmax(0,1fr)}
+ #shopPanel>section{min-width:0}
+}
+@media print{
+ html,body,main{background:#fff!important;color:#111!important}
+ .card,.stat{background:#fff!important;color:#111!important;box-shadow:none!important;border-color:#ddd!important}
+ h2,h3,th,td,label{color:#111!important}
+ th{background:#eee!important}
+}
+
 </style>
 <!-- AK_SEPARATE_PRINT_MENU_V2 -->
 </head>

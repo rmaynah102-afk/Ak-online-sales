@@ -625,7 +625,7 @@ async function boot(){
  if(!PROJECT||!PROJECT.apiKey||!PROJECT.authDomain||!PROJECT.projectId)throw Error("Firebase Config မပြည့်စုံပါ။ firebase-config.js ကို APK ထဲထည့်ထားမှု စစ်ပါ။");
  await loadLocalFirebaseScript("./vendor/firebase-app-compat.js");
  if(!window.firebase||typeof firebase.initializeApp!=="function")throw Error("Firebase App SDK မတင်နိုင်ပါ။ APK vendor ဖိုင်ကို စစ်ပါ။");
- for(const name of ["firebase-auth-compat.js","firebase-firestore-compat.js","firebase-functions-compat.js"])await loadLocalFirebaseScript("./vendor/"+name);
+ for(const name of ["firebase-auth-compat.js","firebase-firestore-compat.js"])await loadLocalFirebaseScript("./vendor/"+name);
  if(typeof firebase.auth!=="function"||typeof firebase.firestore!=="function")throw Error("Firebase Auth/Firestore SDK မပြည့်စုံပါ။");
  if(!firebase.apps.length)firebase.initializeApp(PROJECT);
  auth=firebase.auth();db=firebase.firestore();auth.languageCode="my";

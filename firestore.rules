@@ -302,6 +302,8 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/shopInvites/$(request.resource.data.inviteCode)).data.shopId == request.resource.data.shopId
         && get(/databases/$(database)/documents/shopInvites/$(request.resource.data.inviteCode)).data.role == request.resource.data.role
         && get(/databases/$(database)/documents/shopInvites/$(request.resource.data.inviteCode)).data.email == request.auth.token.email
+        && (!('slotId' in get(/databases/$(database)/documents/shopInvites/$(request.resource.data.inviteCode)).data)
+          || get(/databases/$(database)/documents/shopInvites/$(request.resource.data.inviteCode)).data.slotId == request.resource.data.slotId)
         && get(/databases/$(database)/documents/shopInvites/$(request.resource.data.inviteCode)).data.status == 'open'
         && get(/databases/$(database)/documents/shopInvites/$(request.resource.data.inviteCode)).data.expiresAt > request.time
         && !exists(/databases/$(database)/documents/shopStaffSlots/$(request.resource.data.slotId))
@@ -358,9 +360,9 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['canPrint','status','revokedAt'])
         && ((request.resource.data.diff(resource.data).affectedKeys().hasOnly(['canPrint'])
               && request.resource.data.canPrint is bool)
-          || (resource.data.merchantStaff == true
-              && request.resource.data.status == 'suspended'
-              && request.resource.data.revokedAt is timestamp));
+          || (request.resource.data.status == 'suspended'
+              && request.resource.data.revokedAt is timestamp
+              && request.resource.data.canPrint == resource.data.canPrint));
       allow delete: if request.auth != null
         && isPosShopOwner(resource.data.shopId);
     }
@@ -380,7 +382,7 @@ service cloud.firestore {
         && isPosShopOwner(request.resource.data.shopId)
         && request.resource.data.createdBy == request.auth.uid
         && activeShopLicense(request.resource.data.shopId)
-        && request.resource.data.keys().hasOnly(['shopId','role','email','status','createdAt','expiresAt','createdBy'])
+        && request.resource.data.keys().hasOnly(['shopId','role','email','status','createdAt','expiresAt','createdBy','slotId'])
         && request.resource.data.email is string
         && request.resource.data.email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$')
         && request.resource.data.role in ['manager','cashier','employee']
@@ -390,6 +392,9 @@ service cloud.firestore {
         && request.resource.data.expiresAt is timestamp
         && request.resource.data.expiresAt > request.time
         && request.resource.data.expiresAt <= request.time + duration.value(24, 'h')
+        && (!('slotId' in request.resource.data)
+          || (request.resource.data.slotId in [request.resource.data.shopId + '_1',request.resource.data.shopId + '_2',request.resource.data.shopId + '_3']
+            && !exists(/databases/$(database)/documents/shopStaffSlots/$(request.resource.data.slotId))))
         && code.size() == 32
         && !code.matches('.*[^A-F0-9].*')
         && !exists(/databases/$(database)/documents/shopInvites/$(code))
@@ -442,6 +447,8 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/shopInvites/$(request.resource.data.inviteCode)).data.shopId == request.resource.data.shopId
         && get(/databases/$(database)/documents/shopInvites/$(request.resource.data.inviteCode)).data.status == 'open'
         && get(/databases/$(database)/documents/shopInvites/$(request.resource.data.inviteCode)).data.email == request.auth.token.email
+        && (!('slotId' in get(/databases/$(database)/documents/shopInvites/$(request.resource.data.inviteCode)).data)
+          || get(/databases/$(database)/documents/shopInvites/$(request.resource.data.inviteCode)).data.slotId == slotId)
         && existsAfter(/databases/$(database)/documents/shopInvites/$(request.resource.data.inviteCode))
         && getAfter(/databases/$(database)/documents/shopInvites/$(request.resource.data.inviteCode)).data.status == 'claimed'
         && existsAfter(/databases/$(database)/documents/shopMembers/$(request.auth.uid))

@@ -401,16 +401,48 @@ try{(function initAkLanguage(){
 const OWNER="painglin102@gmail.com", GATEWAY="https://ak-sale-backend.painglin102.workers.dev", PROJECT=window.AK_FIREBASE_PUBLIC_CONFIG;
 let auth,db,offlinePersistenceEnabled=false,firebaseInitError="",user,shopId="",staffRole="owner",pendingStaffInviteCode="",products=[],sales=[],purchases=[],people=[],expenses=[],stocktakes=[],stockMovements=[],refunds=[],payments=[],cashClosings=[],auditLogs=[],editingProduct=null,licenses=[],licensePageIndex=0,licensePageEnds=[];
 const $=id=>document.getElementById(id);
-let productPhotoStorage=null,productPhotoPreviewUrl="",productPhotoRemoveRequested=false;
+let productPhotoPreviewUrl="",productPhotoRemoveRequested=false;
 function setProductPhotoPreview(url){const img=$("pPhotoPreview"),empty=$("pPhotoEmpty");if(img){img.src=url||"";img.classList.toggle("hidden",!url)}if(empty)empty.classList.toggle("hidden",!!url)}
-async function loadProductPhotoStorage(){if(productPhotoStorage)return productPhotoStorage;if(!window.firebase?.storage){try{await loadLocalFirebaseScript("./vendor/firebase-storage-compat.js")}catch(localError){try{await loadLocalFirebaseScript("https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js")}catch(remoteError){throw Error("Firebase Storage SDK မတင်နိုင်ပါ။ Internet နှင့် APK SDK bundle ကို စစ်ပါ။")}}}if(!firebase.storage)throw Error("Firebase Storage SDK မရနိုင်ပါ။");productPhotoStorage=firebase.storage();return productPhotoStorage}
-async function compressProductPhoto(file){if(!file||!/^image\/(jpeg|png|webp)$/i.test(file.type))throw Error("JPG, PNG သို့မဟုတ် WebP ပုံဖိုင်သာ ရွေးပါ။");if(file.size>12*1024*1024)throw Error("မူရင်းပုံသည် 12MB ထက် မကြီးရပါ။");const image=await createImageBitmap(file);try{const scale=Math.min(1,1200/Math.max(image.width,image.height)),canvas=document.createElement("canvas");canvas.width=Math.max(1,Math.round(image.width*scale));canvas.height=Math.max(1,Math.round(image.height*scale));const ctx=canvas.getContext("2d");if(!ctx)throw Error("ပုံပြင်ဆင်ရန် Canvas မရနိုင်ပါ။");ctx.drawImage(image,0,0,canvas.width,canvas.height);const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/jpeg",0.78));if(!blob)throw Error("ပုံချုံ့မရပါ။");if(blob.size>900*1024)throw Error("ချုံ့ပြီးပုံသည် 900KB ကျော်နေသည်။ ပုံအသေးတစ်ပုံရွေးပါ။");return blob}finally{image.close?.()}}
-async function uploadProductPhoto(file,productId){if(navigator.onLine===false)throw Error("ပုံတင်ရန် Internet လိုအပ်ပါသည်။ အရင်ပုံရှိပါက ဆက်လက်အသုံးပြုနိုင်သည်။");const blob=await compressProductPhoto(file),storage=await loadProductPhotoStorage(),path="shopProductPhotos/"+shopId+"/"+productId+"/main.jpg",ref=storage.ref().child(path);await ref.put(blob,{contentType:"image/jpeg",cacheControl:"public,max-age=3600"});return await ref.getDownloadURL()}
-async function uploadShopLogo(file){
- if(navigator.onLine===false)throw Error("ဆိုင် Logo တင်ရန် Internet လိုအပ်ပါသည်။");
- const blob=await compressProductPhoto(file),storage=await loadProductPhotoStorage(),path="shopBranding/"+shopId+"/logo.jpg",ref=storage.ref().child(path);
- await ref.put(blob,{contentType:"image/jpeg",cacheControl:"public,max-age=3600"});
- return {path,url:await ref.getDownloadURL()};
+async function compressProductPhoto(file){
+ if(!file||!/^image\/(jpeg|png|webp)$/i.test(file.type))throw Error("JPG, PNG သို့မဟုတ် WebP ပုံဖိုင်သာ ရွေးပါ။");
+ if(file.size>12*1024*1024)throw Error("မူရင်းပုံသည် 12MB ထက် မကြီးရပါ။");
+ const image=await createImageBitmap(file);
+ try{
+  for(const edge of [640,520,420,320]){
+   const scale=Math.min(1,edge/Math.max(image.width,image.height)),canvas=document.createElement("canvas");
+   canvas.width=Math.max(1,Math.round(image.width*scale));canvas.height=Math.max(1,Math.round(image.height*scale));
+   const ctx=canvas.getContext("2d");if(!ctx)throw Error("ပုံပြင်ဆင်ရန် Canvas မရနိုင်ပါ။");
+   ctx.fillStyle="#ffffff";ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(image,0,0,canvas.width,canvas.height);
+   for(const quality of [0.72,0.62,0.52,0.42,0.32]){
+    const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/jpeg",quality));
+    if(blob&&blob.size<=120*1024)return blob;
+   }
+  }
+  throw Error("ပုံကို Firestore သိမ်းရန် 120KB အောက်အထိ ချုံ့မရပါ။ ပုံအသေးတစ်ပုံရွေးပါ။");
+ }finally{image.close?.()}
+}
+async function uploadProductPhoto(file,productId){
+ if(navigator.onLine===false)throw Error("Cloud ပုံသိမ်းရန် Internet လိုအပ်ပါသည်။");
+ const blob=await compressProductPhoto(file);
+ return await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||""));reader.onerror=()=>reject(Error("ပစ္စည်းဓာတ်ပုံ ဖတ်မရပါ။"));reader.readAsDataURL(blob)});
+}
+async function makeShopLogoDataUrl(file){
+ if(!file||!/^image\/(jpeg|png|webp)$/i.test(file.type))throw Error("JPG, PNG သို့မဟုတ် WebP Logo ပုံသာ ရွေးပါ။");
+ if(file.size>12*1024*1024)throw Error("Logo မူရင်းပုံသည် 12MB ထက် မကြီးရပါ။");
+ const image=await createImageBitmap(file);
+ try{
+  for(const edge of [640,520,420]){
+   const scale=Math.min(1,edge/Math.max(image.width,image.height)),canvas=document.createElement("canvas");
+   canvas.width=Math.max(1,Math.round(image.width*scale));canvas.height=Math.max(1,Math.round(image.height*scale));
+   const ctx=canvas.getContext("2d");if(!ctx)throw Error("Logo ပုံပြင်ဆင်ရန် Canvas မရနိုင်ပါ။");
+   ctx.fillStyle="#ffffff";ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(image,0,0,canvas.width,canvas.height);
+   for(const quality of [0.72,0.62,0.52,0.42]){
+    const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/jpeg",quality));
+    if(blob&&blob.size<=160*1024)return await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||""));reader.onerror=()=>reject(Error("Logo ပုံဖတ်မရပါ။"));reader.readAsDataURL(blob)});
+   }
+  }
+  throw Error("Logo ပုံကို Firestore သိမ်းရန် 160KB အောက်အထိ ချုံ့မရပါ။ ပုံအသေးတစ်ပုံရွေးပါ။");
+ }finally{image.close?.()}
 }
 function applyShopTheme(themeId){
  // AK Sale Professional uses one consistent black-and-gold theme.
@@ -1303,8 +1335,8 @@ $("saveProduct").onclick=async()=>{
   const data={name,sku:$("pSku").value.trim(),category:$("pCategory").value.trim()||"အခြား",unit:$("pUnit").value.trim()||"ခု",retail:+$("pRetail").value||0,wholesale:+$("pWholesale").value||0,stock:+$("pStock").value||0,alert:+$("pAlert").value||0};
   const photoFile=$("pPhotoFile").files?.[0];let photoWarning="";
   if(photoFile){
-   $("pPhotoStatus").textContent="ပုံချုံ့ပြီး Cloud သို့ တင်နေသည်...";
-   try{data.imageUrl=await uploadProductPhoto(photoFile,id);data.imagePath="shopProductPhotos/"+shopId+"/"+id+"/main.jpg"}
+   $("pPhotoStatus").textContent="ပုံချုံ့ပြီး Firestore Cloud ထဲသိမ်းနေသည်...";
+   try{data.imageUrl=await uploadProductPhoto(photoFile,id);data.imagePath=""}
    catch(photoError){
     photoWarning=errText(photoError);
     if(previous?.imageUrl){data.imageUrl=previous.imageUrl;data.imagePath=previous.imagePath||""}

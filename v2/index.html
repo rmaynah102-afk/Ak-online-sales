@@ -2506,7 +2506,28 @@ async function loadAdPhoto(){
  if(!file.type.startsWith("image/")||file.size>8*1024*1024)throw Error("ဓာတ်ပုံသည် Image ဖြစ်ရမည်၊ 8 MB ထက်မကြီးရပါ။");
  return await new Promise((resolve,reject)=>{const url=URL.createObjectURL(file),im=new Image();im.onload=()=>{URL.revokeObjectURL(url);resolve(im)};im.onerror=()=>{URL.revokeObjectURL(url);reject(Error("ဓာတ်ပုံဖွင့်မရပါ"))};im.src=url});
 }
-async function makeSocialAd(){
+async function renderAdCampaigns(){
+ const target=$("adCampaignRows");if(!target)return;
+ const rows=Array.isArray(adCampaigns)?adCampaigns:[];
+ target.innerHTML='<table><thead><tr><th>သိမ်းရက်</th><th>ကြော်ငြာခေါင်းစဉ်</th><th>ပစ္စည်း</th><th>ဈေးနှုန်း</th><th>လုပ်ဆောင်ချက်</th></tr></thead><tbody>'+
+  (rows.map(x=>'<tr><td>'+dateText(x.createdAt)+'</td><td>'+esc(x.headline||x.name||"ကြော်ငြာ Draft")+'</td><td>'+esc(x.name||"")+'</td><td>'+((x.price===null||x.price===undefined)?"-":money(x.price))+'</td><td><button type="button" class="secondary" data-load-ad-campaign="'+esc(x.id)+'">ပြန်ဖွင့်ရန်</button> <button type="button" class="danger" data-delete-ad-campaign="'+esc(x.id)+'">ဖျက်ရန်</button></td></tr>').join("")||'<tr><td colspan="5">သိမ်းထားသော ကြော်ငြာ Draft မရှိသေးပါ။</td></tr>')+'</tbody></table>';
+ target.querySelectorAll("[data-load-ad-campaign]").forEach(b=>b.onclick=()=>{
+  const x=rows.find(y=>y.id===b.dataset.loadAdCampaign);if(!x)return;
+  $("adShopName").value=x.shopName||"";$("adAddress").value=x.address||"";$("adContact").value=x.contact||"";
+  $("adProduct").value=x.productId||"";$("adName").value=x.name||"";$("adHeadline").value=x.headline||"";
+  $("adPrice").value=x.price??"";$("adOffer").value=x.offer||"";$("adDescription").value=x.description||"";
+  $("adCta").value=x.cta||"ယခုပင် ဆက်သွယ်ဝယ်ယူပါ";$("adValidUntil").value=x.validUntil||"";
+  $("adPhoto").value="";adReady=false;
+  $("adStatus").textContent="Draft ပြန်ဖွင့်ပြီးပါပြီ။ ပုံအသစ်ရွေးပါက ကြော်ငြာပုံထဲ ထည့်နိုင်သည်။";
+  $("adHeadline").scrollIntoView({behavior:"smooth",block:"center"});
+ });
+ target.querySelectorAll("[data-delete-ad-campaign]").forEach(b=>b.onclick=async()=>{
+  if(!confirm("ဤကြော်ငြာ Draft ကို ဖျက်မလား?"))return;
+  b.disabled=true;try{await col("adCampaigns").doc(b.dataset.deleteAdCampaign).delete();await reloadAll()}
+  catch(e){status("Draft ဖျက်မရပါ: "+errText(e),"adStatus");b.disabled=false}
+ });
+}
+function makeSocialAd(){
  const name=adText("adName"),shop=adText("adShopName",adText("profileShopName","AK Sale ဆိုင်")),headline=adText("adHeadline","အထူးကမ်းလှမ်းမှု"),price=adText("adPrice"),offer=adText("adOffer"),description=adText("adDescription"),contact=adText("adContact"),address=adText("adAddress"),cta=adText("adCta","ယခုပင် ဆက်သွယ်ဝယ်ယူပါ"),valid=adText("adValidUntil");
  if(!name)throw Error("ပစ္စည်း / ဝန်ဆောင်မှုအမည် ဖြည့်ပါ။");
  if(!shop)throw Error("ဆိုင်အမည် ဖြည့်ပါ။");
@@ -2530,6 +2551,26 @@ async function makeSocialAd(){
  drawAdWrap(ctx,[contact,address,valid?"နောက်ဆုံးရက်: "+valid:""].filter(Boolean).join("  ·  "),540,1330,1000,28,1,"24px system-ui, 'Noto Sans Myanmar'","#263b55","center");
  adReady=true;status("1080 × 1350 ကြော်ငြာပုံ ဖန်တီးပြီးပါပြီ။","adStatus");return canvas;
 }
+$("saveAdCampaign").onclick=async()=>{
+ const button=$("saveAdCampaign");if(button.disabled)return;button.disabled=true;
+ try{
+  if(!(staffRole==="owner"||staffRole==="manager"))throw Error("ကြော်ငြာ Draft သိမ်းခွင့်သည် ဆိုင်ရှင်/မန်နေဂျာတွင်သာ ရှိသည်။");
+  await makeSocialAd();
+  const priceRaw=$("adPrice").value.trim(),price=priceRaw===""?null:Number(priceRaw);
+  if(price!==null&&(!Number.isFinite(price)||price<0))throw Error("ကြော်ငြာဈေးနှုန်း မမှန်ပါ။");
+  const record={
+   shopName:adText("adShopName"),address:adText("adAddress"),contact:adText("adContact"),
+   productId:$("adProduct").value||"",name:adText("adName"),headline:adText("adHeadline"),
+   price,offer:adText("adOffer"),description:adText("adDescription"),cta:adText("adCta"),
+   validUntil:adText("adValidUntil"),status:"draft",
+   createdBy:user.uid,createdAt:firebase.firestore.FieldValue.serverTimestamp(),
+   updatedAt:firebase.firestore.FieldValue.serverTimestamp()
+  };
+  await col("adCampaigns").add(record);await reloadAll();
+  status("ကြော်ငြာ Draft သိမ်းပြီးပါပြီ။ နောက်မှ ပြန်ဖွင့်ပြီး ပုံထုတ်/မျှဝေနိုင်သည်။","adStatus");
+ }catch(e){status("ကြော်ငြာ Draft သိမ်းမရပါ: "+errText(e),"adStatus")}
+ finally{button.disabled=false}
+};
 $("makeAd").onclick=async()=>{const b=$("makeAd");b.disabled=true;try{await makeSocialAd()}catch(e){status(errText(e),"adStatus")}finally{b.disabled=false}};
 $("downloadAd").onclick=async()=>{try{if(!adReady)await makeSocialAd();const a=document.createElement("a");a.download="AK-Sale-Advertisement.png";a.href=$("adCanvas").toDataURL("image/png");a.click()}catch(e){status(errText(e),"adStatus")}};
 $("shareAd").onclick=async()=>{

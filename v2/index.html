@@ -983,8 +983,7 @@ async function claimGoogleStaffInvite(u,code){
   const slotId=String(invite.slotId||"");
   const match=slotId.match(/^(.+)_([123])$/);
   if(!match||match[1]!==String(invite.shopId))throw Error("ဝန်ထမ်းနေရာ သတ်မှတ်ချက် မမှန်ပါ။");
-  const slotRef=db.collection("shopStaffSlots").doc(slotId),slotSnap=await tx.get(slotRef);
-  if(slotSnap.exists)throw Error("ဤဝန်ထမ်းနေရာကို အခြားအကောင့်က အသုံးပြုပြီးဖြစ်သည်။ ဆိုင်ရှင်ထံမှ Code အသစ်တောင်းပါ။");
+  const slotRef=db.collection("shopStaffSlots").doc(slotId);
   const slot=Number(match[2]);
   tx.set(memberRef,{
    shopId:invite.shopId,role:invite.role,status:"active",email,

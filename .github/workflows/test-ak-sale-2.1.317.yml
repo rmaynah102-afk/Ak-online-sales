@@ -380,7 +380,7 @@ jobs:
             'refund.receipt_print', 'data-print-refund', 'id="auditCheckRows"', 'id="auditActionFilter"',
             'id="receiptPrintRows"', 'function renderAuditCenter()', 'function renderBackupCenter()',
             'version:3', 'shopProfile:backupSerialize(profile)', 'downloadBackupFile("before-restore")',
-            'if(d.version)', 'Backup ထဲပါသော ID'
+            '![2,3].includes(Number(d.version))', 'Backup ထဲပါသော ID'
           ];
           for (const token of requiredHtml) {
             if (!html.includes(token)) throw new Error('Missing professional UI feature: ' + token);

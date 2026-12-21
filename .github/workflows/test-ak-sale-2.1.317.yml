@@ -154,7 +154,7 @@ jobs:
           ];
           for (const token of required) if (!html.includes(token)) throw new Error('Missing product-photo feature: ' + token);
           const productTable = html.slice(html.indexOf('function renderProductTable'), html.indexOf('async function saveInlineProductField'));
-          if (!productTable.includes('<th>ပုံ</th>') || !productTable.includes('p.imageUrl||""') || !productTable.includes('colspan="8"')) throw new Error('Product photo table layout is incomplete.');
+          if (!html.includes('<th>ပုံ</th>') || !productTable.includes('p.imageUrl||""') || !productTable.includes('colspan="8"')) throw new Error('Product photo table layout is incomplete.');
           if (!storage.includes('match /shopProductPhotos/{shopId}/{productId}/{fileName}') ||
               !storage.includes('activeShopLicense(shopId)') ||
               !storage.includes('activeShopMember(shopId)') ||

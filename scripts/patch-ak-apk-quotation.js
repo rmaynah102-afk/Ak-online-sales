@@ -26,7 +26,11 @@ if(!roleMap[0].includes("quotation:")){
 }
 rep('$("adProduct").innerHTML=\'<option value="">ကိုယ်တိုင်ဖြည့်မည်</option>\'+opts;','$("adProduct").innerHTML=\'<option value="">ကိုယ်တိုင်ဖြည့်မည်</option>\'+opts;$("quoteProduct").innerHTML=opts;','product options');
 rep('if(d.printerProfiles!==undefined&&!Array.isArray(d.printerProfiles))throw Error("Printer profile ပုံစံ မမှန်ပါ။");','if(d.printerProfiles!==undefined&&!Array.isArray(d.printerProfiles))throw Error("Printer profile ပုံစံ မမှန်ပါ။");\n if(d.quotations!==undefined&&(!Array.isArray(d.quotations)||d.quotations.length>10000||d.quotations.some(q=>!q||typeof q!=="object"||!Array.isArray(q.items)||q.items.length>500)))throw Error("Quotation Backup ပုံစံ မမှန်ပါ။");','backup validation');
-rep('receiptSettings:receiptConfig(),printerProfiles:printerRead()};','receiptSettings:receiptConfig(),printerProfiles:printerRead(),quotations:window.akQuoteRead()};','backup export');
+if(h.includes('receiptSettings:backupSerialize(receipt),printerProfiles:backupSerialize(printerRead())};')){
+ rep('receiptSettings:backupSerialize(receipt),printerProfiles:backupSerialize(printerRead())};','receiptSettings:backupSerialize(receipt),printerProfiles:backupSerialize(printerRead()),quotations:window.akQuoteRead()};','backup export');
+}else{
+ rep('receiptSettings:receiptConfig(),printerProfiles:printerRead()};','receiptSettings:receiptConfig(),printerProfiles:printerRead(),quotations:window.akQuoteRead()};','backup export');
+}
 rep('if(Array.isArray(d.printerProfiles))localStorage.setItem(printerKey(),JSON.stringify(d.printerProfiles));','if(Array.isArray(d.printerProfiles))localStorage.setItem(printerKey(),JSON.stringify(d.printerProfiles));\n  if(Array.isArray(d.quotations))localStorage.setItem(window.akQuoteKey(),JSON.stringify(d.quotations));','backup restore');
 
 if(!h.includes('id="saleDiscountPanel"')){
@@ -92,8 +96,12 @@ if (!h.includes('AK_APK_ACCOUNTING_AUDIT_V1')) {
  const legacyCashAnchor="spent=expenses.filter(isToday).reduce((a,x)=>a+Number(x.amount||0),0)+supplierPayouts+purchasePayments,opening=Number($(\"cashOpening\")?.value||0),counted=Number($(\"cashCounted\")?.value||0),expected=opening+received-spent-refundPayouts;";
  if(count(legacyCashAnchor)===1)h=h.replace(legacyCashAnchor,"spent=expenses.filter(isToday).reduce((a,x)=>a+Number(x.amount||0),0)+supplierPayouts+purchasePayments+refundPayouts,opening=Number($(\"cashOpening\")?.value||0),counted=Number($(\"cashCounted\")?.value||0),expected=opening+received-spent;");
  else if(!h.includes("const cashReceived=cashSales+cashDebt,digitalReceived=digitalSales+digitalDebt"))throw Error('Cash closing calculation anchor mismatch');
- if(count("||'<tr><td colspan=\"4\">မှတ်တမ်းမရှိသေးပါ</td></tr>';updateCashPreview()}")!==1)throw Error('Accounting audit render anchor mismatch');
- h=h.replace("||'<tr><td colspan=\"4\">မှတ်တမ်းမရှိသေးပါ</td></tr>';updateCashPreview()}","||'<tr><td colspan=\"4\">မှတ်တမ်းမရှိသေးပါ</td></tr>';if(window.akRenderAccountingAudit)window.akRenderAccountingAudit();updateCashPreview()}");
+ const auditCenterTail='renderAuditCenter();renderBackupCenter();updateCashPreview()}';
+ if(count(auditCenterTail)===1)h=h.replace(auditCenterTail,'renderAuditCenter();renderBackupCenter();if(window.akRenderAccountingAudit)window.akRenderAccountingAudit();updateCashPreview()}');
+ else {
+  if(count("||'<tr><td colspan=\"4\">မှတ်တမ်းမရှိသေးပါ</td></tr>';updateCashPreview()}")!==1)throw Error('Accounting audit render anchor mismatch');
+  h=h.replace("||'<tr><td colspan=\"4\">မှတ်တမ်းမရှိသေးပါ</td></tr>';updateCashPreview()}","||'<tr><td colspan=\"4\">မှတ်တမ်းမရှိသေးပါ</td></tr>';if(window.akRenderAccountingAudit)window.akRenderAccountingAudit();updateCashPreview()}");
+ }
  const refundAuditCount=count('amount:sale.total,reason');
  if(refundAuditCount!==2)throw Error('Refund audit amount anchor mismatch: '+refundAuditCount);
  h=h.replaceAll('amount:sale.total,reason','amount:Number(sale.paid||0),total:Number(sale.total||0),reason');

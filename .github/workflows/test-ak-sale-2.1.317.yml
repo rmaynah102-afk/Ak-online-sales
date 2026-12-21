@@ -132,41 +132,41 @@ jobs:
           if (!html.includes('existing.has(key)')) throw new Error('CSV import must reject duplicate existing SKUs.');
           console.log('Purchase-order receiving, accounting separation, bulk CSV and logout checks passed.');
           NODE
-      - name: Verify product photo upload, secure shop sharing and thumbnails
+      - name: Verify Spark-compatible product photo saving, secure shop sharing and thumbnails
         run: |
           node <<'NODE'
           const fs = require('node:fs');
           const html = fs.readFileSync('v2/index.html', 'utf8');
-          const storage = fs.readFileSync('storage.rules', 'utf8');
+          const rules = fs.readFileSync('firestore.rules', 'utf8');
           const required = [
             'id="pPhotoFile"',
             'id="pPhotoPreview"',
             'id="pPhotoStatus"',
             'async function compressProductPhoto',
             'async function uploadProductPhoto',
-            'firebase-storage-compat.js',
-            'https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js',
-            'shopProductPhotos/"+shopId+"/"+productId+"/main.jpg',
-            'data.imageUrl=await uploadProductPhoto(photoFile,id)',
+            'blob.size<=120*1024',
+            'reader.readAsDataURL(blob)',
+            'data.imageUrl=await uploadProductPhoto(photoFile,id);data.imagePath=""',
             'class="product-thumb"',
             'loading="lazy"',
             'setProductPhotoPreview(p.imageUrl||"")',
             'id="clearProductPhoto"',
             'productPhotoRemoveRequested=false',
-            'else if(productPhotoRemoveRequested)',
-            'သိမ်းလိုက်လျှင် ရှိပြီးသားပုံကို ဖယ်ရှားမည်။'
+            'else if(productPhotoRemoveRequested)'
           ];
-          for (const token of required) if (!html.includes(token)) throw new Error('Missing product-photo feature: ' + token);
+          for (const token of required) if (!html.includes(token)) throw new Error('Missing Spark product-photo feature: ' + token);
+          if (html.includes('loadProductPhotoStorage') || html.includes('firebase.storage()') ||
+              html.includes('shopProductPhotos/"+shopId')) {
+            throw new Error('Product photos must not require Firebase Storage on the Spark plan.');
+          }
+          if (!rules.includes('function validProductImageData(data)') ||
+              !rules.includes('data.imageUrl.size() <= 170000') ||
+              !rules.includes("collection != 'products' || validProductImageData(request.resource.data)")) {
+            throw new Error('Firestore product-photo size validation is missing.');
+          }
           const productTable = html.slice(html.indexOf('function renderProductTable'), html.indexOf('async function saveInlineProductField'));
           if (!html.includes('<th>ပုံ</th>') || !productTable.includes('p.imageUrl||""') || !productTable.includes('colspan="8"')) throw new Error('Product photo table layout is incomplete.');
-          if (!storage.includes('match /shopProductPhotos/{shopId}/{productId}/{fileName}') ||
-              !storage.includes('activeShopLicense(shopId)') ||
-              !storage.includes('activeShopMember(shopId)') ||
-              !storage.includes("data.role in ['owner','manager']") ||
-              !storage.includes("request.resource.contentType == 'image/jpeg'")) {
-            throw new Error('Shared product photo Storage rules are missing required shop/role checks.');
-          }
-          console.log('Product photo picker, compression, upload, preview, shared thumbnails and shop-role Storage rules passed.');
+          console.log('Spark Firestore product photo compression, save, preview, shared thumbnails and rules passed.');
           NODE
       - name: Verify direct ESC/POS Bluetooth, Wi-Fi and USB OTG printing
         run: |

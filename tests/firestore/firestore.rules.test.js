@@ -12,6 +12,7 @@ const {
   getDocs,
   collection,
   setDoc,
+  updateDoc,
   deleteDoc,
   writeBatch,
   Timestamp,

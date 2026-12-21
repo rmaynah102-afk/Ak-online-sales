@@ -82,7 +82,10 @@ jobs:
           if (!html.includes('id="newExpiry"') || !html.includes('async function createOwnerInvitesDirectly(email,secondEmail,shopName,industryType,expiryDate)') || !html.includes('await createOwnerInvitesDirectly(email,secondEmail,shopName,$("shopIndustry").value,expiryDate)') || !html.includes('id="secondOwnerEmail"')) throw new Error('Google-only shop-owner invitation with optional second Gmail is missing');
           if (!functions.includes('exports.createShopOwnerAccount') || !functions.includes('exports.claimOwnerProvisioning') || !functions.includes('sign_in_provider !== "google.com"')) throw new Error('Google-only owner provisioning and claim flow is missing');
           if (!functions.includes('if (secondEmail && (!/^[^ @]+@[^ @]+[.][^ @]+$/.test(secondEmail)')) throw new Error('Second owner Gmail must be optional');
-          if (!html.includes('httpsCallable("createShopOwnerAccount")') || !html.includes('httpsCallable("claimOwnerProvisioning")')) throw new Error('Owner invitation and claims must use secure server functions');
+          if (!html.includes('await ensureCapacity()') || !html.includes('tx.set(inviteRef') ||
+              !html.includes('tx.update(inviteRef') || !html.includes('tx.update(capacityRef')) {
+            throw new Error('Owner invitations and claims must use secure Firestore transactions on Spark.');
+          }
           if (!functions.includes('async function setShopMemberOwnerClaims(uid, shopId)') || !functions.includes('await setShopMemberOwnerClaims(context.auth.uid, shopId)')) throw new Error('Secondary owner must keep primary shop tenant ID on every Google login');
           const staffClaim = functions.slice(functions.indexOf('exports.claimShopInviteCode'), functions.indexOf('exports.listShopStaff'));
           if (!staffClaim.includes('sign_in_provider !== "google.com"') || !staffClaim.includes('existingMember.role === "owner"') || !staffClaim.includes('pendingOwnerInvites') || !staffClaim.includes('license.status !== "pending_payment"')) throw new Error('Staff claim must verify Google, protect owner role and clear only pending trial licenses');

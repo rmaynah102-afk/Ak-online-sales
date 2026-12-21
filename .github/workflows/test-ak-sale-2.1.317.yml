@@ -11,6 +11,7 @@ on:
       - "firebase-config.js"
       - "cloudflare/**"
       - "firestore.rules"
+      - "storage.rules"
       - "tests/firestore/**"
       - ".github/workflows/test-ak-sale-2.1.317.yml"
       - ".github/workflows/build-ak-sale-pos-v2-apk.yml"

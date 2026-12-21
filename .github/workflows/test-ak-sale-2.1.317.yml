@@ -79,9 +79,30 @@ jobs:
           if (!functions.includes('async function setShopMemberOwnerClaims(uid, shopId)') || !functions.includes('await setShopMemberOwnerClaims(context.auth.uid, shopId)')) throw new Error('Secondary owner must keep primary shop tenant ID on every Google login');
           const staffClaim = functions.slice(functions.indexOf('exports.claimShopInviteCode'), functions.indexOf('exports.listShopStaff'));
           if (!staffClaim.includes('sign_in_provider !== "google.com"') || !staffClaim.includes('existingMember.role === "owner"') || !staffClaim.includes('pendingOwnerInvites') || !staffClaim.includes('license.status !== "pending_payment"')) throw new Error('Staff claim must verify Google, protect owner role and clear only pending trial licenses');
-          if (!html.includes('id="ownerShopEditPanel"') || !html.includes('data-edit-shop-profile') || !html.includes('httpsCallable("updateShopAccountProfile")') || !functions.includes('exports.updateShopAccountProfile')) throw new Error('Direct per-shop editing in Platform Owner APK is missing');
-          if (!html.includes('httpsCallable("updateCompanyShopExpiry")') || !html.includes('httpsCallable("setPlatformUserAccess")')) throw new Error('License expiry and suspend controls must use audited server callables');
-          console.log('Single Google login, automatic role routing, optional second owner, staff security, direct account editing and logout checks passed.');
+          const inviteStart = html.indexOf('async function createOwnerInvitesDirectly(');
+          const inviteEnd = html.indexOf('$("createShopBtn").onclick=', inviteStart);
+          const claimStart = html.indexOf('async function claimOwnerInvite(');
+          const claimEnd = html.indexOf('async function loadLocalFirebaseScript(', claimStart);
+          const inviteCode = html.slice(inviteStart, inviteEnd);
+          const claimCode = html.slice(claimStart, claimEnd);
+          const editStart = html.indexOf('$("saveOwnerShopEdit").onclick=async()=>{');
+          const editEnd = html.indexOf('$("licensePrev").onclick=', editStart);
+          const editCode = html.slice(editStart, editEnd);
+          const renewStart = html.indexOf('window.renewLicense=async id=>{');
+          const renewEnd = html.indexOf('window.toggleLicense=async id=>{', renewStart);
+          const renewCode = html.slice(renewStart, renewEnd);
+          const toggleStart = html.indexOf('window.toggleLicense=async id=>{');
+          const toggleEnd = html.indexOf('async function loadShopBranches(){', toggleStart);
+          const toggleCode = html.slice(toggleStart, toggleEnd);
+          if (!html.includes('id="ownerShopEditPanel"') || !html.includes('data-edit-shop-profile') ||
+              !inviteCode.includes('db.runTransaction') || inviteCode.includes('httpsCallable(') ||
+              !claimCode.includes('db.runTransaction') || claimCode.includes('httpsCallable(') ||
+              !editCode.includes('db.collection("licenses").doc(uid).update') ||
+              !renewCode.includes('db.collection("licenses").doc(id).update') ||
+              !toggleCode.includes('tx.update(licenseRef') || !toggleCode.includes('tx.update(capacityRef')) {
+            throw new Error('Owner invitations, claims, shop profile, renewal and access control must use secure Spark Firestore transactions.');
+          }
+          console.log('Spark-only primary owner invitation/claim, direct account editing, expiry, suspend/reactivate and staff security checks passed.');
           NODE
       - name: Verify purchase order, stock receiving, CSV and logout repairs
         run: |

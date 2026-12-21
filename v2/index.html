@@ -986,11 +986,13 @@ async function loadShopProfile(){
  try{
   const snap=await col("settings").doc("shopProfile").get();
   window.akShopProfile=snap.exists?(snap.data()||{}):{};
+  if(typeof window.akShopProfile.logoDataUrl==="string"&&window.akShopProfile.logoDataUrl.startsWith("data:image/jpeg;base64,")){
+   window.akShopProfile.logoUrl=window.akShopProfile.logoDataUrl;
+  }else{
+   window.akShopProfile.logoUrl="";
+   if(window.akShopProfile.logoPath)console.warn("Legacy Storage logo is unavailable on Spark; reselect it to migrate to Firestore.");
+  }
   applyShopTheme(window.akShopProfile.themeId);
-  if(window.akShopProfile.logoPath){
-   try{const storage=await loadProductPhotoStorage();window.akShopProfile.logoUrl=await storage.ref().child(window.akShopProfile.logoPath).getDownloadURL()}
-   catch(logoError){window.akShopProfile.logoUrl="";console.warn("Shop logo load failed",logoError)}
-  }else window.akShopProfile.logoUrl="";
   const code=currencyCode(),currencyEditable=staffRole==="owner";
   let historyLocked=window.akShopProfile.currencyLocked===true;
   if(!historyLocked&&(staffRole==="owner"||staffRole==="manager")){
@@ -1003,17 +1005,15 @@ async function loadShopProfile(){
   $("profileShopName").value=window.akShopProfile.shopName||"";
   $("profileShopAddress").value=window.akShopProfile.address||"";
   $("profileShopPhone").value=window.akShopProfile.phone||"";
-  $("profileTheme").value=applyShopTheme(window.akShopProfile.themeId);
+  $("profileTheme").value="black-gold";
   $("profileShopLogoPreview").src=window.akShopProfile.logoUrl||"";
   $("profileShopLogoPreview").classList.toggle("hidden",!window.akShopProfile.logoUrl);
-  $("profileShopLogoHint").textContent=window.akShopProfile.logoUrl?"Cloud Logo အသုံးပြုနေသည်။":"Logo မတင်ရသေးပါ။";
+  $("profileShopLogoHint").textContent=window.akShopProfile.logoUrl?"Firestore Cloud ထဲတွင် သိမ်းထားသည်။":(window.akShopProfile.logoPath?"Logo အဟောင်းကို ပြန်ရွေးပြီး သိမ်းပါ။":"Logo မတင်ရသေးပါ။");
   $("profileCurrency").value=code;
   $("profileCnyRate").value=Number(window.akShopProfile.cnyToMmk||0)||"";
   $("profileCurrency").disabled=!currencyEditable||historyLocked;
   $("profileCnyRate").disabled=!currencyEditable;
-  $("currencyHelp").textContent=(historyLocked
-   ?"ကုန်ပစ္စည်း/အရောင်း/အဝယ်စာရင်း ရှိပြီးဖြစ်သောကြောင့် အခြေခံငွေကြေးကို ပြောင်းလဲ၍ မရပါ။ "
-   :"")+
+  $("currencyHelp").textContent=(historyLocked?"ကုန်ပစ္စည်း/အရောင်း/အဝယ်စာရင်း ရှိပြီးဖြစ်သောကြောင့် အခြေခံငွေကြေးကို ပြောင်းလဲ၍ မရပါ။ ":"")+
    "အခြေခံငွေကြေး: "+currencyLabel()+". ညွှန်းနှုန်းသည် ၁ CNY = "+(Number(window.akShopProfile.cnyToMmk||0)||"မသတ်မှတ်ရသေး")+" MMK ဖြစ်ပြီး ကိုယ်တိုင်သတ်မှတ်သော reference rate သာဖြစ်သည်။";
   $("footerCurrency").textContent=currencyLabel();document.querySelectorAll(".currencyShort").forEach(el=>el.textContent=currencyCode());
   if(window.akShopProfile.shopName)$("shopTitle").textContent=window.akShopProfile.shopName;
@@ -1024,38 +1024,43 @@ $("saveShopProfile").onclick=async()=>{
  const b=$("saveShopProfile");if(b.disabled)return;b.disabled=true;
  try{
   if(!(staffRole==="owner"||staffRole==="manager"))throw Error("ဆိုင်အချက်အလက်ပြင်ခွင့် မရှိပါ။");
+  const currencyEditable=staffRole==="owner";
   const p={
-   shopName:$("profileShopName").value.trim(),
-   address:$("profileShopAddress").value.trim(),
-   phone:$("profileShopPhone").value.trim(),
-   themeId:"midnight-gold",
-   logoPath:window.akShopProfile.logoPath||"",
-   currencyCode:$("profileCurrency").value,
-   cnyToMmk:Number($("profileCnyRate").value||0)
+   shopName:$("profileShopName").value.trim(),address:$("profileShopAddress").value.trim(),
+   phone:$("profileShopPhone").value.trim(),themeId:"black-gold",
+   logoPath:window.akShopProfile.logoPath||"",logoDataUrl:window.akShopProfile.logoDataUrl||"",
+   currencyCode:currencyEditable?$("profileCurrency").value:currencyCode(),
+   cnyToMmk:currencyEditable?Number($("profileCnyRate").value||0):Number(window.akShopProfile.cnyToMmk||0)
   };
-  if(!p.shopName)throw Error("ဆိုင်အမည် ဖြည့်ပါ။");
+  if(p.shopName.length<2)throw Error("ဆိုင်အမည် အနည်းဆုံး ၂ လုံး ဖြည့်ပါ။");
   if(p.shopName.length>100||p.address.length>250||p.phone.length>40)throw Error("ဆိုင်အချက်အလက် အရှည်ကန့်သတ်ချက် ကျော်နေပါသည်။");
+  if(!["MMK","CNY"].includes(p.currencyCode))throw Error("အခြေခံငွေကြေးကို MMK သို့မဟုတ် CNY ရွေးပါ။");
   if(p.currencyCode==="CNY"&&p.cnyToMmk<=0)throw Error("CNY အခြေခံငွေကြေး သုံးမည်ဆိုပါက ၁ CNY = MMK ညွှန်းနှုန်းကို ကိုယ်တိုင်ထည့်ပါ။");
   if(p.cnyToMmk<0||p.cnyToMmk>100000000)throw Error("ငွေလဲနှုန်း မမှန်ပါ။");
+  const [productHistory,saleHistory,purchaseHistory]=await Promise.all([
+   col("products").limit(1).get(),col("sales").limit(1).get(),col("purchases").limit(1).get()
+  ]);
+  const historyLocked=window.akShopProfile.currencyLocked===true||!productHistory.empty||!saleHistory.empty||!purchaseHistory.empty;
+  if(historyLocked&&p.currencyCode!==currencyCode())throw Error("စာရင်းရှိပြီးဖြစ်သောကြောင့် အခြေခံငွေကြေးကို ပြောင်း၍မရပါ။");
+  p.currencyLocked=historyLocked;
   const logoFile=$("profileShopLogoFile").files?.[0];
-  if(logoFile){const uploaded=await uploadShopLogo(logoFile);p.logoPath=uploaded.path;window.akShopProfile.logoUrl=uploaded.url}
-  const oldLogoPath=window.akShopProfile.logoPath||"";
-  if(shopLogoRemoveRequested){p.logoPath="";window.akShopProfile.logoUrl=""}
-  const result=await firebase.functions().httpsCallable("updateShopProfile")(p);
-  if(!result.data?.ok)throw Error("Server မှ ဆိုင်အချက်အလက် သိမ်းဆည်းမှု အတည်ပြုချက် မရပါ။");
-  if(shopLogoRemoveRequested&&oldLogoPath){try{const storage=await loadProductPhotoStorage();await storage.ref().child(oldLogoPath).delete()}catch(deleteError){console.warn("Old shop logo cleanup failed",deleteError)}}
-  window.akShopProfile={...window.akShopProfile,...p,currencyLocked:result.data.currencyLocked};
+  if(logoFile){p.logoDataUrl=await makeShopLogoDataUrl(logoFile);p.logoPath=""}
+  if(shopLogoRemoveRequested){p.logoDataUrl="";p.logoPath=""}
+  p.updatedAt=firebase.firestore.FieldValue.serverTimestamp();p.updatedBy=user.uid;
+  await col("settings").doc("shopProfile").set(p,{merge:true});
+  window.akShopProfile={...window.akShopProfile,...p,logoUrl:p.logoDataUrl||""};
+  try{await writeAudit("shop.profile.updated",{shopName:p.shopName,currencyCode:p.currencyCode,logoUpdated:!!logoFile,logoRemoved:shopLogoRemoveRequested})}catch(auditError){console.warn("Shop profile saved; audit skipped:",auditError)}
   applyShopTheme(p.themeId);shopLogoRemoveRequested=false;$("profileShopLogoFile").value="";
   $("profileShopLogoPreview").src=window.akShopProfile.logoUrl||"";
   $("profileShopLogoPreview").classList.toggle("hidden",!window.akShopProfile.logoUrl);
-  $("profileShopLogoHint").textContent=window.akShopProfile.logoUrl?"Cloud Logo အသုံးပြုနေသည်။":"Logo မတင်ရသေးပါ။";
+  $("profileShopLogoHint").textContent=window.akShopProfile.logoUrl?"Firestore Cloud ထဲတွင် သိမ်းထားသည်။":"Logo မတင်ရသေးပါ။";
   $("shopTitle").textContent=p.shopName;
   $("receiptShopName").value=p.shopName;$("receiptAddress").value=p.address;$("receiptPhone").value=p.phone;
   $("footerCurrency").textContent=currencyLabel();document.querySelectorAll(".currencyShort").forEach(el=>el.textContent=currencyCode());
-  $("profileCurrency").disabled=staffRole!=="owner"||result.data.currencyLocked===true;
-  $("currencyHelp").textContent=(result.data.currencyLocked?"စာရင်းများရှိနေသဖြင့် အခြေခံငွေကြေးကို ထပ်မံပြောင်း၍မရပါ။ ":"")+
+  $("profileCurrency").disabled=staffRole!=="owner"||p.currencyLocked===true;
+  $("currencyHelp").textContent=(p.currencyLocked?"စာရင်းများရှိနေသဖြင့် အခြေခံငွေကြေးကို ထပ်မံပြောင်း၍မရပါ။ ":"")+
    "အခြေခံငွေကြေး: "+currencyLabel()+". ညွှန်းနှုန်း: ၁ CNY = "+(p.cnyToMmk||"မသတ်မှတ်ရသေး")+" MMK (manual reference rate).";
-  $("shopProfileStatus").textContent="ဆိုင်အချက်အလက်နှင့် အခြေခံငွေကြေး သိမ်းပြီးပါပြီ။ ရှိပြီးသားမှတ်တမ်း၏ ငွေကြေးတန်ဖိုးကို အလိုအလျောက် မပြောင်းပါ။";
+  $("shopProfileStatus").textContent="ဆိုင်အချက်အလက်နှင့် Logo ကို Firestore Cloud ထဲတွင် သိမ်းပြီးပါပြီ။";
   receiptLoadForm();
  }catch(e){$("shopProfileStatus").textContent="သိမ်းမရပါ: "+errText(e)}
  finally{b.disabled=false}

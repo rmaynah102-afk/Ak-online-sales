@@ -900,8 +900,10 @@ $("saveShopProfile").onclick=async()=>{
   if(p.cnyToMmk<0||p.cnyToMmk>100000000)throw Error("ငွေလဲနှုန်း မမှန်ပါ။");
   const logoFile=$("profileShopLogoFile").files?.[0];
   if(logoFile){const uploaded=await uploadShopLogo(logoFile);p.logoPath=uploaded.path;window.akShopProfile.logoUrl=uploaded.url}
-  if(shopLogoRemoveRequested)p.logoPath="";
+  const oldLogoPath=window.akShopProfile.logoPath||"";
+  if(shopLogoRemoveRequested){p.logoPath="";window.akShopProfile.logoUrl=""}
   const result=await firebase.functions().httpsCallable("updateShopProfile")(p);
+  if(shopLogoRemoveRequested&&oldLogoPath){try{const storage=await loadProductPhotoStorage();await storage.ref().child(oldLogoPath).delete()}catch(deleteError){console.warn("Old shop logo cleanup failed",deleteError)}}
   if(!result.data?.ok)throw Error("Server မှ ဆိုင်အချက်အလက် သိမ်းဆည်းမှု အတည်ပြုချက် မရပါ။");
   window.akShopProfile={...window.akShopProfile,...p,currencyLocked:result.data.currencyLocked};
   applyShopTheme(p.themeId);shopLogoRemoveRequested=false;$("profileShopLogoFile").value="";
@@ -1675,7 +1677,7 @@ $("restoreData").onclick=async()=>{
   const put=async(ref,data)=>{batch.set(ref,data);ops++;restored++;if(ops>=400)await flush()};
   if(d.shopProfile||d.receiptSettings){
    const saved=d.shopProfile||{},receiptSettings=d.receiptSettings||saved.receiptSettings||window.akShopProfile.receiptSettings||null;
-   const profilePayload={shopName:String(saved.shopName||window.akShopProfile.shopName||"ဆိုင်အမည်"),address:String(saved.address??window.akShopProfile.address??""),phone:String(saved.phone??window.akShopProfile.phone??""),themeId:String(saved.themeId||window.akShopProfile.themeId||"blue-gold"),logoPath:String(saved.logoPath??window.akShopProfile.logoPath??""),currencyCode:currencyCode(),cnyToMmk:Number(window.akShopProfile.cnyToMmk||0),receiptSettings};
+   const profilePayload={shopName:String(saved.shopName||window.akShopProfile.shopName||"ဆိုင်အမည်"),address:String(saved.address??window.akShopProfile.address??""),phone:String(saved.phone??window.akShopProfile.phone??""),themeId:String(saved.themeId||window.akShopProfile.themeId||"blue-gold"),logoPath:String(saved.logoPath??window.akShopProfile.logoPath??""),currencyCode:(products.length||sales.length||purchases.length)?currencyCode():String(saved.currencyCode||currencyCode()),cnyToMmk:(products.length||sales.length||purchases.length)?Number(window.akShopProfile.cnyToMmk||0):Number(saved.cnyToMmk||window.akShopProfile.cnyToMmk||0),receiptSettings};
    const result=await firebase.functions().httpsCallable("updateShopProfile")(profilePayload);
    if(!result.data?.ok)throw Error("ဆိုင် Profile / ဘောင်ချာ Setting ပြန်သိမ်းမရပါ။");
   }
@@ -1880,7 +1882,7 @@ async function buildReceiptEscPos(s,paper="80mm"){
  const cfg=receiptConfig(),width=paper==="58mm"?384:576,pad=Math.max(8,Math.round((Number(cfg.margin)||3)*4)),contentWidth=width-pad*2,canvas=document.createElement("canvas");canvas.width=width;canvas.height=100;
  let ctx=canvas.getContext("2d");if(!ctx)throw Error("Receipt Canvas မရပါ");
  let logoImage=null;
- const logoSource=cfg.logo||cfg.logoUrl||window.akShopProfile?.logoUrl||"";if(logoSource){logoImage=await new Promise(resolve=>{const im=new Image();im.onload=()=>resolve(im);im.onerror=()=>resolve(null);im.src=logoSource})}
+ const logoSource=window.akShopProfile?.logoUrl||cfg.logoUrl||cfg.logo||"";if(logoSource){logoImage=await new Promise(resolve=>{const im=new Image();im.onload=()=>resolve(im);im.onerror=()=>resolve(null);im.src=logoSource})}
  const lines=[],scale=cfg.font==="small"?.82:cfg.font==="large"?1.18:1;
  const push=(text,size=20,bold=false,align="left")=>lines.push({text:String(text??""),size:Math.round(size*scale),bold,align});
  const wrap=(text,size,bold=false)=>{ctx.font=(bold?"bold ":"")+Math.round(size*scale)+"px 'Noto Sans Myanmar',Arial,sans-serif";const parts=typeof Intl.Segmenter==="function"?Array.from(new Intl.Segmenter("my",{granularity:"grapheme"}).segment(String(text??"")),x=>x.segment):Array.from(String(text??""));let line="";for(const p of parts){if(line&&ctx.measureText(line+p).width>contentWidth){push(line,size,bold);line=p}else line+=p}if(line)push(line,size,bold)};
@@ -1888,7 +1890,7 @@ async function buildReceiptEscPos(s,paper="80mm"){
  wrap(cfg.shopName||"AK Hardware & Electrical",27,true);if(cfg.address)wrap(cfg.address,16);if(cfg.phone)wrap("ဖုန်း: "+cfg.phone,16);push("--------------------------------",17,false,"center");
  wrap(s.receiptTitle||"အရောင်းဘောင်ချာ",20,true);wrap("ဘောင်ချာ: "+String(s.id||"").slice(-10),18,true);wrap("ရက်စွဲ: "+date.toLocaleString(),16);wrap("ဆိုင်ခွဲ: "+(s.branchName||"ပင်မဆိုင်"),16);wrap("ဖောက်သည်: "+(s.customer||"လက်ငင်း"),16);wrap("Cashier: "+(s.cashier||user?.displayName||user?.email||staffRole),16);
  push("--------------------------------",17,false,"center");items.forEach(it=>{wrap(it.name||it.productName||"ပစ္စည်း",18,true);wrap(Number(it.qty||0)+" "+(it.unit||"ခု")+" × "+money(it.price||0)+" = "+money(it.total??(Number(it.qty||0)*Number(it.price||0))),17)});
- push("--------------------------------",17,false,"center");wrap("စုစုပေါင်း: "+money(s.subtotal??s.total),18);if(s.discount)wrap("လျှော့ဈေး: "+money(s.discount),17);wrap("ကျသင့်ငွေ: "+money(s.total),20,true);wrap("ပေးချေပြီး: "+money(s.paid),18);wrap("ကျန်ငွေ: "+money(s.due),18,true);const referenceEquivalent=moneyEquivalent(s.total);if(referenceEquivalent)wrap("အခြားငွေကြေးညွှန်းတန်ဖိုး: "+referenceEquivalent+" (manual rate)",15);push(cfg.footer||s.receiptFooter||"ကျေးဇူးတင်ပါသည်",18,true,"center");
+ push("--------------------------------",17,false,"center");wrap("စုစုပေါင်း: "+money(s.subtotal??s.total),18);if(s.discount)wrap("လျှော့ဈေး: "+money(s.discount),17);wrap("ကျသင့်ငွေ: "+money(s.total),20,true);wrap("ပေးချေပြီး: "+money(s.paid),18);wrap("ကျန်ငွေ: "+money(s.due),18,true);const referenceEquivalent=moneyEquivalent(s.total);if(referenceEquivalent)wrap("အခြားငွေကြေးညွှန်းတန်ဖိုး: "+referenceEquivalent+" (manual rate)",15);push(s.receiptFooter||cfg.footer||"ကျေးဇူးတင်ပါသည်",18,true,"center");
  let height=24+(logoImage?88:0);for(const l of lines){ctx.font=(l.bold?"bold ":"")+l.size+"px 'Noto Sans Myanmar',Arial,sans-serif";height+=l.size+12}height+=36;canvas.height=height;ctx=canvas.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,width,height);ctx.fillStyle="#000";let y=22;
  if(logoImage){const scaleLogo=Math.min(150/logoImage.width,68/logoImage.height,1),lw=logoImage.width*scaleLogo,lh=logoImage.height*scaleLogo;ctx.drawImage(logoImage,(width-lw)/2,y,lw,lh);y+=78}
  for(const l of lines){ctx.font=(l.bold?"bold ":"")+l.size+"px 'Noto Sans Myanmar',Arial,sans-serif";const w=ctx.measureText(l.text).width,x=l.align==="center"?Math.max(pad,(width-w)/2):pad;ctx.fillText(l.text,x,y);y+=l.size+12}
@@ -1914,7 +1916,7 @@ function receiptConfig(){
 function receiptReadForm(){
  const paper=$("receiptPaper").value,width=Number($("receiptWidth").value)||80,height=Number($("receiptHeight").value)||0,margin=Number($("receiptMargin").value)||0,copies=Math.min(5,Math.max(1,Number($("receiptCopies").value)||1));
  if(width<30||width>300||height<0||height>1000||margin>30)throw Error("စာရွက်အရွယ်အစားနှင့် အနားလွတ်ကို မှန်ကန်စွာ ဖြည့်ပါ။");
- return {paper,width,height,margin,font:$("receiptFont").value,orientation:$("receiptOrientation").value,copies,design:$("receiptDesign").value||"classic",footer:$("receiptFooter").value.trim()||"ဝယ်ယူအားပေးမှုအတွက် ကျေးဇူးတင်ပါသည်။",shopName:$("receiptShopName").value.trim()||window.akShopProfile?.shopName||"ဆိုင်အမည်",address:$("receiptAddress").value.trim()||window.akShopProfile?.address||"",phone:$("receiptPhone").value.trim()||window.akShopProfile?.phone||"",logo:receiptConfig().logo||window.akShopProfile?.logoUrl||"",qr:$("receiptQr").value};
+ return {paper,width,height,margin,font:$("receiptFont").value,orientation:$("receiptOrientation").value,copies,design:$("receiptDesign").value||"classic",footer:$("receiptFooter").value.trim()||"ဝယ်ယူအားပေးမှုအတွက် ကျေးဇူးတင်ပါသည်။",shopName:$("receiptShopName").value.trim()||window.akShopProfile?.shopName||"ဆိုင်အမည်",address:$("receiptAddress").value.trim()||window.akShopProfile?.address||"",phone:$("receiptPhone").value.trim()||window.akShopProfile?.phone||"",logo:window.akShopProfile?.logoUrl||receiptConfig().logo||"",qr:$("receiptQr").value};
 }
 function receiptLoadForm(){
  const c=receiptConfig();$("receiptPaper").value=c.paper||"80mm";$("receiptWidth").value=c.width||80;$("receiptHeight").value=c.height||0;$("receiptMargin").value=c.margin??3;$("receiptDesign").value=c.design||"classic";$("receiptFont").value=c.font||"normal";$("receiptOrientation").value=c.orientation||"portrait";$("receiptCopies").value=c.copies||1;$("receiptShopName").value=c.shopName||window.akShopProfile?.shopName||"";$("receiptAddress").value=c.address||window.akShopProfile?.address||"";$("receiptPhone").value=c.phone||window.akShopProfile?.phone||"";$("receiptFooter").value=c.footer||"ဝယ်ယူအားပေးမှုအတွက် ကျေးဇူးတင်ပါသည်။";$("receiptQr").value=c.qr||"yes";

@@ -1,5 +1,25 @@
 # AK Sale Software · AK Shopping Markets
 
+## AK Company · Official AK Sale Download
+
+**AK Sale Professional 2.1.317 — Signed Android APK**
+
+- **Direct download (no GitHub sign-in required):** https://github.com/rmaynah102-afk/Ak-online-sales/releases/latest/download/app-release.apk
+- **Release details and version history:** https://github.com/rmaynah102-afk/Ak-online-sales/releases/latest
+- **Android package:** `com.ak.hardware.sales`
+- **SHA-256:** `b74ec1ecff475475213adec5c7ec0beccadc75e1a495cce9ec0bd6b89d0ccb71`
+
+### Installation and distribution
+
+1. Download the APK using the direct link above.
+2. On Android, open the downloaded APK. If prompted, allow installation from that browser or file manager, then continue installation.
+3. Open AK Sale and sign in using the account details issued by the platform owner.
+4. Share the direct download link with shop owners through Viber, Messenger or Telegram. Users should download only from this official repository release link.
+
+**Release integrity:** The APK was built as a signed release from source commit `d7fcdc9ed2f7e4f8462cf6672de88d497a97917e`. Matching automated regression tests and the Android release build completed successfully. Physical printer compatibility and real-device operational testing remain separate checks.
+
+---
+
 Myanmar-first shop POS and public product market for hardware, electrical and general retail/wholesale shops.
 
 ## အသုံးပြုနည်းလမ်းညွှန်

@@ -1879,9 +1879,17 @@ $("restoreData").onclick=async()=>{
   const put=async(ref,data)=>{batch.set(ref,data);ops++;restored++;if(ops>=400)await flush()};
   if(d.shopProfile||d.receiptSettings){
    const saved=d.shopProfile||{},receiptSettings=d.receiptSettings||saved.receiptSettings||window.akShopProfile.receiptSettings||null;
-   const profilePayload={shopName:String(saved.shopName||window.akShopProfile.shopName||"ဆိုင်အမည်"),address:String(saved.address??window.akShopProfile.address??""),phone:String(saved.phone??window.akShopProfile.phone??""),themeId:"midnight-gold",logoPath:String(saved.logoPath??window.akShopProfile.logoPath??""),currencyCode:(products.length||sales.length||purchases.length)?currencyCode():String(saved.currencyCode||currencyCode()),cnyToMmk:(products.length||sales.length||purchases.length)?Number(window.akShopProfile.cnyToMmk||0):Number(saved.cnyToMmk||window.akShopProfile.cnyToMmk||0),receiptSettings};
-   const result=await firebase.functions().httpsCallable("updateShopProfile")(profilePayload);
-   if(!result.data?.ok)throw Error("ဆိုင် Profile / ဘောင်ချာ Setting ပြန်သိမ်းမရပါ။");
+   const profilePayload={
+    shopName:String(saved.shopName||window.akShopProfile.shopName||"ဆိုင်အမည်"),
+    address:String(saved.address??window.akShopProfile.address??""),phone:String(saved.phone??window.akShopProfile.phone??""),
+    themeId:"black-gold",logoPath:"",logoDataUrl:String(saved.logoDataUrl??window.akShopProfile.logoDataUrl??""),
+    currencyCode:(products.length||sales.length||purchases.length)?currencyCode():String(saved.currencyCode||currencyCode()),
+    cnyToMmk:(products.length||sales.length||purchases.length)?Number(window.akShopProfile.cnyToMmk||0):Number(saved.cnyToMmk||window.akShopProfile.cnyToMmk||0),
+    currencyLocked:window.akShopProfile.currencyLocked===true||products.length>0||sales.length>0||purchases.length>0,
+    receiptSettings,updatedAt:firebase.firestore.FieldValue.serverTimestamp(),updatedBy:user.uid
+   };
+   await col("settings").doc("shopProfile").set(profilePayload,{merge:true});
+   window.akShopProfile={...window.akShopProfile,...profilePayload,logoUrl:profilePayload.logoDataUrl||""};
   }
   for(const key of keys){
    for(const raw of (d[key]||[])){

@@ -145,6 +145,7 @@ jobs:
             'async function compressProductPhoto',
             'async function uploadProductPhoto',
             'firebase-storage-compat.js',
+            'https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js',
             'shopProductPhotos/"+shopId+"/"+productId+"/main.jpg',
             'data.imageUrl=await uploadProductPhoto(photoFile,id)',
             'class="product-thumb"',

@@ -1268,4 +1268,39 @@ describe("Sale discount authorization", () => {
     }
   });
 
+
+  it('allows verified secondary shop owners with owner claims to manage their linked shop data', async () => {
+    await seedLicense('shop-a');
+    const secondaryOwner = testEnv.authenticatedContext('secondary-owner', {
+      email: 'secondary@example.com', email_verified: true, shopId: 'shop-a', shopRole: 'owner',
+      firebase: { sign_in_provider: 'google.com' },
+    }).firestore();
+    const productRef = doc(secondaryOwner, 'shops', 'shop-a', 'pos', 'products', 'records', 'p1');
+    const profileRef = doc(secondaryOwner, 'shops', 'shop-a', 'pos', 'settings', 'records', 'shopProfile');
+    await assertSucceeds(setDoc(productRef, { name: 'Linked shop product', stock: 4 }));
+    await assertSucceeds(setDoc(profileRef, {
+      shopName: 'Linked shop', address: '', phone: '', themeId: 'black-gold',
+      currencyCode: 'MMK', currencyLocked: false, logoDataUrl: ''
+    }));
+  });
+
+  it('restricts saved advertisement drafts to managers and shop owners', async () => {
+    await seedLicense('shop-a');
+    await seedMember('manager-a', 'shop-a', 'manager');
+    await seedMember('cashier-a', 'shop-a', 'cashier');
+    const manager = testEnv.authenticatedContext('manager-a', {
+      email: 'manager-a@example.com', email_verified: true,
+    }).firestore();
+    const cashier = testEnv.authenticatedContext('cashier-a', {
+      email: 'cashier-a@example.com', email_verified: true,
+    }).firestore();
+    const managerAd = doc(manager, 'shops', 'shop-a', 'pos', 'adCampaigns', 'records', 'draft-1');
+    const cashierAd = doc(cashier, 'shops', 'shop-a', 'pos', 'adCampaigns', 'records', 'draft-2');
+    await assertSucceeds(setDoc(managerAd, { headline: 'Seasonal offer', status: 'draft' }));
+    await assertSucceeds(updateDoc(managerAd, { status: 'published' }));
+    await assertSucceeds(deleteDoc(managerAd));
+    await assertFails(setDoc(cashierAd, { headline: 'Not allowed', status: 'draft' }));
+    await assertFails(getDoc(cashierAd));
+  });
+
 });

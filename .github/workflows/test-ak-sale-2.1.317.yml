@@ -374,7 +374,7 @@ jobs:
           const storage = fs.readFileSync('storage.rules', 'utf8');
           const requiredHtml = [
             'id="profileShopLogoFile"', 'id="profileShopLogoPreview"', 'id="profileTheme"',
-            'body[data-ak-theme="midnight-gold"]', 'var(--ak-gold)', 'shopBranding/"+shopId+"/logo.jpg',
+            'body[data-ak-theme="black-gold"]', 'var(--ak-gold)', 'shopBranding/"+shopId+"/logo.jpg',
             'id="receiptDesign"', 'id="receiptFooter"', 'design:$("receiptDesign").value',
             'receiptTitle=s.receiptTitle||"အရောင်းဘောင်ချာ"', 'async function printRefundReceipt',
             'refund.receipt_print', 'data-print-refund', 'id="auditCheckRows"', 'id="auditActionFilter"',
@@ -395,7 +395,7 @@ jobs:
             throw new Error('Restore must be merge-only and state that existing records are not deleted.');
           }
           for (const token of [
-            'const themeId = data.themeId', 'logoPath !== ("shopBranding/" + identity.shopId + "/logo.jpg")',
+            'const requestedThemeId = data.themeId', 'logoPath !== ("shopBranding/" + identity.shopId + "/logo.jpg")',
             'const allowed = ["paper","width","height","margin","font","orientation","copies","design","footer","shopName","address","phone","qr"]',
             'receiptSettings'
           ]) {
@@ -425,3 +425,36 @@ jobs:
             "./tests/firestore/node_modules/.bin/mocha tests/firestore/firestore.rules.test.js"
       - name: Run Cloudflare Worker authentication and provisioning tests
         run: node --test cloudflare/worker.test.mjs
+
+      - name: Verify Galaxy-style POS navigation, search, FOC and committed-sale printing
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const html = fs.readFileSync('v2/index.html', 'utf8');
+          const functions = fs.readFileSync('functions/index.js', 'utf8');
+          const nav = html.match(/<nav class="tabs no-print" id="tabs">([\s\S]*?)<\/nav>/)?.[1] || '';
+          const tabs = [...nav.matchAll(/data-tab="([^"]+)"/g)].map(match => match[1]);
+          if (tabs.length !== new Set(tabs).size) throw new Error('A menu tab appears more than once.');
+          for (const tab of tabs) if (!html.includes('id="tab-' + tab + '"')) throw new Error('Menu has no matching panel: ' + tab);
+          if (!tabs.includes('branches')) throw new Error('Branch navigation tab missing.');
+          if (!html.includes('section[id^=\\'tab-\\']')) throw new Error('Dynamic tab-to-panel routing missing.');
+          for (const label of ['အရောင်း POS နှင့် ငွေလက်ခံမှု','အဝယ်နှင့် ကုန်မှာယူမှု','ကုန်ပစ္စည်းနှင့် Stock စီမံမှု','စာရင်းကိုင်နှင့် ငွေကြေးစီမံမှု','အစီရင်ခံစာနှင့် စာရင်းစစ်']) {
+            if (!nav.includes(label)) throw new Error('Missing business menu group: ' + label);
+          }
+          for (const token of ['id="saleProductSearch"','function renderSaleProductOptions()','value="foc"','FOC ခွင့်ပြုချက်သည် ဆိုင်ရှင် / မန်နေဂျာတွင်သာ ရှိသည်။','isFoc:!!x.isFoc','option[value="foc"]']) {
+            if (!html.includes(token)) throw new Error('Missing POS control: ' + token);
+          }
+          const saleStart = html.indexOf('$("saveSale").onclick=async()=>{');
+          const saleEnd = html.indexOf('async function receivePurchaseOrder', saleStart);
+          const sale = html.slice(saleStart, saleEnd);
+          if (!sale.includes('const savedSaleRecord=') || !sale.includes('try{await reloadAll()}catch(reloadError)') || !sale.includes('await window.printSaleReceipt(saleRef.id,salePrintWindow)')) {
+            throw new Error('A committed sale must remain available for receipt printing if refresh fails.');
+          }
+          if (!html.includes('async function buildReceiptEscPos') || !html.includes('29,86,0') || !html.includes('for(let copy=0;copy<c.copies;copy++)')) {
+            throw new Error('Direct ESC/POS raster, cut and copy handling missing.');
+          }
+          const start = functions.indexOf('exports.updateShopProfile');
+          const end = functions.indexOf('exports.lockShopCurrencyOnFirstRecord', start);
+          if (!functions.slice(start, end).includes('const themeId = "black-gold"')) throw new Error('Server profile must normalize to black-gold.');
+          console.log('POS menu routing, FOC permission, searchable items, sale-save fallback and direct ESC/POS checks passed.');
+          NODE

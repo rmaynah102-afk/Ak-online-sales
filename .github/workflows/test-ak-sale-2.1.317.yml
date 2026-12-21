@@ -94,15 +94,24 @@ jobs:
           const toggleStart = html.indexOf('window.toggleLicense=async id=>{');
           const toggleEnd = html.indexOf('async function loadShopBranches(){', toggleStart);
           const toggleCode = html.slice(toggleStart, toggleEnd);
+          const branchStart = html.indexOf('async function loadShopBranches(){');
+          const branchEnd = html.indexOf('let shopRealtimeUnsub=', branchStart);
+          const branchCode = html.slice(branchStart, branchEnd);
+          const diagnosticStart = html.indexOf('async function akFlushDiagnosticQueue(){');
+          const diagnosticEnd = html.indexOf('async function akCopyDiagnostic(', diagnosticStart);
+          const diagnosticCode = html.slice(diagnosticStart, diagnosticEnd);
           if (!html.includes('id="ownerShopEditPanel"') || !html.includes('data-edit-shop-profile') ||
               !inviteCode.includes('db.runTransaction') || inviteCode.includes('httpsCallable(') ||
               !claimCode.includes('db.runTransaction') || claimCode.includes('httpsCallable(') ||
               !editCode.includes('db.collection("licenses").doc(uid).update') ||
               !renewCode.includes('db.collection("licenses").doc(id).update') ||
-              !toggleCode.includes('tx.update(licenseRef') || !toggleCode.includes('tx.update(capacityRef')) {
-            throw new Error('Owner invitations, claims, shop profile, renewal and access control must use secure Spark Firestore transactions.');
+              !toggleCode.includes('tx.update(licenseRef') || !toggleCode.includes('tx.update(capacityRef') ||
+              !branchCode.includes('collection("branches")') || branchCode.includes('httpsCallable(') ||
+              !diagnosticCode.includes('collection("supportReports")') || diagnosticCode.includes('httpsCallable(') ||
+              html.includes('firebase-functions-compat.js') || html.includes('firebase.functions().httpsCallable')) {
+            throw new Error('Core shop, staff, diagnostics, branch and owner operations must not depend on Firebase Functions on Spark.');
           }
-          console.log('Spark-only primary owner invitation/claim, direct account editing, expiry, suspend/reactivate and staff security checks passed.');
+          console.log('Spark-only owner invitation/claim, account editing, expiry, suspend/reactivate, branches, diagnostics and staff controls passed.');
           NODE
       - name: Verify purchase order, stock receiving, CSV and logout repairs
         run: |

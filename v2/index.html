@@ -1616,10 +1616,26 @@ function backupRestoreDates(value,key=""){
  if(typeof value==="string"&&/(At|Date|Time)$/.test(key)&&/^\d{4}-\d{2}-\d{2}T/.test(value)){const d=new Date(value);if(!Number.isNaN(d.getTime()))return d}
  return value;
 }
+function makeBackupSnapshot(label="manual"){
+ const profile={...(window.akShopProfile||{})};delete profile.logoUrl;
+ const receipt={...receiptConfig()};delete receipt.logo;delete receipt.logoUrl;
+ return {format:"AK-SALE-BACKUP",version:3,label,exportedAt:new Date().toISOString(),shopId,
+  products:backupSerialize(products),sales:backupSerialize(sales),purchases:backupSerialize(purchases),people:backupSerialize(people),expenses:backupSerialize(expenses),
+  stocktakes:backupSerialize(stocktakes),stockMovements:backupSerialize(stockMovements),refunds:backupSerialize(refunds),payments:backupSerialize(payments),
+  cashClosings:backupSerialize(cashClosings),auditLogs:backupSerialize(auditLogs),shopProfile:backupSerialize(profile),
+  receiptSettings:backupSerialize(receipt),printerProfiles:backupSerialize(printerRead())};
+}
+function downloadBackupFile(label="manual"){
+ const data=makeBackupSnapshot(label),serialized=JSON.stringify(data,null,2),blob=new Blob([serialized],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");
+ a.href=url;a.download="ak-sale-backup-"+(label==="before-restore"?"before-restore-":"")+new Date().toISOString().slice(0,10)+".json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);
+ localStorage.setItem("ak_pos_backup_meta_"+(shopId||user?.uid||"local"),JSON.stringify({at:new Date().toISOString(),sizeBytes:blob.size,label}));
+ renderBackupCenter();
+ return {sizeBytes:blob.size};
+}
 function validateBackupData(d){
  if(!d||typeof d!=="object"||Array.isArray(d))throw Error("Backup ဖိုင်ပုံစံ မမှန်ပါ။");
- if(d.format!=="AK-SALE-BACKUP"||Number(d.version)!==2)throw Error("AK Sale Backup Version 2 ဖိုင်သာ Restore လုပ်နိုင်ပါသည်။");
- if(!shopId||!d.shopId||String(d.shopId)!==String(shopId))throw Error("ဤ Backup သည် လက်ရှိဆိုင်၏ Backup မဟုတ်ပါ၊ သို့မဟုတ် ဆိုင် ID မပါသော Backup ဖြစ်နေသောကြောင့် Restore မလုပ်ပါ။");
+ if(d.format!=="AK-SALE-BACKUP"||![2,3].includes(Number(d.version)))throw Error("AK Sale Backup Version 2 သို့မဟုတ် 3 ဖိုင်သာ Restore လုပ်နိုင်ပါသည်။");
+ if(!shopId||!d.shopId||String(d.shopId)!==String(shopId))throw Error("ဤ Backup သည် လက်ရှိဆိုင်၏ Backup မဟုတ်ပါ။");
  const keys=["products","sales","purchases","people","expenses","stocktakes","stockMovements","refunds","payments","cashClosings","auditLogs"];
  let total=0;
  for(const key of keys){
@@ -1629,33 +1645,35 @@ function validateBackupData(d){
    if(raw.id!==undefined&&raw.id!==null&&(String(raw.id).length>1500||String(raw.id).includes("/")))throw Error(key+" ထဲတွင် မမှန်ကန်သော ID ရှိနေသည်။");
    if(key==="products"&&raw.cost!==undefined&&!Number.isFinite(Number(raw.cost)))throw Error("Product cost တန်ဖိုး မမှန်ပါ။");
    if(key==="sales"&&((raw.cost!==undefined&&!Number.isFinite(Number(raw.cost)))||(raw.profit!==undefined&&!Number.isFinite(Number(raw.profit)))))throw Error("Sale cost/profit တန်ဖိုး မမှန်ပါ။");
-   total++;
-   if(total>200000)throw Error("Backup record စုစုပေါင်း 200,000 ထက် မကျော်ရပါ။");
+   total++;if(total>200000)throw Error("Backup record စုစုပေါင်း 200,000 ထက် မကျော်ရပါ။");
   }
  }
  if(d.receiptSettings!==undefined&&(!d.receiptSettings||typeof d.receiptSettings!=="object"||Array.isArray(d.receiptSettings)))throw Error("Receipt settings ပုံစံ မမှန်ပါ။");
  if(d.printerProfiles!==undefined&&!Array.isArray(d.printerProfiles))throw Error("Printer profile ပုံစံ မမှန်ပါ။");
+ if(d.shopProfile!==undefined&&(!d.shopProfile||typeof d.shopProfile!=="object"||Array.isArray(d.shopProfile)))throw Error("Shop profile ပုံစံ မမှန်ပါ။");
  return keys;
 }
 $("exportData").onclick=()=>{
- try{
-  const data={format:"AK-SALE-BACKUP",version:2,exportedAt:new Date().toISOString(),shopId,
-   products:backupSerialize(products),sales:backupSerialize(sales),purchases:backupSerialize(purchases),people:backupSerialize(people),expenses:backupSerialize(expenses),stocktakes:backupSerialize(stocktakes),stockMovements:backupSerialize(stockMovements),refunds:backupSerialize(refunds),payments:backupSerialize(payments),cashClosings:backupSerialize(cashClosings),auditLogs:backupSerialize(auditLogs),
-   receiptSettings:receiptConfig(),printerProfiles:printerRead()};
-  const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");
-  a.href=url;a.download="ak-sale-backup-"+new Date().toISOString().slice(0,10)+".json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);
-  status("ဆိုင်ဒေတာ၊ ဘောင်ချာပုံစံနှင့် Printer Profile ပါဝင်သော Backup သိမ်းပြီးပါပြီ။");
- }catch(e){status("Backup မသိမ်းနိုင်ပါ: "+errText(e))}
+ try{const result=downloadBackupFile("manual");$("backupStatus").textContent="Backup ဖိုင်ထုတ်ပြီးပါပြီ။ ဖိုင်အရွယ်အစား "+(result.sizeBytes/1024).toFixed(1)+" KB ဖြစ်သည်။ ဖုန်း၏ Downloads ထဲတွင် သိမ်းထားပါ။"}
+ catch(e){$("backupStatus").textContent="Backup မသိမ်းနိုင်ပါ: "+errText(e)}
 };
 $("restoreData").onclick=async()=>{
  try{
-  const file=$("importFile").files[0];if(!file)throw Error("Backup ဖိုင်ရွေးပါ");
-  if(file.size>20*1024*1024)throw Error("Backup ဖိုင် 20MB ထက် မကြီးရပါ။");
+  if(navigator.onLine===false)throw Error("Restore လုပ်ရန် Internet ချိတ်ဆက်ထားရမည်။ Offline အချိန်တွင် Backup ဖိုင်ကိုသာ ထုတ်နိုင်သည်။");
+  const file=$("importFile").files[0];if(!file)throw Error("Backup ဖိုင်ရွေးပါ");if(file.size>20*1024*1024)throw Error("Backup ဖိုင် 20MB ထက် မကြီးရပါ။");
   const d=JSON.parse(await file.text()),keys=validateBackupData(d);
-  if(!confirm("ဤဆိုင်၏ Backup ဒေတာကို လက်ရှိစာရင်းထဲသို့ ထည့်သွင်း/Update လုပ်မည်။ Backup ထဲမပါသော ရှိပြီးသားစာရင်းများကို မဖျက်ပါ။ ဆက်လုပ်မလား?"))return;
+  if(d.shopProfile?.currencyCode&&String(d.shopProfile.currencyCode)!==currencyCode()&&(products.length||sales.length||purchases.length))throw Error("Backup ၏ MMK/CNY အခြေခံငွေကြေးသည် လက်ရှိဆိုင်နှင့် မတူပါ။ ရှိပြီးသားစာရင်းများ၏ တန်ဖိုး မပျက်စေရန် Restore ကို ရပ်ထားသည်။");
+  if(!confirm("Restore မစတင်မီ လက်ရှိဒေတာကို Pre-Restore Backup အဖြစ် Downloads ထဲသို့ အရင်ထုတ်မည်။ ထို့နောက် Backup ထဲပါသော ID များကို Update လုပ်မည်၊ မပါသော ရှိပြီးသားစာရင်းများကို မဖျက်ပါ။ ဆက်လုပ်မလား?"))return;
+  downloadBackupFile("before-restore");
   let batch=db.batch(),ops=0,restored=0;
   const flush=async()=>{if(ops){await batch.commit();batch=db.batch();ops=0}};
   const put=async(ref,data)=>{batch.set(ref,data);ops++;restored++;if(ops>=400)await flush()};
+  if(d.shopProfile||d.receiptSettings){
+   const saved=d.shopProfile||{},receiptSettings=d.receiptSettings||saved.receiptSettings||window.akShopProfile.receiptSettings||null;
+   const profilePayload={shopName:String(saved.shopName||window.akShopProfile.shopName||"ဆိုင်အမည်"),address:String(saved.address??window.akShopProfile.address??""),phone:String(saved.phone??window.akShopProfile.phone??""),themeId:String(saved.themeId||window.akShopProfile.themeId||"blue-gold"),logoPath:String(saved.logoPath??window.akShopProfile.logoPath??""),currencyCode:currencyCode(),cnyToMmk:Number(window.akShopProfile.cnyToMmk||0),receiptSettings};
+   const result=await firebase.functions().httpsCallable("updateShopProfile")(profilePayload);
+   if(!result.data?.ok)throw Error("ဆိုင် Profile / ဘောင်ချာ Setting ပြန်သိမ်းမရပါ။");
+  }
   for(const key of keys){
    for(const raw of (d[key]||[])){
     const x=backupRestoreDates({...raw}),id=String(x.id||db.collection("_ids").doc().id);delete x.id;
@@ -1667,11 +1685,10 @@ $("restoreData").onclick=async()=>{
   await flush();
   if(d.receiptSettings)localStorage.setItem("ak_pos_receipt_settings_"+shopId,JSON.stringify(d.receiptSettings));
   if(Array.isArray(d.printerProfiles))localStorage.setItem(printerKey(),JSON.stringify(d.printerProfiles));
-  receiptLoadForm();printerRender();await reloadAll();
-  alert("Restore ပြီးပါပြီ။ "+restored+" စာရင်းများကို ထည့်သွင်း/Update လုပ်ပြီးပါပြီ။ ရှိပြီးသား အခြားစာရင်းများကို မဖျက်ထားပါ။");
- }catch(e){alert("Restore မအောင်မြင်ပါ: "+errText(e))}
+  await loadShopProfile();receiptLoadForm();printerRender();await reloadAll();
+  $("backupStatus").textContent="Restore ပြီးပါပြီ။ "+restored+" စာရင်းများကို ထည့်သွင်း/Update လုပ်ပြီးပါပြီ။ ရှိပြီးသား အခြားစာရင်းများကို မဖျက်ထားပါ။";
+ }catch(e){$("backupStatus").textContent="Restore မအောင်မြင်ပါ: "+errText(e)}
 };
-
 // Barcode / QR camera scanner. APK bundles ZXing locally; website falls back to the public library CDN.
 let akBarcodeStream=null,akBarcodeReader=null,akBarcodeActive=false,akZxingPromise=null;
 async function akStopBarcodeScanner(){

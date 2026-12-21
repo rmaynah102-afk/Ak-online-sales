@@ -54,7 +54,7 @@ const oldPayload='subtotal,total:subtotal,paid,initialPaid:paid,due:subtotal-pai
 const newPayload='subtotal,discount,total,paid,initialPaid:paid,due:total-paid';
 const payloadCount=h.split(oldPayload).length-1;
 if(payloadCount===2)h=h.replaceAll(oldPayload,newPayload);
-else if(!h.includes('discount,discountType:discountInfo.kind')&&!h.includes('subtotal,discount,total,paid,initialPaid:paid,due:total-paid'))throw Error("Sale payload discount fields are missing or incompatible");
+else if(!h.includes('discount,discountType:discountInfo.kind')&&!h.includes('subtotal,discount,total,paid,initialPaid:paid,due:total-paid')&&!(h.includes('focDiscount=items.reduce')&&h.includes('discount=focDiscount+discountInfo.amount')))throw Error("Sale payload discount fields are missing or incompatible");
 const oldSaleAudit='details:{items:items.map(x=>({productId:x.productId,quantity:x.qty,price:x.price})),quantity:qtyTotal,customer: $("saleCustomer").value.trim()}'.replace('customer: ','customer:');
 const newSaleAudit='details:{items:items.map(x=>({productId:x.productId,quantity:x.qty,price:x.price})),quantity:qtyTotal,subtotal,discount,total,customer:$("saleCustomer").value.trim()}';
 const saleAuditCount=h.split(oldSaleAudit).length-1;

@@ -1528,7 +1528,7 @@ async function loadStockLedger(productId,reset=false){
  if(reset||stockLedgerProductId!==productId){stockLedgerEntries=[];stockLedgerCursor=null;stockLedgerFinished=false;stockLedgerProductId=productId}
  if(more)more.disabled=true;if(statusBox)statusBox.textContent="စာရင်းဖတ်နေသည်...";
  try{
-  let query=col("stockMovements").where("productId","==",productId).limit(200);
+  let query=col("stockMovements").where("productId","==",productId).orderBy("createdAt","desc").limit(200);
   if(stockLedgerCursor)query=query.startAfter(stockLedgerCursor);
   const snap=await query.get();stockLedgerEntries.push(...snap.docs.map(d=>({id:d.id,...d.data()})));
   if(snap.docs.length)stockLedgerCursor=snap.docs[snap.docs.length-1];
@@ -1543,18 +1543,19 @@ function renderStockLedger(){
  if(!body)return;
  const product=products.find(x=>x.id===stockLedgerProductId);
  if(!stockLedgerProductId||!product){body.innerHTML='<tr><td colspan="6">ပစ္စည်းရွေးပါ။</td></tr>';if(summary)summary.innerHTML="";return}
- const rows=stockLedgerEntries.slice().sort((a,b)=>{
+ const descending=stockLedgerEntries.slice().sort((a,b)=>{
   const da=a.createdAt?.toDate?.()||new Date(a.createdAt||0),db=b.createdAt?.toDate?.()||new Date(b.createdAt||0);
-  return da-db||String(a.id).localeCompare(String(b.id));
+  return db-da||String(b.id).localeCompare(String(a.id));
  });
- const net=rows.reduce((n,x)=>n+Number(x.quantity||0),0),opening=Number(product.stock||0)-net;
- let balance=opening,ins=0,outs=0;
- const labels={OPENING_STOCK:"အဖွင့်လက်ကျန်",PURCHASE_IN:"အဝယ်ကုန်ဝင်",SALE_OUT:"အရောင်းကုန်ထွက်",REFUND_IN:"ပြန်အမ်းကုန်ဝင်",STOCKTAKE:"စာရင်းစစ်ညှိ",MANUAL_ADJUSTMENT:"လက်ကျန်ပြင်ဆင်"};
+ let balance=Number(product.stock||0),ins=0,outs=0;
+ const balances=new Map();
+ descending.forEach(x=>{balances.set(x.id,balance);const q=Number(x.quantity||0);if(q>0)ins+=q;if(q<0)outs+=Math.abs(q);balance-=q});
+ const rows=descending.slice().reverse(),labels={OPENING_STOCK:"အဖွင့်လက်ကျန်",PURCHASE_IN:"အဝယ်ကုန်ဝင်",SALE_OUT:"အရောင်းကုန်ထွက်",REFUND_IN:"ပြန်အမ်းကုန်ဝင်",STOCKTAKE:"စာရင်းစစ်ညှိ",MANUAL_ADJUSTMENT:"လက်ကျန်ပြင်ဆင်"};
  body.innerHTML=rows.map(x=>{
-  const q=Number(x.quantity||0);balance+=q;if(q>0)ins+=q;if(q<0)outs+=Math.abs(q);
-  return '<tr><td>'+dateText(x.createdAt)+'</td><td>'+esc(labels[x.type]||x.type||"ပြောင်းလဲမှု")+'</td><td>'+(q>0?Number(q.toFixed(3)):"-")+'</td><td>'+(q<0?Number(Math.abs(q).toFixed(3)):"-")+'</td><td><b>'+Number(balance.toFixed(3))+'</b> '+esc(product.unit||"ခု")+'</td><td>'+esc(x.referenceId||"")+'<br>'+esc(x.reason||"")+'</td></tr>';
+  const q=Number(x.quantity||0),after=balances.get(x.id);
+  return '<tr><td>'+dateText(x.createdAt)+'</td><td>'+esc(labels[x.type]||x.type||"ပြောင်းလဲမှု")+'</td><td>'+(q>0?Number(q.toFixed(3)):"-")+'</td><td>'+(q<0?Number(Math.abs(q).toFixed(3)):"-")+'</td><td><b>'+Number(Number(after||0).toFixed(3))+'</b> '+esc(product.unit||"ခု")+'</td><td>'+esc(x.referenceId||"")+'<br>'+esc(x.reason||"")+'</td></tr>';
  }).join("")||'<tr><td colspan="6">ဤပစ္စည်းအတွက် လှုပ်ရှားမှုမှတ်တမ်း မရှိသေးပါ။ အဖွင့်လက်ကျန် '+Number(product.stock||0)+' '+esc(product.unit||"ခု")+' ဖြစ်သည်။</td></tr>';
- if(summary)summary.innerHTML='<div class="stat">အဖွင့်လက်ကျန်<b>'+Number(opening.toFixed(3))+'</b></div><div class="stat">ကုန်ဝင်<b>'+Number(ins.toFixed(3))+'</b></div><div class="stat">ကုန်ထွက်<b>'+Number(outs.toFixed(3))+'</b></div><div class="stat">လက်ရှိလက်ကျန်<b>'+Number(product.stock||0)+' '+esc(product.unit||"ခု")+'</b></div>';
+ if(summary)summary.innerHTML='<div class="stat">'+(stockLedgerFinished?"မူလလက်ကျန် (မှတ်တမ်းအပြည့်)":"အရင်လက်ကျန် (ဖတ်ထားသမျှ)")+'<b>'+Number(balance.toFixed(3))+'</b></div><div class="stat">ဖတ်ထားသော ကုန်ဝင်<b>'+Number(ins.toFixed(3))+'</b></div><div class="stat">ဖတ်ထားသော ကုန်ထွက်<b>'+Number(outs.toFixed(3))+'</b></div><div class="stat">လက်ရှိလက်ကျန်<b>'+Number(product.stock||0)+' '+esc(product.unit||"ခု")+'</b></div>';
  if(more)more.disabled=stockLedgerFinished;
 }
 $("stockLedgerProduct")?.addEventListener("change",()=>loadStockLedger($("stockLedgerProduct").value,true));

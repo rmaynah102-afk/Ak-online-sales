@@ -1134,6 +1134,22 @@ function startShopRealtimeSync(){
   if(el)el.textContent="Realtime Signal ချိတ်မရပါ။ Local Offline Cache နှင့် Refresh ကို ဆက်သုံးနိုင်သည်။";
  });
 }
+function applyRoleUI(){
+ const manager=staffRole==="owner"||staffRole==="manager",cashier=staffRole==="cashier",employee=staffRole==="employee",salesUser=manager||cashier||employee;
+ const allowed={products:manager||cashier,sales:salesUser,quotation:manager||cashier,purchases:manager,people:manager||cashier||employee,expenses:manager,stocktake:manager,refunds:manager||cashier,payments:manager||cashier,cashclosing:manager,audit:manager,reports:salesUser,printer:salesUser,ads:salesUser,backup:manager,shopinfo:manager,staffManagement:staffRole==="owner"&&!isPlatformOwner(),branches:manager};
+ document.querySelectorAll("#tabs button[data-tab]").forEach(button=>{
+  const key=button.dataset.tab,visible=allowed[key]===true;
+  button.classList.toggle("hidden",!visible);
+ });
+ document.querySelectorAll("#shopPanel > section[id^='tab-']").forEach(panel=>{
+  const key=panel.id.slice(4);panel.classList.toggle("hidden",allowed[key]!==true);
+ });
+ const active=document.querySelector("#tabs button[data-tab].active");
+ if(!active||active.classList.contains("hidden")){
+  const fallback=document.querySelector('#tabs button[data-tab="sales"]:not(.hidden)');
+  if(fallback)fallback.click();
+ }
+}
 async function loadShop(){
  const platformOwner=isPlatformOwner();
  if(platformOwner){

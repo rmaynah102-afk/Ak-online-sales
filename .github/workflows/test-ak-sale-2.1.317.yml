@@ -116,7 +116,7 @@ jobs:
             'id="savePurchaseOrder"',
             'id="purchaseOrderRows"',
             'async function receivePurchaseOrder',
-            'const [productRows,saleRows,purchaseRows,peopleRows,expenseRows]=await Promise.all',
+            'const [productRows,saleRows,purchaseRows,peopleRows,expenseRows,paymentRows]=await Promise.all',
             'const items=Array.isArray(x.items)?x.items:[]',
             'x.method||"cash"',
             'method=$("refundPaymentMethod").value',

@@ -454,7 +454,7 @@ jobs:
           }
           for (const token of [
             'const requestedThemeId = data.themeId', 'logoPath !== ("shopBranding/" + identity.shopId + "/logo.jpg")',
-            'const allowed = ["paper","width","height","margin","font","orientation","copies","design","footer","shopName","address","phone","qr"]',
+            'const allowed = ["paper","width","height","margin","font","orientation","copies","autoCut","cutMode","feedLines","design","footer","shopName","address","phone","qr"]',
             'receiptSettings'
           ]) {
             if (!functions.includes(token)) throw new Error('Server profile validation is missing: ' + token);
@@ -517,8 +517,14 @@ jobs:
           if (!sale.includes('const savedSaleRecord=') || !sale.includes('try{await reloadAll()}catch(reloadError)') || !sale.includes('await window.printSaleReceipt(saleRef.id,salePrintWindow)')) {
             throw new Error('A committed sale must remain available for receipt printing if refresh fails.');
           }
-          if (!html.includes('async function buildReceiptEscPos') || !html.includes('29,86,0') || !html.includes('for(let copy=0;copy<c.copies;copy++)')) {
+          if (!html.includes('async function buildReceiptEscPos') || !html.includes('cfg.cutMode==="partial"?1:0') || !html.includes('cfg.autoCut===false') || !html.includes('for(let copy=0;copy<c.copies;copy++)')) {
             throw new Error('Direct ESC/POS raster, cut and copy handling missing.');
+          }
+          for (const token of ['id="saleProductTiles"','class="sale-product-tile"','data-sale-tile','$("salePriceType").addEventListener("change",renderSaleProductOptions)','id="receiptAutoCut"','id="receiptCutMode"','id="receiptFeedLines"','autoCut:$("receiptAutoCut").value==="yes"','cutMode:$("receiptCutMode").value||"full"','feedLines:Math.min(8','autoCut:c.autoCut,cutMode:c.cutMode,feedLines:c.feedLines']) {
+            if (!html.includes(token)) throw new Error('Missing Galaxy POS / configurable printer feature: ' + token);
+          }
+          for (const token of ['receiptSettings.autoCut !== undefined','receiptSettings.cutMode !== undefined','receiptSettings.feedLines !== undefined','"autoCut","cutMode","feedLines"']) {
+            if (!functions.includes(token)) throw new Error('Missing server-side receipt setting validation: ' + token);
           }
           const start = functions.indexOf('exports.updateShopProfile');
           const end = functions.indexOf('exports.lockShopCurrencyOnFirstRecord', start);

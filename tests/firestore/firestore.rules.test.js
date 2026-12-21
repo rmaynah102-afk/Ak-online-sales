@@ -375,7 +375,13 @@ describe('AK Sale Firestore security baseline', function () {
       await setDoc(doc(context.firestore(),'shopMembers','cashier-a'),{shopId:'shop-a',role:'cashier',status:'active',merchantStaff:true});
     });
     const manager=testEnv.authenticatedContext('manager-a',{email:'manager-a@akstaff.app',email_verified:true}).firestore();
-    await assertSucceeds(setDoc(doc(manager,'shops','shop-a','pos','settings','records','shopProfile'),{shopName:'Test Shop',address:'Mandalay',phone:'09'}));
+    await assertSucceeds(setDoc(doc(manager,'shops','shop-a','pos','settings','records','shopProfile'),{
+      shopName:'Test Shop',address:'Mandalay',phone:'09',
+      logoDataUrl:'data:image/jpeg;base64,Zm9v'
+    }));
+    await assertFails(setDoc(doc(manager,'shops','shop-a','pos','settings','records','shopProfile'),{
+      shopName:'Test Shop',logoDataUrl:'data:image/jpeg;base64,'+'A'.repeat(220001)
+    }));
     const cashier=testEnv.authenticatedContext('cashier-a',{email:'cashier-a@akstaff.app',email_verified:true}).firestore();
     await assertSucceeds(getDoc(doc(cashier,'shops','shop-a','pos','settings','records','shopProfile')));
     await assertFails(setDoc(doc(cashier,'shops','shop-a','pos','settings','records','shopProfile'),{shopName:'No edit'}));

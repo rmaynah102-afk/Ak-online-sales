@@ -2573,7 +2573,7 @@ async function renderAdCampaigns(){
   catch(e){status("Draft ဖျက်မရပါ: "+errText(e),"adStatus");b.disabled=false}
  });
 }
-function makeSocialAd(){
+async function makeSocialAd(){
  const name=adText("adName"),shop=adText("adShopName",adText("profileShopName","AK Sale ဆိုင်")),headline=adText("adHeadline","အထူးကမ်းလှမ်းမှု"),price=adText("adPrice"),offer=adText("adOffer"),description=adText("adDescription"),contact=adText("adContact"),address=adText("adAddress"),cta=adText("adCta","ယခုပင် ဆက်သွယ်ဝယ်ယူပါ"),valid=adText("adValidUntil");
  if(!name)throw Error("ပစ္စည်း / ဝန်ဆောင်မှုအမည် ဖြည့်ပါ။");
  if(!shop)throw Error("ဆိုင်အမည် ဖြည့်ပါ။");

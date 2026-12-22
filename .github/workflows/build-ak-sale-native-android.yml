@@ -148,7 +148,18 @@ jobs:
           AAB="$(find "$BUNDLE_ROOT" -maxdepth 1 -type f -name '*.aab' -print -quit)"
           test -s "$APK"
           test -n "$AAB" && test -s "$AAB"
-          APK_CERT_SHA1="$(keytool -printcert -jarfile "$APK" | awk '/SHA1:/{print $2; exit}' | tr -d ':' | tr '[:lower:]' '[:upper:]')"
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          if [ -z "$SDK_ROOT" ]; then
+            echo "::error::Android SDK location is not configured on the runner."
+            exit 1
+          fi
+          APKSIGNER="$(find "$SDK_ROOT/build-tools" -type f -name apksigner -print | sort -V | tail -n 1)"
+          if [ -z "$APKSIGNER" ]; then
+            echo "::error::Android build-tools apksigner was not found."
+            exit 1
+          fi
+          "$APKSIGNER" verify --verbose "$APK"
+          APK_CERT_SHA1="$("$APKSIGNER" verify --print-certs "$APK" | awk -F': ' '/Signer #1 certificate SHA-1 digest:/{print $2; exit}' | tr -d ':' | tr '[:lower:]' '[:upper:]')"
           EXPECTED_SHA1="$(python3 - <<'PY'
           import json
           from pathlib import Path

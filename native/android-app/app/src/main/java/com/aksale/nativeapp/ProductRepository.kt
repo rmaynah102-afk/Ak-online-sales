@@ -436,29 +436,51 @@ class NativeAuthRepository(context: Context) {
             "Shop access changed. Sign in again before syncing."
         }
         val cloud = firestore ?: throw IllegalStateException("Firebase Cloud Firestore is not configured.")
-        val records = cloud.collection("shops")
+        val shopRecords = cloud.collection("shops")
             .document(session.shopId)
             .collection("pos")
-            .document("products")
-            .collection("records")
+        val productRecords = shopRecords.document("products").collection("records")
+        val productCostRecords = shopRecords.document("productCosts").collection("records")
+        val canSyncCost = session.role in setOf(
+            NativeShopRole.PLATFORM_OWNER,
+            NativeShopRole.OWNER,
+            NativeShopRole.MANAGER
+        )
 
         var uploaded = 0
         while (true) {
             val pending = database.syncOutbox().pendingBatch(session.shopId, 100)
             if (pending.isEmpty()) break
             for (operation in pending) {
-                require(operation.shopId == session.shopId && operation.entityType == "product") {
+                require(operation.shopId == session.shopId &&
+                    operation.entityType in setOf("product", "productCost")) {
                     "This sync queue contains an unsupported or cross-shop operation."
                 }
                 try {
                     val payload = JSONObject(operation.payloadJson)
                     require(payload.optString("id") == operation.entityId &&
                         payload.optString("shopId") == session.shopId) {
-                        "A queued product does not match the active shop."
+                        "A queued record does not match the active shop."
                     }
-                    records.document(operation.entityId)
-                        .set(payload.toFirestoreMap(), SetOptions.merge())
-                        .await()
+                    when (operation.entityType) {
+                        "product" -> productRecords.document(operation.entityId)
+                            .set(payload.toFirestoreMap(), SetOptions.merge())
+                            .await()
+                        "productCost" -> {
+                            require(canSyncCost) {
+                                "Only the shop owner or manager can sync purchase cost data."
+                            }
+                            require(payload.optString("currencyCode") in setOf("MMK", "CNY")) {
+                                "A queued product cost has an invalid currency."
+                            }
+                            require(payload.has("cost") && payload.optDouble("cost", -1.0) >= 0.0) {
+                                "A queued product cost is invalid."
+                            }
+                            productCostRecords.document(operation.entityId)
+                                .set(payload.toFirestoreMap(), SetOptions.merge())
+                                .await()
+                        }
+                    }
                     database.syncOutbox().markSynced(operation.operationId)
                     uploaded++
                 } catch (error: Exception) {
@@ -471,7 +493,10 @@ class NativeAuthRepository(context: Context) {
             }
         }
 
-        val remoteSnapshot = records.get(Source.SERVER).await()
+        val remoteSnapshot = productRecords.get(Source.SERVER).await()
+        val remoteCostSnapshot = if (canSyncCost) {
+            productCostRecords.get(Source.SERVER).await()
+        } else null
         var downloaded = 0
         var conflicts = 0
         var skippedForNewLocalChanges = false
@@ -521,6 +546,25 @@ class NativeAuthRepository(context: Context) {
                 )
                 database.products().upsertFromCloud(remoteProduct)
                 downloaded++
+            }
+
+            if (remoteCostSnapshot != null) {
+                for (costDocument in remoteCostSnapshot.documents) {
+                    val costValue = costDocument.get("cost") as? Number ?: continue
+                    val existing = database.products().findById(costDocument.id, session.shopId) ?: continue
+                    val currency = costDocument.getString("currencyCode")?.uppercase()
+                        ?: existing.currencyCode
+                    if (currency !in setOf("MMK", "CNY")) {
+                        conflicts++
+                        continue
+                    }
+                    val costMinor = remoteMoneyToMinor(costValue, currency)
+                    database.products().updateCostFromCloud(
+                        id = costDocument.id,
+                        shopId = session.shopId,
+                        costPriceMinor = costMinor
+                    )
+                }
             }
         }
         val pendingCount = database.syncOutbox().pendingCount(session.shopId)

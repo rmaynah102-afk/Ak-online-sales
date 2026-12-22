@@ -20,6 +20,16 @@
 
 ---
 
+## Native AK Sale Professional 3.0.0 — Preview / Release Gate
+
+The Android and Windows Native projects are currently preview builds, not a completed commercial POS release. The current Native screens cover Google/Merchant Code authentication, product catalog management, staff provisioning on Android, local databases and limited catalog sync. Native checkout, purchases, full debt/report workflows, real printer acceptance tests and Windows sign-in/cloud sync are still release blockers.
+
+- Shop-owner/platform-owner sign-in is Google-only. Staff use an owner-issued Merchant Code and staff password.
+- Android Debug Preview and the Windows x64 preview installer are internal test packages only. The current Windows preview is unsigned.
+- A customer release requires the signed Android APK/AAB, a signed Windows x64 installer, real-device checks, printer tests and the full POS feature acceptance matrix.
+- The manual workflow `.github/workflows/release-ak-sale-native.yml` requires both the repository variable `AK_NATIVE_PUBLIC_RELEASE_APPROVED=true` and the workflow input `confirm_public_release=true`. It also requires successful tests and signed artifacts for the exact same commit. It will not publish unsigned preview files.
+- When a Native release is approved, the Cloudflare download endpoint reads the semantic version from the GitHub release tag (for example `v3.0.0-native-N`). Updating this Worker on the public service still requires the normal reviewed deployment process.
+
 Myanmar-first shop POS and public product market for hardware, electrical and general retail/wholesale shops.
 
 ## အသုံးပြုနည်းလမ်းညွှန်
@@ -36,7 +46,7 @@ Myanmar-first shop POS and public product market for hardware, electrical and ge
 
 - **New POS web app:** https://rmaynah102-afk.github.io/Ak-online-sales/v2/
 - **Android test APK builds:** [GitHub Actions](https://github.com/rmaynah102-afk/Ak-online-sales/actions/workflows/build-ak-sale-pos-v2-apk.yml)
-- Platform Owner creates shop-owner accounts; shop owners sign in with Gmail and password.
+- Shop owners use verified Google sign-in; staff use owner-issued Merchant Code and password.
 - Shop owners create up to 3 staff accounts using Merchant Code and password.
 - Subscription periods and manual renewals are controlled by Platform Owner. No in-app payment checkout is included.
 - This is the new POS 2.0 line; The APK now includes a native Bluetooth/Wi-Fi ESC/POS bridge; the actual printer model and paper width still need a physical test.

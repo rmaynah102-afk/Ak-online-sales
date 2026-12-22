@@ -70,7 +70,7 @@ public sealed class SqliteProductStore
             );
             CREATE INDEX IF NOT EXISTS index_sync_outbox_shopId_status_createdAtMillis
                 ON sync_outbox(shopId, status, createdAtMillis);
-                        """;
+            """;
         await command.ExecuteNonQueryAsync(cancellationToken);
         await MigrateProductColumnsAsync(connection, cancellationToken);
     }

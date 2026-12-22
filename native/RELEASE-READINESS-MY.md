@@ -17,7 +17,7 @@
 | Offline sync | Android Room + Windows SQLite transactional Outbox, operation IDs, retry state, local queue tests PASS; no cloud transport/Worker | WorkManager, Firebase Auth token, remote idempotency, backoff, conflict rules, multi-device tests |
 | Sales / purchases / ledger / debt | မတည်ဆောက်ရသေး | Transaction model and reconciliation tests |
 | Receipt / print / scanner | Native preview မပါ | Real 58/80mm Bluetooth, Wi-Fi, USB, camera tests |
-| Windows Native | .NET 10 + WinUI 3 + SQLite migration/tenant/currency/Outbox tests, x64 preview and checksum PASS (51027005348; artifact 17534735012) | Firebase/OAuth auth flow, POS modules, printers, signed MSIX/installer and update |
+| Windows Native | .NET 10 + WinUI 3 + SQLite tests, self-contained x64 publish + 523-file SHA-256 verification PASS (run 51128870648; artifact 17577717247; EXE SHA-256 `78cca10f5242fed4f0f2d61907028b4c4475a53e046ea138c0ed8bd8e781991b`) | Firebase/OAuth auth flow, POS modules, printers, signed MSIX/installer and update |
 | Release signing | Android Debug APK + Windows unsigned/unpackaged Preview only | Permanent package ID, protected Android release key, Windows publisher certificate and signed installer |
 | Store / download distribution | မတည်ဆောက်ရသေး | Verified developer identity, stable release page, version history |
 | Customer support / sales process | မတည်ဆောက်ရသေး | Burmese guide, demo, support channel, onboarding records |

@@ -154,6 +154,9 @@ interface SalesDao {
     @Query("SELECT * FROM stock_movements WHERE sourceType = 'SALE' AND sourceId = :saleId AND shopId = :shopId ORDER BY rowid")
     suspend fun movementsForSale(saleId: String, shopId: String): List<StockMovementEntity>
 
+    @Query("SELECT * FROM customer_ledger WHERE sourceType = 'SALE' AND sourceId = :saleId AND shopId = :shopId LIMIT 1")
+    suspend fun ledgerForSale(saleId: String, shopId: String): CustomerLedgerEntity?
+
     @Query("SELECT * FROM sales WHERE shopId = :shopId ORDER BY createdAtMillis DESC LIMIT :limit")
     suspend fun recentSales(shopId: String, limit: Int): List<SaleEntity>
 
@@ -297,7 +300,7 @@ class SaleRepository(private val database: AkSaleDatabase) {
                     lines = database.sales().linesForSale(saleId, shopId),
                     payments = database.sales().paymentsForSale(saleId, shopId),
                     stockMovements = database.sales().movementsForSale(saleId, shopId),
-                    customerLedgerEntry = null,
+                    customerLedgerEntry = database.sales().ledgerForSale(saleId, shopId),
                     replayed = true
                 )
             }

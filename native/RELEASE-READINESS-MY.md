@@ -10,14 +10,14 @@
 |---|---|---|
 | AK Sale 2.1.317 POS regression | CI success | Existing real-device regression ထပ်စမ်း |
 | 50-shop free-beta guard | Rules tests passed | Firestore production deploy ကို approval ရပြီးမှ |
-| Native Android toolchain | API 37 build + Room tests PASS (51014865795, current-head check 51015858368) | Real Android device matrix, release signing and Play AAB |
+| Native Android toolchain | API 37, Room tests and Debug APK/checksum PASS (run 51019330453); latest debounce revision recheck pending | Real Android device matrix, release signing and Play AAB |
 | Native Product catalog | Local Room CRUD; DAO/search/tenant scope/200 cap/numeric tests PASS | Explicit v1 migration fixture test, CSV/XLSX, import validation, images, 10k+ performance |
 | Native Login / shop context | မချိတ်ရသေး | Current Firebase identity and membership adapter |
 | Tenant separation / role authorization | Current POS rules ရှိ | Native cross-tenant security tests |
-| Offline sync | မတည်ဆောက်ရသေး | Outbox, idempotency, conflict rules, WorkManager |
+| Offline sync | Local transactional Outbox foundation exists and tests PASS; no cloud transport or Worker | WorkManager, Firebase Auth token, remote idempotency, retries, conflicts, multi-device tests |
 | Sales / purchases / ledger / debt | မတည်ဆောက်ရသေး | Transaction model and reconciliation tests |
 | Receipt / print / scanner | Native preview မပါ | Real 58/80mm Bluetooth, Wi-Fi, USB, camera tests |
-| Windows Native | .NET 10 + WinUI 3 + SQLite local CRUD; self-contained x64 preview PASS (51015846652) | Shared Auth/Cloud contract, POS modules, printers, signed MSIX/installer and update |
+| Windows Native | .NET 10 + WinUI 3 + SQLite tests, self-contained x64 preview and checksum PASS (51019346193) | Shared Auth/Cloud contract, POS modules, printers, signed MSIX/installer and update |
 | Release signing | Android Debug APK + Windows unsigned/unpackaged Preview only | Permanent package ID, protected Android release key, Windows publisher certificate and signed installer |
 | Store / download distribution | မတည်ဆောက်ရသေး | Verified developer identity, stable release page, version history |
 | Customer support / sales process | မတည်ဆောက်ရသေး | Burmese guide, demo, support channel, onboarding records |
@@ -50,8 +50,8 @@
 - [ ] Owner-set email password များကို plaintext မသိမ်း/မပို့ရ။ လက်ရှိ verified Firebase identity + invite flow နှင့် ကိုက်ညီအောင် အရင်ဆုံးဖြတ်ရန်။
 
 ### Gate C — Data sync and offline behavior
-- [ ] Local Room transaction + sync_outbox write ကို တစ်ခုတည်းသော DB transaction ထဲလုပ်ရန်။
-- [ ] OperationId တူလျှင် cloud duplicate မဖြစ်စေသည့် idempotency။
+- [x] Local Room Product transaction + sync_outbox write ကို တစ်ခုတည်းသော DB transaction ထဲလုပ်ပြီး duplicate rollback tests PASS (51019330453)။
+- [ ] Remote server က operationId တူလျှင် duplicate apply မဖြစ်စေသည့် idempotency။
 - [ ] Network ပြတ်၊ app ပိတ်၊ phone restart၊ token expire၊ network ပြန်ရ စမ်းသပ်ရန်။
 - [ ] Retry/backoff, dead-letter/error queue and owner diagnostic screen။
 - [ ] Multi-device offline stock conflict ကို silent overwrite မလုပ်ရ။

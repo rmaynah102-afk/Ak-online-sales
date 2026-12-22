@@ -485,7 +485,7 @@ public sealed class SqliteProductStoreTests : Xunit.IAsyncLifetime
         var updated = Xunit.Assert.Single(await _store.SearchAsync("shop-a", "AK-002", false));
         Xunit.Assert.Equal(original.Id, updated.Id);
         Xunit.Assert.Equal("Heavy Duty Switch", updated.Name);
-        Xunit.Assert.Equal(2500L, updated.RetailPriceMmk);
+        Xunit.Assert.Equal(2500L, updated.RetailPriceMinor);
 
         await _store.SetArchivedAsync(updated.Id, "shop-a", archived: true);
         Xunit.Assert.Empty(await _store.SearchAsync("shop-a", "", false));
@@ -505,7 +505,7 @@ public sealed class SqliteProductStoreTests : Xunit.IAsyncLifetime
         await Xunit.Assert.ThrowsAsync<Microsoft.Data.Sqlite.SqliteException>(
             () => _store.InsertAsync(Product("shop-a", "BAD-STOCK", "Invalid") with { StockMilli = -1 }));
         await Xunit.Assert.ThrowsAsync<Microsoft.Data.Sqlite.SqliteException>(
-            () => _store.InsertAsync(Product("shop-a", "BAD-PRICE", "Invalid") with { RetailPriceMmk = -1 }));
+            () => _store.InsertAsync(Product("shop-a", "BAD-PRICE", "Invalid") with { RetailPriceMinor = -1 }));
     }
 
     [Xunit.Fact]

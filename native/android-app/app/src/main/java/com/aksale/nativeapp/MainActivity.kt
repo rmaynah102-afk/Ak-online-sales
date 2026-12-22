@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.room.*
+import androidx.room.ColumnInfo
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.delay
@@ -43,9 +44,13 @@ data class ProductEntity(
     val category: String = "",
     val unit: String = "ခု",
     val stockMilli: Long = 0,
-    val retailPriceMmk: Long = 0,
-    val wholesalePriceMmk: Long = 0,
-    val costPriceMmk: Long = 0,
+    val alertMilli: Long = 0,
+    val currencyCode: String = "MMK",
+    val retailPriceMinor: Long = 0,
+    val wholesalePriceMinor: Long = 0,
+    val costPriceMinor: Long = 0,
+    @ColumnInfo(defaultValue = "''") val imageUrl: String = "",
+    @ColumnInfo(defaultValue = "''") val imagePath: String = "",
     val archived: Boolean = false,
     val updatedAtMillis: Long = System.currentTimeMillis()
 )
@@ -84,7 +89,7 @@ interface ProductDao {
     suspend fun setArchived(id: String, shopId: String, archived: Boolean, updatedAtMillis: Long): Int
 }
 
-@Database(entities = [ProductEntity::class, SyncOutboxEntity::class], version = 3, exportSchema = false)
+@Database(entities = [ProductEntity::class, SyncOutboxEntity::class], version = 4, exportSchema = false)
 abstract class AkSaleDatabase : RoomDatabase() {
     abstract fun products(): ProductDao
     abstract fun syncOutbox(): SyncOutboxDao
@@ -152,6 +157,18 @@ abstract class AkSaleDatabase : RoomDatabase() {
             }
         }
 
+        internal val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE products RENAME COLUMN retailPriceMmk TO retailPriceMinor")
+                db.execSQL("ALTER TABLE products RENAME COLUMN wholesalePriceMmk TO wholesalePriceMinor")
+                db.execSQL("ALTER TABLE products RENAME COLUMN costPriceMmk TO costPriceMinor")
+                db.execSQL("ALTER TABLE products ADD COLUMN alertMilli INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE products ADD COLUMN currencyCode TEXT NOT NULL DEFAULT 'MMK'")
+                db.execSQL("ALTER TABLE products ADD COLUMN imageUrl TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE products ADD COLUMN imagePath TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
         @Volatile private var instance: AkSaleDatabase? = null
 
         fun get(context: Context): AkSaleDatabase =
@@ -161,7 +178,7 @@ abstract class AkSaleDatabase : RoomDatabase() {
                     AkSaleDatabase::class.java,
                     "ak-sale-native.db"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                     .build()
                     .also { instance = it }
             }
@@ -239,7 +256,7 @@ private fun NativeCatalogScreen(dao: ProductDao, repository: ProductRepository) 
                             ) {
                                 Text(item.name, style = MaterialTheme.typography.titleMedium)
                                 Text("SKU: " + item.sku + " · Barcode: " + item.barcode.ifBlank { "—" })
-                                Text("Stock: " + formatMilli(item.stockMilli) + " " + item.unit + " · Retail: " + item.retailPriceMmk + " MMK")
+                                Text("Stock: " + formatMilli(item.stockMilli) + " " + item.unit + " · Retail: " + formatMoneyMinor(item.retailPriceMinor, item.currencyCode) + " " + item.currencyCode)
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     if (!showArchived) {
                                         TextButton(onClick = {
@@ -301,9 +318,13 @@ private fun ProductEditorDialog(
     var category by remember(product?.id) { mutableStateOf(product?.category ?: "") }
     var unit by remember(product?.id) { mutableStateOf(product?.unit ?: "ခု") }
     var stock by remember(product?.id) { mutableStateOf(product?.let { formatMilli(it.stockMilli) } ?: "0") }
-    var retail by remember(product?.id) { mutableStateOf(product?.retailPriceMmk?.toString() ?: "0") }
-    var wholesale by remember(product?.id) { mutableStateOf(product?.wholesalePriceMmk?.toString() ?: "0") }
-    var cost by remember(product?.id) { mutableStateOf(product?.costPriceMmk?.toString() ?: "0") }
+    var alert by remember(product?.id) { mutableStateOf(product?.let { formatMilli(it.alertMilli) } ?: "0") }
+    var currencyCode by remember(product?.id) { mutableStateOf(product?.currencyCode ?: "MMK") }
+    var retail by remember(product?.id) { mutableStateOf(product?.retailPriceMinor?.let { formatMoneyMinor(it, product.currencyCode) } ?: "0") }
+    var wholesale by remember(product?.id) { mutableStateOf(product?.wholesalePriceMinor?.let { formatMoneyMinor(it, product.currencyCode) } ?: "0") }
+    var cost by remember(product?.id) { mutableStateOf(product?.costPriceMinor?.let { formatMoneyMinor(it, product.currencyCode) } ?: "0") }
+    var imageUrl by remember(product?.id) { mutableStateOf(product?.imageUrl ?: "") }
+    var imagePath by remember(product?.id) { mutableStateOf(product?.imagePath ?: "") }
     var error by remember(product?.id) { mutableStateOf("") }
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -323,9 +344,11 @@ private fun ProductEditorDialog(
                 OutlinedTextField(category, { category = it }, label = { Text("Category") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(unit, { unit = it }, label = { Text("Unit") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(stock, { stock = it }, label = { Text("Stock (up to 3 decimals)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                OutlinedTextField(retail, { retail = it }, label = { Text("Retail price (MMK)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                OutlinedTextField(wholesale, { wholesale = it }, label = { Text("Wholesale price (MMK)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                OutlinedTextField(cost, { cost = it }, label = { Text("Purchase cost (MMK) · local preview") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(alert, { alert = it }, label = { Text("Low-stock alert quantity") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                Text("Currency: $currencyCode (managed from shop settings after login)")
+                OutlinedTextField(retail, { retail = it }, label = { Text("Retail price ($currencyCode)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(wholesale, { wholesale = it }, label = { Text("Wholesale price ($currencyCode)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(cost, { cost = it }, label = { Text("Purchase cost ($currencyCode) · local preview only") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
                 Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
                     TextButton(onClick = onDismiss) { Text("Cancel") }
@@ -333,13 +356,14 @@ private fun ProductEditorDialog(
                         val cleanName = name.trim()
                         val cleanSku = sku.trim().uppercase()
                         val qty = parseMilli(stock)
-                        val r = parseMmk(retail)
-                        val w = parseMmk(wholesale)
-                        val c = parseMmk(cost)
+                        val lowStockAlert = parseMilli(alert)
+                        val r = parseMoneyMinor(retail, currencyCode)
+                        val w = parseMoneyMinor(wholesale, currencyCode)
+                        val c = parseMoneyMinor(cost, currencyCode)
                         if (cleanName.isBlank() || cleanSku.isBlank()) {
                             error = "Product name and SKU are required."
-                        } else if (qty == null || r == null || w == null || c == null || unit.isBlank()) {
-                            error = "Enter valid non-negative stock and whole-MMK prices."
+                        } else if (qty == null || lowStockAlert == null || r == null || w == null || c == null || unit.isBlank()) {
+                            error = "Enter valid stock, alert quantity and prices for $currencyCode."
                         } else {
                             onSave(
                                 ProductEntity(
@@ -351,9 +375,13 @@ private fun ProductEditorDialog(
                                     category = category.trim(),
                                     unit = unit.trim(),
                                     stockMilli = qty,
-                                    retailPriceMmk = r,
-                                    wholesalePriceMmk = w,
-                                    costPriceMmk = c,
+                                    alertMilli = lowStockAlert,
+                                    currencyCode = currencyCode,
+                                    retailPriceMinor = r,
+                                    wholesalePriceMinor = w,
+                                    costPriceMinor = c,
+                                    imageUrl = imageUrl,
+                                    imagePath = imagePath,
                                     archived = false,
                                     updatedAtMillis = System.currentTimeMillis()
                                 )

@@ -334,21 +334,26 @@ private fun ProductEditorDialog(
 }
 
 internal fun parseMmk(input: String): Long? {
-    val clean = input.replace(",", "").trim()
-    if (clean.isEmpty() || clean.startsWith("-")) return null
-    return clean.toLongOrNull()
+    val clean = input.trim()
+    val validWholeAmount = Regex("^(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)$")
+    if (!validWholeAmount.matches(clean)) return null
+    return clean.replace(",", "").toLongOrNull()
 }
 
 internal fun parseMilli(input: String): Long? {
-    val clean = input.replace(",", "").trim()
-    if (clean.isEmpty() || clean.startsWith("-")) return null
-    val parts = clean.split(".")
-    if (parts.size > 2 || parts.any { it.isNotEmpty() && it.any { ch -> !ch.isDigit() } }) return null
-    val whole = (parts[0].ifEmpty { "0" }).toLongOrNull() ?: return null
+    val clean = input.trim()
+    val validQuantity = Regex("^(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)(?:\\\\.[0-9]{1,3})?$")
+    if (!validQuantity.matches(clean)) return null
+    val normalized = clean.replace(",", "")
+    val parts = normalized.split(".")
+    val whole = parts[0].toLongOrNull() ?: return null
     val fractionText = parts.getOrNull(1).orEmpty()
-    if (fractionText.length > 3) return null
     val fraction = fractionText.padEnd(3, '0').ifEmpty { "0" }.toLongOrNull() ?: return null
-    return try { Math.addExact(Math.multiplyExact(whole, 1000L), fraction) } catch (_: ArithmeticException) { null }
+    return try {
+        Math.addExact(Math.multiplyExact(whole, 1000L), fraction)
+    } catch (_: ArithmeticException) {
+        null
+    }
 }
 
 internal fun formatMilli(value: Long): String {

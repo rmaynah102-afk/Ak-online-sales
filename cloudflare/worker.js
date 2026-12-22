@@ -618,12 +618,16 @@ export default {
     }
 
     const upstream = `https://${REGION}-${PROJECT_ID}.cloudfunctions.net/${functionName}`;
-    const headers = new Headers({ "Content-Type": "application/json" });
-    headers.set("Authorization", authorization);
+    // Use a plain header record so the bearer token is preserved consistently
+    // by both Cloudflare fetch and the Node-based Worker regression harness.
+    const headers = {
+      "Content-Type": "application/json",
+      "Authorization": authorization
+    };
     const appCheck = request.headers.get("X-Firebase-AppCheck");
-    if (appCheck) headers.set("X-Firebase-AppCheck", appCheck);
+    if (appCheck) headers["X-Firebase-AppCheck"] = appCheck;
     const gmpid = request.headers.get("X-Firebase-GMPID");
-    if (gmpid) headers.set("X-Firebase-GMPID", gmpid);
+    if (gmpid) headers["X-Firebase-GMPID"] = gmpid;
 
     try {
       const upstreamResponse = await fetch(upstream, {

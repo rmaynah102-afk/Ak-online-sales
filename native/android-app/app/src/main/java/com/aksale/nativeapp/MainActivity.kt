@@ -394,12 +394,42 @@ private fun ProductEditorDialog(
     }
 }
 
-internal fun parseMmk(input: String): Long? {
+internal fun parseMmk(input: String): Long? = parseMoneyMinor(input, "MMK")
+
+internal fun parseMoneyMinor(input: String, currencyCode: String): Long? {
+    val code = currencyCode.trim().uppercase()
+    val decimals = when (code) {
+        "MMK" -> 0
+        "CNY" -> 2
+        else -> return null
+    }
     val clean = input.trim()
-    val validWholeAmount = Regex("^(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)$")
-    if (!validWholeAmount.matches(clean)) return null
-    return clean.replace(",", "").toLongOrNull()
+    val wholePattern = "(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)"
+    val pattern = if (decimals == 0) {
+        Regex("^$wholePattern$")
+    } else {
+        Regex("^$wholePattern(?:[.][0-9]{1,$decimals})?$")
+    }
+    if (!pattern.matches(clean)) return null
+    val normalized = clean.replace(",", "")
+    val parts = normalized.split(".")
+    val whole = parts[0].toLongOrNull() ?: return null
+    val fractionText = parts.getOrNull(1).orEmpty()
+    val factor = if (decimals == 0) 1L else 100L
+    val fraction = fractionText.padEnd(decimals, '0').ifEmpty { "0" }.toLongOrNull() ?: return null
+    return try {
+        Math.addExact(Math.multiplyExact(whole, factor), fraction)
+    } catch (_: ArithmeticException) {
+        null
+    }
 }
+
+internal fun formatMoneyMinor(value: Long, currencyCode: String): String =
+    when (currencyCode.trim().uppercase()) {
+        "MMK" -> value.toString()
+        "CNY" -> "${value / 100L}." + (value % 100L).toString().padStart(2, '0')
+        else -> value.toString()
+    }
 
 internal fun parseMilli(input: String): Long? {
     val clean = input.trim()

@@ -15,7 +15,6 @@ import com.google.firebase.FirebaseOptions
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.GoogleAuthProvider
-import com.google.firebase.functions.FirebaseFunctions
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.Source
@@ -466,7 +465,7 @@ class NativeAuthRepository(context: Context) {
         val currentUser = requireAuth().currentUser
             ?: throw IllegalStateException("Sign in before syncing this shop.")
         require(currentUser.uid == session.uid) { "The signed-in account changed. Sign in again." }
-        val verifiedSession = resolveSignedInUser(currentUser, null)
+        val verifiedSession = resolveSignedInUser(currentUser, null, allowOwnerProvisioning = false)
         require(verifiedSession.shopId == session.shopId && verifiedSession.role == session.role) {
             "Shop access changed. Sign in again before syncing."
         }

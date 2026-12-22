@@ -89,7 +89,7 @@ public sealed class SqliteProductStoreTests : IAsyncLifetime
         await _store.UpdateAsync(original with
         {
             Name = "Heavy Duty Switch",
-            RetailPriceMmk = 2500,
+            RetailPriceMinor = 2500,
             UpdatedAtMillis = original.UpdatedAtMillis + 1000
         });
 
@@ -146,8 +146,12 @@ public sealed class SqliteProductStoreTests : IAsyncLifetime
             "ခု",
             0,
             0,
+            "MMK",
             0,
             0,
+            0,
+            "",
+            "",
             false,
             DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
 }

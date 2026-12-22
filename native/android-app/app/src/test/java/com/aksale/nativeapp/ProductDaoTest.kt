@@ -1,6 +1,9 @@
 package com.aksale.nativeapp
 
+import android.content.ContentValues
 import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteOpenHelper
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.flow.first
@@ -12,6 +15,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.util.UUID
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -72,6 +76,71 @@ class ProductDaoTest {
 
         assertEquals(1, dao.setArchived(item.id, "shop-a", false, 200L))
         assertEquals("Switch", dao.observeSearch("shop-a", "", false).first().single().name)
+    }
+
+    @Test
+    fun migrationFromVersion1PreservesProductAndConvertsNumbersExactly() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val databaseName = "ak-sale-v1-fixture-" + UUID.randomUUID().toString() + ".db"
+        val legacyHelper = object : SQLiteOpenHelper(context, databaseName, null, 1) {
+            override fun onCreate(db: SQLiteDatabase) {
+                db.execSQL("""
+                    CREATE TABLE products (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        name TEXT NOT NULL,
+                        sku TEXT NOT NULL,
+                        barcode TEXT NOT NULL,
+                        category TEXT NOT NULL,
+                        stock REAL NOT NULL,
+                        retail REAL NOT NULL,
+                        wholesale REAL NOT NULL
+                    )
+                """.trimIndent())
+                db.execSQL("CREATE UNIQUE INDEX index_products_sku ON products(sku)")
+                db.execSQL("CREATE INDEX index_products_barcode ON products(barcode)")
+            }
+
+            override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+                error("The test fixture must be created at schema version 1.")
+            }
+        }
+
+        legacyHelper.writableDatabase.use { oldDb ->
+            val values = ContentValues().apply {
+                put("name", "Copper Cable")
+                put("sku", "AK-CABLE-001")
+                put("barcode", "8991234567890")
+                put("category", "Electrical")
+                put("stock", 2.5)
+                put("retail", 150000.0)
+                put("wholesale", 135000.0)
+            }
+            oldDb.insertOrThrow("products", null, values)
+        }
+        legacyHelper.close()
+
+        val upgraded = Room.databaseBuilder(context, AkSaleDatabase::class.java, databaseName)
+            .addMigrations(AkSaleDatabase.MIGRATION_1_2)
+            .build()
+
+        try {
+            val migrated = upgraded.products()
+                .observeSearch("LOCAL_PREVIEW_ONLY", "", false)
+                .first()
+                .single()
+
+            assertEquals("Copper Cable", migrated.name)
+            assertEquals("AK-CABLE-001", migrated.sku)
+            assertEquals("8991234567890", migrated.barcode)
+            assertEquals("Electrical", migrated.category)
+            assertEquals(2500L, migrated.stockMilli)
+            assertEquals(150000L, migrated.retailPriceMmk)
+            assertEquals(135000L, migrated.wholesalePriceMmk)
+            assertEquals(0L, migrated.costPriceMmk)
+        } finally {
+            upgraded.close()
+            context.deleteDatabase(databaseName)
+        }
     }
 
     @Test

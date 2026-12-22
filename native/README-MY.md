@@ -25,14 +25,13 @@ Architecture decisions နှင့် Build Gates ကို `native/ARCHITECTUR
 Android Native:
 - API 37 / Android 17 target; AGP 9.1.1, Gradle 9.3.1, Kotlin Compose 2.2.10, KSP 2.3.4, Room 2.8.5.
 - Room CRUD, shop-scoped unique SKU, search 200 cap, MMK integer နှင့် milli-unit quantity.
-- DAO/migration/numeric tests PASS; durable outbox save/edit/archive/restore and duplicate-SKU transaction rollback tests PASS in CI run 51019330453.
-- Android Debug APK + SHA-256 artifact: CI run 51019330453 (artifact 17529879217; temporary CI artifact, not release installer).
-- Latest debounce/source adjustment is under a new CI run; final current-head build confirmation is still required.
+- DAO/v1→v3 migration/numeric tests PASS; durable Outbox save/edit/archive/restore, duplicate-SKU rollback and negative stock/price validation tests PASS in CI run 51021152460.
+- Android Debug APK + SHA-256 artifact after search debounce and repository validation: CI run 51021152460 (artifact available from run; temporary CI artifact, not release installer).
 
 Windows Native:
 - .NET 10 LTS + WinUI 3 + Windows App SDK 2.7.2 + SQLite.
 - Local Product Catalog add/edit/archive/restore, shop-scoped SKU search, MMK/quantity precision.
-- Windows SQLite tenant/catalog and transactional Outbox retry tests PASS in CI run 51020702651. Earlier self-contained x64 Preview publish and SHA-256 artifact PASS in run 51019346193 (artifact 17530656375); latest UI/Outbox source re-build is being rechecked.
+- Windows SQLite tenant/catalog, transactional Outbox retry and pending-count UI tests + self-contained x64 Preview publish/checksum PASS in CI run 51020714403 (temporary CI artifact, not a signed installer).
 - Windows Preview သည် unsigned/unpackaged build ဖြစ်ပြီး production installer မဟုတ်ပါ။
 
 Legacy 2.1.317 POS regression, Firestore Rules emulator, Cloudflare Worker provisioning/auth and source checks PASS on the updated PR head in run 51019466319.

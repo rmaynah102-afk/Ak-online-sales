@@ -28,3 +28,16 @@ public sealed record ProductRecord(
     public string RetailText => $"{RetailPriceMmk:N0} MMK";
     public string SkuText => $"SKU: {Sku}";
 }
+
+
+public sealed record SyncOutboxRecord(
+    string OperationId,
+    string ShopId,
+    string EntityType,
+    string EntityId,
+    string OperationType,
+    string PayloadJson,
+    string Status,
+    int Attempts,
+    long CreatedAtMillis,
+    string? LastError);

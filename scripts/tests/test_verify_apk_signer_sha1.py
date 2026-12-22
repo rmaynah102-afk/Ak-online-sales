@@ -35,7 +35,7 @@ Signer #1 certificate MD5 digest: 0123456789abcdef
 
     def test_rejects_different_multiple_signers(self):
         output = (
-            "Signer #1 certificate SHA-1 digest: " + "A" * 40 + "\\n"
+            "Signer #1 certificate SHA-1 digest: " + "A" * 40 + "\n"
             + "Signer #2 certificate SHA-1 digest: " + "B" * 40
         )
         with self.assertRaises(ValueError):

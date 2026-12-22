@@ -31,7 +31,7 @@ jobs:
 
           config = json.loads(Path("google-services.json").read_text())
           gradle = Path("native/android-app/app/build.gradle.kts").read_text()
-          match = re.search(r'applicationId\\s*=\\s*"([^"]+)"', gradle)
+          match = re.search(r'applicationId\s*=\s*"([^"]+)"', gradle)
           if not match:
               raise SystemExit("Native applicationId is missing.")
           package_name = match.group(1)

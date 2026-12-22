@@ -104,9 +104,11 @@ jobs:
                          if x.get("client_info", {}).get("android_client_info", {}).get("package_name") == package_name), None)
           if client is None:
               raise SystemExit("Firebase Android app registration is missing for " + package_name)
-          oauth = next((x for x in client.get("oauth_client", []) if x.get("client_type") == 1), None)
+          oauth = next((x for x in client.get("oauth_client", [])
+                         if x.get("client_type") == 1
+                         and x.get("android_info", {}).get("package_name") == package_name), None)
           if oauth is None:
-              raise SystemExit("Firebase Android OAuth SHA-1 client is missing.")
+              raise SystemExit("Firebase Android OAuth SHA-1 client is missing for " + package_name)
           print(oauth["android_info"]["certificate_hash"].replace(":", "").upper())
           PY
           )
@@ -138,7 +140,7 @@ jobs:
           AK_RELEASE_STORE_PASSWORD: ${{ secrets.AK_RELEASE_STORE_PASSWORD }}
           AK_RELEASE_KEY_ALIAS: ${{ secrets.AK_RELEASE_KEY_ALIAS }}
           AK_RELEASE_KEY_PASSWORD: ${{ secrets.AK_RELEASE_KEY_PASSWORD }}
-        run: gradle -p native/android-app assembleRelease bundleRelease
+        run: gradle -p native/android-app clean assembleRelease bundleRelease
       - name: Verify Android APK and AAB signatures and stage release files
         if: steps.release-signing.outputs.ready == 'true'
         env:
@@ -178,6 +180,9 @@ jobs:
           print(matches[0]["android_info"]["certificate_hash"].replace(":","").upper())
           PY
           )"
+          echo "Release keystore SHA-1: $KEYSTORE_SHA1"
+          echo "Built APK signer SHA-1: $APK_CERT_SHA1"
+          echo "Firebase Android OAuth SHA-1: $EXPECTED_SHA1"
           echo "Release keystore SHA-1: $KEYSTORE_SHA1"
           echo "Built APK signer SHA-1: $APK_CERT_SHA1"
           echo "Firebase Android OAuth SHA-1: $EXPECTED_SHA1"

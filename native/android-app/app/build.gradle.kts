@@ -18,13 +18,29 @@ android {
         applicationId = "com.ak.hardware.sales"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0-native-preview"
+        // Keep the same Firebase/Android package and a code greater than the
+        // existing 2.1.317 APK so a correctly signed Native upgrade is possible.
+        versionCode = 2_000_001
+        versionName = "3.0.0-native-preview"
         buildConfigField("String", "AK_FIREBASE_API_KEY", buildConfigValue("akFirebaseApiKey", "AK_FIREBASE_API_KEY", "AIzaSyDGhZyvZUZgCWeE05G5Gy2OWfA3cMQPm_Q"))
         buildConfigField("String", "AK_FIREBASE_APP_ID", buildConfigValue("akFirebaseAppId", "AK_FIREBASE_APP_ID", "1:1046694954841:android:f1c9d2daeaa9358c33ae48"))
         buildConfigField("String", "AK_FIREBASE_PROJECT_ID", buildConfigValue("akFirebaseProjectId", "AK_FIREBASE_PROJECT_ID", "ak-onlin-sales"))
         buildConfigField("String", "AK_FIREBASE_SENDER_ID", buildConfigValue("akFirebaseSenderId", "AK_FIREBASE_SENDER_ID", "1046694954841"))
         buildConfigField("String", "AK_GOOGLE_WEB_CLIENT_ID", buildConfigValue("akGoogleWebClientId", "AK_GOOGLE_WEB_CLIENT_ID", "1046694954841-qb0v8hgnmuo44sapj3o1dvjf6h11b6bv.apps.googleusercontent.com"))
+    }
+    signingConfigs {
+        create("release") {
+            storeFile = file("ak-release.keystore")
+            storePassword = providers.environmentVariable("AK_RELEASE_STORE_PASSWORD").orNull ?: ""
+            keyAlias = providers.environmentVariable("AK_RELEASE_KEY_ALIAS").orNull ?: ""
+            keyPassword = providers.environmentVariable("AK_RELEASE_KEY_PASSWORD").orNull ?: ""
+        }
+    }
+    buildTypes {
+        getByName("release") {
+            signingConfig = signingConfigs.getByName("release")
+            isMinifyEnabled = false
+        }
     }
     buildFeatures {
         compose = true

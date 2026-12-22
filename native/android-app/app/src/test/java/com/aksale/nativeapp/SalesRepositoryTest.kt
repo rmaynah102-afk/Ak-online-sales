@@ -59,6 +59,7 @@ class SalesRepositoryTest {
         assertEquals(8_500L, database.products().findById("product-1", "shop-a")!!.stockMilli)
         assertEquals(1, result.payments.size)
         assertEquals(4, database.syncOutbox().pendingBatch("shop-a", 20).size)
+        assertTrue(database.syncOutbox().pendingBatchForTypes("shop-a", listOf("product", "productCost"), 20).isEmpty())
         assertFalse(result.replayed)
     }
 
@@ -102,6 +103,7 @@ class SalesRepositoryTest {
         assertTrue(replay.replayed)
         assertEquals(4_000L, database.products().findById("product-1", "shop-a")!!.stockMilli)
         assertEquals(1, database.sales().recentSales("shop-a", 20).size)
+        assertTrue(database.syncOutbox().pendingBatchForTypes("shop-a", listOf("product", "productCost"), 20).isEmpty())
         assertEquals(3, database.syncOutbox().pendingBatch("shop-a", 20).size)
     }
 
@@ -148,6 +150,16 @@ class SalesRepositoryTest {
         assertEquals(0L, ledger.creditMinor)
         assertEquals(1, database.sales().customerLedger("shop-a", "customer-7").size)
         assertEquals("customerLedger", database.syncOutbox().pendingBatch("shop-a", 20).last().entityType)
+        val replay = repository.commitSale(
+            "shop-a", "owner-uid", NativeShopRole.OWNER, "MMK",
+            listOf(SaleCartLineInput("product-1", 1_000L, 100L)),
+            listOf(SalePaymentInput("CASH", 40L)),
+            customerId = "customer-7",
+            saleId = "sale-credit"
+        )
+        assertTrue(replay.replayed)
+        assertEquals(60L, replay.customerLedgerEntry!!.debitMinor)
+        assertEquals(3_000L, database.products().findById("product-1", "shop-a")!!.stockMilli)
     }
 
     @Test

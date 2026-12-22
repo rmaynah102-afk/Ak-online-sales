@@ -527,6 +527,15 @@ jobs:
           if (!html.includes('async function buildReceiptEscPos') || !html.includes('cfg.cutMode==="partial"?1:0') || !html.includes('cfg.autoCut===false') || !html.includes('for(let copy=0;copy<c.copies;copy++)')) {
             throw new Error('Direct ESC/POS raster, cut and copy handling missing.');
           }
+          for (const token of ['function normalizeProductSearchValue(value)','function rebuildProductSearchIndex()','function productMatchesQuery(product,query)','productSearchIndex=new Map(products.map','p.barcode,p.code,p.ean,p.upc,p.gtin','rows.slice(0,200)','id="saleProductSearchNote"','saleProductSearchTimer=setTimeout(renderSaleProductOptions,90)','rebuildProductSearchIndex();']) {
+            if (!html.includes(token)) throw new Error('Large-catalog product search optimization missing: ' + token);
+          }
+          const saleSearchStart = html.indexOf('function renderSaleProductOptions()');
+          const saleSearchEnd = html.indexOf('function ', saleSearchStart + 10);
+          const saleSearch = html.slice(saleSearchStart, saleSearchEnd);
+          if (!saleSearch.includes('visibleRows=rows.slice(0,200)') || !saleSearch.includes('rows.length>200')) {
+            throw new Error('Sale product dropdown must be capped and show a result-count hint.');
+          }
           for (const token of ['id="saleProductTiles"','class="sale-product-tile"','data-sale-tile','$("salePriceType").addEventListener("change",renderSaleProductOptions)','id="receiptAutoCut"','id="receiptCutMode"','id="receiptFeedLines"','autoCut:$("receiptAutoCut").value==="yes"','cutMode:$("receiptCutMode").value||"full"','feedLines:Math.min(8','autoCut:c.autoCut,cutMode:c.cutMode,feedLines:c.feedLines']) {
             if (!html.includes(token)) throw new Error('Missing Galaxy POS / configurable printer feature: ' + token);
           }

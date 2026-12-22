@@ -17,9 +17,11 @@ class ProductRepository(private val database: AkSaleDatabase) {
         require(product.sku.isNotBlank()) { "Product SKU is required." }
         require(product.unit.isNotBlank()) { "Product unit is required." }
         require(product.stockMilli >= 0) { "Stock cannot be negative." }
-        require(product.retailPriceMmk >= 0) { "Retail price cannot be negative." }
-        require(product.wholesalePriceMmk >= 0) { "Wholesale price cannot be negative." }
-        require(product.costPriceMmk >= 0) { "Purchase cost cannot be negative." }
+        require(product.retailPriceMinor >= 0) { "Retail price cannot be negative." }
+        require(product.wholesalePriceMinor >= 0) { "Wholesale price cannot be negative." }
+        require(product.costPriceMinor >= 0) { "Purchase cost cannot be negative." }
+        require(product.alertMilli >= 0) { "Low-stock alert cannot be negative." }
+        require(product.currencyCode in setOf("MMK", "CNY")) { "Unsupported shop currency." }
 
         database.withTransaction {
             if (isNew) {

@@ -306,6 +306,50 @@ class ProductRepositoryTest {
     }
 
     @Test
+    fun managerProductCostIsQueuedSeparatelyFromPublicProductRecord() = runBlocking {
+        val product = ProductEntity(
+            shopId = "shop-cny",
+            name = "LED Strip",
+            sku = "CNY-COST-001",
+            currencyCode = "CNY",
+            retailPriceMinor = 12345,
+            wholesalePriceMinor = 11000,
+            costPriceMinor = 9000
+        )
+
+        repository.saveProduct(product, isNew = true, syncCost = true)
+
+        val pending = database.syncOutbox().pendingBatch("shop-cny", 10)
+        assertEquals(listOf("product", "productCost"), pending.map { it.entityType })
+        val productPayload = org.json.JSONObject(pending[0].payloadJson)
+        val costPayload = org.json.JSONObject(pending[1].payloadJson)
+        assertFalse(productPayload.has("cost"))
+        assertFalse(productPayload.has("costPriceMinor"))
+        assertEquals(product.id, costPayload.getString("id"))
+        assertEquals("shop-cny", costPayload.getString("shopId"))
+        assertEquals("CNY", costPayload.getString("currencyCode"))
+        assertEquals(90.0, costPayload.getDouble("cost"), 0.000001)
+        assertEquals(2, repository.observePendingCount("shop-cny").first())
+    }
+
+    @Test
+    fun costIsNotQueuedWhenTheEditorDoesNotHaveCostPermission() = runBlocking {
+        val product = ProductEntity(
+            shopId = "shop-a",
+            name = "Switch",
+            sku = "NO-COST-PERMISSION",
+            costPriceMinor = 5000
+        )
+
+        repository.saveProduct(product, isNew = true, syncCost = false)
+
+        val pending = database.syncOutbox().pendingBatch("shop-a", 10)
+        assertEquals(1, pending.size)
+        assertEquals("product", pending.single().entityType)
+        assertFalse(org.json.JSONObject(pending.single().payloadJson).has("cost"))
+    }
+
+    @Test
     fun duplicateSkuFailureRollsBackOutboxInsert() = runBlocking {
         val first = ProductEntity(shopId = "shop-a", name = "Switch", sku = "AK-SW-1")
         repository.saveProduct(first, isNew = true)

@@ -65,18 +65,24 @@ interface SyncOutboxDao {
     suspend fun findById(operationId: String): SyncOutboxEntity?
 }
 
-internal fun ProductEntity.toSyncPayload(): String = JSONObject()
-    .put("id", id)
-    .put("shopId", shopId)
-    .put("name", name)
-    .put("sku", sku)
-    .put("barcode", barcode)
-    .put("category", category)
-    .put("unit", unit)
-    .put("stockMilli", stockMilli)
-    .put("retailPriceMmk", retailPriceMmk)
-    .put("wholesalePriceMmk", wholesalePriceMmk)
-    .put("costPriceMmk", costPriceMmk)
-    .put("archived", archived)
-    .put("updatedAtMillis", updatedAtMillis)
-    .toString()
+internal fun ProductEntity.toSyncPayload(): String {
+    val factor = if (currencyCode == "CNY") 100.0 else 1.0
+    val retail = if (currencyCode == "CNY") retailPriceMinor / factor else retailPriceMinor
+    val wholesale = if (currencyCode == "CNY") wholesalePriceMinor / factor else wholesalePriceMinor
+    return JSONObject()
+        .put("name", name)
+        .put("sku", sku)
+        .put("barcode", barcode)
+        .put("category", category)
+        .put("unit", unit)
+        .put("stock", stockMilli / 1000.0)
+        .put("alert", alertMilli / 1000.0)
+        .put("currencyCode", currencyCode)
+        .put("retail", retail)
+        .put("wholesale", wholesale)
+        .put("imageUrl", imageUrl)
+        .put("imagePath", imagePath)
+        .put("archived", archived)
+        .put("updatedAtMillis", updatedAtMillis)
+        .toString()
+}

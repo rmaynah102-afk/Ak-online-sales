@@ -1,0 +1,38 @@
+name: Build AK Sale Native Android Preview
+on:
+  push:
+    branches: [fix/ak-sale-free-beta-50]
+    paths:
+      - "native/android-app/**"
+      - ".github/workflows/build-ak-sale-native-android.yml"
+  pull_request:
+    branches: [work/company-control-center-v1]
+    paths:
+      - "native/android-app/**"
+      - ".github/workflows/build-ak-sale-native-android.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android-native-preview:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Build native Android debug APK
+        run: gradle -p native/android-app assembleDebug
+      - name: Upload native preview APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ak-sale-native-android-preview
+          path: native/android-app/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14

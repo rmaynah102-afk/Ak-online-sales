@@ -18,7 +18,6 @@ ArchitecturesAllowed=x64
 ArchitecturesInstallIn64BitMode=x64
 OutputDir=..\..\..\artifacts\windows
 OutputBaseFilename=AK-Sale-Native-Windows-Setup-x64
-SetupIconFile=
 UninstallDisplayIcon={app}\{#AppExeName}
 Compression=lzma2
 SolidCompression=yes

@@ -9,9 +9,13 @@ public sealed record ProductRecord(
     string Category,
     string Unit,
     long StockMilli,
-    long RetailPriceMmk,
-    long WholesalePriceMmk,
-    long CostPriceMmk,
+    long AlertMilli,
+    string CurrencyCode,
+    long RetailPriceMinor,
+    long WholesalePriceMinor,
+    long CostPriceMinor,
+    string ImageUrl,
+    string ImagePath,
     bool Archived,
     long UpdatedAtMillis)
 {
@@ -25,7 +29,7 @@ public sealed record ProductRecord(
         }
     }
 
-    public string RetailText => $"{RetailPriceMmk:N0} MMK";
+    public string RetailText => CurrencyCode == "CNY" ? $"¥{RetailPriceMinor / 100m:N2}" : $"{RetailPriceMinor:N0} MMK";
     public string SkuText => $"SKU: {Sku}";
 }
 

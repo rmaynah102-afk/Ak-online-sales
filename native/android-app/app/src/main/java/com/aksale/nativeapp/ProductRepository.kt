@@ -708,6 +708,165 @@ class NativeAuthRepository(context: Context) {
         }
     }
 
+    private suspend fun claimGoogleOwnerInvitation(user: FirebaseUser): String {
+        val email = user.email?.trim()?.lowercase().orEmpty()
+        require(user.isEmailVerified && email.isNotBlank() &&
+            email != NativeShopAccessPolicy.PLATFORM_OWNER_EMAIL) {
+            "Only a verified Google shop-owner account can claim this invitation."
+        }
+        val token = user.getIdToken(false).await()
+        val provider = (token.claims["firebase"] as? Map<*, *>)?.get("sign_in_provider") as? String
+        require(provider == "google.com") { "Shop-owner verification requires Google sign-in." }
+
+        val cloud = firestore ?: throw IllegalStateException("Firebase Cloud Firestore is not configured.")
+        val inviteRef = cloud.collection("pendingOwnerInvites").document(email)
+
+        return cloud.runTransaction { transaction ->
+            val inviteSnapshot = transaction.get(inviteRef)
+            require(inviteSnapshot.exists()) { "No Platform Owner invitation exists for this Google Gmail." }
+            val invite = inviteSnapshot.data.orEmpty()
+            require((invite["email"] as? String)?.equals(email, ignoreCase = true) == true) {
+                "The invitation email does not match the verified Google account."
+            }
+            val expiresAt = inviteSnapshot.getTimestamp("expiresAt")
+            require(expiresAt != null && expiresAt.toDate().after(java.util.Date())) {
+                "The shop invitation has expired. Contact the Platform Owner."
+            }
+
+            val status = invite["status"] as? String
+            val isSecondary = invite["secondaryOwner"] == true || status == "pending-secondary"
+            if (isSecondary) {
+                require(status == "pending-secondary" &&
+                    invite["platformOwnerApproved"] == true &&
+                    invite["createdByPlatformOwner"] == NativeShopAccessPolicy.PLATFORM_OWNER_EMAIL) {
+                    "The secondary Google account has not been approved by the Platform Owner."
+                }
+                val shopId = (invite["shopId"] as? String).orEmpty().trim()
+                require(shopId.isNotBlank() && shopId != user.uid) {
+                    "The secondary owner invitation has an invalid shop ID."
+                }
+                val licenseRef = cloud.collection("licenses").document(shopId)
+                val memberRef = cloud.collection("shopMembers").document(user.uid)
+                val ownLicenseRef = cloud.collection("licenses").document(user.uid)
+                val licenseSnapshot = transaction.get(licenseRef)
+                val memberSnapshot = transaction.get(memberRef)
+                val ownLicenseSnapshot = transaction.get(ownLicenseRef)
+                val licenseExpiry = licenseSnapshot.getTimestamp("expiresAt")
+                require(licenseSnapshot.exists() &&
+                    licenseSnapshot.getString("status") == "active" &&
+                    licenseExpiry != null &&
+                    licenseExpiry.toDate().after(java.util.Date())) {
+                    "The primary shop license is inactive or expired."
+                }
+                if (memberSnapshot.exists()) {
+                    val member = memberSnapshot.data.orEmpty()
+                    require(member["shopId"] == shopId && member["role"] == "owner" &&
+                        member["status"] == "active" && member["email"] == email) {
+                        "This Google account is already linked to another shop or role."
+                    }
+                } else {
+                    if (ownLicenseSnapshot.exists()) {
+                        val ownLicense = ownLicenseSnapshot.data.orEmpty()
+                        require(ownLicense["status"] == "pending_payment" &&
+                            ownLicense["plan"] == "awaiting-owner-approval") {
+                            "This Gmail already owns a separate shop license. Ask the Platform Owner to resolve the duplicate first."
+                        }
+                    }
+                    transaction.set(memberRef, mapOf(
+                        "shopId" to shopId,
+                        "role" to "owner",
+                        "status" to "active",
+                        "email" to email,
+                        "displayName" to (user.displayName ?: ""),
+                        "createdBy" to shopId,
+                        "createdAt" to com.google.firebase.firestore.FieldValue.serverTimestamp(),
+                        "merchantStaff" to false,
+                        "secondaryOwner" to true
+                    ))
+                    transaction.update(inviteRef, mapOf(
+                        "status" to "claimed-secondary",
+                        "claimedUid" to user.uid,
+                        "claimedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()
+                    ))
+                }
+                return@runTransaction shopId
+            }
+
+            require(status == "pending" || status == "claimed") {
+                "The Platform Owner invitation is closed or has already been used by another account."
+            }
+            val licenseRef = cloud.collection("licenses").document(user.uid)
+            val capacityRef = cloud.collection("platformMeta").document("shopCapacity")
+            val licenseSnapshot = transaction.get(licenseRef)
+            val license = licenseSnapshot.data.orEmpty()
+            val capacitySnapshot = transaction.get(capacityRef)
+
+            if (status == "claimed" && invite["claimedUid"] == user.uid) {
+                val activeExpiry = licenseSnapshot.getTimestamp("expiresAt")
+                require(licenseSnapshot.exists() &&
+                    license["email"] == email &&
+                    license["status"] == "active" &&
+                    activeExpiry != null &&
+                    activeExpiry.toDate().after(java.util.Date())) {
+                    "This claimed shop account has been suspended or expired."
+                }
+                return@runTransaction user.uid
+            }
+
+            require(status == "pending") {
+                "This invitation is already claimed by another Google account."
+            }
+            require(inviteSnapshot.getString("email")?.equals(email, ignoreCase = true) == true) {
+                "The invitation does not match this Google account."
+            }
+            if (licenseSnapshot.exists()) {
+                require((license["email"] as? String)?.equals(email, ignoreCase = true) == true) {
+                    "This Firebase account is already associated with a different shop Gmail."
+                }
+                require(license["status"] == "pending_payment" &&
+                    license["plan"] == "awaiting-owner-approval") {
+                    "This Gmail already has a shop license. Ask the Platform Owner to review it."
+                }
+            }
+            require(capacitySnapshot.exists()) {
+                "Shop capacity has not been initialized by the Platform Owner."
+            }
+            val activeCount = capacitySnapshot.getLong("activeShopCount") ?: -1L
+            require(activeCount in 0L..49L) {
+                "The 50-shop active capacity is full or its counter needs owner review."
+            }
+            val shopName = (invite["shopName"] as? String).orEmpty().trim()
+            val industryType = (invite["industryType"] as? String).orEmpty().trim()
+            require(shopName.length in 2..100 && industryType.isNotBlank()) {
+                "The shop invitation is missing a valid shop name or industry."
+            }
+            transaction.set(licenseRef, mapOf(
+                "uid" to user.uid,
+                "email" to email,
+                "secondEmail" to (invite["secondEmail"] as? String).orEmpty(),
+                "shopName" to shopName,
+                "industryType" to industryType,
+                "status" to "active",
+                "plan" to "owner-managed",
+                "expiresAt" to expiresAt,
+                "provisionedBy" to (invite["invitedBy"] as? String).orEmpty(),
+                "provisionedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp(),
+                "updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()
+            ), SetOptions.merge())
+            transaction.update(inviteRef, mapOf(
+                "status" to "claimed",
+                "claimedUid" to user.uid,
+                "claimedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()
+            ))
+            transaction.update(capacityRef, mapOf(
+                "activeShopCount" to activeCount + 1L,
+                "lastIssuedUid" to user.uid,
+                "updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()
+            ))
+            user.uid
+        }.await()
+    }
+
     private suspend fun workerCall(functionName: String, data: JSONObject = JSONObject()): JSONObject {
         require(functionName.matches(Regex("^[A-Za-z0-9_]{1,80}$"))) {
             "Firebase callable name is invalid."
@@ -917,12 +1076,7 @@ class NativeAuthRepository(context: Context) {
             // First Google verification for a Platform-Owner-approved invitation.
             // The trusted callable claims the invite, creates the license and
             // records the audit trail. Existing active accounts never take this path.
-            val claim = workerCall("claimOwnerProvisioning")
-            require(claim.optBoolean("ok") && claim.optString("status") == "active" &&
-                claim.optString("role") == "owner") {
-                "The Platform Owner has not activated this Google account for a shop."
-            }
-            val claimedShopId = claim.optString("shopId").trim()
+            val claimedShopId = claimGoogleOwnerInvitation(user).trim()
             require(claimedShopId.isNotBlank()) { "The shop invitation returned an invalid shop ID." }
             return resolveSignedInUser(
                 user = user,

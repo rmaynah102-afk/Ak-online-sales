@@ -44,6 +44,8 @@ public sealed partial class MainWindow : Window
         _products.Clear();
         foreach (var product in rows) _products.Add(product);
         CountText.Text = $"{_products.Count} result(s) · maximum 200";
+        var pending = await _store.PendingOutboxCountAsync(PreviewShopId);
+        PendingSyncText.Text = $"Pending local sync: {pending} · Cloud is not connected";
     }
 
     private async void SearchBox_TextChanged(object sender, TextChangedEventArgs e)

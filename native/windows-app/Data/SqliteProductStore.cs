@@ -6,12 +6,21 @@ public sealed class SqliteProductStore
 {
     private readonly string _connectionString;
 
-    public SqliteProductStore()
+    public SqliteProductStore(string? databasePath = null)
     {
-        var appData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        var folder = Path.Combine(appData, "AKSale", "NativeWindowsPreview");
-        Directory.CreateDirectory(folder);
-        var databasePath = Path.Combine(folder, "ak-sale-native.db");
+        if (string.IsNullOrWhiteSpace(databasePath))
+        {
+            var appData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            var folder = Path.Combine(appData, "AKSale", "NativeWindowsPreview");
+            Directory.CreateDirectory(folder);
+            databasePath = Path.Combine(folder, "ak-sale-native.db");
+        }
+        else
+        {
+            var directory = Path.GetDirectoryName(Path.GetFullPath(databasePath));
+            if (!string.IsNullOrWhiteSpace(directory)) Directory.CreateDirectory(directory);
+        }
+
         _connectionString = new SqliteConnectionStringBuilder { DataSource = databasePath }.ToString();
     }
 

@@ -10,7 +10,7 @@
 |---|---|---|
 | AK Sale 2.1.317 POS regression | CI success | Existing real-device regression ထပ်စမ်း |
 | 50-shop free-beta guard | Rules tests passed | Firestore production deploy ကို approval ရပြီးမှ |
-| Native Android toolchain | API 37, schema v4 migration/currency/Outbox tests and Debug APK/checksum PASS (run 51027005346; artifact 17533836696) | Real Android device matrix, Firebase registration, release signing and Play AAB |
+| Native Android toolchain | API 37, AGP 9.1.1, Gradle 9.3.1, Compose plugin 2.4.20, KSP 2.3.16, Room 2.8.5; Room/numeric tests + Debug APK + SHA-256 PASS (run 51128870350; artifact 17577790687; APK SHA-256 `6053d66310477dbd3312a84706cd762abcdb0c75b86ec485e2eac585a5af13a1`) | Real Android device matrix, Firebase registration, release signing and Play AAB |
 | Native Product catalog | Local Room CRUD; DAO/search/tenant scope/200 cap/numeric tests PASS | Explicit v1 migration fixture test, CSV/XLSX, import validation, images, 10k+ performance |
 | Native Login / shop context | Local Android/Windows role policy projections and unit tests added; Firebase Auth not connected | Firebase package/OAuth/signing registration, ID-token adapter and server-validated membership/license |
 | Tenant separation / role authorization | Existing POS Firestore Rules/Worker regression PASS; Native client policy is advisory only | Native token-backed membership, server authorization and emulator cross-tenant tests |

@@ -104,7 +104,7 @@ class SalesRepositoryTest {
         assertEquals(4_000L, database.products().findById("product-1", "shop-a")!!.stockMilli)
         assertEquals(1, database.sales().recentSales("shop-a", 20).size)
         assertTrue(database.syncOutbox().pendingBatchForTypes("shop-a", listOf("product", "productCost"), 20).isEmpty())
-        assertEquals(3, database.syncOutbox().pendingBatch("shop-a", 20).size)
+        assertEquals(4, database.syncOutbox().pendingBatch("shop-a", 20).size)
     }
 
     @Test

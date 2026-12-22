@@ -73,7 +73,7 @@ interface ProductDao {
     suspend fun insert(product: ProductEntity)
 
     @Update
-    suspend fun update(product: ProductEntity)
+    suspend fun update(product: ProductEntity): Int
 
     @Query("""
         UPDATE products
@@ -83,9 +83,10 @@ interface ProductDao {
     suspend fun setArchived(id: String, shopId: String, archived: Boolean, updatedAtMillis: Long): Int
 }
 
-@Database(entities = [ProductEntity::class], version = 2, exportSchema = false)
+@Database(entities = [ProductEntity::class, SyncOutboxEntity::class], version = 3, exportSchema = false)
 abstract class AkSaleDatabase : RoomDatabase() {
     abstract fun products(): ProductDao
+    abstract fun syncOutbox(): SyncOutboxDao
 
     companion object {
         internal val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -130,6 +131,26 @@ abstract class AkSaleDatabase : RoomDatabase() {
             }
         }
 
+        internal val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS sync_outbox (
+                        operationId TEXT NOT NULL PRIMARY KEY,
+                        shopId TEXT NOT NULL,
+                        entityType TEXT NOT NULL,
+                        entityId TEXT NOT NULL,
+                        operationType TEXT NOT NULL,
+                        payloadJson TEXT NOT NULL,
+                        status TEXT NOT NULL,
+                        attempts INTEGER NOT NULL,
+                        createdAtMillis INTEGER NOT NULL,
+                        lastError TEXT
+                    )
+                """.trimIndent())
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_sync_outbox_shopId_status_createdAtMillis ON sync_outbox(shopId, status, createdAtMillis)")
+            }
+        }
+
         @Volatile private var instance: AkSaleDatabase? = null
 
         fun get(context: Context): AkSaleDatabase =
@@ -139,7 +160,7 @@ abstract class AkSaleDatabase : RoomDatabase() {
                     AkSaleDatabase::class.java,
                     "ak-sale-native.db"
                 )
-                    .addMigrations(MIGRATION_1_2)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                     .build()
                     .also { instance = it }
             }
@@ -149,12 +170,15 @@ abstract class AkSaleDatabase : RoomDatabase() {
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { NativeCatalogScreen(AkSaleDatabase.get(this).products()) }
+        setContent {
+            val database = remember { AkSaleDatabase.get(this) }
+            NativeCatalogScreen(database.products(), ProductRepository(database))
+        }
     }
 }
 
 @Composable
-private fun NativeCatalogScreen(dao: ProductDao) {
+private fun NativeCatalogScreen(dao: ProductDao, repository: ProductRepository) {
     var query by remember { mutableStateOf("") }
     var showArchived by remember { mutableStateOf(false) }
     var editorProduct by remember { mutableStateOf<ProductEntity?>(null) }
@@ -167,6 +191,7 @@ private fun NativeCatalogScreen(dao: ProductDao) {
     }
     val products by productsFlow.collectAsState(initial = emptyList())
     val activeCount by dao.observeActiveCount(PREVIEW_SHOP_ID).collectAsState(initial = 0)
+    val pendingSyncCount by repository.observePendingCount(PREVIEW_SHOP_ID).collectAsState(initial = 0)
 
     MaterialTheme {
         Scaffold { padding ->
@@ -175,7 +200,8 @@ private fun NativeCatalogScreen(dao: ProductDao) {
                 verticalArrangement = Arrangement.spacedBy(9.dp)
             ) {
                 Text("AK Sale — Native Android", style = MaterialTheme.typography.headlineSmall)
-                Text("LOCAL PREVIEW ONLY · Active products: $activeCount")
+                Text("LOCAL PREVIEW ONLY · Active products: $activeCount · Pending local sync: $pendingSyncCount")
+                Text("Cloud account is not connected; changes remain on this device.", style = MaterialTheme.typography.labelSmall)
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
@@ -215,14 +241,14 @@ private fun NativeCatalogScreen(dao: ProductDao) {
                                         }) { Text("Edit") }
                                         TextButton(onClick = {
                                             scope.launch {
-                                                dao.setArchived(item.id, PREVIEW_SHOP_ID, true, System.currentTimeMillis())
+                                                repository.setArchived(item.id, PREVIEW_SHOP_ID, true)
                                                 message = "Product archived. It remains recoverable."
                                             }
                                         }) { Text("Archive") }
                                     } else {
                                         TextButton(onClick = {
                                             scope.launch {
-                                                dao.setArchived(item.id, PREVIEW_SHOP_ID, false, System.currentTimeMillis())
+                                                repository.setArchived(item.id, PREVIEW_SHOP_ID, false)
                                                 message = "Product restored."
                                             }
                                         }) { Text("Restore") }
@@ -244,7 +270,7 @@ private fun NativeCatalogScreen(dao: ProductDao) {
             onSave = { edited ->
                 scope.launch {
                     try {
-                        if (editorProduct == null) dao.insert(edited) else dao.update(edited)
+                        repository.saveProduct(edited, isNew = editorProduct == null)
                         message = "Product saved on this device."
                         showEditor = false
                     } catch (error: Exception) {

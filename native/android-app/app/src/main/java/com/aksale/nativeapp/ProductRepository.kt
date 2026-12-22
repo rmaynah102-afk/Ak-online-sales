@@ -24,7 +24,6 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import kotlinx.coroutines.flow.Flow
-import org.json.JSONObject
 
 class ProductRepository(private val database: AkSaleDatabase) {
     private val products = database.products()
@@ -373,7 +372,7 @@ class NativeAuthRepository(context: Context) {
         val googleToken = GoogleIdTokenCredential.createFrom(custom.data).idToken
         require(googleToken.isNotBlank()) { "Google ID Token is empty." }
 
-        try {
+        return try {
             val firebaseCredential = GoogleAuthProvider.getCredential(googleToken, null)
             val user = firebaseAuth.signInWithCredential(firebaseCredential).await().user
                 ?: throw IllegalStateException("Firebase did not return a signed-in Google user.")
@@ -390,7 +389,7 @@ class NativeAuthRepository(context: Context) {
             ?: throw IllegalArgumentException("Merchant Code must contain exactly 12 hexadecimal characters.")
         require(password.length in 8..128) { "Staff password length is invalid." }
 
-        try {
+        return try {
             val user = firebaseAuth.signInWithEmailAndPassword(email, password).await().user
                 ?: throw IllegalStateException("Firebase did not return a Merchant Code user.")
             resolveSignedInUser(user, merchantCode = code)

@@ -485,7 +485,7 @@ class NativeAuthRepository(context: Context) {
 
         var uploaded = 0
         while (true) {
-            val pending = database.syncOutbox().pendingBatch(session.shopId, 100)
+            val pending = database.syncOutbox().pendingBatchForTypes(session.shopId, listOf("product", "productCost"), 100)
             if (pending.isEmpty()) break
             for (operation in pending) {
                 require(operation.shopId == session.shopId &&

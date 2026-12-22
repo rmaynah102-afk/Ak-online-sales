@@ -194,3 +194,90 @@ class ProductNumberParsingTest {
         assertNull(parseMilli("999999999999999999999999"))
     }
 }
+
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class ProductRepositoryTest {
+    private lateinit var database: AkSaleDatabase
+    private lateinit var repository: ProductRepository
+
+    @Before
+    fun setUpRepository() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        database = Room.inMemoryDatabaseBuilder(context, AkSaleDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        repository = ProductRepository(database)
+    }
+
+    @After
+    fun closeRepositoryDatabase() {
+        if (::database.isInitialized) database.close()
+    }
+
+    @Test
+    fun productSaveAndEditEnqueueUpsertOperationsAtomically() = runBlocking {
+        val product = ProductEntity(
+            shopId = "shop-a",
+            name = "Copper Cable",
+            sku = "AK-CABLE-1",
+            stockMilli = 2500,
+            retailPriceMmk = 150000,
+            updatedAtMillis = 100L
+        )
+
+        repository.saveProduct(product, isNew = true)
+        val updated = product.copy(name = "Copper Cable 2", updatedAtMillis = 200L)
+        repository.saveProduct(updated, isNew = false)
+
+        val pending = database.syncOutbox().pendingBatch("shop-a", 20)
+        assertEquals(2, pending.size)
+        assertTrue(pending.all { it.status == "PENDING" && it.entityType == "product" })
+        assertEquals("UPSERT", pending[0].operationType)
+        assertEquals("UPSERT", pending[1].operationType)
+        assertEquals(product.id, pending[0].entityId)
+        assertEquals(updated.id, pending[1].entityId)
+        assertEquals("Copper Cable 2", org.json.JSONObject(pending[1].payloadJson).getString("name"))
+        assertEquals(2, repository.observePendingCount("shop-a").first())
+    }
+
+    @Test
+    fun duplicateSkuFailureRollsBackOutboxInsert() = runBlocking {
+        val first = ProductEntity(shopId = "shop-a", name = "Switch", sku = "AK-SW-1")
+        repository.saveProduct(first, isNew = true)
+
+        val duplicate = ProductEntity(shopId = "shop-a", name = "Duplicate Switch", sku = "AK-SW-1")
+        val failure = runCatching { repository.saveProduct(duplicate, isNew = true) }
+
+        assertTrue(failure.isFailure)
+        assertEquals(1, repository.observePendingCount("shop-a").first())
+        assertEquals(1, database.products().observeActiveCount("shop-a").first())
+        assertEquals(1, database.syncOutbox().pendingBatch("shop-a", 20).size)
+    }
+
+    @Test
+    fun archiveAndRestoreAreQueuedWithTheLocalProductChange() = runBlocking {
+        val product = ProductEntity(shopId = "shop-a", name = "Socket", sku = "AK-SOCKET-1")
+        repository.saveProduct(product, isNew = true)
+
+        repository.setArchived(product.id, "shop-a", archived = true, updatedAtMillis = 200L)
+        repository.setArchived(product.id, "shop-a", archived = false, updatedAtMillis = 300L)
+
+        val pending = database.syncOutbox().pendingBatch("shop-a", 20)
+        assertEquals(listOf("UPSERT", "ARCHIVE", "RESTORE"), pending.map { it.operationType })
+        assertEquals(1, database.products().observeActiveCount("shop-a").first())
+        assertEquals(false, database.products().observeSearch("shop-a", "", false).first().single().archived)
+    }
+
+    @Test
+    fun missingProductArchiveDoesNotCreateAnOutboxOperation() = runBlocking {
+        val failure = runCatching {
+            repository.setArchived("missing-id", "shop-a", archived = true)
+        }
+
+        assertTrue(failure.isFailure)
+        assertTrue(database.syncOutbox().pendingBatch("shop-a", 20).isEmpty())
+        assertEquals(0, repository.observePendingCount("shop-a").first())
+    }
+}

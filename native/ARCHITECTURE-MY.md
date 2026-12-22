@@ -7,7 +7,7 @@
 - UI: Kotlin + Jetpack Compose; screen များသည် ViewModel/StateFlow မှ state ကိုသာဖတ်ပြီး UI မှ database/Firebase ကို တိုက်ရိုက်မခေါ်ရ။
 - Data layer: Repository တစ်ခုစီက Local Room နှင့် Remote adapter ကို ထိန်းချုပ်မည်။
 - Local source of truth: Product, sale, purchase, stock ledger စာရင်းများကို app က Room မှသာဖတ်မည်။ Internet မရှိလည်း local read/write အသုံးပြုနိုင်ရမည်။
-- Sync: Room transaction ထဲတွင် business record နှင့် sync_outbox operation ကို အတူတကွသိမ်းမည်။ WorkManager သည် network ရလာသည့်အခါ outbox ကို backoff ဖြင့်ပို့မည်။
+- Sync: ProductRepository သည် business record နှင့် sync_outbox operation ကို Room transaction တစ်ခုထဲတွင် သိမ်းပြီးဖြစ်သည်။ Outbox သည် local only ဖြစ်သည်။ WorkManager/Firestore transport, token renewal, idempotent remote apply, conflict resolution မတည်ဆောက်ရသေး။
 - Remote adapter: လက်ရှိ Firebase Auth identity, shop membership, license, Firestore Rules နှင့် shops/{shopId}/pos/{collection}/records/{documentId} data contract ကို စစ်ဆေးပြီးမှ ချိတ်မည်။ Legacy appData blob ကို တိုက်ရိုက်မပြောင်းရ။
 - Owner/Admin: Owner Control Center နှင့် shop-user permission သည် server-side rules ဖြင့်အတည်ပြုရမည်။ Client screen ကိုဖျောက်ထားရုံဖြင့် security မဖြစ်နိုင်။
 
@@ -95,9 +95,9 @@ Gate: independent Windows installer, update/signing, backup/restore, 50-shop pil
 
 ## 8. Verified Build Baseline (2026-12-22)
 
-- Android Native: API 37, AGP 9.1.1, Gradle 9.3.1, Kotlin Compose 2.2.10, KSP 2.3.4, Room 2.8.5. Room DAO/numeric unit tests, Debug APK build and SHA-256 artifact passed in CI run 51014865795. The current PR head was rechecked in Android run 51015858368.
-- Windows Native: .NET 10 LTS, WinUI 3, Windows App SDK 2.7.2 and SQLite. Build, self-contained x64 publish, checksum and artifact upload passed in CI run 51015846652; current PR head duplicate run 51015858387 also passed. It is unsigned and unpackaged, not a customer installer.
-- Existing 2.1.317 source/security regression tests passed on the current PR head in CI run 51015846639.
+- Android Native: API 37, AGP 9.1.1, Gradle 9.3.1, Kotlin Compose 2.2.10, KSP 2.3.4, Room 2.8.5. Room DAO, v1→v3 migration, numeric parser, transactional Outbox, duplicate rollback tests, Debug APK build and SHA-256 artifact passed in CI run 51019330453 (artifact 17529879217). Latest Android search-debounce revision has a separate CI run pending.
+- Windows Native: .NET 10 LTS, WinUI 3, Windows App SDK 2.7.2 and SQLite. Tenant/catalog tests, build, self-contained x64 publish, checksum and artifact upload passed in CI run 51019346193 (artifact 17530656375). It is unsigned and unpackaged, not a customer installer.
+- Existing 2.1.317 source/security, Firestore Rules emulator and Cloudflare Worker tests passed in latest PR-head CI run 51019466319.
 
 ## 9. External Research References
 

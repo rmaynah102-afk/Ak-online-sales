@@ -426,6 +426,9 @@ private fun NativeCatalogScreen(
     val products by productsFlow.collectAsState(initial = emptyList())
     val activeCount by dao.observeActiveCount(session.shopId).collectAsState(initial = 0)
     val pendingSyncCount by repository.observePendingCount(session.shopId).collectAsState(initial = 0)
+    val canManageProducts = session.role in setOf(
+        NativeShopRole.PLATFORM_OWNER, NativeShopRole.OWNER, NativeShopRole.MANAGER
+    )
 
     suspend fun runCloudSync() {
         if (syncBusy) return
@@ -472,9 +475,6 @@ private fun NativeCatalogScreen(
                     label = { Text("Search name / SKU / barcode / category") },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true
-                )
-                val canManageProducts = session.role in setOf(
-                    NativeShopRole.PLATFORM_OWNER, NativeShopRole.OWNER, NativeShopRole.MANAGER
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(

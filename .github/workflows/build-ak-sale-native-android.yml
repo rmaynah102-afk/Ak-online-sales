@@ -166,7 +166,7 @@ jobs:
             exit 1
           fi
           "$APKSIGNER" verify --verbose "$APK"
-          APK_CERT_SHA1="$("$APKSIGNER" verify --print-certs "$APK" | awk -F': ' '/Signer #1 certificate SHA-1 digest:/{print $2; exit}' | tr -d ':' | tr '[:lower:]' '[:upper:]')"
+          APK_CERT_SHA1="$("$APKSIGNER" verify --print-certs --verbose "$APK" 2>&1 | python3 -c 'import re,sys; s=sys.stdin.read(); m=re.search(r"certificate\\s+SHA-?1\\s+digest:\\s*([0-9a-f:]+)", s, re.I); print(m.group(1).replace(":", "").upper()) if m else sys.exit("Could not parse APK signer SHA-1 from apksigner output")')"
           KEYSTORE_SHA1="$(keytool -list -v -keystore native/android-app/app/ak-release.keystore -storepass "$AK_RELEASE_STORE_PASSWORD" -alias "$AK_RELEASE_KEY_ALIAS" | awk '/SHA1:/{print $2; exit}' | tr -d ':' | tr '[:lower:]' '[:upper:]')"
           EXPECTED_SHA1="$(python3 - <<'PY'
           import json

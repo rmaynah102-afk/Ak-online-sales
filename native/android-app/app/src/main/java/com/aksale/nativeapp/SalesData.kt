@@ -101,6 +101,27 @@ data class StockMovementEntity(
     val createdByUid: String
 )
 
+@Entity(
+    tableName = "customer_ledger",
+    indices = [
+        Index(value = ["shopId", "customerId", "createdAtMillis"]),
+        Index(value = ["shopId", "sourceType", "sourceId"])
+    ]
+)
+data class CustomerLedgerEntity(
+    @PrimaryKey val id: String,
+    val shopId: String,
+    val customerId: String,
+    val sourceType: String,
+    val sourceId: String,
+    val entryType: String,
+    val currencyCode: String,
+    val debitMinor: Long,
+    val creditMinor: Long,
+    val createdAtMillis: Long,
+    val createdByUid: String
+)
+
 @Dao
 interface SalesDao {
     @Insert(onConflict = OnConflictStrategy.ABORT)
@@ -114,6 +135,12 @@ interface SalesDao {
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertStockMovements(movements: List<StockMovementEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertCustomerLedgerEntry(entry: CustomerLedgerEntity)
+
+    @Query("SELECT * FROM customer_ledger WHERE shopId = :shopId AND customerId = :customerId ORDER BY createdAtMillis, rowid")
+    suspend fun customerLedger(shopId: String, customerId: String): List<CustomerLedgerEntity>
 
     @Query("SELECT * FROM sales WHERE id = :saleId AND shopId = :shopId LIMIT 1")
     suspend fun findSale(saleId: String, shopId: String): SaleEntity?
@@ -162,6 +189,7 @@ data class SaleCommitResult(
     val lines: List<SaleLineEntity>,
     val payments: List<SalePaymentEntity>,
     val stockMovements: List<StockMovementEntity>,
+    val customerLedgerEntry: CustomerLedgerEntity?,
     val replayed: Boolean
 )
 
@@ -269,10 +297,15 @@ class SaleRepository(private val database: AkSaleDatabase) {
                     lines = database.sales().linesForSale(saleId, shopId),
                     payments = database.sales().paymentsForSale(saleId, shopId),
                     stockMovements = database.sales().movementsForSale(saleId, shopId),
+                    customerLedgerEntry = null,
                     replayed = true
                 )
             }
 
+            productSnapshots.forEach { (_, snapshot) ->
+                val current = database.products().findById(snapshot.id, shopId)
+                check(current == snapshot) { "A cart product changed during checkout. Refresh the cart and retry." }
+            }
             val receiptNumber = "AK-${createdAtMillis}-${saleId.take(8).uppercase()}"
             val status = when {
                 balanceDueMinor == 0L -> "PAID"
@@ -340,6 +373,22 @@ class SaleRepository(private val database: AkSaleDatabase) {
             database.sales().insertLines(lines)
             if (payments.isNotEmpty()) database.sales().insertPayments(payments)
             database.sales().insertStockMovements(movements)
+            val ledgerEntry = if (balanceDueMinor > 0L) {
+                CustomerLedgerEntity(
+                    id = UUID.randomUUID().toString(),
+                    shopId = shopId,
+                    customerId = normalizedCustomerId
+                        ?: error("Customer identity is required for an outstanding sale."),
+                    sourceType = "SALE",
+                    sourceId = saleId,
+                    entryType = "DEBIT",
+                    currencyCode = currency,
+                    debitMinor = balanceDueMinor,
+                    creditMinor = 0L,
+                    createdAtMillis = createdAtMillis,
+                    createdByUid = createdByUid
+                ).also { database.sales().insertCustomerLedgerEntry(it) }
+            } else null
 
             val outbox = database.syncOutbox()
             outbox.enqueue(
@@ -388,8 +437,20 @@ class SaleRepository(private val database: AkSaleDatabase) {
                     )
                 )
             }
+            ledgerEntry?.let { entry ->
+                outbox.enqueue(
+                    SyncOutboxEntity(
+                        shopId = shopId,
+                        entityType = "customerLedger",
+                        entityId = entry.id,
+                        operationType = "CREATE",
+                        payloadJson = ledgerPayload(entry),
+                        createdAtMillis = createdAtMillis
+                    )
+                )
+            }
 
-            SaleCommitResult(sale, lines, payments, movements, replayed = false)
+            SaleCommitResult(sale, lines, payments, movements, ledgerEntry, replayed = false)
         }
     }
 
@@ -478,6 +539,20 @@ class SaleRepository(private val database: AkSaleDatabase) {
         .put("reference", payment.reference)
         .put("createdAtMillis", payment.createdAtMillis)
         .put("createdByUid", payment.createdByUid)
+        .toString()
+
+    private fun ledgerPayload(entry: CustomerLedgerEntity): String = JSONObject()
+        .put("id", entry.id)
+        .put("shopId", entry.shopId)
+        .put("customerId", entry.customerId)
+        .put("sourceType", entry.sourceType)
+        .put("sourceId", entry.sourceId)
+        .put("entryType", entry.entryType)
+        .put("currencyCode", entry.currencyCode)
+        .put("debitMinor", entry.debitMinor)
+        .put("creditMinor", entry.creditMinor)
+        .put("createdAtMillis", entry.createdAtMillis)
+        .put("createdByUid", entry.createdByUid)
         .toString()
 
     private fun movementPayload(movement: StockMovementEntity): String = JSONObject()

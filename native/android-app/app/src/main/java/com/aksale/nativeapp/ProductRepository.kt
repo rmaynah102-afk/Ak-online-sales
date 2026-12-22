@@ -1,6 +1,22 @@
 package com.aksale.nativeapp
 
 import androidx.room.withTransaction
+import android.app.Activity
+import android.content.Context
+import androidx.credentials.ClearCredentialStateRequest
+import androidx.credentials.CredentialManager
+import androidx.credentials.CustomCredential
+import androidx.credentials.GetCredentialRequest
+import com.google.android.libraries.identity.googleid.GetGoogleIdOption
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
+import com.google.firebase.FirebaseApp
+import com.google.firebase.FirebaseOptions
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseUser
+import com.google.firebase.auth.GoogleAuthProvider
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.Source
+import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.flow.Flow
 import org.json.JSONObject
 
@@ -255,5 +271,233 @@ object NativeShopAccessPolicy {
         "cashier" -> NativeShopRole.CASHIER
         "employee" -> NativeShopRole.EMPLOYEE
         else -> null
+    }
+}
+
+
+data class NativeFirebaseSetupState(
+    val configured: Boolean,
+    val message: String
+)
+
+class NativeAuthRepository(context: Context) {
+    private val appContext = context.applicationContext
+    private val credentialManager = CredentialManager.create(appContext)
+    private val firebaseApp: FirebaseApp?
+    private val initializationError: String?
+    private val auth: FirebaseAuth?
+    private val firestore: FirebaseFirestore?
+
+    val setupState: NativeFirebaseSetupState
+
+    init {
+        val apiKey = BuildConfig.AK_FIREBASE_API_KEY.trim()
+        val appId = BuildConfig.AK_FIREBASE_APP_ID.trim()
+        val projectId = BuildConfig.AK_FIREBASE_PROJECT_ID.trim()
+        val senderId = BuildConfig.AK_FIREBASE_SENDER_ID.trim()
+        val missing = buildList {
+            if (apiKey.isBlank()) add("Firebase API Key")
+            if (appId.isBlank()) add("Native Firebase App ID")
+            if (projectId.isBlank()) add("Firebase Project ID")
+            if (senderId.isBlank()) add("Firebase Sender ID")
+        }
+
+        if (missing.isNotEmpty()) {
+            firebaseApp = null
+            auth = null
+            firestore = null
+            initializationError = "Firebase app registration is not configured: " + missing.joinToString(", ")
+            setupState = NativeFirebaseSetupState(false, initializationError!!)
+        } else {
+            try {
+                val options = FirebaseOptions.Builder()
+                    .setApiKey(apiKey)
+                    .setApplicationId(appId)
+                    .setProjectId(projectId)
+                    .setGcmSenderId(senderId)
+                    .build()
+                firebaseApp = FirebaseApp.getApps(appContext).firstOrNull { it.name == NATIVE_FIREBASE_APP_NAME }
+                    ?: FirebaseApp.initializeApp(appContext, options, NATIVE_FIREBASE_APP_NAME)
+                auth = FirebaseAuth.getInstance(firebaseApp!!)
+                firestore = FirebaseFirestore.getInstance(firebaseApp!!)
+                initializationError = null
+                setupState = NativeFirebaseSetupState(true, "Firebase configuration loaded.")
+            } catch (error: Exception) {
+                firebaseApp = null
+                auth = null
+                firestore = null
+                initializationError = "Firebase initialization failed: " + (error.message ?: error.javaClass.simpleName)
+                setupState = NativeFirebaseSetupState(false, initializationError!!)
+            }
+        }
+    }
+
+    fun currentUserExists(): Boolean = auth?.currentUser != null
+
+    suspend fun restoreSession(): NativeShopSession? {
+        val current = auth?.currentUser ?: return null
+        return try {
+            resolveSignedInUser(current, merchantCode = null)
+        } catch (_: Exception) {
+            try { auth?.signOut() } catch (_: Exception) {}
+            null
+        }
+    }
+
+    suspend fun signInWithGoogle(activity: Activity): NativeShopSession {
+        val firebaseAuth = requireAuth()
+        val webClientId = BuildConfig.AK_GOOGLE_WEB_CLIENT_ID.trim()
+        require(webClientId.isNotBlank()) {
+            "Google Web OAuth Client ID is missing. Register the Native Android package in Firebase and configure its OAuth client."
+        }
+
+        val googleOption = GetGoogleIdOption.Builder()
+            .setFilterByAuthorizedAccounts(false)
+            .setServerClientId(webClientId)
+            .setAutoSelectEnabled(false)
+            .build()
+        val request = GetCredentialRequest.Builder()
+            .addCredentialOption(googleOption)
+            .build()
+
+        val result = credentialManager.getCredential(activity, request)
+        val custom = result.credential as? CustomCredential
+            ?: throw IllegalStateException("Google Credential Manager returned an unsupported credential.")
+        require(custom.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
+            "Google ID Token credential was not returned."
+        }
+        val googleToken = GoogleIdTokenCredential.createFrom(custom.data).idToken
+        require(googleToken.isNotBlank()) { "Google ID Token is empty." }
+
+        try {
+            val firebaseCredential = GoogleAuthProvider.getCredential(googleToken, null)
+            val user = firebaseAuth.signInWithCredential(firebaseCredential).await().user
+                ?: throw IllegalStateException("Firebase did not return a signed-in Google user.")
+            resolveSignedInUser(user, merchantCode = null)
+        } catch (error: Exception) {
+            try { firebaseAuth.signOut() } catch (_: Exception) {}
+            throw error
+        }
+    }
+
+    suspend fun signInWithMerchantCode(code: String, password: String): NativeShopSession {
+        val firebaseAuth = requireAuth()
+        val email = NativeShopAccessPolicy.merchantEmailForCode(code)
+            ?: throw IllegalArgumentException("Merchant Code must contain exactly 12 hexadecimal characters.")
+        require(password.length in 8..128) { "Staff password length is invalid." }
+
+        try {
+            val user = firebaseAuth.signInWithEmailAndPassword(email, password).await().user
+                ?: throw IllegalStateException("Firebase did not return a Merchant Code user.")
+            resolveSignedInUser(user, merchantCode = code)
+        } catch (error: Exception) {
+            try { firebaseAuth.signOut() } catch (_: Exception) {}
+            throw error
+        }
+    }
+
+    suspend fun signOut() {
+        auth?.signOut()
+        try {
+            credentialManager.clearCredentialState(ClearCredentialStateRequest())
+        } catch (_: Exception) {
+            // Firebase sign-out has already completed; credential clearing is best-effort.
+        }
+    }
+
+    private fun requireAuth(): FirebaseAuth {
+        return auth ?: throw IllegalStateException(initializationError ?: "Firebase is not configured.")
+    }
+
+    private suspend fun resolveSignedInUser(
+        user: FirebaseUser,
+        merchantCode: String?
+    ): NativeShopSession {
+        val email = user.email?.trim()?.lowercase().orEmpty()
+        require(user.isEmailVerified && email.isNotBlank()) {
+            "A verified email address is required for Native AK Sale sign-in."
+        }
+
+        val tokenResult = user.getIdToken(true).await()
+        val firebaseClaims = tokenResult.claims["firebase"] as? Map<*, *>
+        val provider = firebaseClaims?.get("sign_in_provider") as? String
+            ?: user.providerData.firstOrNull { it.providerId == "google.com" }?.providerId
+            ?: ""
+
+        if (email == NativeShopAccessPolicy.PLATFORM_OWNER_EMAIL) {
+            val snapshot = NativeAccessSnapshot(
+                uid = user.uid,
+                email = email,
+                emailVerified = user.isEmailVerified,
+                providerId = provider,
+                shopId = user.uid,
+                role = "owner",
+                licenseActive = true
+            )
+            return NativeShopAccessPolicy.resolve(snapshot)
+                ?: throw SecurityException("Platform Owner identity or sign-in provider is not permitted.")
+        }
+
+        val database = firestore ?: throw IllegalStateException("Firestore client is unavailable.")
+        val memberSnapshot = database.collection("shopMembers")
+            .document(user.uid)
+            .get(Source.SERVER)
+            .await()
+
+        val member = memberSnapshot.data.orEmpty()
+        val shopId = (member["shopId"] as? String).orEmpty().ifBlank { user.uid }
+        val role = (member["role"] as? String).orEmpty().ifBlank { "owner" }
+        val status = member["status"] as? String
+        val membershipExists = memberSnapshot.exists()
+        val isMerchantStaff = member["merchantStaff"] == true
+
+        if (membershipExists) {
+            require(status == "active") { "Shop membership is suspended or removed." }
+            require((member["email"] as? String)?.equals(email, ignoreCase = true) != false) {
+                "Authenticated email does not match the shop membership."
+            }
+        } else {
+            require(shopId == user.uid && role == "owner") {
+                "An active shop membership or primary shop-owner identity is required."
+            }
+        }
+
+        val licenseSnapshot = database.collection("licenses")
+            .document(shopId)
+            .get(Source.SERVER)
+            .await()
+        val expiresAt = licenseSnapshot.getTimestamp("expiresAt")?.toDate()
+        val licenseActive = licenseSnapshot.exists() &&
+            licenseSnapshot.getString("status") == "active" &&
+            expiresAt != null &&
+            expiresAt.after(java.util.Date())
+
+        val codeFromEmail = merchantCode ?: Regex("^staff\\.([a-f0-9]{12})@akstaff\\.app$")
+            .matchEntire(email)?.groupValues?.getOrNull(1)?.uppercase()
+
+        val snapshot = NativeAccessSnapshot(
+            uid = user.uid,
+            email = email,
+            emailVerified = user.isEmailVerified,
+            providerId = provider,
+            shopId = shopId,
+            role = role,
+            membershipUid = if (membershipExists) user.uid else null,
+            membershipShopId = if (membershipExists) shopId else null,
+            membershipRole = if (membershipExists) role else null,
+            membershipStatus = status,
+            licenseActive = licenseActive,
+            merchantCodeAuthenticated = provider == "password" && isMerchantStaff,
+            merchantStaff = isMerchantStaff,
+            merchantCode = codeFromEmail,
+            merchantCodeHash = member["merchantCodeHash"] as? String
+        )
+
+        return NativeShopAccessPolicy.resolve(snapshot)
+            ?: throw SecurityException("This account has no active permission for the selected shop.")
+    }
+
+    companion object {
+        private const val NATIVE_FIREBASE_APP_NAME = "AKSaleNative"
     }
 }

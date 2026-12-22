@@ -433,6 +433,53 @@ public sealed class SqliteProductStoreTests : Xunit.IAsyncLifetime
             () => _store.InsertAsync(Product("shop-a", "BAD-PRICE", "Invalid") with { RetailPriceMmk = -1 }));
     }
 
+    [Xunit.Fact]
+    public async Task ProductMutationsAndOutboxWritesCommitAtomically()
+    {
+        var product = Product("shop-a", "OUTBOX-1", "Copper Cable");
+        await _store.InsertAsync(product);
+        var duplicate = Product("shop-a", "OUTBOX-1", "Duplicate Cable");
+
+        await Xunit.Assert.ThrowsAsync<Microsoft.Data.Sqlite.SqliteException>(
+            () => _store.InsertAsync(duplicate));
+
+        var pending = await _store.PendingOutboxAsync("shop-a");
+        Xunit.Assert.Single(pending);
+        Xunit.Assert.Equal("UPSERT", pending[0].OperationType);
+        Xunit.Assert.Equal(product.Id, pending[0].EntityId);
+        Xunit.Assert.Contains("Copper Cable", pending[0].PayloadJson);
+
+        var updated = product with { Name = "Copper Cable 2", UpdatedAtMillis = product.UpdatedAtMillis + 10 };
+        await _store.UpdateAsync(updated);
+        pending = await _store.PendingOutboxAsync("shop-a");
+        Xunit.Assert.Equal(new[] { "UPSERT", "UPSERT" }, pending.Select(x => x.OperationType).ToArray());
+        Xunit.Assert.Equal("Copper Cable 2", System.Text.Json.JsonDocument.Parse(pending[1].PayloadJson)
+            .RootElement.GetProperty("name").GetString());
+    }
+
+    [Xunit.Fact]
+    public async Task ArchiveRestoreAndRetryStateAreRecordedInInsertionOrder()
+    {
+        var product = Product("shop-a", "OUTBOX-2", "Socket");
+        await _store.InsertAsync(product);
+        await _store.SetArchivedAsync(product.Id, "shop-a", archived: true);
+        await _store.SetArchivedAsync(product.Id, "shop-a", archived: false);
+
+        var pending = await _store.PendingOutboxAsync("shop-a");
+        Xunit.Assert.Equal(new[] { "UPSERT", "ARCHIVE", "RESTORE" }, pending.Select(x => x.OperationType).ToArray());
+
+        await _store.MarkOutboxRetryAsync(pending[0].OperationId, "offline");
+        var retry = await _store.PendingOutboxAsync("shop-a");
+        Xunit.Assert.Equal("RETRY", retry[0].Status);
+        Xunit.Assert.Equal(1, retry[0].Attempts);
+        Xunit.Assert.Equal("offline", retry[0].LastError);
+
+        await _store.MarkOutboxSyncedAsync(pending[0].OperationId);
+        retry = await _store.PendingOutboxAsync("shop-a");
+        Xunit.Assert.Equal(2, retry.Count);
+        Xunit.Assert.DoesNotContain(retry, x => x.OperationId == pending[0].OperationId);
+    }
+
     private static ProductRecord Product(string shopId, string sku, string name) =>
         new(
             Guid.NewGuid().ToString("N"),

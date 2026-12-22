@@ -6,6 +6,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
@@ -243,6 +244,7 @@ private fun NativeAppRoot(
                 dao = database.products(),
                 repository = repository,
                 session = session!!,
+                authRepository = authRepository,
                 onSignOut = {
                     scope.launch {
                         signingIn = true
@@ -384,6 +386,7 @@ private fun NativeCatalogScreen(
     dao: ProductDao,
     repository: ProductRepository,
     session: NativeShopSession,
+    authRepository: NativeAuthRepository,
     onSignOut: () -> Unit,
     signingOut: Boolean
 ) {
@@ -392,6 +395,7 @@ private fun NativeCatalogScreen(
     var showArchived by remember { mutableStateOf(false) }
     var editorProduct by remember { mutableStateOf<ProductEntity?>(null) }
     var showEditor by remember { mutableStateOf(false) }
+    var showStaffManager by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("Local-only preview database") }
     val scope = rememberCoroutineScope()
 
@@ -422,7 +426,12 @@ private fun NativeCatalogScreen(
                         Text("AK Sale Professional", style = MaterialTheme.typography.headlineSmall)
                         Text("Shop: ${session.shopId} · Role: ${session.role.name}", style = MaterialTheme.typography.labelSmall)
                     }
-                    TextButton(onClick = onSignOut, enabled = !signingOut) { Text("Sign out") }
+                    Column(horizontalAlignment = androidx.compose.ui.Alignment.End) {
+                        if (session.role == NativeShopRole.OWNER) {
+                            TextButton(onClick = { showStaffManager = true }) { Text("Staff accounts") }
+                        }
+                        TextButton(onClick = onSignOut, enabled = !signingOut) { Text("Sign out") }
+                    }
                 }
                 Text("NATIVE LOCAL DATA · Active products: $activeCount · Pending local sync: $pendingSyncCount")
                 Text("Cloud sync is not connected in this Preview; changes remain on this device.", style = MaterialTheme.typography.labelSmall)
@@ -496,6 +505,13 @@ private fun NativeCatalogScreen(
         }
     }
 
+    if (showStaffManager) {
+        NativeStaffManagerDialog(
+            authRepository = authRepository,
+            onDismiss = { showStaffManager = false }
+        )
+    }
+
     if (showEditor) {
         ProductEditorDialog(
             product = editorProduct,
@@ -514,6 +530,180 @@ private fun NativeCatalogScreen(
                 }
             }
         )
+    }
+}
+
+@Composable
+private fun NativeStaffManagerDialog(
+    authRepository: NativeAuthRepository,
+    onDismiss: () -> Unit
+) {
+    val scope = rememberCoroutineScope()
+    var members by remember { mutableStateOf<List<MerchantStaffMember>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
+    var busy by remember { mutableStateOf(false) }
+    var name by remember { mutableStateOf("") }
+    var role by remember { mutableStateOf("cashier") }
+    var password by remember { mutableStateOf("") }
+    var roleMenu by remember { mutableStateOf(false) }
+    var newCode by remember { mutableStateOf<String?>(null) }
+    var message by remember { mutableStateOf("ဝန်ထမ်းအများဆုံး ၃ ဦး၊ Role တစ်မျိုးစီတစ်ဦးသာ။") }
+
+    fun reload() {
+        scope.launch {
+            loading = true
+            try {
+                members = authRepository.listMerchantStaff()
+                message = "Worker မှ အကောင့်စာရင်းကို အတည်ပြုပြီးပါပြီ။"
+            } catch (error: Exception) {
+                message = error.message ?: "ဝန်ထမ်းစာရင်း ဖတ်မရပါ။"
+            } finally {
+                loading = false
+            }
+        }
+    }
+
+    LaunchedEffect(Unit) { reload() }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxWidth(0.96f).heightIn(max = 720.dp),
+            shape = MaterialTheme.shapes.large,
+            tonalElevation = 6.dp
+        ) {
+            Column(
+                Modifier.padding(16.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(9.dp)
+            ) {
+                Text("ဝန်ထမ်းအကောင့်စီမံရန်", style = MaterialTheme.typography.titleLarge)
+                Text("Merchant Code + Password · အများဆုံး ၃ ဦး · Manager / Cashier / Employee")
+                if (newCode != null) {
+                    ElevatedCard(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("ဝန်ထမ်းအသစ်အတွက် Code (တစ်ကြိမ်သာပြသမည်)", style = MaterialTheme.typography.titleSmall)
+                            SelectionContainer {
+                                Text(newCode!!, style = MaterialTheme.typography.headlineSmall)
+                            }
+                            Text("ဒီ Code နဲ့ Password ကို ဝန်ထမ်းထံ လုံခြုံစွာ ပေးပါ။ App ထဲမှာ ပြန်သိမ်းမထားပါ။", style = MaterialTheme.typography.bodySmall)
+                            TextButton(onClick = { newCode = null }) { Text("Code ကို ဖျောက်ရန်") }
+                        }
+                    }
+                }
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it.take(80) },
+                    label = { Text("ဝန်ထမ်းအမည်") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true
+                )
+                Box {
+                    OutlinedTextField(
+                        value = role,
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Role") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Box(
+                        Modifier.matchParentSize().clickable { roleMenu = true }
+                    )
+                    DropdownMenu(expanded = roleMenu, onDismissRequest = { roleMenu = false }) {
+                        listOf("manager", "cashier", "employee").forEach { choice ->
+                            DropdownMenuItem(
+                                text = { Text(choice.uppercase()) },
+                                onClick = { role = choice; roleMenu = false }
+                            )
+                        }
+                    }
+                }
+                OutlinedTextField(
+                    value = password,
+                    onValueChange = { password = it },
+                    label = { Text("ဝန်ထမ်း Login Password (8–128 characters)") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation()
+                )
+                Button(
+                    enabled = !busy && name.trim().length >= 2 && password.length in 8..128,
+                    onClick = {
+                        scope.launch {
+                            busy = true
+                            newCode = null
+                            try {
+                                val created = authRepository.provisionMerchantStaff(name, role, password)
+                                newCode = created.code
+                                name = ""
+                                password = ""
+                                message = "အကောင့်ဖွင့်ပြီးပါပြီ။ Code ကို အခုတစ်ကြိမ်သာ ပြထားသည်။"
+                                members = authRepository.listMerchantStaff()
+                            } catch (error: Exception) {
+                                message = error.message ?: "ဝန်ထမ်းအကောင့် ဖွင့်မရပါ။"
+                            } finally {
+                                busy = false
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("ဝန်ထမ်းအကောင့် ဖွင့်မည်") }
+
+                HorizontalDivider()
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                ) {
+                    Text("လက်ရှိဝန်ထမ်းများ", style = MaterialTheme.typography.titleMedium)
+                    TextButton(onClick = { reload() }, enabled = !loading && !busy) { Text("Refresh") }
+                }
+                if (loading) {
+                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                } else if (members.isEmpty()) {
+                    Text("Merchant Code ဝန်ထမ်းအကောင့် မရှိသေးပါ။", style = MaterialTheme.typography.bodySmall)
+                } else {
+                    members.forEach { member ->
+                        ElevatedCard(Modifier.fillMaxWidth()) {
+                            Row(
+                                Modifier.fillMaxWidth().padding(10.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(member.name, style = MaterialTheme.typography.titleSmall)
+                                    Text("${member.role.uppercase()} · ${member.status}", style = MaterialTheme.typography.bodySmall)
+                                }
+                                if (member.status == "active") {
+                                    TextButton(
+                                        enabled = !busy,
+                                        onClick = {
+                                            scope.launch {
+                                                busy = true
+                                                try {
+                                                    authRepository.revokeMerchantStaff(member.uid)
+                                                    message = "ဝန်ထမ်းအကောင့် ပိတ်လိုက်ပါပြီ။"
+                                                    members = authRepository.listMerchantStaff()
+                                                } catch (error: Exception) {
+                                                    message = error.message ?: "အကောင့်ပိတ်မရပါ။"
+                                                } finally {
+                                                    busy = false
+                                                }
+                                            }
+                                        }
+                                    ) { Text("ပိတ်မည်") }
+                                }
+                            }
+                        }
+                    }
+                }
+                Text(message, style = MaterialTheme.typography.bodySmall)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = onDismiss) { Text("ပြီးပါပြီ") }
+                }
+            }
+        }
     }
 }
 

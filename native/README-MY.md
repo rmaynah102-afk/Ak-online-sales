@@ -11,8 +11,10 @@
 - Shop-scoped SKU uniqueness နှင့် barcode index
 - Search result အများဆုံး 200 ခု ပြခြင်း
 - MMK ကို integer Long၊ quantity ကို 1/1000 unit integer အဖြစ်သိမ်းခြင်း
-- Preview database v1 → v2 data migration (old rows kept and converted)
+- Preview database v1 → v3 migration (old rows converted; v3 adds a durable local sync_outbox)
 - Internet မရှိချိန် local catalog အသုံးပြုနိုင်ခြင်း
+- Product Add/Edit/Archive/Restore ကို Room transaction + sync_outbox record အတူသိမ်းခြင်း
+- Pending local sync count ပြခြင်း; Cloud endpoint/Worker မချိတ်ရသေးကြောင်းရှင်းလင်းပြခြင်း
 
 Native catalog preview ကို local-only `LOCAL_PREVIEW_ONLY` shop ID ဖြင့်သာ သီးခြားထားသည်။ ၎င်းသည် production shop account မဟုတ်၊ Cloud သို့ upload မလုပ်ပါ။
 
@@ -23,22 +25,23 @@ Architecture decisions နှင့် Build Gates ကို `native/ARCHITECTUR
 Android Native:
 - API 37 / Android 17 target; AGP 9.1.1, Gradle 9.3.1, Kotlin Compose 2.2.10, KSP 2.3.4, Room 2.8.5.
 - Room CRUD, shop-scoped unique SKU, search 200 cap, MMK integer နှင့် milli-unit quantity.
-- DAO tests (duplicate SKU, tenant scoping, name/barcode/category search, archive/restore, 200 results) နှင့် number parsing tests PASS.
-- Debug APK + SHA-256 artifact: CI run 51014865795.
+- DAO/migration/numeric tests PASS; durable outbox save/edit/archive/restore and duplicate-SKU transaction rollback tests PASS in CI run 51019330453.
+- Android Debug APK + SHA-256 artifact: CI run 51019330453 (artifact 17529879217; temporary CI artifact, not release installer).
+- Latest debounce/source adjustment is under a new CI run; final current-head build confirmation is still required.
 
 Windows Native:
 - .NET 10 LTS + WinUI 3 + Windows App SDK 2.7.2 + SQLite.
 - Local Product Catalog add/edit/archive/restore, shop-scoped SKU search, MMK/quantity precision.
-- Self-contained x64 Windows Preview publish + SHA-256 artifact: CI run 51015846652.
+- Windows SQLite tenant/catalog tests, self-contained x64 Preview publish and SHA-256 artifact PASS in CI run 51019346193 (artifact 17530656375).
 - Windows Preview သည် unsigned/unpackaged build ဖြစ်ပြီး production installer မဟုတ်ပါ။
 
-Legacy 2.1.317 POS regression နှင့် source/security CI သည် လက်ရှိ PR head အတွက် run 51015846639 တွင် PASS ဖြစ်သည်။
+Legacy 2.1.317 POS regression, Firestore Rules emulator, Cloudflare Worker provisioning/auth and source checks PASS on the updated PR head in run 51019466319.
 
 ## မပြီးသေးသောအရာများ
 
 ဤ preview ကို production POS သို့မဟုတ် ဆိုင် 50 အတွက် ဖြန့်ချိနိုင်သော APK ဟု မသတ်မှတ်ရ။ အောက်ပါအရာများ မပါသေးပါ -
 - လက်ရှိ AK Sale Google / shop / staff login နှင့် role permission ချိတ်ဆက်မှု
-- Firebase ID token ဖြင့် Cloud Sync၊ tenant isolation နှင့် conflict resolution
+- WorkManager မှ Firestore သို့ Firebase ID token သုံးပြီး Cloud Sync, idempotency, tenant checks, conflict resolution (local Outbox foundation ရှိ; remote sync မရှိသေး)
 - လက်ရှိ Firestore product data ကို အန္တရာယ်မရှိဘဲ migrate/import လုပ်ခြင်း
 - အရောင်း၊ အဝယ်၊ Stock Ledger၊ အကြွေး၊ စာရင်းစစ်နှင့် ဘောင်ချာ
 - Bluetooth / Wi-Fi / USB ESC-POS printer integration

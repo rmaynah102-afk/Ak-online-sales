@@ -120,7 +120,7 @@ class ProductDaoTest {
         legacyHelper.close()
 
         val upgraded = Room.databaseBuilder(context, AkSaleDatabase::class.java, databaseName)
-            .addMigrations(AkSaleDatabase.MIGRATION_1_2, AkSaleDatabase.MIGRATION_2_3)
+            .addMigrations(AkSaleDatabase.MIGRATION_1_2, AkSaleDatabase.MIGRATION_2_3, AkSaleDatabase.MIGRATION_3_4)
             .build()
 
         try {
@@ -134,9 +134,13 @@ class ProductDaoTest {
             assertEquals("8991234567890", migrated.barcode)
             assertEquals("Electrical", migrated.category)
             assertEquals(2500L, migrated.stockMilli)
-            assertEquals(150000L, migrated.retailPriceMmk)
-            assertEquals(135000L, migrated.wholesalePriceMmk)
-            assertEquals(0L, migrated.costPriceMmk)
+            assertEquals(150000L, migrated.retailPriceMinor)
+            assertEquals(135000L, migrated.wholesalePriceMinor)
+            assertEquals(0L, migrated.costPriceMinor)
+            assertEquals(0L, migrated.alertMilli)
+            assertEquals("MMK", migrated.currencyCode)
+            assertEquals("", migrated.imageUrl)
+            assertEquals("", migrated.imagePath)
             assertTrue(upgraded.syncOutbox().pendingBatch("LOCAL_PREVIEW_ONLY", 10).isEmpty())
         } finally {
             upgraded.close()
@@ -170,6 +174,18 @@ class ProductNumberParsingTest {
         assertNull(parseMmk("1,5"))
         assertNull(parseMmk("12,34"))
         assertNull(parseMmk("abc"))
+    }
+
+    @Test
+    fun currencyParserStoresMMKAndCNYInExactMinorUnits() {
+        assertEquals(150000L, parseMoneyMinor("150,000", "MMK"))
+        assertEquals(12345L, parseMoneyMinor("123.45", "CNY"))
+        assertEquals("123.45", formatMoneyMinor(12345L, "CNY"))
+        assertEquals("150000", formatMoneyMinor(150000L, "MMK"))
+        assertNull(parseMoneyMinor("123.456", "CNY"))
+        assertNull(parseMoneyMinor("1,5", "CNY"))
+        assertNull(parseMoneyMinor("12.50", "MMK"))
+        assertNull(parseMoneyMinor("123", "USD"))
     }
 
     @Test
@@ -223,7 +239,7 @@ class ProductRepositoryTest {
             name = "Copper Cable",
             sku = "AK-CABLE-1",
             stockMilli = 2500,
-            retailPriceMmk = 150000,
+            retailPriceMinor = 150000,
             updatedAtMillis = 100L
         )
 
@@ -238,7 +254,13 @@ class ProductRepositoryTest {
         assertEquals("UPSERT", pending[1].operationType)
         assertEquals(product.id, pending[0].entityId)
         assertEquals(updated.id, pending[1].entityId)
-        assertEquals("Copper Cable 2", org.json.JSONObject(pending[1].payloadJson).getString("name"))
+        val payload = org.json.JSONObject(pending[1].payloadJson)
+        assertEquals("Copper Cable 2", payload.getString("name"))
+        assertEquals(2.5, payload.getDouble("stock"), 0.000001)
+        assertEquals("MMK", payload.getString("currencyCode"))
+        assertFalse(payload.has("cost"))
+        assertFalse(payload.has("costPrice"))
+        assertFalse(payload.has("costPriceMinor"))
         assertEquals(2, repository.observePendingCount("shop-a").first())
     }
 
@@ -293,7 +315,7 @@ class ProductRepositoryTest {
             shopId = "shop-a",
             name = "Invalid Price",
             sku = "BAD-PRICE",
-            retailPriceMmk = -1
+            retailPriceMinor = -1
         )
 
         assertTrue(runCatching { repository.saveProduct(invalidStock, isNew = true) }.isFailure)

@@ -18,6 +18,7 @@ on:
       - ".github/workflows/build-ak-sale-pos-v2-apk.yml"
       - ".github/workflows/build-ak-sale-native-android.yml"
       - ".github/workflows/build-ak-sale-native-windows.yml"
+      - ".github/workflows/test-deploy-pos-v2-rules.yml"
       - ".github/workflows/build-ak-sale-pos-v2-apk.yml"
   workflow_dispatch:
 concurrency:

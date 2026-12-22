@@ -31,10 +31,11 @@ jobs:
 
           config = json.loads(Path("google-services.json").read_text())
           gradle = Path("native/android-app/app/build.gradle.kts").read_text()
-          match = re.search(r'applicationId\s*=\s*"([^"]+)"', gradle)
-          if not match:
+          app_line = next((line.strip() for line in gradle.splitlines()
+                           if line.strip().startswith('applicationId = "')), None)
+          if app_line is None:
               raise SystemExit("Native applicationId is missing.")
-          package_name = match.group(1)
+          package_name = app_line.split('"')[1]
           clients = config.get("client", [])
           client = next((item for item in clients
                          if item.get("client_info", {}).get("android_client_info", {}).get("package_name") == package_name), None)

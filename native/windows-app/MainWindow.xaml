@@ -45,6 +45,9 @@
                 <Button Grid.Column="2" Content="Archive / Restore" Click="ToggleArchive_Click" />
             </Grid>
             <TextBlock x:Name="CountText" Text="0 products" />
+            <TextBlock x:Name="PendingSyncText"
+                       Text="Pending local sync: 0 · Cloud is not connected"
+                       Foreground="{ThemeResource SystemAccentColor}" FontSize="12" />
             <ListView x:Name="ProductList" SelectionMode="Single">
                 <ListView.ItemTemplate>
                     <DataTemplate>

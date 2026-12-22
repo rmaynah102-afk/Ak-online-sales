@@ -423,11 +423,12 @@ class NativeShopAccessPolicyTest {
 
     @Test
     fun merchantCodeStaffCannotEnterThroughGenericGoogleMemberPath() {
+        val code = "A1B2C3D4E5F6"
         val merchant = NativeAccessSnapshot(
             uid = "merchant-uid",
-            email = "staff@akstaff.app",
+            email = NativeShopAccessPolicy.merchantEmailForCode(code)!!,
             emailVerified = true,
-            providerId = "google.com",
+            providerId = "password",
             shopId = "shop-a",
             role = "cashier",
             membershipUid = "merchant-uid",
@@ -437,17 +438,48 @@ class NativeShopAccessPolicyTest {
             licenseActive = true,
             merchantStaff = true,
             merchantCodeAuthenticated = false,
+            merchantCode = code,
+            merchantCodeHash = NativeShopAccessPolicy.merchantCodeHash(code),
             nowEpochMillis = now
         )
+
         assertNull(NativeShopAccessPolicy.resolve(merchant))
-        assertEquals(
-            NativeShopRole.CASHIER,
-            NativeShopAccessPolicy.resolve(merchant.copy(merchantCodeAuthenticated = true))?.role
-        )
+        assertEquals(NativeShopRole.CASHIER,
+            NativeShopAccessPolicy.resolve(merchant.copy(merchantCodeAuthenticated = true))?.role)
         assertNull(NativeShopAccessPolicy.resolve(merchant.copy(
             merchantCodeAuthenticated = true,
             membershipStatus = "suspended"
         )))
+        assertNull(NativeShopAccessPolicy.resolve(merchant.copy(
+            merchantCodeAuthenticated = true,
+            merchantCodeHash = "wrong-hash"
+        )))
+        assertNull(NativeShopAccessPolicy.resolve(merchant.copy(
+            merchantCodeAuthenticated = true,
+            providerId = "google.com"
+        )))
+    }
+
+    @Test
+    fun merchantCodeMapsToTheWorkerAccountAndSha256Hash() {
+        val code = "A1B2C3D4E5F6"
+        assertEquals("staff.a1b2c3d4e5f6@akstaff.app", NativeShopAccessPolicy.merchantEmailForCode(code))
+        assertEquals(
+            "bce6b5f8a6fbf1c188a7c7b020f2f9e3a1c91b3f6b8a0f8f2bca5e7d6a2a7c4f",
+            NativeShopAccessPolicy.merchantCodeHash("A1B2C3D4E5F6")
+        )
+        assertTrue(NativeShopAccessPolicy.verifyMerchantCode(
+            code,
+            "staff.a1b2c3d4e5f6@akstaff.app",
+            NativeShopAccessPolicy.merchantCodeHash(code)!!
+        ))
+        assertFalse(NativeShopAccessPolicy.verifyMerchantCode(
+            code,
+            "staff.other@akstaff.app",
+            NativeShopAccessPolicy.merchantCodeHash(code)!!
+        ))
+        assertNull(NativeShopAccessPolicy.merchantEmailForCode("BAD"))
+        assertNull(NativeShopAccessPolicy.merchantCodeHash("BAD"))
     }
 
     @Test

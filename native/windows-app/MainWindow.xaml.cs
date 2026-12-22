@@ -9,6 +9,9 @@ namespace AKSale.Native.Windows;
 public sealed partial class MainWindow : Window
 {
     private const string PreviewShopId = "LOCAL_PREVIEW_ONLY";
+    private const string PreviewCurrencyCode = "MMK";
+    private string _imageUrl = "";
+    private string _imagePath = "";
     private readonly SqliteProductStore _store = new();
     private readonly ObservableCollection<ProductRecord> _products = new();
     private CancellationTokenSource? _searchCancellation;
@@ -80,12 +83,13 @@ public sealed partial class MainWindow : Window
         }
 
         if (!TryParseQuantity(StockBox.Text, out var stock) ||
-            !TryParseMmk(RetailBox.Text, out var retail) ||
-            !TryParseMmk(WholesaleBox.Text, out var wholesale) ||
-            !TryParseMmk(CostBox.Text, out var cost) ||
+            !TryParseQuantity(AlertBox.Text, out var alert) ||
+            !TryParseMoneyMinor(RetailBox.Text, PreviewCurrencyCode, out var retail) ||
+            !TryParseMoneyMinor(WholesaleBox.Text, PreviewCurrencyCode, out var wholesale) ||
+            !TryParseMoneyMinor(CostBox.Text, PreviewCurrencyCode, out var cost) ||
             string.IsNullOrWhiteSpace(UnitBox.Text))
         {
-            StatusText.Text = "Enter valid stock and whole-MMK prices. Quantity allows up to 3 decimals.";
+            StatusText.Text = "Enter valid stock/alert quantities and prices for " + PreviewCurrencyCode + ".";
             return;
         }
 
@@ -100,9 +104,13 @@ public sealed partial class MainWindow : Window
                 CategoryBox.Text.Trim(),
                 UnitBox.Text.Trim(),
                 stock,
+                alert,
+                PreviewCurrencyCode,
                 retail,
                 wholesale,
                 cost,
+                _imageUrl,
+                _imagePath,
                 false,
                 DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
 
@@ -136,7 +144,12 @@ public sealed partial class MainWindow : Window
         StockBox.Text = item.StockText;
         RetailBox.Text = item.RetailPriceMmk.ToString(CultureInfo.InvariantCulture);
         WholesaleBox.Text = item.WholesalePriceMmk.ToString(CultureInfo.InvariantCulture);
-        CostBox.Text = item.CostPriceMmk.ToString(CultureInfo.InvariantCulture);
+        AlertBox.Text = FormatMilli(item.AlertMilli);
+        RetailBox.Text = FormatMoneyMinor(item.RetailPriceMinor, item.CurrencyCode);
+        WholesaleBox.Text = FormatMoneyMinor(item.WholesalePriceMinor, item.CurrencyCode);
+        CostBox.Text = FormatMoneyMinor(item.CostPriceMinor, item.CurrencyCode);
+        _imageUrl = item.ImageUrl;
+        _imagePath = item.ImagePath;
         StatusText.Text = "Editing selected product.";
     }
 
@@ -167,18 +180,54 @@ public sealed partial class MainWindow : Window
         CategoryBox.Text = "";
         UnitBox.Text = "ခု";
         StockBox.Text = "0";
+        AlertBox.Text = "0";
         RetailBox.Text = "0";
         WholesaleBox.Text = "0";
         CostBox.Text = "0";
+        _imageUrl = "";
+        _imagePath = "";
     }
 
-    private static bool TryParseMmk(string input, out long value)
+    private static bool TryParseMoneyMinor(string input, string currencyCode, out long value)
     {
         value = 0;
+        var code = currencyCode.Trim().ToUpperInvariant();
+        var decimals = code switch { "MMK" => 0, "CNY" => 2, _ => -1 };
+        if (decimals < 0) return false;
+
+        var whole = @"(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)";
+        var pattern = decimals == 0
+            ? "^" + whole + "$"
+            : "^" + whole + @"(?:[.][0-9]{1,2})?$";
         var clean = input.Trim();
-        if (!System.Text.RegularExpressions.Regex.IsMatch(clean, @"^(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)$"))
+        if (!System.Text.RegularExpressions.Regex.IsMatch(clean, pattern)) return false;
+
+        var parts = clean.Replace(",", "").Split('.');
+        if (!long.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out var wholeValue))
             return false;
-        return long.TryParse(clean.Replace(",", ""), NumberStyles.None, CultureInfo.InvariantCulture, out value);
+        var fractionText = parts.Length > 1 ? parts[1] : "";
+        var factor = decimals == 0 ? 1L : 100L;
+        var fraction = decimals == 0 ? 0L :
+            long.Parse(fractionText.PadRight(2, '0'), CultureInfo.InvariantCulture);
+        try
+        {
+            value = checked(wholeValue * factor + fraction);
+            return true;
+        }
+        catch (OverflowException) { return false; }
+    }
+
+    private static string FormatMoneyMinor(long value, string currencyCode) =>
+        currencyCode == "CNY"
+            ? (value / 100L).ToString(CultureInfo.InvariantCulture) + "." + (value % 100L).ToString("D2", CultureInfo.InvariantCulture)
+            : value.ToString(CultureInfo.InvariantCulture);
+
+    private static string FormatMilli(long value)
+    {
+        var whole = value / 1000L;
+        var fraction = Math.Abs(value % 1000L).ToString("D3", CultureInfo.InvariantCulture).TrimEnd('0');
+        return fraction.Length == 0 ? whole.ToString(CultureInfo.InvariantCulture)
+            : whole.ToString(CultureInfo.InvariantCulture) + "." + fraction;
     }
 
     private static bool TryParseQuantity(string input, out long milli)

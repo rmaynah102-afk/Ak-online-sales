@@ -69,12 +69,12 @@ Legacy 2.1.317 POS regression, Firestore Rules emulator, Cloudflare Worker provi
 - E: Printer and barcode hardware integration tests.
 - F: Windows cloud/auth integration, signed installer/update, shared API contract, 50-shop beta rollout and monitoring.
 
-## Stage 2 — Native Product Data Contract (2026-12-22, CI PASS)
+## Stage 2 — Native Product Data Contract (2026-12-23, CI PASS)
 
 Android API 37 and Windows x64 Native Preview builds are green on PR #50:
-- Android CI: https://github.com/rmaynah102-afk/Ak-online-sales/actions/runs/51027005346
-- Windows CI: https://github.com/rmaynah102-afk/Ak-online-sales/actions/runs/51027005348
-- Legacy POS / Rules / Worker CI: https://github.com/rmaynah102-afk/Ak-online-sales/actions/runs/51026991665
+- Android CI: https://github.com/rmaynah102-afk/Ak-online-sales/actions/runs/51128870350
+- Windows CI: https://github.com/rmaynah102-afk/Ak-online-sales/actions/runs/51128870648
+- Legacy POS / Rules / Worker CI is a separate regression gate and must be rechecked after changes that affect the legacy app.
 
 Native product storage now uses:
 - stockMilli / alertMilli: quantity multiplied by 1,000, stored as integer.

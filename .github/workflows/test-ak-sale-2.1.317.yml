@@ -69,7 +69,7 @@ jobs:
             'Build AK Sale Native Windows Preview',
             'ak-sale-native-android-signed-release-candidate',
             'ak-sale-native-windows-signed-release-candidate',
-            'apksigner verify --verbose',
+            '"$APKSIGNER" verify --verbose',
             'jarsigner -verify',
             'gh release create',
             'v3.0.0-native-'

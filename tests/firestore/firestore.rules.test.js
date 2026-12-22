@@ -1041,7 +1041,8 @@ describe('AK Sale Firestore security baseline', function () {
       activeShopCount: 0, updatedAt: serverTimestamp(),
     }));
     await assertSucceeds(setDoc(doc(ownerDb, 'pendingOwnerInvites', email), {
-      email, shopName: 'Existing Hardware', industryType: 'hardware-electrical',
+      email, secondEmail: 'second.owner@example.com',
+      shopName: 'Existing Hardware', industryType: 'hardware-electrical',
       status: 'pending', expiresAt, invitedBy: 'painglin102@gmail.com',
       updatedAt: serverTimestamp(),
     }));
@@ -1052,7 +1053,8 @@ describe('AK Sale Firestore security baseline', function () {
     }).firestore();
     const batch = writeBatch(shopDb);
     batch.set(doc(shopDb, 'licenses', shopUid), {
-      uid: shopUid, email, shopName: 'Existing Hardware',
+      uid: shopUid, email, secondEmail: 'second.owner@example.com',
+      shopName: 'Existing Hardware',
       industryType: 'hardware-electrical', status: 'active',
       plan: 'owner-managed', expiresAt,
       provisionedBy: 'painglin102@gmail.com',

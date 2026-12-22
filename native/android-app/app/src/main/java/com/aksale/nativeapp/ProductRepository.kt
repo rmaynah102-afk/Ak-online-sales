@@ -16,6 +16,7 @@ import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.GoogleAuthProvider
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Source
+import com.google.firebase.firestore.SetOptions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
@@ -24,6 +25,7 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import kotlinx.coroutines.flow.Flow
+import kotlin.math.roundToLong
 
 class ProductRepository(private val database: AkSaleDatabase) {
     private val products = database.products()
@@ -75,20 +77,15 @@ class ProductRepository(private val database: AkSaleDatabase) {
             val changed = products.setArchived(productId, shopId, archived, updatedAtMillis)
             check(changed == 1) { "Product was not found in this shop." }
 
-            val payload = JSONObject()
-                .put("id", productId)
-                .put("shopId", shopId)
-                .put("archived", archived)
-                .put("updatedAtMillis", updatedAtMillis)
-                .toString()
-
+            val updatedProduct = products.findById(productId, shopId)
+                ?: throw IllegalStateException("Updated product could not be loaded.")
             outbox.enqueue(
                 SyncOutboxEntity(
                     shopId = shopId,
                     entityType = "product",
                     entityId = productId,
                     operationType = if (archived) "ARCHIVE" else "RESTORE",
-                    payloadJson = payload,
+                    payloadJson = updatedProduct.toSyncPayload(),
                     createdAtMillis = System.currentTimeMillis()
                 )
             )
@@ -408,6 +405,131 @@ class NativeAuthRepository(context: Context) {
         }
     }
 
+    suspend fun syncProductCatalog(
+        database: AkSaleDatabase,
+        session: NativeShopSession
+    ): NativeCatalogSyncResult {
+        val currentUser = requireAuth().currentUser
+            ?: throw IllegalStateException("Sign in before syncing this shop.")
+        require(currentUser.uid == session.uid) { "The signed-in account changed. Sign in again." }
+        val verifiedSession = resolveSignedInUser(currentUser, null)
+        require(verifiedSession.shopId == session.shopId && verifiedSession.role == session.role) {
+            "Shop access changed. Sign in again before syncing."
+        }
+        val cloud = firestore ?: throw IllegalStateException("Firebase Cloud Firestore is not configured.")
+        val records = cloud.collection("shops")
+            .document(session.shopId)
+            .collection("pos")
+            .document("products")
+            .collection("records")
+
+        var uploaded = 0
+        while (true) {
+            val pending = database.syncOutbox().pendingBatch(session.shopId, 100)
+            if (pending.isEmpty()) break
+            for (operation in pending) {
+                require(operation.shopId == session.shopId && operation.entityType == "product") {
+                    "This sync queue contains an unsupported or cross-shop operation."
+                }
+                try {
+                    val payload = JSONObject(operation.payloadJson)
+                    require(payload.optString("id") == operation.entityId &&
+                        payload.optString("shopId") == session.shopId) {
+                        "A queued product does not match the active shop."
+                    }
+                    records.document(operation.entityId)
+                        .set(payload.toFirestoreMap(), SetOptions.merge())
+                        .await()
+                    database.syncOutbox().markSynced(operation.operationId)
+                    uploaded++
+                } catch (error: Exception) {
+                    database.syncOutbox().markRetry(
+                        operation.operationId,
+                        error.message ?: error.javaClass.simpleName
+                    )
+                    throw error
+                }
+            }
+        }
+
+        val remoteSnapshot = records.get(Source.SERVER).await()
+        var downloaded = 0
+        var conflicts = 0
+        var skippedForNewLocalChanges = false
+        database.withTransaction {
+            if (database.products().pendingSyncCount(session.shopId) > 0) {
+                skippedForNewLocalChanges = true
+                return@withTransaction
+            }
+            for (document in remoteSnapshot.documents) {
+                val sku = document.getString("sku")?.trim().orEmpty()
+                val name = document.getString("name")?.trim().orEmpty()
+                if (sku.isBlank() || name.isBlank()) continue
+                val existingById = database.products().findById(document.id, session.shopId)
+                val existingBySku = database.products().findBySku(session.shopId, sku)
+                if (existingBySku != null && existingBySku.id != document.id) {
+                    conflicts++
+                    continue
+                }
+                val remoteUpdatedAt = document.getLong("updatedAtMillis")
+                    ?: document.getTimestamp("updatedAt")?.toDate()?.time
+                    ?: 0L
+                if (existingById != null && existingById.updatedAtMillis > remoteUpdatedAt) continue
+
+                val currency = document.getString("currencyCode")?.uppercase() ?: "MMK"
+                if (currency !in setOf("MMK", "CNY")) {
+                    conflicts++
+                    continue
+                }
+                val remoteProduct = ProductEntity(
+                    id = document.id,
+                    shopId = session.shopId,
+                    name = name,
+                    sku = sku,
+                    barcode = document.getString("barcode") ?: "",
+                    category = document.getString("category") ?: "",
+                    unit = document.getString("unit") ?: "ခု",
+                    stockMilli = remoteNumberToMilli(document.get("stock")),
+                    alertMilli = remoteNumberToMilli(document.get("alert")),
+                    currencyCode = currency,
+                    retailPriceMinor = remoteMoneyToMinor(document.get("retail"), currency),
+                    wholesalePriceMinor = remoteMoneyToMinor(document.get("wholesale"), currency),
+                    costPriceMinor = existingById?.costPriceMinor ?: 0L,
+                    imageUrl = document.getString("imageUrl") ?: "",
+                    imagePath = existingById?.imagePath ?: "",
+                    archived = document.getBoolean("archived") ?: false,
+                    updatedAtMillis = remoteUpdatedAt
+                )
+                database.products().upsertFromCloud(remoteProduct)
+                downloaded++
+            }
+        }
+        val pendingCount = database.products().pendingSyncCount(session.shopId)
+        return NativeCatalogSyncResult(
+            uploaded = uploaded,
+            downloaded = downloaded,
+            conflicts = conflicts,
+            pending = pendingCount,
+            pullSkippedForNewLocalChanges = skippedForNewLocalChanges
+        )
+    }
+
+    private fun remoteNumberToMilli(value: Any?): Long {
+        val number = (value as? Number)?.toDouble() ?: 0.0
+        require(number.isFinite() && number >= 0.0) { "Cloud product contains an invalid quantity." }
+        return (number * 1000.0).roundToLong()
+    }
+
+    private fun remoteMoneyToMinor(value: Any?, currencyCode: String): Long {
+        val number = (value as? Number)?.toDouble() ?: 0.0
+        require(number.isFinite() && number >= 0.0) { "Cloud product contains an invalid price." }
+        val factor = if (currencyCode == "CNY") 100.0 else 1.0
+        return (number * factor).roundToLong()
+    }
+
+    private fun JSONObject.toFirestoreMap(): Map<String, Any?> =
+        keys().asSequence().associateWith { key -> get(key) }
+
     suspend fun provisionMerchantStaff(
         name: String,
         role: String,
@@ -584,6 +706,14 @@ class NativeAuthRepository(context: Context) {
         private const val WORKER_BASE_URL = "https://ak-sale-backend.painglin102.workers.dev"
     }
 }
+
+data class NativeCatalogSyncResult(
+    val uploaded: Int,
+    val downloaded: Int,
+    val conflicts: Int,
+    val pending: Int,
+    val pullSkippedForNewLocalChanges: Boolean
+)
 
 data class ProvisionedMerchantStaff(
     val uid: String,

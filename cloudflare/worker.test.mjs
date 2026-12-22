@@ -58,6 +58,106 @@ function staffRequest(path, body, authorization = "Bearer " + testIdToken()) {
   });
 }
 
+test("verifies Merchant Code and active membership/license in one client request", async () => {
+  const originalFetch=globalThis.fetch;
+  const calls=[];
+  const code="A1B2C3D4E5F6";
+  const email="staff."+code.toLowerCase()+"@akstaff.app";
+  const hash=createHash("sha256").update(code).digest("hex");
+  globalThis.fetch=async(url,options={})=>{
+    const u=String(url);calls.push({url:u,options});
+    if(u.includes("accounts:lookup")) {
+      const body=JSON.parse(options.body);
+      assert.ok(body.idToken);
+      return new Response(JSON.stringify({users:[{localId:"merchant-staff-uid",email,emailVerified:true}]}),{status:200});
+    }
+    if(u.includes("/documents/shopMembers/merchant-staff-uid")) {
+      return new Response(JSON.stringify({fields:{
+        shopId:{stringValue:"shop-verified-uid"},
+        role:{stringValue:"cashier"},
+        status:{stringValue:"active"},
+        email:{stringValue:email},
+        merchantStaff:{booleanValue:true},
+        merchantCodeHash:{stringValue:hash},
+        name:{stringValue:"Cashier One"},
+        canPrint:{booleanValue:true}
+      }}),{status:200});
+    }
+    if(u.includes("/documents/licenses/shop-verified-uid")) {
+      return new Response(JSON.stringify({fields:{
+        status:{stringValue:"active"},
+        expiresAt:{timestampValue:"2099-01-01T00:00:00.000Z"}
+      }}),{status:200});
+    }
+    throw new Error("Unexpected Firebase request: "+u);
+  };
+  try {
+    const response=await worker.fetch(staffRequest("/staff/verify-login",{
+      apiKey:"test-api-key",code
+    },"Bearer "+testIdToken("password")),{});
+    const body=await response.json();
+    assert.equal(response.status,200);
+    assert.equal(body.ok,true);
+    assert.equal(body.uid,"merchant-staff-uid");
+    assert.equal(body.email,email);
+    assert.equal(body.shopId,"shop-verified-uid");
+    assert.equal(body.role,"cashier");
+    assert.equal(body.name,"Cashier One");
+    assert.equal(body.canPrint,true);
+    assert.equal(calls.length,3);
+  } finally {globalThis.fetch=originalFetch}
+});
+
+test("rejects invalid Merchant Code or a Google token before querying staff data", async () => {
+  const originalFetch=globalThis.fetch;
+  let calls=0;
+  globalThis.fetch=async()=>{calls++;throw new Error("No Firebase calls expected");};
+  try {
+    const invalidCode=await worker.fetch(staffRequest("/staff/verify-login",{
+      apiKey:"test-api-key",code:"BAD"
+    },"Bearer "+testIdToken("password")),{});
+    assert.equal(invalidCode.status,400);
+    assert.equal((await invalidCode.json()).error,"invalid_merchant_code");
+
+    const googleToken=await worker.fetch(staffRequest("/staff/verify-login",{
+      apiKey:"test-api-key",code:"A1B2C3D4E5F6"
+    },"Bearer "+testIdToken("google.com")),{});
+    assert.equal(googleToken.status,403);
+    assert.equal((await googleToken.json()).error,"merchant_password_provider_required");
+    assert.equal(calls,0);
+  } finally {globalThis.fetch=originalFetch}
+});
+
+test("rejects revoked Merchant Code memberships and expired shop licenses", async () => {
+  const originalFetch=globalThis.fetch;
+  const code="A1B2C3D4E5F6",email="staff."+code.toLowerCase()+"@akstaff.app";
+  const hash=createHash("sha256").update(code).digest("hex");
+  let status="suspended",expiry="2099-01-01T00:00:00.000Z";
+  globalThis.fetch=async(url)=>{
+    const u=String(url);
+    if(u.includes("accounts:lookup"))return new Response(JSON.stringify({users:[{localId:"merchant-staff-uid",email,emailVerified:true}]}),{status:200});
+    if(u.includes("/documents/shopMembers/"))return new Response(JSON.stringify({fields:{
+      shopId:{stringValue:"shop-a"},role:{stringValue:"employee"},status:{stringValue:status},
+      email:{stringValue:email},merchantStaff:{booleanValue:true},merchantCodeHash:{stringValue:hash}
+    }}),{status:200});
+    if(u.includes("/documents/licenses/"))return new Response(JSON.stringify({fields:{
+      status:{stringValue:"active"},expiresAt:{timestampValue:expiry}
+    }}),{status:200});
+    throw new Error("Unexpected Firebase request: "+u);
+  };
+  try {
+    let response=await worker.fetch(staffRequest("/staff/verify-login",{apiKey:"test-api-key",code},"Bearer "+testIdToken("password")),{});
+    assert.equal(response.status,403);
+    assert.equal((await response.json()).error,"merchant_membership_or_permission_invalid");
+
+    status="active";
+    expiry="2000-01-01T00:00:00.000Z";
+    response=await worker.fetch(staffRequest("/staff/verify-login",{apiKey:"test-api-key",code},"Bearer "+testIdToken("password")),{});
+    assert.equal(response.status,403);
+    assert.equal((await response.json()).error,"active_shop_license_required");
+  } finally {globalThis.fetch=originalFetch}
+});
+
 test("provisions a Merchant Code staff account through Firebase Auth REST and atomic Firestore membership", async () => {
   const originalFetch=globalThis.fetch;
   const calls=[];

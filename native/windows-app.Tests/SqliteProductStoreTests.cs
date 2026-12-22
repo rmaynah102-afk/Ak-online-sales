@@ -135,6 +135,90 @@ public sealed class SqliteProductStoreTests : IAsyncLifetime
             () => _store.InsertAsync(Product("shop-a", "BAD-PRICE", "Invalid") with { RetailPriceMinor = -1 }));
     }
 
+    [Fact]
+    public async Task CnyPricesSyncAsDecimalValuesAndProductPayloadNeverContainsCost()
+    {
+        var product = Product("shop-a", "CNY-001", "LED Strip") with
+        {
+            CurrencyCode = "CNY",
+            RetailPriceMinor = 12345,
+            WholesalePriceMinor = 11000,
+            CostPriceMinor = 9000,
+            AlertMilli = 1500,
+            ImageUrl = "data:image/jpeg;base64,AA=="
+        };
+
+        await _store.InsertAsync(product);
+        var row = Assert.Single(await _store.SearchAsync("shop-a", "CNY-001", false));
+        Assert.Equal("CNY", row.CurrencyCode);
+        Assert.Equal(12345L, row.RetailPriceMinor);
+        Assert.Equal(1500L, row.AlertMilli);
+
+        var pending = Assert.Single(await _store.PendingOutboxAsync("shop-a"));
+        using var payload = System.Text.Json.JsonDocument.Parse(pending.PayloadJson);
+        var root = payload.RootElement;
+        Assert.Equal(123.45, root.GetProperty("retail").GetDouble(), 0.000001);
+        Assert.Equal(110.0, root.GetProperty("wholesale").GetDouble(), 0.000001);
+        Assert.Equal(1.5, root.GetProperty("alert").GetDouble(), 0.000001);
+        Assert.Equal("CNY", root.GetProperty("currencyCode").GetString());
+        Assert.Equal("data:image/jpeg;base64,AA==", root.GetProperty("imageUrl").GetString());
+        Assert.False(root.TryGetProperty("cost", out _));
+        Assert.False(root.TryGetProperty("costPrice", out _));
+        Assert.False(root.TryGetProperty("costPriceMinor", out _));
+    }
+
+    [Fact]
+    public async Task ExistingMmkDatabaseMigratesToCurrencyMinorUnitsWithoutLosingRows()
+    {
+        await using (var connection = new SqliteConnection(new SqliteConnectionStringBuilder
+        {
+            DataSource = _databasePath
+        }.ToString()))
+        {
+            await connection.OpenAsync();
+            await using var command = connection.CreateCommand();
+            command.CommandText = """
+                CREATE TABLE products (
+                    id TEXT NOT NULL PRIMARY KEY,
+                    shopId TEXT NOT NULL,
+                    name TEXT NOT NULL,
+                    sku TEXT NOT NULL,
+                    barcode TEXT NOT NULL,
+                    category TEXT NOT NULL,
+                    unit TEXT NOT NULL,
+                    stockMilli INTEGER NOT NULL CHECK(stockMilli >= 0),
+                    retailPriceMmk INTEGER NOT NULL CHECK(retailPriceMmk >= 0),
+                    wholesalePriceMmk INTEGER NOT NULL CHECK(wholesalePriceMmk >= 0),
+                    costPriceMmk INTEGER NOT NULL CHECK(costPriceMmk >= 0),
+                    archived INTEGER NOT NULL DEFAULT 0,
+                    updatedAtMillis INTEGER NOT NULL
+                );
+                CREATE UNIQUE INDEX index_products_shopId_sku ON products(shopId, sku);
+                INSERT INTO products (
+                    id, shopId, name, sku, barcode, category, unit, stockMilli,
+                    retailPriceMmk, wholesalePriceMmk, costPriceMmk, archived, updatedAtMillis
+                ) VALUES (
+                    'old-product', 'shop-a', 'Old Copper Cable', 'OLD-001', '899111',
+                    'Electrical', 'ခု', 2500, 150000, 135000, 100000, 0, 1000
+                );
+                """;
+            await command.ExecuteNonQueryAsync();
+        }
+
+        var migratedStore = new SqliteProductStore(_databasePath);
+        await migratedStore.InitializeAsync();
+        var productAfterMigration = Assert.Single(
+            await migratedStore.SearchAsync("shop-a", "OLD-001", includeArchived: false));
+
+        Assert.Equal("Old Copper Cable", productAfterMigration.Name);
+        Assert.Equal(2500L, productAfterMigration.StockMilli);
+        Assert.Equal(150000L, productAfterMigration.RetailPriceMinor);
+        Assert.Equal(135000L, productAfterMigration.WholesalePriceMinor);
+        Assert.Equal(100000L, productAfterMigration.CostPriceMinor);
+        Assert.Equal(0L, productAfterMigration.AlertMilli);
+        Assert.Equal("MMK", productAfterMigration.CurrencyCode);
+    }
+
     private static ProductRecord Product(string shopId, string sku, string name) =>
         new(
             Guid.NewGuid().ToString("N"),

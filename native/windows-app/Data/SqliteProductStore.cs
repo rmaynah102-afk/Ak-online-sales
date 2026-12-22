@@ -1,4 +1,5 @@
 using Microsoft.Data.Sqlite;
+using System.Text.Json;
 
 namespace AKSale.Native.Windows.Data;
 
@@ -51,7 +52,21 @@ public sealed class SqliteProductStore
                 ON products(shopId, barcode);
             CREATE INDEX IF NOT EXISTS index_products_shopId_archived_name
                 ON products(shopId, archived, name);
-            PRAGMA user_version = 1;
+            CREATE TABLE IF NOT EXISTS sync_outbox (
+                operationId TEXT NOT NULL PRIMARY KEY,
+                shopId TEXT NOT NULL,
+                entityType TEXT NOT NULL,
+                entityId TEXT NOT NULL,
+                operationType TEXT NOT NULL,
+                payloadJson TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'PENDING',
+                attempts INTEGER NOT NULL DEFAULT 0,
+                createdAtMillis INTEGER NOT NULL,
+                lastError TEXT
+            );
+            CREATE INDEX IF NOT EXISTS index_sync_outbox_shopId_status_createdAtMillis
+                ON sync_outbox(shopId, status, createdAtMillis);
+            PRAGMA user_version = 2;
             """;
         await command.ExecuteNonQueryAsync(cancellationToken);
     }
@@ -104,36 +119,52 @@ public sealed class SqliteProductStore
     {
         await using var connection = new SqliteConnection(_connectionString);
         await connection.OpenAsync(cancellationToken);
-        await using var command = connection.CreateCommand();
-        command.CommandText = """
-            INSERT INTO products (
-                id, shopId, name, sku, barcode, category, unit, stockMilli,
-                retailPriceMmk, wholesalePriceMmk, costPriceMmk, archived, updatedAtMillis
-            ) VALUES (
-                $id, $shopId, $name, $sku, $barcode, $category, $unit, $stockMilli,
-                $retail, $wholesale, $cost, $archived, $updated
-            );
-            """;
-        AddProductParameters(command, product);
-        await command.ExecuteNonQueryAsync(cancellationToken);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
+        await using (var command = connection.CreateCommand())
+        {
+            command.Transaction = (SqliteTransaction)transaction;
+            command.CommandText = """
+                INSERT INTO products (
+                    id, shopId, name, sku, barcode, category, unit, stockMilli,
+                    retailPriceMmk, wholesalePriceMmk, costPriceMmk, archived, updatedAtMillis
+                ) VALUES (
+                    $id, $shopId, $name, $sku, $barcode, $category, $unit, $stockMilli,
+                    $retail, $wholesale, $cost, $archived, $updated
+                );
+                """;
+            AddProductParameters(command, product);
+            await command.ExecuteNonQueryAsync(cancellationToken);
+        }
+
+        await EnqueueOutboxAsync(connection, (SqliteTransaction)transaction, product.ShopId,
+            "product", product.Id, "UPSERT", ProductPayload(product), cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
     }
 
     public async Task UpdateAsync(ProductRecord product, CancellationToken cancellationToken = default)
     {
         await using var connection = new SqliteConnection(_connectionString);
         await connection.OpenAsync(cancellationToken);
-        await using var command = connection.CreateCommand();
-        command.CommandText = """
-            UPDATE products SET
-                name = $name, sku = $sku, barcode = $barcode, category = $category,
-                unit = $unit, stockMilli = $stockMilli, retailPriceMmk = $retail,
-                wholesalePriceMmk = $wholesale, costPriceMmk = $cost,
-                updatedAtMillis = $updated
-            WHERE id = $id AND shopId = $shopId;
-            """;
-        AddProductParameters(command, product);
-        var changed = await command.ExecuteNonQueryAsync(cancellationToken);
-        if (changed == 0) throw new InvalidOperationException("Product was not found in this shop.");
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
+        await using (var command = connection.CreateCommand())
+        {
+            command.Transaction = (SqliteTransaction)transaction;
+            command.CommandText = """
+                UPDATE products SET
+                    name = $name, sku = $sku, barcode = $barcode, category = $category,
+                    unit = $unit, stockMilli = $stockMilli, retailPriceMmk = $retail,
+                    wholesalePriceMmk = $wholesale, costPriceMmk = $cost,
+                    updatedAtMillis = $updated
+                WHERE id = $id AND shopId = $shopId;
+                """;
+            AddProductParameters(command, product);
+            var changed = await command.ExecuteNonQueryAsync(cancellationToken);
+            if (changed == 0) throw new InvalidOperationException("Product was not found in this shop.");
+        }
+
+        await EnqueueOutboxAsync(connection, (SqliteTransaction)transaction, product.ShopId,
+            "product", product.Id, "UPSERT", ProductPayload(product), cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
     }
 
     public async Task SetArchivedAsync(
@@ -144,19 +175,139 @@ public sealed class SqliteProductStore
     {
         await using var connection = new SqliteConnection(_connectionString);
         await connection.OpenAsync(cancellationToken);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
+        var updatedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        await using (var command = connection.CreateCommand())
+        {
+            command.Transaction = (SqliteTransaction)transaction;
+            command.CommandText = """
+                UPDATE products
+                SET archived = $archived, updatedAtMillis = $updated
+                WHERE id = $id AND shopId = $shopId;
+                """;
+            command.Parameters.AddWithValue("$archived", archived ? 1 : 0);
+            command.Parameters.AddWithValue("$updated", updatedAt);
+            command.Parameters.AddWithValue("$id", id);
+            command.Parameters.AddWithValue("$shopId", shopId);
+            var changed = await command.ExecuteNonQueryAsync(cancellationToken);
+            if (changed == 0) throw new InvalidOperationException("Product was not found in this shop.");
+        }
+
+        var payload = JsonSerializer.Serialize(new { id, shopId, archived, updatedAtMillis = updatedAt });
+        await EnqueueOutboxAsync(connection, (SqliteTransaction)transaction, shopId,
+            "product", id, archived ? "ARCHIVE" : "RESTORE", payload, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<SyncOutboxRecord>> PendingOutboxAsync(
+        string shopId,
+        int limit = 100,
+        CancellationToken cancellationToken = default)
+    {
+        var safeLimit = Math.Clamp(limit, 1, 500);
+        await using var connection = new SqliteConnection(_connectionString);
+        await connection.OpenAsync(cancellationToken);
         await using var command = connection.CreateCommand();
         command.CommandText = """
-            UPDATE products
-            SET archived = $archived, updatedAtMillis = $updated
-            WHERE id = $id AND shopId = $shopId;
+            SELECT operationId, shopId, entityType, entityId, operationType,
+                   payloadJson, status, attempts, createdAtMillis, lastError
+            FROM sync_outbox
+            WHERE shopId = $shopId AND status IN ('PENDING', 'RETRY')
+            ORDER BY rowid ASC
+            LIMIT $limit;
             """;
-        command.Parameters.AddWithValue("$archived", archived ? 1 : 0);
-        command.Parameters.AddWithValue("$updated", DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
-        command.Parameters.AddWithValue("$id", id);
         command.Parameters.AddWithValue("$shopId", shopId);
-        var changed = await command.ExecuteNonQueryAsync(cancellationToken);
-        if (changed == 0) throw new InvalidOperationException("Product was not found in this shop.");
+        command.Parameters.AddWithValue("$limit", safeLimit);
+
+        var result = new List<SyncOutboxRecord>();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            result.Add(new SyncOutboxRecord(
+                reader.GetString(0), reader.GetString(1), reader.GetString(2),
+                reader.GetString(3), reader.GetString(4), reader.GetString(5),
+                reader.GetString(6), reader.GetInt32(7), reader.GetInt64(8),
+                reader.IsDBNull(9) ? null : reader.GetString(9)));
+        }
+        return result;
     }
+
+    public async Task MarkOutboxRetryAsync(string operationId, string error, CancellationToken cancellationToken = default)
+    {
+        await using var connection = new SqliteConnection(_connectionString);
+        await connection.OpenAsync(cancellationToken);
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            UPDATE sync_outbox
+            SET status = 'RETRY', attempts = attempts + 1, lastError = $error
+            WHERE operationId = $operationId;
+            """;
+        command.Parameters.AddWithValue("$error", error.Length > 1000 ? error[..1000] : error);
+        command.Parameters.AddWithValue("$operationId", operationId);
+        await command.ExecuteNonQueryAsync(cancellationToken);
+    }
+
+    public async Task MarkOutboxSyncedAsync(string operationId, CancellationToken cancellationToken = default)
+    {
+        await using var connection = new SqliteConnection(_connectionString);
+        await connection.OpenAsync(cancellationToken);
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            UPDATE sync_outbox
+            SET status = 'SYNCED', lastError = NULL
+            WHERE operationId = $operationId;
+            """;
+        command.Parameters.AddWithValue("$operationId", operationId);
+        await command.ExecuteNonQueryAsync(cancellationToken);
+    }
+
+    private static async Task EnqueueOutboxAsync(
+        SqliteConnection connection,
+        SqliteTransaction transaction,
+        string shopId,
+        string entityType,
+        string entityId,
+        string operationType,
+        string payloadJson,
+        CancellationToken cancellationToken)
+    {
+        await using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = """
+            INSERT INTO sync_outbox (
+                operationId, shopId, entityType, entityId, operationType,
+                payloadJson, status, attempts, createdAtMillis, lastError
+            ) VALUES (
+                $operationId, $shopId, $entityType, $entityId, $operationType,
+                $payloadJson, 'PENDING', 0, $createdAtMillis, NULL
+            );
+            """;
+        command.Parameters.AddWithValue("$operationId", Guid.NewGuid().ToString("N"));
+        command.Parameters.AddWithValue("$shopId", shopId);
+        command.Parameters.AddWithValue("$entityType", entityType);
+        command.Parameters.AddWithValue("$entityId", entityId);
+        command.Parameters.AddWithValue("$operationType", operationType);
+        command.Parameters.AddWithValue("$payloadJson", payloadJson);
+        command.Parameters.AddWithValue("$createdAtMillis", DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+        await command.ExecuteNonQueryAsync(cancellationToken);
+    }
+
+    private static string ProductPayload(ProductRecord product) => JsonSerializer.Serialize(new
+    {
+        id = product.Id,
+        shopId = product.ShopId,
+        name = product.Name,
+        sku = product.Sku,
+        barcode = product.Barcode,
+        category = product.Category,
+        unit = product.Unit,
+        stockMilli = product.StockMilli,
+        retailPriceMmk = product.RetailPriceMmk,
+        wholesalePriceMmk = product.WholesalePriceMmk,
+        costPriceMmk = product.CostPriceMmk,
+        archived = product.Archived,
+        updatedAtMillis = product.UpdatedAtMillis
+    });
 
     private static void AddProductParameters(SqliteCommand command, ProductRecord product)
     {

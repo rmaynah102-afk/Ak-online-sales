@@ -103,8 +103,14 @@ jobs:
           if (-not (Test-Path $compilerPath)) {
             throw "Inno Setup compiler ISCC.exe was not installed."
           }
-          & $compilerPath /Qp "native/windows-app/installer/AKSale.Native.Windows.iss"
-          if ($LASTEXITCODE -ne 0) { throw "Windows setup installer build failed." }
+          Push-Location "native/windows-app/installer"
+          try {
+            & $compilerPath /Qp "AKSale.Native.Windows.iss"
+            if ($LASTEXITCODE -ne 0) { throw "Windows setup installer build failed." }
+          }
+          finally {
+            Pop-Location
+          }
       - name: Sign and verify Windows setup installer
         if: steps.windows-signing.outputs.ready == 'true'
         env:

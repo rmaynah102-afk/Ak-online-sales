@@ -93,6 +93,8 @@ data class NativeAccessSnapshot(
     val licenseActive: Boolean = false,
     val merchantCodeAuthenticated: Boolean = false,
     val merchantStaff: Boolean = false,
+    val merchantCode: String? = null,
+    val merchantCodeHash: String? = null,
     val nowEpochMillis: Long = System.currentTimeMillis()
 )
 
@@ -127,8 +129,10 @@ object NativeShopAccessPolicy {
         if (snapshot.merchantStaff && !snapshot.merchantCodeAuthenticated) return null
 
         if (snapshot.merchantCodeAuthenticated) {
-            if (!snapshot.merchantStaff || snapshot.membershipUid != uid ||
-                snapshot.membershipShopId != shopId || snapshot.membershipStatus != "active") return null
+            if (!snapshot.emailVerified || snapshot.providerId != "password" || !snapshot.merchantStaff ||
+                !verifyMerchantCode(snapshot.merchantCode.orEmpty(), email, snapshot.merchantCodeHash.orEmpty()) ||
+                snapshot.membershipUid != uid || snapshot.membershipShopId != shopId ||
+                snapshot.membershipStatus != "active") return null
             val role = parseRole(snapshot.membershipRole ?: snapshot.role) ?: return null
             if (role !in setOf(NativeShopRole.MANAGER, NativeShopRole.CASHIER, NativeShopRole.EMPLOYEE)) return null
             if (!snapshot.licenseActive) return null
@@ -151,6 +155,27 @@ object NativeShopAccessPolicy {
             snapshot.membershipStatus != "active") return null
 
         return NativeShopSession(uid, shopId, role, NativeAuthMethod.GOOGLE, true, snapshot.nowEpochMillis)
+    }
+
+    fun merchantEmailForCode(code: String): String? {
+        val normalized = code.trim().uppercase()
+        if (!Regex("^[A-F0-9]{12}$").matches(normalized)) return null
+        return "staff.${normalized.lowercase()}@akstaff.app"
+    }
+
+    fun merchantCodeHash(code: String): String? {
+        val normalized = code.trim().uppercase()
+        if (!Regex("^[A-F0-9]{12}$").matches(normalized)) return null
+        val bytes = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(normalized.toByteArray(Charsets.UTF_8))
+        return bytes.joinToString("") { "%02x".format(it) }
+    }
+
+    fun verifyMerchantCode(code: String, email: String, storedHash: String): Boolean {
+        val expectedEmail = merchantEmailForCode(code) ?: return false
+        val expectedHash = merchantCodeHash(code) ?: return false
+        return email.trim().lowercase() == expectedEmail &&
+            storedHash.trim().lowercase() == expectedHash
     }
 
     fun canRead(role: NativeShopRole, collection: String): Boolean = when (collection) {

@@ -322,23 +322,23 @@ describe('AK Sale Firestore security baseline', function () {
     await assertSucceeds(batch.commit());
   });
 
-  it('enforces the 10,000-shop rollout capacity limit and rejects a counter-only increment', async () => {
+  it('enforces the 50-shop Free Beta capacity and rejects a 51st shop or counter-only increment', async () => {
     const db = testEnv.authenticatedContext('platform-owner-uid', {
       email: 'painglin102@gmail.com', email_verified: true,
       firebase: { sign_in_provider: 'google.com' },
     }).firestore();
     const counter = doc(db, 'platformMeta', 'shopCapacity');
-    await assertSucceeds(setDoc(counter, { activeShopCount: 10000, updatedAt: serverTimestamp() }));
+    await assertSucceeds(setDoc(counter, { activeShopCount: 50, updatedAt: serverTimestamp() }));
     await assertFails(setDoc(counter, {
-      activeShopCount: 10001, lastIssuedUid: 'shop-10001', updatedAt: serverTimestamp(),
+      activeShopCount: 51, lastIssuedUid: 'shop-51', updatedAt: serverTimestamp(),
     }));
-    await assertSucceeds(setDoc(counter, { activeShopCount: 9999, updatedAt: serverTimestamp() }));
+    await assertSucceeds(setDoc(counter, { activeShopCount: 49, updatedAt: serverTimestamp() }));
     const batch = writeBatch(db);
-    batch.set(doc(db, 'licenses', 'shop-101'), {
-      uid: 'shop-101', status: 'active', expiresAt: futureTimestamp(30), plan: '30-days',
+    batch.set(doc(db, 'licenses', 'shop-51'), {
+      uid: 'shop-51', status: 'active', expiresAt: futureTimestamp(30), plan: '30-days',
     });
     batch.update(counter, {
-      activeShopCount: 101, lastIssuedUid: 'shop-101', updatedAt: serverTimestamp(),
+      activeShopCount: 50, lastIssuedUid: 'shop-51', updatedAt: serverTimestamp(),
     });
     await assertFails(batch.commit());
   });

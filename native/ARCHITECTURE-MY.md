@@ -82,7 +82,7 @@ Receipt template engine, Myanmar font raster output, PDF save, reprint/copies, B
 Gate: test real 58mm and 80mm printers, Android 12+ permissions, real Myanmar-language paper output. Never assume printer support from emulator test.
 
 ### F. Windows Native & rollout
-Separate Windows Native client (candidate: .NET 8 + WinUI 3) using the same data/API contract; Windows printer drivers and network ESC/POS adapter.
+Separate Windows Native client using .NET 8 + WinUI 3 and MVVM, with local SQLite and the same logical data/API contract as Android; Windows printer drivers and network ESC/POS adapter. WinUI 3 is Microsoft's recommended native framework for new Windows desktop apps.
 
 Gate: independent Windows installer, update/signing, backup/restore, 50-shop pilot checklist, telemetry and rollback plan.
 
@@ -102,6 +102,12 @@ Official Android:
 - Bluetooth permissions: https://developer.android.com/develop/connectivity/bluetooth/bt-permissions
 - WorkManager: https://developer.android.com/topic/libraries/architecture/workmanager
 
+Official Microsoft Windows:
+- WinUI 3: https://learn.microsoft.com/en-us/windows/apps/winui
+- WinUI desktop architecture patterns: https://learn.microsoft.com/en-us/windows/apps/develop/architecture-patterns
+- SQLite local storage: https://learn.microsoft.com/en-us/windows/apps/develop/data-access/sqlite-data-access
+- Windows printing APIs: https://learn.microsoft.com/en-us/windows/desktop/printdocs/printdocs-printing
+
 Firebase:
 - Firestore quotas: https://firebase.google.com/docs/firestore/quotas
 - Firebase pricing plans: https://firebase.google.com/docs/projects/billing/firebase-pricing-plans
@@ -117,5 +123,6 @@ YouTube learning references reviewed:
 - Room + Compose + offline CRUD: https://www.youtube.com/watch?v=fy5q9G0XjfY
 - Room + Kotlin + Compose CRUD course: https://www.youtube.com/watch?v=ueCxfv--2oU
 - Offline-first Android architecture example: https://youtu.be/mxUA3gY1HCk
+- Microsoft .NET Conf — building Windows apps with WinUI 3: https://www.youtube.com/watch?v=sYBCFTRmHOA
 
 These are reference materials, not proof that AK Sale features are implemented or tested.

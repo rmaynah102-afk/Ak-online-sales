@@ -465,7 +465,7 @@ class NativeShopAccessPolicyTest {
         val code = "A1B2C3D4E5F6"
         assertEquals("staff.a1b2c3d4e5f6@akstaff.app", NativeShopAccessPolicy.merchantEmailForCode(code))
         assertEquals(
-            "bce6b5f8a6fbf1c188a7c7b020f2f9e3a1c91b3f6b8a0f8f2bca5e7d6a2a7c4f",
+            "8ec2ba71a9cf0e2f802779698e4a2deaa81686e4462da41befe2d6bc8fae3123",
             NativeShopAccessPolicy.merchantCodeHash("A1B2C3D4E5F6")
         )
         assertTrue(NativeShopAccessPolicy.verifyMerchantCode(

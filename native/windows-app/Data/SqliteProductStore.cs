@@ -480,7 +480,7 @@ public sealed class SqliteProductStoreTests : Xunit.IAsyncLifetime
     {
         var original = Product("shop-a", "AK-002", "Switch");
         await _store.InsertAsync(original);
-        await _store.UpdateAsync(original with { Name = "Heavy Duty Switch", RetailPriceMmk = 2500 });
+        await _store.UpdateAsync(original with { Name = "Heavy Duty Switch", RetailPriceMinor = 2500 });
 
         var updated = Xunit.Assert.Single(await _store.SearchAsync("shop-a", "AK-002", false));
         Xunit.Assert.Equal(original.Id, updated.Id);
@@ -566,8 +566,12 @@ public sealed class SqliteProductStoreTests : Xunit.IAsyncLifetime
             "ခု",
             0,
             0,
+            "MMK",
             0,
             0,
+            0,
+            "",
+            "",
             false,
             DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
 }

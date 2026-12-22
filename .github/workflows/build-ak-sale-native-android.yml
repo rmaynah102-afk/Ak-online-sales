@@ -187,6 +187,3 @@ jobs:
       - name: Remove Android release signing key
         if: always()
         run: rm -f native/android-app/app/ak-release.keystore
-      - name: Remove Android release signing key
-        if: always()
-        run: rm -f native/android-app/app/ak-release.keystore

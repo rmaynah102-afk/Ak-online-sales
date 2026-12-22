@@ -23,6 +23,42 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Validate Native Firebase package and OAuth configuration
+        run: |
+          python3 - <<'PY'
+          import json, re
+          from pathlib import Path
+
+          config = json.loads(Path("google-services.json").read_text())
+          gradle = Path("native/android-app/app/build.gradle.kts").read_text()
+          match = re.search(r'applicationId\\s*=\\s*"([^"]+)"', gradle)
+          if not match:
+              raise SystemExit("Native applicationId is missing.")
+          package_name = match.group(1)
+          clients = config.get("client", [])
+          client = next((item for item in clients
+                         if item.get("client_info", {}).get("android_client_info", {}).get("package_name") == package_name), None)
+          if client is None:
+              raise SystemExit("Native package does not match a Firebase Android app: " + package_name)
+          app_id = client.get("client_info", {}).get("mobilesdk_app_id", "")
+          api_key = next((item.get("current_key", "") for item in client.get("api_key", [])), "")
+          web_client = next((item.get("client_id", "") for item in client.get("oauth_client", [])
+                             if item.get("client_type") == 3), "")
+          project_id = config.get("project_info", {}).get("project_id", "")
+          sender_id = config.get("project_info", {}).get("project_number", "")
+          required = {
+              "Firebase API key": api_key,
+              "Firebase Android app ID": app_id,
+              "Firebase project ID": project_id,
+              "Firebase sender ID": sender_id,
+              "Google web OAuth client ID": web_client,
+          }
+          for label, value in required.items():
+              if not value or value not in gradle:
+                  raise SystemExit(label + " is missing or does not match google-services.json.")
+          print("Firebase registration valid for", package_name, "| App ID:", app_id, "| Project:", project_id)
+          print("Firebase API key and OAuth client are configured; values not printed.")
+          PY
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

@@ -71,11 +71,15 @@ service cloud.firestore {
     }
 
     function isPosShopOwner(shopId) {
+      // All shop-owner identities, including primary and secondary owners,
+      // must use the verified Google provider. Password auth is reserved for
+      // Merchant Code staff and cannot inherit owner-level access.
       return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.firebase.sign_in_provider == 'google.com'
         && ((request.auth.uid == shopId && activeShopLicense(shopId))
           || hasShopMemberRole(shopId, ['owner'])
-          || (request.auth.token.email_verified == true
-            && request.auth.token.shopId == shopId
+          || (request.auth.token.shopId == shopId
             && request.auth.token.shopRole == 'owner'
             && activeShopLicense(shopId)));
     }

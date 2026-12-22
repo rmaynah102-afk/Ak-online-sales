@@ -4,6 +4,7 @@ on:
     branches: [fix/ak-sale-free-beta-50]
     paths:
       - "native/windows-app/**"
+      - "native/windows-app.Tests/**"
       - ".github/workflows/build-ak-sale-native-windows.yml"
   pull_request:
     branches: [work/company-control-center-v1]

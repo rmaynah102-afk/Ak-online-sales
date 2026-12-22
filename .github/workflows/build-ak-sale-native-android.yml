@@ -166,7 +166,9 @@ jobs:
             exit 1
           fi
           "$APKSIGNER" verify --verbose "$APK"
-          APK_CERT_SHA1="$("$APKSIGNER" verify --print-certs --verbose "$APK" 2>&1 | python3 -c 'import re,sys; s=sys.stdin.read(); m=re.search(r"certificate\\s+SHA-?1\\s+digest:\\s*([0-9a-f:]+)", s, re.I); print(m.group(1).replace(":", "").upper()) if m else sys.exit("Could not parse APK signer SHA-1 from apksigner output")')"
+          APK_SIGNER_OUTPUT="$("$APKSIGNER" verify --print-certs --verbose "$APK" 2>&1)"
+          printf '%s\\n' "$APK_SIGNER_OUTPUT"
+          APK_CERT_SHA1="$(printf '%s\\n' "$APK_SIGNER_OUTPUT" | python3 scripts/verify_apk_signer_sha1.py)"
           KEYSTORE_SHA1="$(keytool -list -v -keystore native/android-app/app/ak-release.keystore -storepass "$AK_RELEASE_STORE_PASSWORD" -alias "$AK_RELEASE_KEY_ALIAS" | awk '/SHA1:/{print $2; exit}' | tr -d ':' | tr '[:lower:]' '[:upper:]')"
           EXPECTED_SHA1="$(python3 - <<'PY'
           import json
@@ -182,9 +184,6 @@ jobs:
           print(matches[0]["android_info"]["certificate_hash"].replace(":","").upper())
           PY
           )"
-          echo "Release keystore SHA-1: $KEYSTORE_SHA1"
-          echo "Built APK signer SHA-1: $APK_CERT_SHA1"
-          echo "Firebase Android OAuth SHA-1: $EXPECTED_SHA1"
           echo "Release keystore SHA-1: $KEYSTORE_SHA1"
           echo "Built APK signer SHA-1: $APK_CERT_SHA1"
           echo "Firebase Android OAuth SHA-1: $EXPECTED_SHA1"

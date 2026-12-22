@@ -673,7 +673,7 @@ class NativeAuthRepository(context: Context) {
             ?: throw IllegalStateException("A verified shop-owner session is required.")
         val apiKey = BuildConfig.AK_FIREBASE_API_KEY.trim()
         require(apiKey.isNotBlank()) { "Firebase API Key is not configured." }
-        val idToken = currentUser.getIdToken(true).await().token
+        val idToken = currentUser.getIdToken(false).await().token
             ?: throw IllegalStateException("Firebase did not provide an ID token.")
 
         return withContext(Dispatchers.IO) {
@@ -705,6 +705,105 @@ class NativeAuthRepository(context: Context) {
                 connection.disconnect()
             }
         }
+    }
+
+    private suspend fun workerCall(functionName: String, data: JSONObject = JSONObject()): JSONObject {
+        require(functionName.matches(Regex("^[A-Za-z0-9_]{1,80}$"))) {
+            "Firebase callable name is invalid."
+        }
+        val currentUser = requireAuth().currentUser
+            ?: throw IllegalStateException("A verified Google account is required.")
+        val idToken = currentUser.getIdToken(false).await().token
+            ?: throw IllegalStateException("Firebase did not provide an ID token.")
+
+        return withContext(Dispatchers.IO) {
+            val connection = (URL("$WORKER_BASE_URL/call/$functionName").openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                connectTimeout = 12000
+                readTimeout = 18000
+                doOutput = true
+                setRequestProperty("Authorization", "Bearer " + idToken)
+                setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                setRequestProperty("Accept", "application/json")
+            }
+            try {
+                val requestBody = JSONObject().put("data", data).toString()
+                connection.outputStream.use { it.write(requestBody.toByteArray(Charsets.UTF_8)) }
+                val status = connection.responseCode
+                val responseText = (if (status in 200..299) connection.inputStream else connection.errorStream)
+                    ?.bufferedReader(Charsets.UTF_8)
+                    ?.use { it.readText() }
+                    .orEmpty()
+                val envelope = try { JSONObject(responseText) } catch (_: Exception) {
+                    JSONObject().put("error", JSONObject().put("message", "Firebase callable returned an invalid response ($status)."))
+                }
+                if (status !in 200..299) {
+                    val error = envelope.optJSONObject("error")
+                    throw IllegalStateException(
+                        error?.optString("message").orEmpty().ifBlank {
+                            envelope.optString("error").ifBlank { "Firebase verification failed ($status)." }
+                        }
+                    )
+                }
+                envelope.optJSONObject("result")
+                    ?: throw IllegalStateException(
+                        envelope.optJSONObject("error")?.optString("message")
+                            ?.ifBlank { "Firebase callable did not return a result." }
+                            ?: "Firebase callable did not return a result."
+                    )
+            } finally {
+                connection.disconnect()
+            }
+        }
+    }
+
+    private suspend fun verifyMerchantStaffSession(
+        user: FirebaseUser,
+        code: String
+    ): NativeShopSession {
+        val email = user.email?.trim()?.lowercase().orEmpty()
+        require(user.isEmailVerified && email == NativeShopAccessPolicy.merchantEmailForCode(code)) {
+            "Merchant Code account does not match the verified Firebase identity."
+        }
+        val response = workerPost(
+            "/staff/verify-login",
+            JSONObject().put("code", code)
+        )
+        require(response.optString("uid") == user.uid && response.optString("email").equals(email, true)) {
+            "Merchant Code identity does not match the signed-in Firebase account."
+        }
+        val shopId = response.optString("shopId").trim()
+        val roleText = response.optString("role").trim().lowercase()
+        val role = when (roleText) {
+            "manager" -> NativeShopRole.MANAGER
+            "cashier" -> NativeShopRole.CASHIER
+            "employee" -> NativeShopRole.EMPLOYEE
+            else -> throw SecurityException("Merchant Code role is not supported.")
+        }
+        val expiryText = response.optString("licenseExpiresAt")
+        val expiry = runCatching { java.time.Instant.parse(expiryText).toEpochMilli() }.getOrDefault(0L)
+        require(shopId.isNotBlank() && expiry > System.currentTimeMillis()) {
+            "The shop license is inactive or expired."
+        }
+        val snapshot = NativeAccessSnapshot(
+            uid = user.uid,
+            email = email,
+            emailVerified = user.isEmailVerified,
+            providerId = "password",
+            shopId = shopId,
+            role = roleText,
+            membershipUid = user.uid,
+            membershipShopId = shopId,
+            membershipRole = roleText,
+            membershipStatus = "active",
+            licenseActive = true,
+            merchantCodeAuthenticated = true,
+            merchantStaff = true,
+            merchantCode = code,
+            merchantCodeHash = NativeShopAccessPolicy.merchantCodeHash(code)
+        )
+        return NativeShopAccessPolicy.resolve(snapshot)
+            ?: throw SecurityException("Merchant Code access is no longer active.")
     }
 
     private fun requireAuth(): FirebaseAuth {

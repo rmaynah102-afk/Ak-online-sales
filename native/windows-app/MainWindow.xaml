@@ -25,6 +25,8 @@
             <TextBox x:Name="CategoryBox" Header="Category" />
             <TextBox x:Name="UnitBox" Header="Unit" Text="ခု" />
             <TextBox x:Name="StockBox" Header="Stock (up to 3 decimals)" Text="0" />
+            <TextBox x:Name="AlertBox" Header="Low-stock alert quantity" Text="0" />
+            <TextBlock Text="Currency: MMK (from shop settings after login)" FontSize="12" />
             <TextBox x:Name="RetailBox" Header="Retail price (MMK)" Text="0" />
             <TextBox x:Name="WholesaleBox" Header="Wholesale price (MMK)" Text="0" />
             <TextBox x:Name="CostBox" Header="Purchase cost (local preview only)" Text="0" />

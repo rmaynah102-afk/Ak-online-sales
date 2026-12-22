@@ -156,10 +156,10 @@ Sensitive cost is **not** part of the generic product document. The existing POS
 
 Stock is not just a number. Every sale/receive/adjustment must create a matching `stockMovements` record and audit event in the same local transaction. Remote stock balance changes need an idempotent operation ID and server-side reconciliation. This is not implemented yet.
 
-Stage 2 CI pass:
-- Android tests + API 37 Debug APK: run 51027005346.
-- Windows SQLite tests + x64 self-contained Preview: run 51027005348.
-- 2.1.317 source, Firestore Rules emulator, Cloudflare Worker and POS regression: run 51026991665.
+Stage 2 CI pass (2026-12-23):
+- Android tests + API 37 Debug APK + checksum: run 51128870350; artifact 17577790687.
+- Windows SQLite tests + x64 self-contained Preview + checksum: run 51128870648; artifact 17577717247.
+- 2.1.317 source, Firestore Rules emulator, Cloudflare Worker and POS regression remains a separate CI gate; do not infer it passed from native-only runs.
 
 ## 11. Stage 3 — Authentication / Shop Access Contract
 

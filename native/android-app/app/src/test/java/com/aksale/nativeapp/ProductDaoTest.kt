@@ -120,7 +120,7 @@ class ProductDaoTest {
         legacyHelper.close()
 
         val upgraded = Room.databaseBuilder(context, AkSaleDatabase::class.java, databaseName)
-            .addMigrations(AkSaleDatabase.MIGRATION_1_2)
+            .addMigrations(AkSaleDatabase.MIGRATION_1_2, AkSaleDatabase.MIGRATION_2_3)
             .build()
 
         try {
@@ -137,6 +137,7 @@ class ProductDaoTest {
             assertEquals(150000L, migrated.retailPriceMmk)
             assertEquals(135000L, migrated.wholesalePriceMmk)
             assertEquals(0L, migrated.costPriceMmk)
+            assertTrue(upgraded.syncOutbox().pendingBatch("LOCAL_PREVIEW_ONLY", 10).isEmpty())
         } finally {
             upgraded.close()
             context.deleteDatabase(databaseName)

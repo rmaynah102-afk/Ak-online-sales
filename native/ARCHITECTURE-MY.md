@@ -7,7 +7,7 @@
 - UI: Kotlin + Jetpack Compose; screen များသည် ViewModel/StateFlow မှ state ကိုသာဖတ်ပြီး UI မှ database/Firebase ကို တိုက်ရိုက်မခေါ်ရ။
 - Data layer: Repository တစ်ခုစီက Local Room နှင့် Remote adapter ကို ထိန်းချုပ်မည်။
 - Local source of truth: Product, sale, purchase, stock ledger စာရင်းများကို app က Room မှသာဖတ်မည်။ Internet မရှိလည်း local read/write အသုံးပြုနိုင်ရမည်။
-- Sync: ProductRepository သည် business record နှင့် sync_outbox operation ကို Room transaction တစ်ခုထဲတွင် သိမ်းပြီးဖြစ်သည်။ Outbox သည် local only ဖြစ်သည်။ WorkManager/Firestore transport, token renewal, idempotent remote apply, conflict resolution မတည်ဆောက်ရသေး။
+- Sync: Android ProductRepository နှင့် Windows SqliteProductStore နှစ်ခုလုံးသည် product mutation နှင့် sync_outbox operation ကို local database transaction တစ်ခုတည်းတွင် သိမ်းပြီးဖြစ်သည်။ Queue တွင် operationId, shopId, entity, payload, PENDING/RETRY/SYNCED status, attempts, lastError ပါသည်။ Android/Windows local Outbox tests PASS ဖြစ်ထားသည်။ Outbox သည် local only ဖြစ်ပြီး WorkManager/Firestore transport, token renewal, server-side idempotent apply, conflict resolution မတည်ဆောက်ရသေး။
 - Remote adapter: လက်ရှိ Firebase Auth identity, shop membership, license, Firestore Rules နှင့် shops/{shopId}/pos/{collection}/records/{documentId} data contract ကို စစ်ဆေးပြီးမှ ချိတ်မည်။ Legacy appData blob ကို တိုက်ရိုက်မပြောင်းရ။
 - Owner/Admin: Owner Control Center နှင့် shop-user permission သည် server-side rules ဖြင့်အတည်ပြုရမည်။ Client screen ကိုဖျောက်ထားရုံဖြင့် security မဖြစ်နိုင်။
 

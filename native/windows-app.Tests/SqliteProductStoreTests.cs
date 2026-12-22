@@ -203,9 +203,13 @@ public sealed class SqliteProductStoreTests : IAsyncLifetime
     [Fact]
     public async Task ExistingMmkDatabaseMigratesToCurrencyMinorUnitsWithoutLosingRows()
     {
+        var legacyDirectory = Path.Combine(Path.GetTempPath(), "ak-sale-migration-tests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(legacyDirectory);
+        var legacyDatabasePath = Path.Combine(legacyDirectory, "legacy.db");
+
         await using (var connection = new SqliteConnection(new SqliteConnectionStringBuilder
         {
-            DataSource = _databasePath
+            DataSource = legacyDatabasePath
         }.ToString()))
         {
             await connection.OpenAsync();
@@ -238,18 +242,25 @@ public sealed class SqliteProductStoreTests : IAsyncLifetime
             await command.ExecuteNonQueryAsync();
         }
 
-        var migratedStore = new SqliteProductStore(_databasePath);
-        await migratedStore.InitializeAsync();
-        var productAfterMigration = Assert.Single(
-            await migratedStore.SearchAsync("shop-a", "OLD-001", includeArchived: false));
+        try
+        {
+            var migratedStore = new SqliteProductStore(legacyDatabasePath);
+            await migratedStore.InitializeAsync();
+            var productAfterMigration = Assert.Single(
+                await migratedStore.SearchAsync("shop-a", "OLD-001", includeArchived: false));
 
-        Assert.Equal("Old Copper Cable", productAfterMigration.Name);
-        Assert.Equal(2500L, productAfterMigration.StockMilli);
-        Assert.Equal(150000L, productAfterMigration.RetailPriceMinor);
-        Assert.Equal(135000L, productAfterMigration.WholesalePriceMinor);
-        Assert.Equal(100000L, productAfterMigration.CostPriceMinor);
-        Assert.Equal(0L, productAfterMigration.AlertMilli);
-        Assert.Equal("MMK", productAfterMigration.CurrencyCode);
+            Assert.Equal("Old Copper Cable", productAfterMigration.Name);
+            Assert.Equal(2500L, productAfterMigration.StockMilli);
+            Assert.Equal(150000L, productAfterMigration.RetailPriceMinor);
+            Assert.Equal(135000L, productAfterMigration.WholesalePriceMinor);
+            Assert.Equal(100000L, productAfterMigration.CostPriceMinor);
+            Assert.Equal(0L, productAfterMigration.AlertMilli);
+            Assert.Equal("MMK", productAfterMigration.CurrencyCode);
+        }
+        finally
+        {
+            if (Directory.Exists(legacyDirectory)) Directory.Delete(legacyDirectory, recursive: true);
+        }
     }
 
     private static ProductRecord Product(string shopId, string sku, string name) =>

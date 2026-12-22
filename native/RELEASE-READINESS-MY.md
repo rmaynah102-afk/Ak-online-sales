@@ -2,7 +2,7 @@
 
 ရည်ရွယ်ချက်: AK Sale Professional ကို Android ဖုန်းများ၊ နောက်ပိုင်း Windows ကွန်ပျူတာများတွင် ဆိုင်အများအပြားအတွက် လုံခြုံစိတ်ချစွာ ရောင်းချ၊ တပ်ဆင်၊ အဆင့်မြှင့်၊ အကူအညီပေးနိုင်ရန်။
 
-လက်ရှိအခြေအနေ (2026-12-22): 2.1.317 POS ကို သီးခြားထားသည်။ Native Android နှင့် Windows local product catalog preview နှစ်မျိုးလုံး CI Build အောင်မြင်ထားသည်။ Production POS မဟုတ်သေးပါ။ PR #50 သည် open ဖြစ်ပြီး merge / Firebase production deploy မလုပ်ရသေးပါ။
+လက်ရှိအခြေအနေ (2026-12-23, PR head d1bd347): 2.1.317 POS ကို သီးခြားထားသည်။ Native Android နှင့် Windows local product catalog preview နှစ်မျိုးလုံး CI tests/build/publish/checksum အောင်မြင်ထားသည် (Android run 51128870350; Windows run 51128870648)။ Production POS မဟုတ်သေးပါ။ PR #50 သည် open/draft ဖြစ်ပြီး merge / Firebase production deploy မလုပ်ရသေးပါ။
 
 ## 1. Release Status — လက်ရှိလုပ်ပြီး/မပြီး
 

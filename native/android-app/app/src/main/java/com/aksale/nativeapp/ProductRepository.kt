@@ -27,7 +27,7 @@ class ProductRepository(private val database: AkSaleDatabase) {
                     entityId = product.id,
                     operationType = "UPSERT",
                     payloadJson = product.toSyncPayload(),
-                    createdAtMillis = product.updatedAtMillis
+                    createdAtMillis = System.currentTimeMillis()
                 )
             )
         }
@@ -57,7 +57,7 @@ class ProductRepository(private val database: AkSaleDatabase) {
                     entityId = productId,
                     operationType = if (archived) "ARCHIVE" else "RESTORE",
                     payloadJson = payload,
-                    createdAtMillis = updatedAtMillis
+                    createdAtMillis = System.currentTimeMillis()
                 )
             )
         }

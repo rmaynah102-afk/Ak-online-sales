@@ -160,6 +160,7 @@ jobs:
           fi
           "$APKSIGNER" verify --verbose "$APK"
           APK_CERT_SHA1="$("$APKSIGNER" verify --print-certs "$APK" | awk -F': ' '/Signer #1 certificate SHA-1 digest:/{print $2; exit}' | tr -d ':' | tr '[:lower:]' '[:upper:]')"
+          KEYSTORE_SHA1="$(keytool -list -v -keystore native/android-app/app/ak-release.keystore -storepass "$AK_RELEASE_STORE_PASSWORD" -alias "$AK_RELEASE_KEY_ALIAS" | awk '/SHA1:/{print $2; exit}' | tr -d ':' | tr '[:lower:]' '[:upper:]')"
           EXPECTED_SHA1="$(python3 - <<'PY'
           import json
           from pathlib import Path
@@ -168,12 +169,21 @@ jobs:
           line=next(line.strip() for line in gradle.splitlines() if line.strip().startswith('applicationId = "'))
           package_name=line.split('"')[1]
           client=next(x for x in config["client"] if x.get("client_info",{}).get("android_client_info",{}).get("package_name")==package_name)
-          oauth=next(x for x in client.get("oauth_client",[]) if x.get("client_type")==1)
-          print(oauth["android_info"]["certificate_hash"].replace(":","").upper())
+          matches=[x for x in client.get("oauth_client",[]) if x.get("client_type")==1 and x.get("android_info",{}).get("package_name")==package_name]
+          if len(matches)!=1:
+              raise SystemExit("Expected exactly one Firebase Android OAuth certificate for "+package_name+", found "+str(len(matches)))
+          print(matches[0]["android_info"]["certificate_hash"].replace(":","").upper())
           PY
           )"
-          if [ -z "$APK_CERT_SHA1" ] || [ "$APK_CERT_SHA1" != "$EXPECTED_SHA1" ]; then
-            echo "::error::Signed APK certificate does not match the Firebase Android OAuth certificate."
+          echo "Release keystore SHA-1: $KEYSTORE_SHA1"
+          echo "Built APK signer SHA-1: $APK_CERT_SHA1"
+          echo "Firebase Android OAuth SHA-1: $EXPECTED_SHA1"
+          if [ -z "$KEYSTORE_SHA1" ] || [ "$KEYSTORE_SHA1" != "$EXPECTED_SHA1" ]; then
+            echo "::error::Release keystore certificate does not match the exact Firebase Android OAuth registration."
+            exit 1
+          fi
+          if [ -z "$APK_CERT_SHA1" ] || [ "$APK_CERT_SHA1" != "$KEYSTORE_SHA1" ]; then
+            echo "::error::Built APK was not signed by the verified AK release keystore."
             exit 1
           fi
           jarsigner -verify "$AAB" >/dev/null

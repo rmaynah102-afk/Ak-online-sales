@@ -42,6 +42,20 @@ interface SyncOutboxDao {
     suspend fun pendingBatch(shopId: String, limit: Int): List<SyncOutboxEntity>
 
     @Query("""
+        SELECT * FROM sync_outbox
+        WHERE shopId = :shopId
+          AND entityType IN (:entityTypes)
+          AND status IN ('PENDING', 'RETRY')
+        ORDER BY rowid ASC
+        LIMIT :limit
+    """)
+    suspend fun pendingBatchForTypes(
+        shopId: String,
+        entityTypes: List<String>,
+        limit: Int
+    ): List<SyncOutboxEntity>
+
+    @Query("""
         SELECT COUNT(*) FROM sync_outbox
         WHERE shopId = :shopId AND status IN ('PENDING', 'RETRY')
     """)

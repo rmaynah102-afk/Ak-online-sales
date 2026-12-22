@@ -7,6 +7,7 @@ import androidx.credentials.ClearCredentialStateRequest
 import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
+import androidx.credentials.exceptions.NoCredentialException
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.firebase.FirebaseApp
@@ -14,10 +15,14 @@ import com.google.firebase.FirebaseOptions
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.GoogleAuthProvider
+import com.google.firebase.functions.FirebaseFunctions
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.Source
 import com.google.firebase.firestore.SetOptions
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -141,7 +146,8 @@ data class NativeShopSession(
     val role: NativeShopRole,
     val authMethod: NativeAuthMethod,
     val licenseActive: Boolean,
-    val resolvedAtEpochMillis: Long
+    val resolvedAtEpochMillis: Long,
+    val merchantCode: String? = null
 )
 
 /**
@@ -173,7 +179,7 @@ object NativeShopAccessPolicy {
             val role = parseRole(snapshot.membershipRole ?: snapshot.role) ?: return null
             if (role !in setOf(NativeShopRole.MANAGER, NativeShopRole.CASHIER, NativeShopRole.EMPLOYEE)) return null
             if (!snapshot.licenseActive) return null
-            return NativeShopSession(uid, shopId, role, NativeAuthMethod.MERCHANT_CODE, true, snapshot.nowEpochMillis)
+            return NativeShopSession(uid, shopId, role, NativeAuthMethod.MERCHANT_CODE, true, snapshot.nowEpochMillis, snapshot.merchantCode)
         }
 
         if (!snapshot.emailVerified || snapshot.providerId != "google.com") return null
@@ -356,10 +362,24 @@ class NativeAuthRepository(context: Context) {
     suspend fun restoreSession(): NativeShopSession? {
         val current = auth?.currentUser ?: return null
         return try {
-            resolveSignedInUser(current, merchantCode = null)
-        } catch (_: Exception) {
-            try { auth?.signOut() } catch (_: Exception) {}
-            null
+            resolveSignedInUser(
+                current,
+                merchantCode = null,
+                source = Source.DEFAULT,
+                allowOwnerProvisioning = false
+            )
+        } catch (error: Exception) {
+            // Keep Firebase's persisted account on transient network errors so the
+            // next retry can restore the cached session instead of forcing login.
+            if (error !is FirebaseFirestoreException ||
+                error.code !in setOf(
+                    FirebaseFirestoreException.Code.UNAVAILABLE,
+                    FirebaseFirestoreException.Code.DEADLINE_EXCEEDED,
+                    FirebaseFirestoreException.Code.ABORTED
+                )) {
+                try { auth?.signOut() } catch (_: Exception) {}
+            }
+            throw error
         }
     }
 
@@ -370,16 +390,30 @@ class NativeAuthRepository(context: Context) {
             "Google Web OAuth Client ID is missing. Register the Native Android package in Firebase and configure its OAuth client."
         }
 
-        val googleOption = GetGoogleIdOption.Builder()
-            .setFilterByAuthorizedAccounts(false)
+        // Returning users are offered their previously authorized Google account
+        // first. Only first-time users fall back to the full account picker.
+        val authorizedOption = GetGoogleIdOption.Builder()
+            .setFilterByAuthorizedAccounts(true)
             .setServerClientId(webClientId)
-            .setAutoSelectEnabled(false)
+            .setAutoSelectEnabled(true)
             .build()
-        val request = GetCredentialRequest.Builder()
-            .addCredentialOption(googleOption)
+        val authorizedRequest = GetCredentialRequest.Builder()
+            .addCredentialOption(authorizedOption)
             .build()
+        val result = try {
+            credentialManager.getCredential(activity, authorizedRequest)
+        } catch (_: NoCredentialException) {
+            val allAccountsOption = GetGoogleIdOption.Builder()
+                .setFilterByAuthorizedAccounts(false)
+                .setServerClientId(webClientId)
+                .setAutoSelectEnabled(false)
+                .build()
+            val allAccountsRequest = GetCredentialRequest.Builder()
+                .addCredentialOption(allAccountsOption)
+                .build()
+            credentialManager.getCredential(activity, allAccountsRequest)
+        }
 
-        val result = credentialManager.getCredential(activity, request)
         val custom = result.credential as? CustomCredential
             ?: throw IllegalStateException("Google Credential Manager returned an unsupported credential.")
         require(custom.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
@@ -401,14 +435,15 @@ class NativeAuthRepository(context: Context) {
 
     suspend fun signInWithMerchantCode(code: String, password: String): NativeShopSession {
         val firebaseAuth = requireAuth()
-        val email = NativeShopAccessPolicy.merchantEmailForCode(code)
+        val normalizedCode = code.trim().uppercase()
+        val email = NativeShopAccessPolicy.merchantEmailForCode(normalizedCode)
             ?: throw IllegalArgumentException("Merchant Code must contain exactly 12 hexadecimal characters.")
         require(password.length in 8..128) { "Staff password length is invalid." }
 
         return try {
             val user = firebaseAuth.signInWithEmailAndPassword(email, password).await().user
                 ?: throw IllegalStateException("Firebase did not return a Merchant Code user.")
-            resolveSignedInUser(user, merchantCode = code)
+            verifyMerchantStaffSession(user, normalizedCode)
         } catch (error: Exception) {
             try { firebaseAuth.signOut() } catch (_: Exception) {}
             throw error

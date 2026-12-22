@@ -488,7 +488,7 @@ async function latestPublicApk() {
   if (!response.ok) return null;
   const release = await response.json().catch(()=>null);
   const tag=String(release?.tag_name||"");
-  const versionMatch=tag.match(/^v?(\\d+\\.\\d+\\.\\d+)(?:[-+].*)?$/);
+  const versionMatch=tag.match(/^v?(\d+\.\d+\.\d+)(?:[-+].*)?$/);
   const asset = release?.assets?.find(x => String(x.name||"").toLowerCase().endsWith(".apk"));
   if (!versionMatch || !asset?.url || !asset?.browser_download_url) return null;
   return { tag, version:versionMatch[1], publishedAt:release.published_at||"", size:asset.size||0, apiUrl:asset.url, downloadUrl:asset.browser_download_url };

@@ -227,6 +227,26 @@ class SaleRepository(private val database: AkSaleDatabase) {
         }) { "Payment type or amount is invalid." }
         require(saleId.isNotBlank()) { "Sale operation ID is required." }
 
+        val fingerprint = requestFingerprint(
+            shopId, createdByUid, currency, cartLines, paymentInputs, discountMinor, customerId?.trim()?.takeIf { it.isNotBlank() }
+        )
+        val committedBeforeValidation = database.withTransaction {
+            database.sales().findSale(saleId, shopId)
+        }
+        if (committedBeforeValidation != null) {
+            require(committedBeforeValidation.requestFingerprint == fingerprint) {
+                "This sale operation ID was already used for different checkout data."
+            }
+            return SaleCommitResult(
+                sale = committedBeforeValidation,
+                lines = database.sales().linesForSale(saleId, shopId),
+                payments = database.sales().paymentsForSale(saleId, shopId),
+                stockMovements = database.sales().movementsForSale(saleId, shopId),
+                customerLedgerEntry = database.sales().ledgerForSale(saleId, shopId),
+                replayed = true
+            )
+        }
+
         val productSnapshots = cartLines.map { line ->
             require(line.productId.isNotBlank()) { "Cart product ID is missing." }
             require(line.quantityMilli > 0L && line.unitPriceMinor >= 0L) {
@@ -237,6 +257,9 @@ class SaleRepository(private val database: AkSaleDatabase) {
             require(priceType != "CUSTOM" || role in setOf(
                 NativeShopRole.PLATFORM_OWNER, NativeShopRole.OWNER, NativeShopRole.MANAGER
             )) { "Only an owner or manager can use a custom sale price." }
+            require(priceType != "WHOLESALE" || role in setOf(
+                NativeShopRole.PLATFORM_OWNER, NativeShopRole.OWNER, NativeShopRole.MANAGER
+            )) { "Only an owner or manager can authorize wholesale pricing." }
             val product = database.products().findById(line.productId, shopId)
                 ?: throw IllegalArgumentException("A cart product does not belong to the active shop.")
             require(!product.archived) { "Archived products cannot be sold." }
@@ -284,10 +307,6 @@ class SaleRepository(private val database: AkSaleDatabase) {
         require(balanceDueMinor == 0L || normalizedCustomerId != null) {
             "A customer account is required when a sale has an unpaid balance."
         }
-
-        val fingerprint = requestFingerprint(
-            shopId, createdByUid, currency, cartLines, paymentInputs, discountMinor, normalizedCustomerId
-        )
 
         return database.withTransaction {
             val existing = database.sales().findSale(saleId, shopId)

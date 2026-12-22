@@ -264,6 +264,89 @@ public sealed class SqliteProductStoreTests : IAsyncLifetime
         }
     }
 
+    [Fact]
+    public void PlatformOwnerRequiresVerifiedGoogleAndOwnUidPath()
+    {
+        var snapshot = new NativeAccessSnapshot(
+            "platform-owner-uid", NativeShopAccessPolicy.PlatformOwnerEmail, true, "google.com",
+            "platform-owner-uid", "owner", null, null, null, null, false);
+
+        Assert.Equal(NativeShopRole.PlatformOwner, NativeShopAccessPolicy.Resolve(snapshot)?.Role);
+        Assert.Null(NativeShopAccessPolicy.Resolve(snapshot with { ProviderId = "password" }));
+        Assert.Null(NativeShopAccessPolicy.Resolve(snapshot with { EmailVerified = false }));
+        Assert.Null(NativeShopAccessPolicy.Resolve(snapshot with { ShopId = "other-shop" }));
+    }
+
+    [Fact]
+    public void PrimaryOwnerRequiresActiveLicenseAndVerifiedGoogle()
+    {
+        var snapshot = new NativeAccessSnapshot(
+            "shop-a", "owner@example.com", true, "google.com", "shop-a", "owner",
+            null, null, null, null, true);
+
+        Assert.Equal(NativeShopRole.Owner, NativeShopAccessPolicy.Resolve(snapshot)?.Role);
+        Assert.Null(NativeShopAccessPolicy.Resolve(snapshot with { LicenseActive = false }));
+        Assert.Null(NativeShopAccessPolicy.Resolve(snapshot with { ProviderId = "password" }));
+    }
+
+    [Fact]
+    public void SecondaryMemberRequiresExactShopRoleStatusAndActiveLicense()
+    {
+        var snapshot = new NativeAccessSnapshot(
+            "manager-uid", "manager@example.com", true, "google.com", "shop-a", "manager",
+            "manager-uid", "shop-a", "manager", "active", true);
+
+        Assert.Equal(NativeShopRole.Manager, NativeShopAccessPolicy.Resolve(snapshot)?.Role);
+        Assert.Null(NativeShopAccessPolicy.Resolve(snapshot with { MembershipShopId = "shop-b" }));
+        Assert.Null(NativeShopAccessPolicy.Resolve(snapshot with { MembershipStatus = "suspended" }));
+        Assert.Null(NativeShopAccessPolicy.Resolve(snapshot with { MembershipRole = "cashier" }));
+        Assert.Null(NativeShopAccessPolicy.Resolve(snapshot with { LicenseActive = false }));
+    }
+
+    [Fact]
+    public void MerchantCodeStaffIsNotAdmittedThroughGoogleMemberPath()
+    {
+        var snapshot = new NativeAccessSnapshot(
+            "staff-uid", "staff@example.com", true, "google.com", "shop-a", "cashier",
+            "staff-uid", "shop-a", "cashier", "active", true,
+            MerchantCodeAuthenticated: false, MerchantStaff: true);
+
+        Assert.Null(NativeShopAccessPolicy.Resolve(snapshot));
+        Assert.Equal(NativeShopRole.Cashier,
+            NativeShopAccessPolicy.Resolve(snapshot with { MerchantCodeAuthenticated = true })?.Role);
+        Assert.Null(NativeShopAccessPolicy.Resolve(snapshot with
+        {
+            MerchantCodeAuthenticated = true,
+            MembershipStatus = "suspended"
+        }));
+    }
+
+    [Fact]
+    public void DirectPosRulesProtectCostAndLimitCashierOperations()
+    {
+        Assert.False(NativeShopAccessPolicy.CanRead(NativeShopRole.Cashier, "productCosts"));
+        Assert.False(NativeShopAccessPolicy.CanRead(NativeShopRole.Employee, "productCosts"));
+        Assert.True(NativeShopAccessPolicy.CanRead(NativeShopRole.Manager, "productCosts"));
+        Assert.True(NativeShopAccessPolicy.CanCreate(NativeShopRole.Cashier, "sales"));
+        Assert.False(NativeShopAccessPolicy.CanCreate(NativeShopRole.Cashier, "payments"));
+        Assert.True(NativeShopAccessPolicy.CanRead(NativeShopRole.Cashier, "payments"));
+        Assert.False(NativeShopAccessPolicy.CanUpdate(NativeShopRole.Cashier, "products", new HashSet<string> { "retail" }));
+        Assert.True(NativeShopAccessPolicy.CanUpdate(NativeShopRole.Cashier, "products", new HashSet<string> { "stock" }));
+        Assert.False(NativeShopAccessPolicy.CanApplySaleDiscount(NativeShopRole.Cashier, 100));
+        Assert.True(NativeShopAccessPolicy.CanApplySaleDiscount(NativeShopRole.Cashier, 0));
+        Assert.False(NativeShopAccessPolicy.CanCreateStockMovement(NativeShopRole.Employee, "ADJUSTMENT", 1));
+        Assert.True(NativeShopAccessPolicy.CanCreateStockMovement(NativeShopRole.Employee, "SALE_OUT", -1));
+    }
+
+    [Fact]
+    public void WorkspaceCallablePermissionsRemainDistinctFromDirectCollectionRules()
+    {
+        Assert.False(NativeShopAccessPolicy.CanWriteVersionedWorkspace(NativeShopRole.Manager, "products"));
+        Assert.True(NativeShopAccessPolicy.CanWriteVersionedWorkspace(NativeShopRole.Cashier, "products"));
+        Assert.False(NativeShopAccessPolicy.CanWriteVersionedWorkspace(NativeShopRole.Employee, "people"));
+        Assert.True(NativeShopAccessPolicy.CanWriteWorkspaceMeta(NativeShopRole.Cashier));
+    }
+
     private static ProductRecord Product(string shopId, string sku, string name) =>
         new(
             Guid.NewGuid().ToString("N"),

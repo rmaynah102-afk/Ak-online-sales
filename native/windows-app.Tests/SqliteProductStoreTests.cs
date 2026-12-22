@@ -96,7 +96,7 @@ public sealed class SqliteProductStoreTests : IAsyncLifetime
         var updated = Assert.Single(await _store.SearchAsync("shop-a", "AK-002", false));
         Assert.Equal(original.Id, updated.Id);
         Assert.Equal("Heavy Duty Switch", updated.Name);
-        Assert.Equal(2500L, updated.RetailPriceMmk);
+        Assert.Equal(2500L, updated.RetailPriceMinor);
     }
 
     [Fact]
@@ -132,7 +132,7 @@ public sealed class SqliteProductStoreTests : IAsyncLifetime
             () => _store.InsertAsync(Product("shop-a", "BAD-STOCK", "Invalid") with { StockMilli = -1 }));
 
         await Assert.ThrowsAsync<SqliteException>(
-            () => _store.InsertAsync(Product("shop-a", "BAD-PRICE", "Invalid") with { RetailPriceMmk = -1 }));
+            () => _store.InsertAsync(Product("shop-a", "BAD-PRICE", "Invalid") with { RetailPriceMinor = -1 }));
     }
 
     private static ProductRecord Product(string shopId, string sku, string name) =>

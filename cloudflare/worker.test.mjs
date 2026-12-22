@@ -58,6 +58,29 @@ function staffRequest(path, body, authorization = "Bearer " + testIdToken()) {
   });
 }
 
+test("forwards approved Google owner-invitation verification to the Firebase callable", async () => {
+  const originalFetch=globalThis.fetch;
+  let forwarded;
+  globalThis.fetch=async(url,options={})=>{
+    forwarded={url:String(url),options};
+    return new Response(JSON.stringify({result:{
+      ok:true,status:"active",shopId:"new-shop-uid",role:"owner"
+    }}),{status:200,headers:{"Content-Type":"application/json"}});
+  };
+  try {
+    const response=await worker.fetch(staffRequest("/call/claimOwnerProvisioning",{
+      data:{}
+    },"Bearer "+testIdToken("google.com")),{});
+    const body=await response.json();
+    assert.equal(response.status,200);
+    assert.equal(body.result.ok,true);
+    assert.equal(body.result.shopId,"new-shop-uid");
+    assert.equal(forwarded.url,"https://us-central1-ak-onlin-sales.cloudfunctions.net/claimOwnerProvisioning");
+    assert.equal(forwarded.options.headers.Authorization,"Bearer "+testIdToken("google.com"));
+    assert.deepEqual(JSON.parse(forwarded.options.body),{data:{}});
+  } finally {globalThis.fetch=originalFetch}
+});
+
 test("verifies Merchant Code and active membership/license in one client request", async () => {
   const originalFetch=globalThis.fetch;
   const calls=[];

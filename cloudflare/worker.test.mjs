@@ -263,6 +263,31 @@ test("serves an AK-branded browser download page without exposing GitHub URLs", 
   }finally{globalThis.fetch=originalFetch}
 });
 
+test("shows the semantic version of a published Native 3.0.0 APK", async () => {
+  const originalFetch=globalThis.fetch;
+  globalThis.fetch=async(url)=>{
+    assert.ok(String(url).includes("/releases/latest"));
+    return new Response(JSON.stringify({
+      tag_name:"v3.0.0-native-1",
+      published_at:"2026-12-22T19:00:00Z",
+      assets:[{
+        name:"AK-Sale-Native-3.0.0.apk",
+        size:16777216,
+        url:"https://api.github.com/assets/native-1",
+        browser_download_url:"https://github.com/example/AK-Sale-Native-3.0.0.apk"
+      }]
+    }),{status:200});
+  };
+  try {
+    const response=await worker.fetch(new Request("https://ak-sale-backend.painglin102.workers.dev/download"),{});
+    const html=await response.text();
+    assert.equal(response.status,200);
+    assert.ok(html.includes("Version 3.0.0"));
+    assert.ok(html.includes("16.0 MB"));
+    assert.ok(html.includes("/download/latest.apk"));
+  } finally {globalThis.fetch=originalFetch}
+});
+
 test("streams the latest public APK through the branded AK download endpoint", async () => {
   const originalFetch=globalThis.fetch;
   const calls=[];

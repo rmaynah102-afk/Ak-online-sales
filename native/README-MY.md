@@ -25,16 +25,16 @@ Architecture decisions နှင့် Build Gates ကို `native/ARCHITECTUR
 Android Native:
 - API 37 / Android 17 target; AGP 9.1.1, Gradle 9.3.1, Kotlin Compose 2.2.10, KSP 2.3.4, Room 2.8.5.
 - Room CRUD, shop-scoped unique SKU, search 200 cap, MMK integer နှင့် milli-unit quantity.
-- DAO/v1→v3 migration/numeric tests PASS; durable Outbox save/edit/archive/restore, duplicate-SKU rollback and negative stock/price validation tests PASS in CI run 51021152460.
-- Android Debug APK + SHA-256 artifact after search debounce and repository validation: CI run 51021152460 (artifact available from run; temporary CI artifact, not release installer).
+- DAO/v1→v4 migration, MMK/CNY decimal conversion, product payload cost exclusion, durable Outbox save/edit/archive/restore, duplicate-SKU rollback and negative stock/price validation tests PASS in CI run 51027005346.
+- Android API 37 Debug APK + SHA-256 artifact PASS in CI run 51027005346 (artifact 17533836696; expires 2027-01-21; temporary CI artifact, not release installer).
 
 Windows Native:
 - .NET 10 LTS + WinUI 3 + Windows App SDK 2.7.2 + SQLite.
 - Local Product Catalog add/edit/archive/restore, shop-scoped SKU search, MMK/quantity precision.
-- Windows SQLite tenant/catalog, transactional Outbox retry and pending-count UI tests + self-contained x64 Preview publish/checksum PASS in CI run 51020714403 (temporary CI artifact, not a signed installer).
+- Windows SQLite legacy-schema migration, tenant/catalog, CNY product payload, transactional Outbox retry and pending-count UI tests + self-contained x64 Preview publish/checksum PASS in CI run 51027005348 (artifact 17534735012; expires 2027-01-21; unsigned preview only).
 - Windows Preview သည် unsigned/unpackaged build ဖြစ်ပြီး production installer မဟုတ်ပါ။
 
-Legacy 2.1.317 POS regression, Firestore Rules emulator, Cloudflare Worker provisioning/auth and source checks PASS on the updated PR head in run 51019466319.
+Legacy 2.1.317 POS regression, Firestore Rules emulator, Cloudflare Worker provisioning/auth and source checks PASS on the updated PR head in run 51026991665.
 
 ## မပြီးသေးသောအရာများ
 
@@ -105,3 +105,8 @@ References:
 - Firebase Android Google sign-in and Credential Manager: https://firebase.google.com/docs/auth/android/google-signin
 - Firebase Android setup and current BoM: https://firebase.google.com/docs/android/setup
 - Existing Auth/role/rules remain the source of truth in `v2/index.html`, `functions/index.js`, `cloudflare/worker.js`, and `firestore.rules`.
+
+
+Stage 3 local access-policy projection has been added to Android `NativeShopAccessPolicy` and Windows `NativeShopAccessPolicy`. It mirrors current roles for UI capability decisions and has unit tests. It is not an authentication provider and does not replace Firestore Rules. Google Login / Merchant Code authentication is not connected yet.
+
+Firebase registration blocker: current Native package `com.aksale.nativeapp` differs from the existing Firebase Android app registration `com.ak.hardware.sales` in repository `google-services.json`. A Firebase Android app entry for the chosen Native package, matching Google OAuth config, SHA-1/SHA-256 fingerprints and final signing/update strategy must be confirmed before enabling Google Sign-In.

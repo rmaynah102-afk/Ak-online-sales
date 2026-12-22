@@ -283,12 +283,13 @@ data class NativeFirebaseSetupState(
 class NativeAuthRepository(context: Context) {
     private val appContext = context.applicationContext
     private val credentialManager = CredentialManager.create(appContext)
-    private val firebaseApp: FirebaseApp?
-    private val initializationError: String?
-    private val auth: FirebaseAuth?
-    private val firestore: FirebaseFirestore?
+    private var firebaseApp: FirebaseApp? = null
+    private var initializationError: String? = null
+    private var auth: FirebaseAuth? = null
+    private var firestore: FirebaseFirestore? = null
 
-    val setupState: NativeFirebaseSetupState
+    lateinit var setupState: NativeFirebaseSetupState
+        private set
 
     init {
         val apiKey = BuildConfig.AK_FIREBASE_API_KEY.trim()
@@ -303,9 +304,6 @@ class NativeAuthRepository(context: Context) {
         }
 
         if (missing.isNotEmpty()) {
-            firebaseApp = null
-            auth = null
-            firestore = null
             initializationError = "Firebase app registration is not configured: " + missing.joinToString(", ")
             setupState = NativeFirebaseSetupState(false, initializationError!!)
         } else {
@@ -323,9 +321,6 @@ class NativeAuthRepository(context: Context) {
                 initializationError = null
                 setupState = NativeFirebaseSetupState(true, "Firebase configuration loaded.")
             } catch (error: Exception) {
-                firebaseApp = null
-                auth = null
-                firestore = null
                 initializationError = "Firebase initialization failed: " + (error.message ?: error.javaClass.simpleName)
                 setupState = NativeFirebaseSetupState(false, initializationError!!)
             }
@@ -453,7 +448,7 @@ class NativeAuthRepository(context: Context) {
 
         if (membershipExists) {
             require(status == "active") { "Shop membership is suspended or removed." }
-            require((member["email"] as? String)?.equals(email, ignoreCase = true) != false) {
+            require((member["email"] as? String)?.equals(email, ignoreCase = true) == true) {
                 "Authenticated email does not match the shop membership."
             }
         } else {

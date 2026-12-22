@@ -75,7 +75,9 @@ public sealed record NativeAccessSnapshot(
     string? MembershipStatus,
     bool LicenseActive,
     bool MerchantCodeAuthenticated = false,
-    bool MerchantStaff = false);
+    bool MerchantStaff = false,
+    string? MerchantCode = null,
+    string? MerchantCodeHash = null);
 
 public sealed record NativeShopSession(
     string Uid,
@@ -114,7 +116,10 @@ public static class NativeShopAccessPolicy
 
         if (snapshot.MerchantCodeAuthenticated)
         {
-            if (!snapshot.MerchantStaff ||
+            if (!snapshot.EmailVerified ||
+                !string.Equals(snapshot.ProviderId, "password", StringComparison.Ordinal) ||
+                !snapshot.MerchantStaff ||
+                !VerifyMerchantCode(snapshot.MerchantCode ?? "", email, snapshot.MerchantCodeHash ?? "") ||
                 !string.Equals(snapshot.MembershipUid, uid, StringComparison.Ordinal) ||
                 !string.Equals(snapshot.MembershipShopId, shopId, StringComparison.Ordinal) ||
                 !string.Equals(snapshot.MembershipStatus, "active", StringComparison.Ordinal) ||
@@ -145,6 +150,30 @@ public static class NativeShopAccessPolicy
             return null;
 
         return new NativeShopSession(uid, shopId, role, NativeAuthMethod.Google, true);
+    }
+
+    public static string? MerchantEmailForCode(string code)
+    {
+        var normalized = code.Trim().ToUpperInvariant();
+        if (!System.Text.RegularExpressions.Regex.IsMatch(normalized, "^[A-F0-9]{12}$")) return null;
+        return "staff." + normalized.ToLowerInvariant() + "@akstaff.app";
+    }
+
+    public static string? MerchantCodeHash(string code)
+    {
+        var normalized = code.Trim().ToUpperInvariant();
+        if (!System.Text.RegularExpressions.Regex.IsMatch(normalized, "^[A-F0-9]{12}$")) return null;
+        var bytes = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(normalized));
+        return Convert.ToHexString(bytes).ToLowerInvariant();
+    }
+
+    public static bool VerifyMerchantCode(string code, string email, string storedHash)
+    {
+        var expectedEmail = MerchantEmailForCode(code);
+        var expectedHash = MerchantCodeHash(code);
+        return expectedEmail is not null && expectedHash is not null &&
+            string.Equals(email.Trim(), expectedEmail, StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(storedHash.Trim(), expectedHash, StringComparison.OrdinalIgnoreCase);
     }
 
     public static bool CanRead(NativeShopRole role, string collection) => collection switch

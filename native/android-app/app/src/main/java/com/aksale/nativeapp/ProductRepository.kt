@@ -788,6 +788,12 @@ class NativeAuthRepository(context: Context) {
                         "claimedUid" to user.uid,
                         "claimedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()
                     ))
+                    if (ownLicenseSnapshot.exists()) {
+                        // Remove only the stale, inactive placeholder license. The
+                        // Firestore Rule ties this delete to the same approved owner
+                        // invitation and active secondary-owner membership transaction.
+                        transaction.delete(ownLicenseRef)
+                    }
                 }
                 return@runTransaction shopId
             }
@@ -1074,8 +1080,8 @@ class NativeAuthRepository(context: Context) {
 
         if (!licenseActive && allowOwnerProvisioning && !membershipExists && shopId == user.uid) {
             // First Google verification for a Platform-Owner-approved invitation.
-            // The trusted callable claims the invite, creates the license and
-            // records the audit trail. Existing active accounts never take this path.
+            // The Spark-compatible Firestore transaction claims the approved invite,
+            // creates or links the licensed shop, and atomically reserves capacity.
             val claimedShopId = claimGoogleOwnerInvitation(user).trim()
             require(claimedShopId.isNotBlank()) { "The shop invitation returned an invalid shop ID." }
             return resolveSignedInUser(

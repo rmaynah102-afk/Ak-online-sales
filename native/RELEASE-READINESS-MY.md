@@ -193,3 +193,21 @@ GO only if all are true:
 10. Rollback and data export/restore drill passes.
 
 Do not sell the Native Preview as AK Sale Professional yet. The preview is proof of build and initial local catalog only, not a sale-ready release.
+
+
+## 10. Official reference links checked (2026-12-22)
+
+- Android developer verification and 2027 global rollout: https://developer.android.com/developer-verification
+- Android Developer Console account / Full and Limited Distribution: https://support.google.com/android-developer-console/answer/16604405
+- Full vs Limited distribution selection: https://support.google.com/android-developer-console/answer/16640817
+- Google Play target API policy: https://support.google.com/googleplay/android-developer/answer/16561298
+- Play App Signing / AAB: https://support.google.com/googleplay/android-developer/answer/9842756
+- Personal account testing requirement: https://support.google.com/googleplay/android-developer/answer/14151465
+- Play account deletion requirement: https://support.google.com/googleplay/android-developer/answer/13327111
+- Firebase App Distribution invite links: https://firebase.google.com/docs/app-distribution/create-invite-links
+- Firebase App Distribution Android release distribution: https://firebase.google.com/docs/app-distribution/android/distribute-console
+- Firestore free quotas and billing-only features: https://firebase.google.com/docs/firestore/quotas
+- Microsoft Store vs direct Windows app distribution: https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/choose-distribution-path
+- Myanmar eComReg: https://www.ecomreg.gov.mm/
+- Ministry of Commerce Notification No. 51/2023 source: https://commerce.gov.mm/sites/default/files/documents/2024/05/51-2023%28Online%20Sale%29%20English%20version.pdf
+- MyCO registration forms and fee schedule: https://www.myco.dica.gov.mm/public/prescribedforms.aspx

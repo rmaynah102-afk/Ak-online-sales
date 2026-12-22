@@ -40,9 +40,13 @@ public sealed class SqliteProductStore
                 category TEXT NOT NULL,
                 unit TEXT NOT NULL,
                 stockMilli INTEGER NOT NULL CHECK(stockMilli >= 0),
-                retailPriceMmk INTEGER NOT NULL CHECK(retailPriceMmk >= 0),
-                wholesalePriceMmk INTEGER NOT NULL CHECK(wholesalePriceMmk >= 0),
-                costPriceMmk INTEGER NOT NULL CHECK(costPriceMmk >= 0),
+                alertMilli INTEGER NOT NULL DEFAULT 0 CHECK(alertMilli >= 0),
+                currencyCode TEXT NOT NULL DEFAULT 'MMK' CHECK(currencyCode IN ('MMK','CNY')),
+                retailPriceMinor INTEGER NOT NULL CHECK(retailPriceMinor >= 0),
+                wholesalePriceMinor INTEGER NOT NULL CHECK(wholesalePriceMinor >= 0),
+                costPriceMinor INTEGER NOT NULL CHECK(costPriceMinor >= 0),
+                imageUrl TEXT NOT NULL DEFAULT '',
+                imagePath TEXT NOT NULL DEFAULT '',
                 archived INTEGER NOT NULL DEFAULT 0,
                 updatedAtMillis INTEGER NOT NULL
             );
@@ -66,9 +70,9 @@ public sealed class SqliteProductStore
             );
             CREATE INDEX IF NOT EXISTS index_sync_outbox_shopId_status_createdAtMillis
                 ON sync_outbox(shopId, status, createdAtMillis);
-            PRAGMA user_version = 2;
-            """;
+                        """;
         await command.ExecuteNonQueryAsync(cancellationToken);
+        await MigrateProductColumnsAsync(connection, cancellationToken);
     }
 
     public async Task<IReadOnlyList<ProductRecord>> SearchAsync(
@@ -82,8 +86,8 @@ public sealed class SqliteProductStore
         await using var command = connection.CreateCommand();
         command.CommandText = """
             SELECT id, shopId, name, sku, barcode, category, unit,
-                   stockMilli, retailPriceMmk, wholesalePriceMmk, costPriceMmk,
-                   archived, updatedAtMillis
+                   stockMilli, alertMilli, currencyCode, retailPriceMinor, wholesalePriceMinor,
+                   costPriceMinor, imageUrl, imagePath, archived, updatedAtMillis
             FROM products
             WHERE shopId = $shopId
               AND archived = $archived
@@ -109,8 +113,9 @@ public sealed class SqliteProductStore
                 reader.GetString(0), reader.GetString(1), reader.GetString(2),
                 reader.GetString(3), reader.GetString(4), reader.GetString(5),
                 reader.GetString(6), reader.GetInt64(7), reader.GetInt64(8),
-                reader.GetInt64(9), reader.GetInt64(10), reader.GetInt64(11) != 0,
-                reader.GetInt64(12)));
+                reader.GetString(9), reader.GetInt64(10), reader.GetInt64(11),
+                reader.GetInt64(12), reader.GetString(13), reader.GetString(14),
+                reader.GetInt64(15) != 0, reader.GetInt64(16)));
         }
         return results;
     }
@@ -125,11 +130,12 @@ public sealed class SqliteProductStore
             command.Transaction = (SqliteTransaction)transaction;
             command.CommandText = """
                 INSERT INTO products (
-                    id, shopId, name, sku, barcode, category, unit, stockMilli,
-                    retailPriceMmk, wholesalePriceMmk, costPriceMmk, archived, updatedAtMillis
+                    id, shopId, name, sku, barcode, category, unit, stockMilli, alertMilli,
+                    currencyCode, retailPriceMinor, wholesalePriceMinor, costPriceMinor,
+                    imageUrl, imagePath, archived, updatedAtMillis
                 ) VALUES (
-                    $id, $shopId, $name, $sku, $barcode, $category, $unit, $stockMilli,
-                    $retail, $wholesale, $cost, $archived, $updated
+                    $id, $shopId, $name, $sku, $barcode, $category, $unit, $stockMilli, $alertMilli,
+                    $currencyCode, $retail, $wholesale, $cost, $imageUrl, $imagePath, $archived, $updated
                 );
                 """;
             AddProductParameters(command, product);
@@ -152,9 +158,10 @@ public sealed class SqliteProductStore
             command.CommandText = """
                 UPDATE products SET
                     name = $name, sku = $sku, barcode = $barcode, category = $category,
-                    unit = $unit, stockMilli = $stockMilli, retailPriceMmk = $retail,
-                    wholesalePriceMmk = $wholesale, costPriceMmk = $cost,
-                    updatedAtMillis = $updated
+                    unit = $unit, stockMilli = $stockMilli, alertMilli = $alertMilli,
+                    currencyCode = $currencyCode, retailPriceMinor = $retail,
+                    wholesalePriceMinor = $wholesale, costPriceMinor = $cost,
+                    imageUrl = $imageUrl, imagePath = $imagePath, updatedAtMillis = $updated
                 WHERE id = $id AND shopId = $shopId;
                 """;
             AddProductParameters(command, product);
@@ -275,6 +282,56 @@ public sealed class SqliteProductStore
         await command.ExecuteNonQueryAsync(cancellationToken);
     }
 
+    private static async Task MigrateProductColumnsAsync(SqliteConnection connection, CancellationToken cancellationToken)
+    {
+        await RenameColumnIfNeededAsync(connection, "retailPriceMmk", "retailPriceMinor", cancellationToken);
+        await RenameColumnIfNeededAsync(connection, "wholesalePriceMmk", "wholesalePriceMinor", cancellationToken);
+        await RenameColumnIfNeededAsync(connection, "costPriceMmk", "costPriceMinor", cancellationToken);
+        await EnsureColumnAsync(connection, "alertMilli", "INTEGER NOT NULL DEFAULT 0 CHECK(alertMilli >= 0)", cancellationToken);
+        await EnsureColumnAsync(connection, "currencyCode", "TEXT NOT NULL DEFAULT 'MMK' CHECK(currencyCode IN ('MMK','CNY'))", cancellationToken);
+        await EnsureColumnAsync(connection, "imageUrl", "TEXT NOT NULL DEFAULT ''", cancellationToken);
+        await EnsureColumnAsync(connection, "imagePath", "TEXT NOT NULL DEFAULT ''", cancellationToken);
+
+        await using var versionCommand = connection.CreateCommand();
+        versionCommand.CommandText = "PRAGMA user_version = 3;";
+        await versionCommand.ExecuteNonQueryAsync(cancellationToken);
+    }
+
+    private static async Task RenameColumnIfNeededAsync(
+        SqliteConnection connection, string oldName, string newName, CancellationToken cancellationToken)
+    {
+        var hasOld = await HasColumnAsync(connection, oldName, cancellationToken);
+        var hasNew = await HasColumnAsync(connection, newName, cancellationToken);
+        if (hasOld && !hasNew)
+        {
+            await using var command = connection.CreateCommand();
+            command.CommandText = $"ALTER TABLE products RENAME COLUMN {oldName} TO {newName};";
+            await command.ExecuteNonQueryAsync(cancellationToken);
+        }
+    }
+
+    private static async Task EnsureColumnAsync(
+        SqliteConnection connection, string columnName, string definition, CancellationToken cancellationToken)
+    {
+        if (await HasColumnAsync(connection, columnName, cancellationToken)) return;
+        await using var command = connection.CreateCommand();
+        command.CommandText = $"ALTER TABLE products ADD COLUMN {columnName} {definition};";
+        await command.ExecuteNonQueryAsync(cancellationToken);
+    }
+
+    private static async Task<bool> HasColumnAsync(
+        SqliteConnection connection, string columnName, CancellationToken cancellationToken)
+    {
+        await using var command = connection.CreateCommand();
+        command.CommandText = "PRAGMA table_info(products);";
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            if (StringComparer.OrdinalIgnoreCase.Equals(reader.GetString(1), columnName)) return true;
+        }
+        return false;
+    }
+
     private static async Task EnqueueOutboxAsync(
         SqliteConnection connection,
         SqliteTransaction transaction,
@@ -308,19 +365,19 @@ public sealed class SqliteProductStore
 
     private static string ProductPayload(ProductRecord product) => JsonSerializer.Serialize(new
     {
-        id = product.Id,
-        shopId = product.ShopId,
         name = product.Name,
         sku = product.Sku,
         barcode = product.Barcode,
         category = product.Category,
         unit = product.Unit,
-        stockMilli = product.StockMilli,
-        retailPriceMmk = product.RetailPriceMmk,
-        wholesalePriceMmk = product.WholesalePriceMmk,
-        costPriceMmk = product.CostPriceMmk,
-        archived = product.Archived,
-        updatedAtMillis = product.UpdatedAtMillis
+        stock = product.StockMilli / 1000.0,
+        alert = product.AlertMilli / 1000.0,
+        currencyCode = product.CurrencyCode,
+        retail = product.CurrencyCode == "CNY" ? product.RetailPriceMinor / 100.0 : product.RetailPriceMinor,
+        wholesale = product.CurrencyCode == "CNY" ? product.WholesalePriceMinor / 100.0 : product.WholesalePriceMinor,
+        imageUrl = product.ImageUrl,
+        imagePath = product.ImagePath,
+        archived = product.Archived
     });
 
     private static void AddProductParameters(SqliteCommand command, ProductRecord product)

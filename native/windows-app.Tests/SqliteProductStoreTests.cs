@@ -168,6 +168,39 @@ public sealed class SqliteProductStoreTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task CnyProductPayloadUsesDecimalMoneyAndNeverContainsCost()
+    {
+        var product = Product("shop-a", "CNY-001", "LED Strip") with
+        {
+            CurrencyCode = "CNY",
+            RetailPriceMinor = 12345,
+            WholesalePriceMinor = 11000,
+            CostPriceMinor = 9000,
+            AlertMilli = 1500,
+            ImageUrl = "data:image/jpeg;base64,AA=="
+        };
+
+        await _store.InsertAsync(product);
+        var row = Assert.Single(await _store.SearchAsync("shop-a", "CNY-001", false));
+        Assert.Equal("CNY", row.CurrencyCode);
+        Assert.Equal(12345L, row.RetailPriceMinor);
+        Assert.Equal(1500L, row.AlertMilli);
+        Assert.Equal("¥123.45", row.RetailText);
+
+        var pending = Assert.Single(await _store.PendingOutboxAsync("shop-a"));
+        using var payload = System.Text.Json.JsonDocument.Parse(pending.PayloadJson);
+        var root = payload.RootElement;
+        Assert.Equal(123.45, root.GetProperty("retail").GetDouble(), 0.000001);
+        Assert.Equal(110.0, root.GetProperty("wholesale").GetDouble(), 0.000001);
+        Assert.Equal(1.5, root.GetProperty("alert").GetDouble(), 0.000001);
+        Assert.Equal("CNY", root.GetProperty("currencyCode").GetString());
+        Assert.Equal("data:image/jpeg;base64,AA==", root.GetProperty("imageUrl").GetString());
+        Assert.False(root.TryGetProperty("cost", out _));
+        Assert.False(root.TryGetProperty("costPrice", out _));
+        Assert.False(root.TryGetProperty("costPriceMinor", out _));
+    }
+
+    [Fact]
     public async Task ExistingMmkDatabaseMigratesToCurrencyMinorUnitsWithoutLosingRows()
     {
         await using (var connection = new SqliteConnection(new SqliteConnectionStringBuilder

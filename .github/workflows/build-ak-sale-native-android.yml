@@ -169,8 +169,8 @@ jobs:
           fi
           "$APKSIGNER" verify --verbose "$APK"
           APK_SIGNER_OUTPUT="$("$APKSIGNER" verify --print-certs --verbose "$APK" 2>&1)"
-          printf '%s\\n' "$APK_SIGNER_OUTPUT"
-          APK_CERT_SHA1="$(printf '%s\\n' "$APK_SIGNER_OUTPUT" | python3 scripts/verify_apk_signer_sha1.py)"
+          printf '%s\n' "$APK_SIGNER_OUTPUT"
+          APK_CERT_SHA1="$(printf '%s\n' "$APK_SIGNER_OUTPUT" | python3 scripts/verify_apk_signer_sha1.py)"
           KEYSTORE_SHA1="$(keytool -list -v -keystore native/android-app/app/ak-release.keystore -storepass "$AK_RELEASE_STORE_PASSWORD" -alias "$AK_RELEASE_KEY_ALIAS" | awk '/SHA1:/{print $2; exit}' | tr -d ':' | tr '[:lower:]' '[:upper:]')"
           EXPECTED_SHA1="$(python3 - <<'PY'
           import json
@@ -198,6 +198,12 @@ jobs:
             exit 1
           fi
           jarsigner -verify "$AAB" >/dev/null
+          AAB_CERT_SHA1="$(keytool -printcert -jarfile "$AAB" | awk '/SHA1:/{print $2; exit}' | tr -d ':' | tr '[:lower:]' '[:upper:]')"
+          echo "Built AAB signer SHA-1: $AAB_CERT_SHA1"
+          if [ -z "$AAB_CERT_SHA1" ] || [ "$AAB_CERT_SHA1" != "$KEYSTORE_SHA1" ]; then
+            echo "::error::Built AAB was not signed by the verified AK release keystore."
+            exit 1
+          fi
           mkdir -p native/release-artifacts
           cp "$APK" native/release-artifacts/AK-Sale-Native-3.0.0.apk
           cp "$AAB" native/release-artifacts/AK-Sale-Native-3.0.0.aab

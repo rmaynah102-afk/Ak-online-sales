@@ -22,6 +22,7 @@ permissions:
 jobs:
   windows-native-preview:
     runs-on: windows-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-dotnet@v5

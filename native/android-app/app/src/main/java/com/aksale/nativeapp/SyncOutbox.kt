@@ -47,6 +47,12 @@ interface SyncOutboxDao {
     """)
     fun observePendingCount(shopId: String): Flow<Int>
 
+    @Query("""
+        SELECT COUNT(*) FROM sync_outbox
+        WHERE shopId = :shopId AND status IN ('PENDING', 'RETRY')
+    """)
+    suspend fun pendingCount(shopId: String): Int
+
     @Query("UPDATE sync_outbox SET status = 'SYNCED', lastError = NULL WHERE operationId = :operationId")
     suspend fun markSynced(operationId: String): Int
 

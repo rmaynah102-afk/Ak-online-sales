@@ -790,7 +790,24 @@ service cloud.firestore {
           && getAfter(/databases/$(database)/documents/platformMeta/shopCapacity).data.activeShopCount
             == get(/databases/$(database)/documents/platformMeta/shopCapacity).data.activeShopCount + 1
           && getAfter(/databases/$(database)/documents/platformMeta/shopCapacity).data.lastIssuedUid == userId);
-      allow delete: if false;
+      allow delete: if isVerifiedOwner()
+        || (request.auth != null
+          && request.auth.uid == userId
+          && request.auth.token.email_verified == true
+          && request.auth.token.firebase.sign_in_provider == 'google.com'
+          && resource.data.status == 'pending_payment'
+          && resource.data.plan == 'awaiting-owner-approval'
+          && resource.data.email == request.auth.token.email
+          && exists(/databases/$(database)/documents/pendingOwnerInvites/$(request.auth.token.email))
+          && get(/databases/$(database)/documents/pendingOwnerInvites/$(request.auth.token.email)).data.status == 'pending-secondary'
+          && get(/databases/$(database)/documents/pendingOwnerInvites/$(request.auth.token.email)).data.shopId is string
+          && get(/databases/$(database)/documents/pendingOwnerInvites/$(request.auth.token.email)).data.platformOwnerApproved == true
+          && getAfter(/databases/$(database)/documents/pendingOwnerInvites/$(request.auth.token.email)).data.status == 'claimed-secondary'
+          && getAfter(/databases/$(database)/documents/pendingOwnerInvites/$(request.auth.token.email)).data.claimedUid == userId
+          && getAfter(/databases/$(database)/documents/shopMembers/$(userId)).data.shopId
+            == get(/databases/$(database)/documents/pendingOwnerInvites/$(request.auth.token.email)).data.shopId
+          && getAfter(/databases/$(database)/documents/shopMembers/$(userId)).data.role == 'owner'
+          && getAfter(/databases/$(database)/documents/shopMembers/$(userId)).data.status == 'active');
     }
 
     match /subscriptionAccessRequests/{userId} {

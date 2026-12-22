@@ -82,7 +82,7 @@ Receipt template engine, Myanmar font raster output, PDF save, reprint/copies, B
 Gate: test real 58mm and 80mm printers, Android 12+ permissions, real Myanmar-language paper output. Never assume printer support from emulator test.
 
 ### F. Windows Native & rollout
-Separate Windows Native client using .NET 8 + WinUI 3 and MVVM, with local SQLite and the same logical data/API contract as Android; Windows printer drivers and network ESC/POS adapter. WinUI 3 is Microsoft's recommended native framework for new Windows desktop apps.
+Windows Native preview ကို `native/windows-app` အောက်တွင် .NET 10 LTS + C# + WinUI 3 + Windows App SDK 2.7.2 + SQLite ဖြင့် စတင်ထားသည်။ Local Product Catalog add/edit/archive/restore နှင့် shop-scoped search ပါဝင်သည်။ Firebase Auth/Cloud Sync၊ POS transactions၊ printer နှင့် Android shared repository မချိတ်ရသေးပါ။ နောက်အဆင့်တွင် MVVM, shared logical data contract, Windows printer drivers နှင့် network ESC/POS ကို တည်ဆောက်မည်။
 
 Gate: independent Windows installer, update/signing, backup/restore, 50-shop pilot checklist, telemetry and rollback plan.
 
@@ -93,7 +93,13 @@ Gate: independent Windows installer, update/signing, backup/restore, 50-shop pil
 - Myanmar text cannot be assumed to exist in a printer's resident font. Render the full receipt (including Burmese glyphs, logo, QR and barcode) to a monochrome bitmap and send raster data; verify line width, darkness, paper feed and cutter per printer model.
 - Evaluate open-source library license, maintenance, Android API compatibility, USB behavior and image output before adopting. No printer library has been integrated into the Native preview yet.
 
-## 8. External Research References
+## 8. Verified Build Baseline (2026-12-22)
+
+- Android Native: API 37, AGP 9.1.1, Gradle 9.3.1, Kotlin Compose 2.2.10, KSP 2.3.4, Room 2.8.5. Room DAO/numeric unit tests, Debug APK build and SHA-256 artifact passed in CI run 51014865795. The current PR head was rechecked in Android run 51015858368.
+- Windows Native: .NET 10 LTS, WinUI 3, Windows App SDK 2.7.2 and SQLite. Build, self-contained x64 publish, checksum and artifact upload passed in CI run 51015846652; current PR head duplicate run 51015858387 also passed. It is unsigned and unpackaged, not a customer installer.
+- Existing 2.1.317 source/security regression tests passed on the current PR head in CI run 51015846639.
+
+## 9. External Research References
 
 Official Android:
 - Offline-first architecture: https://developer.android.com/topic/architecture/data-layer/offline-first

@@ -188,16 +188,17 @@ This matrix is the current Firestore POS Rules baseline. Enforce it both in UI a
 | sales update/delete | yes | manager-only | no | no |
 | purchases read/create/update | yes | yes | no | no |
 | people read/create/update | yes | yes | yes | no |
-| payments read/create | yes | yes | create only where permitted by current Rules | no |
+| payments read | yes | yes | yes | no |
+| payments create/update | yes | yes | no (direct POS Rules) | no (direct POS Rules) |
 | expenses / adCampaigns | yes | yes | no | no |
 | stocktakes / refunds / cashClosings / auditLogs | yes | yes | rules-specific stock movement / audit only | rules-specific sale out / audit only |
 | shop profile / branches | yes | manager where Rules allow | limited shop workspace metadata only | no |
 
-Important: the versioned callable Workspace API and direct POS Firestore collection rules do not expose identical write capability. Keep those permission paths distinct until a single Native repository has explicit integration tests for each write operation.
+Important: the versioned callable Workspace API and direct POS Firestore collection rules do not expose identical write capability. In direct POS Rules, cashier can read payments but cannot create/update payment records; the versioned callable workspace currently permits cashier writes to its payments array. Never treat the two APIs as one combined permission table. Keep those permission paths distinct until a single Native repository has explicit integration tests for each write operation.
 
 ### Android Firebase bootstrap blocker
 
-The Native Android preview currently has applicationId `com.aksale.nativeapp`, while the repository's existing Firebase Android registration in `google-services.json` is for `com.ak.hardware.sales`. A Google Sign-In token also needs the matching web/server OAuth client ID and registered Android SHA-1/SHA-256 certificate fingerprints. Therefore no Firebase Auth plugin/dependency or Google sign-in UI should be marked production-ready until Firebase Console registration and signing identity are resolved.
+The Native Android preview currently has applicationId `com.aksale.nativeapp`, while the repository's existing Firebase Android registration in `google-services.json` is for `com.ak.hardware.sales`. The existing OAuth certificate hash is tied to that registered package and a specific signing certificate. A Google Sign-In token also needs the matching web/server OAuth client ID and registered Android SHA-1/SHA-256 certificate fingerprints. Therefore no Firebase Auth plugin/dependency or Google sign-in UI should be marked production-ready until Firebase Console registration and signing identity are resolved.
 
 For Android, current Firebase docs use Firebase Android BoM 35.3.0 / Auth 25.0.0 and Credential Manager dependencies; Google sign-in requires a valid server/web client ID and configured SHA certificate fingerprints. Follow the official docs rather than hardcoding a stale client ID:
 - https://firebase.google.com/docs/auth/android/google-signin
@@ -215,4 +216,4 @@ For Android, current Firebase docs use Firebase Android BoM 35.3.0 / Auth 25.0.0
 
 ### Stage 3 status
 
-Identity/role contract is documented from the existing production code and Firestore Rules. Native Firebase login, Google OAuth registration for the Native package, and shop-context adapter are **not implemented**. The external Firebase Console package/SHA/OAuth configuration remains a prerequisite; do not bypass it with a fake login.
+Identity/role contract is documented from the existing production code and Firestore Rules. Android and Windows local Native access-policy projections are implemented with unit tests; they are advisory UI controls only. Native Firebase login, Google OAuth registration for the Native package, and shop-context/token adapter are **not implemented**. The external Firebase Console package/SHA/OAuth configuration remains a prerequisite; do not bypass it with a fake login.

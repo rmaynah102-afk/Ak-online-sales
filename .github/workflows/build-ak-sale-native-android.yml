@@ -67,6 +67,54 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "9.3.1"
+      - name: Check Android release signing secrets
+        id: release-signing
+        env:
+          AK_RELEASE_KEYSTORE_BASE64: ${{ secrets.AK_RELEASE_KEYSTORE_BASE64 }}
+          AK_RELEASE_STORE_PASSWORD: ${{ secrets.AK_RELEASE_STORE_PASSWORD }}
+          AK_RELEASE_KEY_ALIAS: ${{ secrets.AK_RELEASE_KEY_ALIAS }}
+          AK_RELEASE_KEY_PASSWORD: ${{ secrets.AK_RELEASE_KEY_PASSWORD }}
+        run: |
+          if [ -n "$AK_RELEASE_KEYSTORE_BASE64" ] && [ -n "$AK_RELEASE_STORE_PASSWORD" ] && [ -n "$AK_RELEASE_KEY_ALIAS" ] && [ -n "$AK_RELEASE_KEY_PASSWORD" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+            echo "Android release signing secrets are available."
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::No Android release keystore secrets are configured. Only the unsigned-for-production debug preview will be built."
+          fi
+      - name: Decode release key and verify Firebase OAuth certificate
+        if: steps.release-signing.outputs.ready == 'true'
+        env:
+          AK_RELEASE_KEYSTORE_BASE64: ${{ secrets.AK_RELEASE_KEYSTORE_BASE64 }}
+          AK_RELEASE_STORE_PASSWORD: ${{ secrets.AK_RELEASE_STORE_PASSWORD }}
+          AK_RELEASE_KEY_ALIAS: ${{ secrets.AK_RELEASE_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          echo "$AK_RELEASE_KEYSTORE_BASE64" | base64 --decode > native/android-app/app/ak-release.keystore
+          ACTUAL_SHA1=$(keytool -list -v -keystore native/android-app/app/ak-release.keystore -storepass "$AK_RELEASE_STORE_PASSWORD" -alias "$AK_RELEASE_KEY_ALIAS" | awk '/SHA1:/{print $2; exit}' | tr -d ':' | tr '[:lower:]' '[:upper:]')
+          EXPECTED_SHA1=$(python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          config = json.loads(Path("google-services.json").read_text())
+          gradle = Path("native/android-app/app/build.gradle.kts").read_text()
+          line = next(line.strip() for line in gradle.splitlines() if line.strip().startswith('applicationId = "'))
+          package_name = line.split('"')[1]
+          client = next((x for x in config["client"]
+                         if x.get("client_info", {}).get("android_client_info", {}).get("package_name") == package_name), None)
+          if client is None:
+              raise SystemExit("Firebase Android app registration is missing for " + package_name)
+          oauth = next((x for x in client.get("oauth_client", []) if x.get("client_type") == 1), None)
+          if oauth is None:
+              raise SystemExit("Firebase Android OAuth SHA-1 client is missing.")
+          print(oauth["android_info"]["certificate_hash"].replace(":", "").upper())
+          PY
+          )
+          if [ -z "$ACTUAL_SHA1" ] || [ "$ACTUAL_SHA1" != "$EXPECTED_SHA1" ]; then
+            echo "::error::Android release keystore SHA-1 does not match Firebase Google OAuth. Signed APK login will fail."
+            exit 1
+          fi
+          echo "Android release keystore SHA-1 matches Firebase Google OAuth."
       - name: Test native Room database and numeric rules
         run: gradle -p native/android-app testDebugUnitTest
       - name: Build native Android debug APK
@@ -84,3 +132,32 @@ jobs:
             native/android-app/app/build/outputs/apk/debug/app-debug.apk.sha256
           if-no-files-found: error
           retention-days: 30
+      - name: Build signed Android release APK and Play bundle
+        if: steps.release-signing.outputs.ready == 'true'
+        env:
+          AK_RELEASE_STORE_PASSWORD: ${{ secrets.AK_RELEASE_STORE_PASSWORD }}
+          AK_RELEASE_KEY_ALIAS: ${{ secrets.AK_RELEASE_KEY_ALIAS }}
+          AK_RELEASE_KEY_PASSWORD: ${{ secrets.AK_RELEASE_KEY_PASSWORD }}
+        run: gradle -p native/android-app assembleRelease bundleRelease
+      - name: Generate signed Android release checksums
+        if: steps.release-signing.outputs.ready == 'true'
+        run: |
+          cd native/android-app/app/build/outputs/apk/release
+          sha256sum app-release.apk > app-release.apk.sha256
+          cd ../../bundle/release
+          sha256sum app.aab > app.aab.sha256
+      - name: Upload signed Android release candidate
+        if: steps.release-signing.outputs.ready == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ak-sale-native-android-signed-release-candidate
+          path: |
+            native/android-app/app/build/outputs/apk/release/app-release.apk
+            native/android-app/app/build/outputs/apk/release/app-release.apk.sha256
+            native/android-app/app/build/outputs/bundle/release/app.aab
+            native/android-app/app/build/outputs/bundle/release/app.aab.sha256
+          if-no-files-found: error
+          retention-days: 30
+      - name: Remove Android release signing key
+        if: always()
+        run: rm -f native/android-app/app/ak-release.keystore

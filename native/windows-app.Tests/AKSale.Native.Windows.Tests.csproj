@@ -5,6 +5,7 @@
     <IsTestProject>true</IsTestProject>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <DefineConstants>$(DefineConstants);WINDOWS_TEST</DefineConstants>
     <Platforms>x64;ARM64</Platforms>
   </PropertyGroup>
   <ItemGroup>

@@ -232,6 +232,20 @@ public sealed class SqliteProductStore
         return result;
     }
 
+    public async Task<int> PendingOutboxCountAsync(string shopId, CancellationToken cancellationToken = default)
+    {
+        await using var connection = new SqliteConnection(_connectionString);
+        await connection.OpenAsync(cancellationToken);
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT COUNT(*) FROM sync_outbox
+            WHERE shopId = $shopId AND status IN ('PENDING', 'RETRY');
+            """;
+        command.Parameters.AddWithValue("$shopId", shopId);
+        var result = await command.ExecuteScalarAsync(cancellationToken);
+        return Convert.ToInt32(result);
+    }
+
     public async Task MarkOutboxRetryAsync(string operationId, string error, CancellationToken cancellationToken = default)
     {
         await using var connection = new SqliteConnection(_connectionString);

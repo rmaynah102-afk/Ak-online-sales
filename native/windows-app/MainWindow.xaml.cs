@@ -142,8 +142,6 @@ public sealed partial class MainWindow : Window
         CategoryBox.Text = item.Category;
         UnitBox.Text = item.Unit;
         StockBox.Text = item.StockText;
-        RetailBox.Text = item.RetailPriceMmk.ToString(CultureInfo.InvariantCulture);
-        WholesaleBox.Text = item.WholesalePriceMmk.ToString(CultureInfo.InvariantCulture);
         AlertBox.Text = FormatMilli(item.AlertMilli);
         RetailBox.Text = FormatMoneyMinor(item.RetailPriceMinor, item.CurrencyCode);
         WholesaleBox.Text = FormatMoneyMinor(item.WholesalePriceMinor, item.CurrencyCode);

@@ -98,12 +98,12 @@ jobs:
         shell: pwsh
         run: |
           choco install innosetup --no-progress -y
-          $compiler = Get-Command ISCC.exe -ErrorAction SilentlyContinue
-          if (-not $compiler) { $compiler = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" }
-          if (-not (Test-Path $compiler.Source -ErrorAction SilentlyContinue) -and -not (Test-Path $compiler)) {
+          $compilerPath = (Get-Command ISCC.exe -ErrorAction SilentlyContinue).Source
+          if (-not $compilerPath) { $compilerPath = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" }
+          if (-not (Test-Path $compilerPath)) {
             throw "Inno Setup compiler ISCC.exe was not installed."
           }
-          & $compiler /Qp "native/windows-app/installer/AKSale.Native.Windows.iss"
+          & $compilerPath /Qp "native/windows-app/installer/AKSale.Native.Windows.iss"
           if ($LASTEXITCODE -ne 0) { throw "Windows setup installer build failed." }
       - name: Sign and verify Windows setup installer
         if: steps.windows-signing.outputs.ready == 'true'

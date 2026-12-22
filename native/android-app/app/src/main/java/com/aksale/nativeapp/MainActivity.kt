@@ -79,6 +79,15 @@ interface ProductDao {
     @Query("SELECT COUNT(*) FROM products WHERE shopId = :shopId AND archived = 0")
     fun observeActiveCount(shopId: String): Flow<Int>
 
+    @Query("SELECT * FROM products WHERE id = :id AND shopId = :shopId LIMIT 1")
+    suspend fun findById(id: String, shopId: String): ProductEntity?
+
+    @Query("SELECT * FROM products WHERE shopId = :shopId AND sku = :sku LIMIT 1")
+    suspend fun findBySku(shopId: String, sku: String): ProductEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertFromCloud(product: ProductEntity)
+
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(product: ProductEntity)
 
@@ -242,6 +251,7 @@ private fun NativeAppRoot(
                 }
             }
             session != null -> NativeCatalogScreen(
+                database = database,
                 dao = database.products(),
                 repository = repository,
                 session = session!!,
@@ -384,6 +394,7 @@ private fun NativeLoginScreen(
 
 @Composable
 private fun NativeCatalogScreen(
+    database: AkSaleDatabase,
     dao: ProductDao,
     repository: ProductRepository,
     session: NativeShopSession,
@@ -397,7 +408,8 @@ private fun NativeCatalogScreen(
     var editorProduct by remember { mutableStateOf<ProductEntity?>(null) }
     var showEditor by remember { mutableStateOf(false) }
     var showStaffManager by remember { mutableStateOf(false) }
-    var message by remember { mutableStateOf("Local-only preview database") }
+    var syncBusy by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf("Cloud sync is ready to check account access.") }
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(query) {
@@ -411,6 +423,21 @@ private fun NativeCatalogScreen(
     val products by productsFlow.collectAsState(initial = emptyList())
     val activeCount by dao.observeActiveCount(session.shopId).collectAsState(initial = 0)
     val pendingSyncCount by repository.observePendingCount(session.shopId).collectAsState(initial = 0)
+
+    suspend fun runCloudSync() {
+        if (syncBusy) return
+        syncBusy = true
+        try {
+            val result = authRepository.syncProductCatalog(database, session)
+            message = "Cloud sync complete · uploaded " + result.uploaded + " · downloaded " + result.downloaded + " · SKU conflicts " + result.conflicts + " · pending " + result.pending
+        } catch (error: Exception) {
+            message = "Cloud sync failed: " + (error.message ?: error.javaClass.simpleName)
+        } finally {
+            syncBusy = false
+        }
+    }
+
+    LaunchedEffect(session.shopId) { runCloudSync() }
 
     MaterialTheme {
         Scaffold { padding ->
@@ -434,8 +461,8 @@ private fun NativeCatalogScreen(
                         TextButton(onClick = onSignOut, enabled = !signingOut) { Text("Sign out") }
                     }
                 }
-                Text("NATIVE LOCAL DATA · Active products: $activeCount · Pending local sync: $pendingSyncCount")
-                Text("Cloud sync is not connected in this Preview; changes remain on this device.", style = MaterialTheme.typography.labelSmall)
+                Text("NATIVE DATA · Active products: $activeCount · Pending cloud sync: $pendingSyncCount")
+                Text("Offline changes stay on this device and are queued for the next successful sync.", style = MaterialTheme.typography.labelSmall)
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
@@ -447,6 +474,10 @@ private fun NativeCatalogScreen(
                     NativeShopRole.PLATFORM_OWNER, NativeShopRole.OWNER, NativeShopRole.MANAGER
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        enabled = !syncBusy,
+                        onClick = { scope.launch { runCloudSync() } }
+                    ) { Text(if (syncBusy) "Syncing…" else "Sync now") }
                     if (canManageProducts) {
                         Button(onClick = {
                             editorProduct = null
@@ -523,7 +554,7 @@ private fun NativeCatalogScreen(
                 scope.launch {
                     try {
                         repository.saveProduct(edited, isNew = editorProduct == null)
-                        message = "Product saved on this device."
+                        message = "Product saved locally; cloud sync is queued."
                         showEditor = false
                     } catch (error: Exception) {
                         message = "Save failed. Check duplicate SKU and required values."

@@ -12,6 +12,15 @@ class ProductRepository(private val database: AkSaleDatabase) {
         outbox.observePendingCount(shopId)
 
     suspend fun saveProduct(product: ProductEntity, isNew: Boolean) {
+        require(product.shopId.isNotBlank()) { "Shop ID is required." }
+        require(product.name.isNotBlank()) { "Product name is required." }
+        require(product.sku.isNotBlank()) { "Product SKU is required." }
+        require(product.unit.isNotBlank()) { "Product unit is required." }
+        require(product.stockMilli >= 0) { "Stock cannot be negative." }
+        require(product.retailPriceMmk >= 0) { "Retail price cannot be negative." }
+        require(product.wholesalePriceMmk >= 0) { "Wholesale price cannot be negative." }
+        require(product.costPriceMmk >= 0) { "Purchase cost cannot be negative." }
+
         database.withTransaction {
             if (isNew) {
                 products.insert(product)

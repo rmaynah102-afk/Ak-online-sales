@@ -1,0 +1,117 @@
+name: Publish AK Sale Native 3.0.0
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_public_release:
+        description: "Confirm that the Native app completed real-device, checkout and printer acceptance testing."
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  publish:
+    if: ${{ inputs.confirm_public_release == true && vars.AK_NATIVE_PUBLIC_RELEASE_APPROVED == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Require successful same-commit security, Android and Windows builds
+        id: runs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          RUNS="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$GITHUB_SHA&per_page=100")"
+          find_success() {
+            echo "$RUNS" | jq -er --arg name "$1" '
+              [.workflow_runs[]
+                | select(.name == $name)
+                | select(.status == "completed" and .conclusion == "success")]
+              | sort_by(.created_at) | last | .id'
+          }
+          TEST_RUN="$(find_success 'Test AK Sale Professional 2.1.317')"
+          RULES_RUN="$(find_success 'Test and Deploy AK Sale Firebase Rules and Indexes')"
+          ANDROID_RUN="$(find_success 'Build AK Sale Native Android Preview')"
+          WINDOWS_RUN="$(find_success 'Build AK Sale Native Windows Preview')"
+          for pair in "TEST:$TEST_RUN" "RULES:$RULES_RUN" "ANDROID:$ANDROID_RUN" "WINDOWS:$WINDOWS_RUN"; do
+            echo "Required same-commit workflow: $pair"
+          done
+          echo "test_run=$TEST_RUN" >> "$GITHUB_OUTPUT"
+          echo "rules_run=$RULES_RUN" >> "$GITHUB_OUTPUT"
+          echo "android_run=$ANDROID_RUN" >> "$GITHUB_OUTPUT"
+          echo "windows_run=$WINDOWS_RUN" >> "$GITHUB_OUTPUT"
+
+      - name: Require signed Android and signed Windows release candidates
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ANDROID_RUN: ${{ steps.runs.outputs.android_run }}
+          WINDOWS_RUN: ${{ steps.runs.outputs.windows_run }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$ANDROID_RUN/artifacts" |
+            jq -e '.artifacts[] | select(.name == "ak-sale-native-android-signed-release-candidate" and .expired == false)' >/dev/null
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$WINDOWS_RUN/artifacts" |
+            jq -e '.artifacts[] | select(.name == "ak-sale-native-windows-signed-release-candidate" and .expired == false)' >/dev/null
+          echo "Both signed release-candidate artifacts exist for the exact source commit."
+
+      - name: Download signed Android and Windows release candidates
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ANDROID_RUN: ${{ steps.runs.outputs.android_run }}
+          WINDOWS_RUN: ${{ steps.runs.outputs.windows_run }}
+        run: |
+          set -euo pipefail
+          mkdir -p release-candidate/android release-candidate/windows
+          gh run download "$ANDROID_RUN" --repo "$GITHUB_REPOSITORY" \
+            --name ak-sale-native-android-signed-release-candidate \
+            --dir release-candidate/android
+          gh run download "$WINDOWS_RUN" --repo "$GITHUB_REPOSITORY" \
+            --name ak-sale-native-windows-signed-release-candidate \
+            --dir release-candidate/windows
+
+      - name: Verify Android signatures and stage public distribution files
+        env:
+          ANDROID_HOME: ${{ env.ANDROID_HOME }}
+        run: |
+          set -euo pipefail
+          APK="$(find release-candidate/android -type f -name 'AK-Sale-Native-3.0.0.apk' -print -quit)"
+          AAB="$(find release-candidate/android -type f -name 'AK-Sale-Native-3.0.0.aab' -print -quit)"
+          WINDOWS_SETUP="$(find release-candidate/windows -type f -name 'AK-Sale-Native-Windows-Setup-x64.exe' -print -quit)"
+          test -s "$APK"
+          test -s "$AAB"
+          test -s "$WINDOWS_SETUP"
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          APKSIGNER="$(find "$SDK_ROOT/build-tools" -type f -name apksigner -print | sort -V | tail -n 1)"
+          test -x "$APKSIGNER"
+          "$APKSIGNER" verify --verbose "$APK"
+          jarsigner -verify "$AAB" >/dev/null
+          mkdir -p public-release
+          cp "$APK" public-release/AK-Sale-Native-3.0.0.apk
+          cp "$AAB" public-release/AK-Sale-Native-3.0.0.aab
+          cp "$WINDOWS_SETUP" public-release/AK-Sale-Native-Windows-Setup-x64.exe
+          (cd public-release && sha256sum AK-Sale-Native-3.0.0.apk AK-Sale-Native-3.0.0.aab AK-Sale-Native-Windows-Setup-x64.exe > SHA256SUMS.txt)
+          echo "Public release assets staged and SHA-256 checksums generated."
+
+      - name: Publish versioned Native release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="v3.0.0-native-$GITHUB_RUN_NUMBER"
+          gh release create "$TAG" \
+            public-release/AK-Sale-Native-3.0.0.apk \
+            public-release/AK-Sale-Native-3.0.0.aab \
+            public-release/AK-Sale-Native-Windows-Setup-x64.exe \
+            public-release/SHA256SUMS.txt \
+            --target "$GITHUB_SHA" \
+            --title "AK Sale Native Professional 3.0.0" \
+            --notes "AK Sale Native Professional 3.0.0 release.\n\nSource commit: $GITHUB_SHA\n\nIncludes signed Android APK/AAB, signed Windows x64 installer and SHA-256 checksums. The official Cloudflare download page derives the displayed version from this release tag."
+          echo "Published release: https://github.com/$GITHUB_REPOSITORY/releases/tag/$TAG"

@@ -1,0 +1,121 @@
+# AK Sale Professional — Native Architecture (မြန်မာ)
+
+ဒီစာတမ်းသည် Native Android နှင့် နောက်ပိုင်း Windows Native client ကို အပိုင်းလိုက်တည်ဆောက်ရာတွင် လိုက်နာရမည့် design contract ဖြစ်သည်။ လက်ရှိ 2.1.317 POS/Login ကို အစားမထိုးသေးပါ။ Production Firestore schema သို့မဟုတ် Firebase deployment ကို ဤစာတမ်းတစ်ခုတည်းအပေါ်မူတည်၍ မပြောင်းရ။
+
+## 1. အခြေခံ Architecture
+
+- UI: Kotlin + Jetpack Compose; screen များသည် ViewModel/StateFlow မှ state ကိုသာဖတ်ပြီး UI မှ database/Firebase ကို တိုက်ရိုက်မခေါ်ရ။
+- Data layer: Repository တစ်ခုစီက Local Room နှင့် Remote adapter ကို ထိန်းချုပ်မည်။
+- Local source of truth: Product, sale, purchase, stock ledger စာရင်းများကို app က Room မှသာဖတ်မည်။ Internet မရှိလည်း local read/write အသုံးပြုနိုင်ရမည်။
+- Sync: Room transaction ထဲတွင် business record နှင့် sync_outbox operation ကို အတူတကွသိမ်းမည်။ WorkManager သည် network ရလာသည့်အခါ outbox ကို backoff ဖြင့်ပို့မည်။
+- Remote adapter: လက်ရှိ Firebase Auth identity, shop membership, license, Firestore Rules နှင့် shops/{shopId}/pos/{collection}/records/{documentId} data contract ကို စစ်ဆေးပြီးမှ ချိတ်မည်။ Legacy appData blob ကို တိုက်ရိုက်မပြောင်းရ။
+- Owner/Admin: Owner Control Center နှင့် shop-user permission သည် server-side rules ဖြင့်အတည်ပြုရမည်။ Client screen ကိုဖျောက်ထားရုံဖြင့် security မဖြစ်နိုင်။
+
+## 2. Database Data Integrity
+
+Room entities နှင့် Firestore documents တို့အတွက် တူညီသည့် logical fields ကိုအသုံးပြုရန်။
+
+- Every business row: id, shopId, branchId, createdAt, updatedAt, createdBy, syncState, schemaVersion.
+- ID ကို device နှစ်ခုကြား collision မဖြစ်စေရန် UUID/ULID သုံးရန်။ Document ID ကို update retry လုပ်ရာတွင် မပြောင်းရ။
+- Money: MMK ကို integer Long အဖြစ်သိမ်းရန်။ Floating point Double ဖြင့် ငွေကြေးတွက်ချက်မှု မလုပ်ရ။
+- Quantity: floating point အစား milli-unit integer (quantityMilli) ဖြင့်သိမ်းရန်။ UI တွင် unit အလိုက် format ပြန်လုပ်ရန်။
+- Stock: stockMovements ledger သည် audit source ဖြစ်ရမည်။ Stock balance သည် opening balance + movement sum နှင့်ပြန်စစ်နိုင်ရမည်။ Sale/purchase နှင့် movement ကို DB transaction တစ်ခုတည်းတွင်ဖန်တီးရန်။
+- Duplicate prevention: Sale/receipt/payment တစ်ခုစီတွင် immutable operationId ရှိရမည်။ Sync retry သည် operationId တူလျှင် document ကိုထပ်မဖန်တီးရ။
+- Unique business keys: Product SKU သည် shop အတွင်း unique ဖြစ်ရမည်။ Barcode index သည် shop အလိုက်ရှာနိုင်ရမည်။
+- Delete: အရောင်းစာရင်းနှင့် audit များကို hard-delete မလုပ်ဘဲ archive/void/refund workflow ဖြင့်ထိန်းရန်။
+
+## 3. Offline Sync Contract
+
+1. User action ဖြစ်သည်နှင့် local Room transaction လုပ်ပြီး UI ကို local result ချက်ချင်းပြမည်။
+2. တူညီသော transaction ထဲတွင် outbox row ထည့်မည်။ Network ကိုစောင့်၍ sale button မပိတ်ထားရ။
+3. WorkManager သည် connectivity constraint နှင့် exponential backoff ဖြင့် pending rows ကိုပို့မည်။
+4. Remote write သည် operationId အပေါ် idempotent ဖြစ်ရမည်။ Server confirmation ပြန်လာမှ outbox ကို synced လုပ်ရမည်။
+5. Conflict သည် silent overwrite မဖြစ်ရ။ Product metadata, price, stock movement, license တို့အတွက် conflict policy သီးခြားရှိရမည်။
+6. Multi-device offline sales ကြောင့် ဆိုင်တူ stock ကို အပြိုင်ရောင်းသွားနိုင်သည်။ Offline အချိန်တွင် global stock lock မဖြစ်နိုင်သောကြောင့် sync အချိန် server-side validation နှင့် discrepancy report ထုတ်ရမည်။
+7. User logout / license expiry ဖြစ်သော်လည်း local unsynced sales ကို မဖျက်ရ။ Sync ပြန်လုပ်ရန် signed-in authorized session လိုအပ်မည်။
+
+## 4. Login, Role နှင့် Tenant Security
+
+- လက်ရှိ Firebase Auth identity နှင့် verified owner identity ကို ထိန်းသိမ်းရန်။ Native build အတွက် fake login/password backend အသစ် မတီထွင်ရ။
+- Shop ID ကို user input / local preference မှ security boundary အဖြစ်မယုံကြည်ရ။ Verified membership / token claims / server rules မှရယူပြီး validate လုပ်ရန်။
+- Shop data တိုင်းတွင် shopId ရှိရမည်။ Query တိုင်း tenant scope ဖြင့်ကန့်သတ်ရမည်။
+- Role permission ကို Firestore Rules တွင် validate လုပ်ရမည်။ Client သည် price/cost fields မပြရန် UI အပြင် Rules တွင်လည်း စစ်ရမည်။
+- Firebase App Check သည် Auth နှင့် Rules ကို အစားမထိုးဘဲ app/backend abuse ကိုကာကွယ်သည့် ထပ်ဆောင်းအလွှာအဖြစ်သာထည့်ရန်။
+- License expiry ကို device clock တစ်ခုတည်းဖြင့်မဆုံးဖြတ်ရ။ Server timestamp/time ကို အာဏာပိုင် source အဖြစ်သုံးရန်။
+
+## 5. 50-Shop Free Beta Capacity
+
+လက်ရှိ Firebase Firestore free quota သည် database တစ်ခုလျှင် 1 GiB stored data, 50,000 reads/day, 20,000 writes/day, 20,000 deletes/day နှင့် 10 GiB outbound/month ဖြစ်သည်။ 50 ဆိုင်အတွက် ထိုပမာဏကို အာမခံချက်/ဆိုင်တစ်ဆိုင်စီ quota ဟုမယူဆရ။ စုပေါင်း quota ဖြစ်သည်။
+
+- Realtime listeners မလိုသည့်အချိန် unsubscribe လုပ်ရန်။
+- Product catalog ကို local Room cache မှဖတ်ပြီး version/revision ကွာမှသာ delta sync လုပ်ရန်။
+- Every keystroke / screen open တိုင်း Firestore read မခေါ်ရ။
+- Batch size, retry, backoff နှင့် daily quota monitoring ထည့်ရန်။
+- Usage က free quota နီးလာလျှင် owner dashboard alert ထုတ်ရန်။ Billing account မချိတ်ထားဘဲ paid services သို့မဟုတ် Cloud Functions မရှိမဖြစ်လိုသည်ဟု မယူဆရ။
+- 50 shops ကို free tier နဲ့ unlimited 24/7 multi-device sync လုပ်နိုင်မည်ဟု မကတိပေးရ။
+
+## 6. Build Order — မကျော်ရမည့် Gate များ
+
+### A. Android foundation
+Build reproducible, Room schema, database migrations, DAO tests, product CRUD, search, archive, CSV import/export, no data loss on restart.
+
+Gate: GitHub Actions build + unit/instrumentation tests pass.
+
+### B. Existing login & shop context
+Firebase Auth adapter, retrieve member/role/license, owner/shop/staff route guards, token refresh, logout/session restore.
+
+Gate: test owner, manager, cashier, employee; cross-shop read/write denied.
+
+### C. Offline sync
+Outbox, WorkManager, idempotent cloud writes, retry/backoff, conflict logs, data migration preview/import.
+
+Gate: airplane-mode sales/product changes, app restart, reconnect, duplicate sync, two-device conflict tests.
+
+### D. POS transaction core
+Sales, sale lines, payments, purchases, receiving, stock movement ledger, refunds, debt, cash close, audit trail.
+
+Gate: accounting reconciliation tests, concurrent stock tests, round-trip import/export.
+
+### E. Receipt, printer and scanner
+Receipt template engine, Myanmar font raster output, PDF save, reprint/copies, Bluetooth Classic, Wi-Fi TCP, USB OTG, camera barcode / keyboard scanner.
+
+Gate: test real 58mm and 80mm printers, Android 12+ permissions, real Myanmar-language paper output. Never assume printer support from emulator test.
+
+### F. Windows Native & rollout
+Separate Windows Native client (candidate: .NET 8 + WinUI 3) using the same data/API contract; Windows printer drivers and network ESC/POS adapter.
+
+Gate: independent Windows installer, update/signing, backup/restore, 50-shop pilot checklist, telemetry and rollback plan.
+
+## 7. Printer Research Direction
+
+- ESC/POS command transport is separate from receipt rendering.
+- Android transport candidates include Bluetooth Classic SPP, Wi-Fi/LAN TCP 9100 and USB OTG. Android 12+ Bluetooth Connect/Scan permissions must be requested correctly.
+- Myanmar text cannot be assumed to exist in a printer's resident font. Render the full receipt (including Burmese glyphs, logo, QR and barcode) to a monochrome bitmap and send raster data; verify line width, darkness, paper feed and cutter per printer model.
+- Evaluate open-source library license, maintenance, Android API compatibility, USB behavior and image output before adopting. No printer library has been integrated into the Native preview yet.
+
+## 8. External Research References
+
+Official Android:
+- Offline-first architecture: https://developer.android.com/topic/architecture/data-layer/offline-first
+- Architecture recommendations: https://developer.android.com/topic/architecture/recommendations
+- Room persistence: https://developer.android.com/training/data-storage/room
+- Bluetooth permissions: https://developer.android.com/develop/connectivity/bluetooth/bt-permissions
+- WorkManager: https://developer.android.com/topic/libraries/architecture/workmanager
+
+Firebase:
+- Firestore quotas: https://firebase.google.com/docs/firestore/quotas
+- Firebase pricing plans: https://firebase.google.com/docs/projects/billing/firebase-pricing-plans
+- Firestore security: https://firebase.google.com/docs/firestore/security/overview
+- Security Rules checklist: https://firebase.google.com/support/guides/security-checklist
+- App Check: https://firebase.google.com/docs/app-check
+
+Printer candidates (must be independently tested):
+- DantSu ESC/POS Android: https://github.com/DantSu/ESCPOS-ThermalPrinter-Android
+- escpos-coffee: https://github.com/anastaciocintra/escpos-coffee
+
+YouTube learning references reviewed:
+- Room + Compose + offline CRUD: https://www.youtube.com/watch?v=fy5q9G0XjfY
+- Room + Kotlin + Compose CRUD course: https://www.youtube.com/watch?v=ueCxfv--2oU
+- Offline-first Android architecture example: https://youtu.be/mxUA3gY1HCk
+
+These are reference materials, not proof that AK Sale features are implemented or tested.

@@ -1,57 +1,147 @@
 package com.aksale.nativeapp
 
+import android.content.Context
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.room.*
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
+import java.util.UUID
+import kotlin.math.abs
 
-@Entity(tableName = "products", indices = [Index(value = ["sku"], unique = true), Index(value = ["barcode"])])
+private const val PREVIEW_SHOP_ID = "LOCAL_PREVIEW_ONLY"
+
+@Entity(
+    tableName = "products",
+    indices = [
+        Index(value = ["shopId", "sku"], unique = true),
+        Index(value = ["shopId", "barcode"]),
+        Index(value = ["shopId", "archived", "name"])
+    ]
+)
 data class ProductEntity(
-    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    @PrimaryKey val id: String = UUID.randomUUID().toString(),
+    val shopId: String = PREVIEW_SHOP_ID,
     val name: String,
     val sku: String,
     val barcode: String = "",
     val category: String = "",
-    val stock: Double = 0.0,
-    val retail: Double = 0.0,
-    val wholesale: Double = 0.0
+    val unit: String = "ခု",
+    val stockMilli: Long = 0,
+    val retailPriceMmk: Long = 0,
+    val wholesalePriceMmk: Long = 0,
+    val costPriceMmk: Long = 0,
+    val archived: Boolean = false,
+    val updatedAtMillis: Long = System.currentTimeMillis()
 )
 
 @Dao
 interface ProductDao {
     @Query("""
         SELECT * FROM products
-        WHERE :query = ''
-           OR lower(name) LIKE '%' || lower(:query) || '%'
-           OR lower(sku) LIKE '%' || lower(:query) || '%'
-           OR lower(barcode) LIKE '%' || lower(:query) || '%'
-           OR lower(category) LIKE '%' || lower(:query) || '%'
-        ORDER BY name COLLATE NOCASE LIMIT 200
+        WHERE shopId = :shopId AND archived = :archived
+          AND (
+            :query = ''
+            OR name LIKE '%' || :query || '%' COLLATE NOCASE
+            OR sku LIKE '%' || :query || '%' COLLATE NOCASE
+            OR barcode LIKE '%' || :query || '%' COLLATE NOCASE
+            OR category LIKE '%' || :query || '%' COLLATE NOCASE
+          )
+        ORDER BY name COLLATE NOCASE
+        LIMIT 200
     """)
-    suspend fun search(query: String): List<ProductEntity>
+    fun observeSearch(shopId: String, query: String, archived: Boolean): Flow<List<ProductEntity>>
+
+    @Query("SELECT COUNT(*) FROM products WHERE shopId = :shopId AND archived = 0")
+    fun observeActiveCount(shopId: String): Flow<Int>
+
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(product: ProductEntity)
-    @Query("SELECT COUNT(*) FROM products")
-    suspend fun count(): Int
+
+    @Update
+    suspend fun update(product: ProductEntity)
+
+    @Query("""
+        UPDATE products
+        SET archived = :archived, updatedAtMillis = :updatedAtMillis
+        WHERE id = :id AND shopId = :shopId
+    """)
+    suspend fun setArchived(id: String, shopId: String, archived: Boolean, updatedAtMillis: Long): Int
 }
 
-@Database(entities = [ProductEntity::class], version = 1, exportSchema = false)
+@Database(entities = [ProductEntity::class], version = 2, exportSchema = false)
 abstract class AkSaleDatabase : RoomDatabase() {
     abstract fun products(): ProductDao
+
     companion object {
+        private val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS products_new (
+                        id TEXT NOT NULL PRIMARY KEY,
+                        shopId TEXT NOT NULL,
+                        name TEXT NOT NULL,
+                        sku TEXT NOT NULL,
+                        barcode TEXT NOT NULL,
+                        category TEXT NOT NULL,
+                        unit TEXT NOT NULL,
+                        stockMilli INTEGER NOT NULL,
+                        retailPriceMmk INTEGER NOT NULL,
+                        wholesalePriceMmk INTEGER NOT NULL,
+                        costPriceMmk INTEGER NOT NULL,
+                        archived INTEGER NOT NULL,
+                        updatedAtMillis INTEGER NOT NULL
+                    )
+                """.trimIndent())
+                db.execSQL("""
+                    INSERT INTO products_new (
+                        id, shopId, name, sku, barcode, category, unit,
+                        stockMilli, retailPriceMmk, wholesalePriceMmk,
+                        costPriceMmk, archived, updatedAtMillis
+                    )
+                    SELECT
+                        CAST(id AS TEXT), 'LOCAL_PREVIEW_ONLY', name, sku,
+                        COALESCE(barcode, ''), COALESCE(category, ''), 'ခု',
+                        CAST(ROUND(stock * 1000) AS INTEGER),
+                        CAST(ROUND(retail) AS INTEGER),
+                        CAST(ROUND(wholesale) AS INTEGER),
+                        0, 0, CAST(strftime('%s', 'now') AS INTEGER) * 1000
+                    FROM products
+                """.trimIndent())
+                db.execSQL("DROP TABLE products")
+                db.execSQL("ALTER TABLE products_new RENAME TO products")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_products_shopId_sku ON products(shopId, sku)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_products_shopId_barcode ON products(shopId, barcode)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_products_shopId_archived_name ON products(shopId, archived, name)")
+            }
+        }
+
         @Volatile private var instance: AkSaleDatabase? = null
-        fun get(context: android.content.Context): AkSaleDatabase =
+
+        fun get(context: Context): AkSaleDatabase =
             instance ?: synchronized(this) {
-                instance ?: Room.databaseBuilder(context.applicationContext, AkSaleDatabase::class.java, "ak-sale-native.db")
-                    .build().also { instance = it }
+                instance ?: Room.databaseBuilder(
+                    context.applicationContext,
+                    AkSaleDatabase::class.java,
+                    "ak-sale-native.db"
+                )
+                    .addMigrations(MIGRATION_1_2)
+                    .build()
+                    .also { instance = it }
             }
     }
 }
@@ -66,52 +156,203 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun NativeCatalogScreen(dao: ProductDao) {
     var query by remember { mutableStateOf("") }
-    var name by remember { mutableStateOf("") }
-    var sku by remember { mutableStateOf("") }
-    var products by remember { mutableStateOf(emptyList<ProductEntity>()) }
-    var count by remember { mutableIntStateOf(0) }
-    var message by remember { mutableStateOf("Offline local database ready") }
+    var showArchived by remember { mutableStateOf(false) }
+    var editorProduct by remember { mutableStateOf<ProductEntity?>(null) }
+    var showEditor by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf("Local-only preview database") }
     val scope = rememberCoroutineScope()
 
-    fun refresh() {
-        scope.launch { products = dao.search(query.trim()); count = dao.count() }
+    val productsFlow = remember(query, showArchived, dao) {
+        dao.observeSearch(PREVIEW_SHOP_ID, query.trim(), showArchived)
     }
-    LaunchedEffect(query) { refresh() }
+    val products by productsFlow.collectAsState(initial = emptyList())
+    val activeCount by dao.observeActiveCount(PREVIEW_SHOP_ID).collectAsState(initial = 0)
 
     MaterialTheme {
         Scaffold { padding ->
-            Column(Modifier.fillMaxSize().padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                Modifier.fillMaxSize().padding(padding).padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(9.dp)
+            ) {
                 Text("AK Sale — Native Android", style = MaterialTheme.typography.headlineSmall)
-                Text("Local-first product catalog · $count saved items")
-                OutlinedTextField(query, { query = it }, label = { Text("Search name / SKU / barcode / category") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                OutlinedTextField(name, { name = it }, label = { Text("Product name") }, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(sku, { sku = it }, label = { Text("Unique SKU") }, modifier = Modifier.fillMaxWidth())
-                Button(onClick = {
-                    val cleanName = name.trim(); val cleanSku = sku.trim()
-                    if (cleanName.isBlank() || cleanSku.isBlank()) message = "Product name and SKU are required."
-                    else scope.launch {
-                        try {
-                            dao.insert(ProductEntity(name = cleanName, sku = cleanSku))
-                            name = ""; sku = ""; message = "Product saved on this device."
-                            products = dao.search(query.trim()); count = dao.count()
-                        } catch (_: Exception) {
-                            message = "Could not save. Check whether this SKU already exists."
-                        }
+                Text("LOCAL PREVIEW ONLY · Active products: $activeCount")
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    label = { Text("Search name / SKU / barcode / category") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = {
+                        editorProduct = null
+                        showEditor = true
+                    }, modifier = Modifier.weight(1f)) { Text("Add product") }
+                    OutlinedButton(onClick = { showArchived = !showArchived }) {
+                        Text(if (showArchived) "Active items" else "Archived")
                     }
-                }, modifier = Modifier.fillMaxWidth()) { Text("Save product locally") }
+                }
                 Text(message, style = MaterialTheme.typography.bodySmall)
                 HorizontalDivider()
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                LazyColumn(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
                     items(products, key = { it.id }) { item ->
                         ElevatedCard(Modifier.fillMaxWidth()) {
-                            Column(Modifier.padding(12.dp)) {
+                            Column(
+                                Modifier.fillMaxWidth().padding(11.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
                                 Text(item.name, style = MaterialTheme.typography.titleMedium)
-                                Text("SKU: ${item.sku}  ·  Stock: ${item.stock}")
+                                Text("SKU: " + item.sku + " · Barcode: " + item.barcode.ifBlank { "—" })
+                                Text("Stock: " + formatMilli(item.stockMilli) + " " + item.unit + " · Retail: " + item.retailPriceMmk + " MMK")
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    if (!showArchived) {
+                                        TextButton(onClick = {
+                                            editorProduct = item
+                                            showEditor = true
+                                        }) { Text("Edit") }
+                                        TextButton(onClick = {
+                                            scope.launch {
+                                                dao.setArchived(item.id, PREVIEW_SHOP_ID, true, System.currentTimeMillis())
+                                                message = "Product archived. It remains recoverable."
+                                            }
+                                        }) { Text("Archive") }
+                                    } else {
+                                        TextButton(onClick = {
+                                            scope.launch {
+                                                dao.setArchived(item.id, PREVIEW_SHOP_ID, false, System.currentTimeMillis())
+                                                message = "Product restored."
+                                            }
+                                        }) { Text("Restore") }
+                                    }
+                                }
                             }
                         }
                     }
                 }
+                Text(products.size.toString() + " result(s) · showing up to 200", style = MaterialTheme.typography.labelSmall)
             }
         }
     }
+
+    if (showEditor) {
+        ProductEditorDialog(
+            product = editorProduct,
+            onDismiss = { showEditor = false },
+            onSave = { edited ->
+                scope.launch {
+                    try {
+                        if (editorProduct == null) dao.insert(edited) else dao.update(edited)
+                        message = "Product saved on this device."
+                        showEditor = false
+                    } catch (error: Exception) {
+                        message = "Save failed. Check duplicate SKU and required values."
+                    }
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun ProductEditorDialog(
+    product: ProductEntity?,
+    onDismiss: () -> Unit,
+    onSave: (ProductEntity) -> Unit
+) {
+    var name by remember(product?.id) { mutableStateOf(product?.name ?: "") }
+    var sku by remember(product?.id) { mutableStateOf(product?.sku ?: "") }
+    var barcode by remember(product?.id) { mutableStateOf(product?.barcode ?: "") }
+    var category by remember(product?.id) { mutableStateOf(product?.category ?: "") }
+    var unit by remember(product?.id) { mutableStateOf(product?.unit ?: "ခု") }
+    var stock by remember(product?.id) { mutableStateOf(product?.let { formatMilli(it.stockMilli) } ?: "0") }
+    var retail by remember(product?.id) { mutableStateOf(product?.retailPriceMmk?.toString() ?: "0") }
+    var wholesale by remember(product?.id) { mutableStateOf(product?.wholesalePriceMmk?.toString() ?: "0") }
+    var cost by remember(product?.id) { mutableStateOf(product?.costPriceMmk?.toString() ?: "0") }
+    var error by remember(product?.id) { mutableStateOf("") }
+
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(
+            modifier = Modifier.fillMaxWidth(0.94f).heightIn(max = 620.dp),
+            shape = MaterialTheme.shapes.large,
+            tonalElevation = 5.dp
+        ) {
+            Column(
+                Modifier.padding(16.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                Text(if (product == null) "Add product" else "Edit product", style = MaterialTheme.typography.titleLarge)
+                OutlinedTextField(name, { name = it }, label = { Text("Product name *") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(sku, { sku = it }, label = { Text("SKU *") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(barcode, { barcode = it }, label = { Text("Barcode") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(category, { category = it }, label = { Text("Category") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(unit, { unit = it }, label = { Text("Unit") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(stock, { stock = it }, label = { Text("Stock (up to 3 decimals)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(retail, { retail = it }, label = { Text("Retail price (MMK)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(wholesale, { wholesale = it }, label = { Text("Wholesale price (MMK)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(cost, { cost = it }, label = { Text("Purchase cost (MMK) · local preview") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
+                Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
+                    TextButton(onClick = onDismiss) { Text("Cancel") }
+                    Button(onClick = {
+                        val cleanName = name.trim()
+                        val cleanSku = sku.trim().uppercase()
+                        val qty = parseMilli(stock)
+                        val r = parseMmk(retail)
+                        val w = parseMmk(wholesale)
+                        val c = parseMmk(cost)
+                        if (cleanName.isBlank() || cleanSku.isBlank()) {
+                            error = "Product name and SKU are required."
+                        } else if (qty == null || r == null || w == null || c == null || unit.isBlank()) {
+                            error = "Enter valid non-negative stock and whole-MMK prices."
+                        } else {
+                            onSave(
+                                ProductEntity(
+                                    id = product?.id ?: UUID.randomUUID().toString(),
+                                    shopId = PREVIEW_SHOP_ID,
+                                    name = cleanName,
+                                    sku = cleanSku,
+                                    barcode = barcode.trim(),
+                                    category = category.trim(),
+                                    unit = unit.trim(),
+                                    stockMilli = qty,
+                                    retailPriceMmk = r,
+                                    wholesalePriceMmk = w,
+                                    costPriceMmk = c,
+                                    archived = false,
+                                    updatedAtMillis = System.currentTimeMillis()
+                                )
+                            )
+                        }
+                    }) { Text("Save") }
+                }
+            }
+        }
+    }
+}
+
+private fun parseMmk(input: String): Long? {
+    val clean = input.replace(",", "").trim()
+    if (clean.isEmpty() || clean.startsWith("-")) return null
+    return clean.toLongOrNull()
+}
+
+private fun parseMilli(input: String): Long? {
+    val clean = input.replace(",", "").trim()
+    if (clean.isEmpty() || clean.startsWith("-")) return null
+    val parts = clean.split(".")
+    if (parts.size > 2 || parts.any { it.isNotEmpty() && it.any { ch -> !ch.isDigit() } }) return null
+    val whole = (parts[0].ifEmpty { "0" }).toLongOrNull() ?: return null
+    val fractionText = parts.getOrNull(1).orEmpty()
+    if (fractionText.length > 3) return null
+    val fraction = fractionText.padEnd(3, '0').ifEmpty { "0" }.toLongOrNull() ?: return null
+    return try { Math.addExact(Math.multiplyExact(whole, 1000L), fraction) } catch (_: ArithmeticException) { null }
+}
+
+private fun formatMilli(value: Long): String {
+    val whole = value / 1000L
+    val fraction = abs(value % 1000L).toString().padStart(3, '0').trimEnd('0')
+    return if (fraction.isEmpty()) whole.toString() else "$whole.$fraction"
 }

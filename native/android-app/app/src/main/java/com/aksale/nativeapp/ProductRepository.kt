@@ -291,6 +291,9 @@ class NativeAuthRepository(context: Context) {
     lateinit var setupState: NativeFirebaseSetupState
         private set
 
+    val googleSignInConfigured: Boolean
+        get() = setupState.configured && BuildConfig.AK_GOOGLE_WEB_CLIENT_ID.isNotBlank()
+
     init {
         val apiKey = BuildConfig.AK_FIREBASE_API_KEY.trim()
         val appId = BuildConfig.AK_FIREBASE_APP_ID.trim()

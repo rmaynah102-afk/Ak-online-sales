@@ -132,3 +132,87 @@ YouTube learning references reviewed:
 - Microsoft .NET Conf — building Windows apps with WinUI 3: https://www.youtube.com/watch?v=sYBCFTRmHOA
 
 These are reference materials, not proof that AK Sale features are implemented or tested.
+
+## 10. Product Contract Adapter — Stage 2
+
+Native databases use integer-safe local fields; the adapter must map to the legacy POS wire schema without inventing new Firestore field names.
+
+| Local native field | Legacy product document field | Conversion |
+|---|---|---|
+| name | name | direct |
+| sku | sku | direct |
+| category | category | direct |
+| unit | unit | direct |
+| stockMilli | stock | divide by 1,000 |
+| alertMilli | alert | divide by 1,000 |
+| currencyCode | currencyCode | MMK or CNY |
+| retailPriceMinor | retail | MMK ÷ 1; CNY ÷ 100 |
+| wholesalePriceMinor | wholesale | MMK ÷ 1; CNY ÷ 100 |
+| imageUrl | imageUrl | direct (only approved URL / image data format) |
+| imagePath | imagePath | direct |
+| archived | archived | direct |
+
+Sensitive cost is **not** part of the generic product document. The existing POS uses the separate `productCosts` collection; Native cost data must be uploaded only through a separate owner/manager-authorized route and tested against the Firestore Rules.
+
+Stock is not just a number. Every sale/receive/adjustment must create a matching `stockMovements` record and audit event in the same local transaction. Remote stock balance changes need an idempotent operation ID and server-side reconciliation. This is not implemented yet.
+
+Stage 2 CI pass:
+- Android tests + API 37 Debug APK: run 51027005346.
+- Windows SQLite tests + x64 self-contained Preview: run 51027005348.
+- 2.1.317 source, Firestore Rules emulator, Cloudflare Worker and POS regression: run 51026991665.
+
+## 11. Stage 3 — Authentication / Shop Access Contract
+
+### Identity resolution (must mirror the current production rules)
+
+1. Platform Owner: exact configured owner email, email_verified true, sign_in_provider google.com. Access is only to the owner's own control-center identity; do not grant generic cross-tenant access.
+2. Primary Shop Owner: authenticated UID is the license/shop UID and has an active, unexpired license. If a verified custom claim shopId/shopRole is present, it must match server-side license/membership state.
+3. Secondary Shop Owner: verified membership in `shopMembers/{uid}`, `role=owner`, `status=active`, matching shopId, and that shop's active license.
+4. Manager/Cashier/Employee: verified identity + exact active `shopMembers/{uid}` record with matching role and shopId + active shop license.
+5. Merchant Code staff: separate Worker-managed identity with `merchantStaff=true`; preserve the existing code/slot/revocation contract. Do not allow this account through generic Google-member admission.
+6. Any missing, suspended, expired, mismatched or unknown identity must fail closed.
+
+### Effective permission matrix
+
+This matrix is the current Firestore POS Rules baseline. Enforce it both in UI and at the trusted write boundary; UI-only hiding is not security.
+
+| Collection / action | Owner | Manager | Cashier | Employee |
+|---|---|---|---|---|
+| products read | yes | yes | yes | yes |
+| products create/delete | yes | yes | no | no |
+| product price/metadata update | yes | yes | no | no |
+| product stock-only update | yes | yes | yes | yes |
+| productCosts / saleCosts | yes | yes | no | no |
+| sales read | yes | yes | yes | yes |
+| sales create | yes | yes | yes | yes |
+| sales update/delete | yes | manager-only | no | no |
+| purchases read/create/update | yes | yes | no | no |
+| people read/create/update | yes | yes | yes | no |
+| payments read/create | yes | yes | create only where permitted by current Rules | no |
+| expenses / adCampaigns | yes | yes | no | no |
+| stocktakes / refunds / cashClosings / auditLogs | yes | yes | rules-specific stock movement / audit only | rules-specific sale out / audit only |
+| shop profile / branches | yes | manager where Rules allow | limited shop workspace metadata only | no |
+
+Important: the versioned callable Workspace API and direct POS Firestore collection rules do not expose identical write capability. Keep those permission paths distinct until a single Native repository has explicit integration tests for each write operation.
+
+### Android Firebase bootstrap blocker
+
+The Native Android preview currently has applicationId `com.aksale.nativeapp`, while the repository's existing Firebase Android registration in `google-services.json` is for `com.ak.hardware.sales`. A Google Sign-In token also needs the matching web/server OAuth client ID and registered Android SHA-1/SHA-256 certificate fingerprints. Therefore no Firebase Auth plugin/dependency or Google sign-in UI should be marked production-ready until Firebase Console registration and signing identity are resolved.
+
+For Android, current Firebase docs use Firebase Android BoM 35.3.0 / Auth 25.0.0 and Credential Manager dependencies; Google sign-in requires a valid server/web client ID and configured SHA certificate fingerprints. Follow the official docs rather than hardcoding a stale client ID:
+- https://firebase.google.com/docs/auth/android/google-signin
+- https://firebase.google.com/docs/android/setup
+
+### Stage 3 acceptance tests
+- Verified platform owner accepted; wrong email/provider rejected.
+- Primary owner with active license accepted; expiry/suspension rejected.
+- Secondary owner and every staff role must match membership shopId + role + status.
+- Merchant Code staff must use the existing Worker mechanism only.
+- Cross-shop data access denied even if a user forges local shopId.
+- Cost/stock-sensitive reads restricted to role.
+- Membership revocation and license expiry take effect on next server authorization check.
+- No plaintext password, service-account key, refresh token or OAuth client secret stored in local DB or logs.
+
+### Stage 3 status
+
+Identity/role contract is documented from the existing production code and Firestore Rules. Native Firebase login, Google OAuth registration for the Native package, and shop-context adapter are **not implemented**. The external Firebase Console package/SHA/OAuth configuration remains a prerequisite; do not bypass it with a fake login.

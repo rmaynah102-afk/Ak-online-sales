@@ -626,7 +626,7 @@ async function loadLocalFirebaseScript(path){await new Promise((resolve,reject)=
 function resetSignedOutState(){
  if(shopLicenseExpiryInterval){clearInterval(shopLicenseExpiryInterval);shopLicenseExpiryInterval=null}
  stopShopRealtimeSync();user=null;shopId="";staffRole="owner";pendingStaffInviteCode="";
- products=[];sales=[];purchases=[];people=[];expenses=[];stocktakes=[];stockMovements=[];refunds=[];payments=[];cashClosings=[];auditLogs=[];
+ products=[];sales=[];purchases=[];people=[];expenses=[];stocktakes=[];stockMovements=[];refunds=[];payments=[];cashClosings=[];auditLogs=[];productSearchIndex.clear();
  editingProduct=null;licenses=[];licensePageIndex=0;licensePageEnds=[];
  $("userBadge").textContent="";$("ownerControlBtn").classList.add("hidden");show("loginPanel");
 }
@@ -1351,12 +1351,19 @@ async function reloadAll(){
   stocktakes=[];stockMovements=[];refunds=[];cashClosings=[];auditLogs=[];adCampaigns=[];
   products=products.map(p=>({...p,cost:0}));sales=sales.map(x=>({...x,cost:0,profit:0}));
  }
+ rebuildProductSearchIndex();
  renderAll();renderBranchRows();renderAdCampaigns();
 }
 
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 let productPage=1;
-function filteredProducts(){const q=String($("productSearch")?.value||"").trim().toLowerCase(),mode=$("productArchiveFilter")?.value||"active";return products.filter(p=>(mode==="all"||(mode==="archived"?p.archived===true:p.archived!==true))&&(!q||[p.name,p.sku,p.category].some(v=>String(v||"").toLowerCase().includes(q))))}
+let productSearchIndex=new Map();
+function normalizeProductSearchValue(value){return String(value??"").normalize("NFKC").toLocaleLowerCase().trim()}
+function rebuildProductSearchIndex(){
+ productSearchIndex=new Map(products.map(p=>[p.id,[p.name,p.sku,p.category,p.barcode,p.code,p.ean,p.upc,p.gtin].map(normalizeProductSearchValue).filter(Boolean).join(" ")]));
+}
+function productMatchesQuery(product,query){return !query||(productSearchIndex.get(product.id)||"").includes(query)}
+function filteredProducts(){const q=normalizeProductSearchValue($("productSearch")?.value||""),mode=$("productArchiveFilter")?.value||"active";return products.filter(p=>(mode==="all"||(mode==="archived"?p.archived===true:p.archived!==true))&&productMatchesQuery(p,q))}
 function renderProductTable(){
  const manager=staffRole==="owner"||staffRole==="manager";
  const head=$("productTableHead");
@@ -1413,17 +1420,19 @@ $("productPrev").onclick=()=>{productPage--;renderProductTable()};
 $("productNext").onclick=()=>{productPage++;renderProductTable()};
 function renderSaleProductOptions(){
  const select=$("saleProduct");if(!select)return;
- const query=String($("saleProductSearch")?.value||"").trim().toLowerCase(),previous=select.value;
- const rows=products.filter(p=>!query||[p.name,p.sku,p.category,p.barcode,p.code,p.ean,p.upc,p.gtin].some(value=>String(value||"").toLowerCase().includes(query)));
- select.innerHTML=rows.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+' · '+esc(p.sku||"SKU—")+' · လက်ကျန် '+Number(p.stock||0)+' '+esc(p.unit||"ခု")+' · လက်လီ '+money(p.retail||0)+' · လက်ကား '+money(p.wholesale||0)+'</option>').join("")||'<option value="">ရှာဖွေမှုနှင့် ကိုက်ညီသော ပစ္စည်းမရှိပါ</option>';
- if(rows.some(p=>p.id===previous))select.value=previous;
+ const query=normalizeProductSearchValue($("saleProductSearch")?.value||""),previous=select.value;
+ const rows=products.filter(p=>productMatchesQuery(p,query)),visibleRows=rows.slice(0,200);
+ select.innerHTML=visibleRows.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+' · '+esc(p.sku||"SKU—")+' · လက်ကျန် '+Number(p.stock||0)+' '+esc(p.unit||"ခု")+' · လက်လီ '+money(p.retail||0)+' · လက်ကား '+money(p.wholesale||0)+'</option>').join("")||'<option value="">ရှာဖွေမှုနှင့် ကိုက်ညီသော ပစ္စည်းမရှိပါ</option>';
+ if(visibleRows.some(p=>p.id===previous))select.value=previous;
+ const searchNote=$("saleProductSearchNote");if(searchNote)searchNote.textContent=rows.length>200?"ကိုက်ညီသော "+rows.length+" မျိုးရှိသည်။ ပထမ 200 မျိုးသာ ပြထားသည်။ SKU/Barcode ဖြင့် ပိုမိုကျဉ်းမြောင်းစွာ ရှာပါ။":rows.length+" မျိုး တွေ့ရှိသည်။";
  const tiles=$("saleProductTiles"),priceType=$("salePriceType")?.value||"retail";
  if(tiles)tiles.innerHTML=rows.slice(0,48).map(p=>{
   const price=priceType==="wholesale"?Number(p.wholesale||0):Number(p.retail||0),stock=Number(p.stock||0);
   return '<button type="button" class="sale-product-tile" data-sale-tile="'+esc(p.id)+'" '+(stock<=0||price<=0?'disabled':'')+'><strong>'+esc(p.name)+'</strong><small>လက်ကျန် '+stock+' '+esc(p.unit||"ခု")+'</small><small>'+money(price)+'</small></button>';
  }).join("")||'<div class="muted">ပစ္စည်းမတွေ့ပါ။</div>';
 }
-$("saleProductSearch").addEventListener("input",renderSaleProductOptions);
+let saleProductSearchTimer=null;
+$("saleProductSearch").addEventListener("input",()=>{clearTimeout(saleProductSearchTimer);saleProductSearchTimer=setTimeout(renderSaleProductOptions,90)});
 $("salePriceType").addEventListener("change",renderSaleProductOptions);
 $("saleProductTiles").addEventListener("click",e=>{
  const tile=e.target.closest("[data-sale-tile]");if(!tile||tile.disabled)return;

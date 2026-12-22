@@ -2,7 +2,7 @@
 
 ရည်ရွယ်ချက်: AK Sale Professional ကို Android ဖုန်းများ၊ နောက်ပိုင်း Windows ကွန်ပျူတာများတွင် ဆိုင်အများအပြားအတွက် လုံခြုံစိတ်ချစွာ ရောင်းချ၊ တပ်ဆင်၊ အဆင့်မြှင့်၊ အကူအညီပေးနိုင်ရန်။
 
-လက်ရှိအခြေအနေ (2026-12-22): 2.1.317 POS ကို သီးခြားထားသည်။ Native Android preview သည် Room local product catalog အဆင့်ဖြစ်ပြီး production POS မဟုတ်သေးပါ။ PR #50 သည် open ဖြစ်ပြီး merge / Firebase production deploy မလုပ်ရသေးပါ။
+လက်ရှိအခြေအနေ (2026-12-22): 2.1.317 POS ကို သီးခြားထားသည်။ Native Android နှင့် Windows local product catalog preview နှစ်မျိုးလုံး CI Build အောင်မြင်ထားသည်။ Production POS မဟုတ်သေးပါ။ PR #50 သည် open ဖြစ်ပြီး merge / Firebase production deploy မလုပ်ရသေးပါ။
 
 ## 1. Release Status — လက်ရှိလုပ်ပြီး/မပြီး
 
@@ -10,15 +10,15 @@
 |---|---|---|
 | AK Sale 2.1.317 POS regression | CI success | Existing real-device regression ထပ်စမ်း |
 | 50-shop free-beta guard | Rules tests passed | Firestore production deploy ကို approval ရပြီးမှ |
-| Native Android toolchain | Debug build passed on earlier API 35 setup | API 37 toolchain migration/build ပြန်အောင်မြင်ရန် |
-| Native Product catalog | Local Room CRUD preview | DAO/migration tests, CSV, import validation, image path |
+| Native Android toolchain | API 37 build + Room tests PASS (51014865795, current-head check 51015858368) | Real Android device matrix, release signing and Play AAB |
+| Native Product catalog | Local Room CRUD; DAO/search/tenant scope/200 cap/numeric tests PASS | Explicit v1 migration fixture test, CSV/XLSX, import validation, images, 10k+ performance |
 | Native Login / shop context | မချိတ်ရသေး | Current Firebase identity and membership adapter |
 | Tenant separation / role authorization | Current POS rules ရှိ | Native cross-tenant security tests |
 | Offline sync | မတည်ဆောက်ရသေး | Outbox, idempotency, conflict rules, WorkManager |
 | Sales / purchases / ledger / debt | မတည်ဆောက်ရသေး | Transaction model and reconciliation tests |
 | Receipt / print / scanner | Native preview မပါ | Real 58/80mm Bluetooth, Wi-Fi, USB, camera tests |
-| Windows Native | မစတင်ရသေး | .NET 8 + WinUI 3 client and installer |
-| Release signing | Native preview is Debug build | Permanent package ID and protected release key |
+| Windows Native | .NET 10 + WinUI 3 + SQLite local CRUD; self-contained x64 preview PASS (51015846652) | Shared Auth/Cloud contract, POS modules, printers, signed MSIX/installer and update |
+| Release signing | Android Debug APK + Windows unsigned/unpackaged Preview only | Permanent package ID, protected Android release key, Windows publisher certificate and signed installer |
 | Store / download distribution | မတည်ဆောက်ရသေး | Verified developer identity, stable release page, version history |
 | Customer support / sales process | မတည်ဆောက်ရသေး | Burmese guide, demo, support channel, onboarding records |
 
@@ -28,7 +28,8 @@
 - [ ] Final applicationId/package name တစ်ခုသတ်မှတ်ပြီး မပြောင်းတော့ရန်။
 - [ ] versionCode တိုးစဉ်အလိုက်၊ versionName မှန်ကန်စွာထားရန်။
 - [ ] Android 17 (API 37) support နှင့် Google Play target API requirement စစ်ရန်။
-- [ ] Room DAO unit tests: add, edit, duplicate SKU reject, shop scoping, search, archive, restore။
+- [x] Room DAO unit tests: add, duplicate SKU reject, shop scoping, search, archive, restore (CI PASS)။
+- [ ] Explicit migration test with real v1 fixture and exported Room schema.
 - [ ] Room migration tests: v1 data မပျောက်ကြောင်း၊ stock/price conversion မှန်ကြောင်း။
 - [ ] App force-close/restart ပြီး data မပျောက်ကြောင်း စမ်းရန်။
 - [ ] 10,000+ product catalog search, scrolling, memory and startup performance စမ်းရန်။
@@ -76,11 +77,13 @@
 - [ ] Printer compatibility matrix by make/model/connection/firmware and known issues.
 
 ### Gate F — Windows Native
-- [ ] .NET 8 + WinUI 3 Native desktop client, MVVM, local SQLite.
-- [ ] Same data contract, permission rules and sync protocol as Android.
-- [ ] Keyboard-first workflow, high density tables, printer drivers and ESC/POS network.
-- [ ] Windows installer / MSIX, update channel, uninstall/repair, backup restore.
-- [ ] Test Windows versions actually supported by chosen framework; publish minimum requirements.
+- [x] .NET 10 LTS + WinUI 3 + Windows App SDK 2.7.2 + SQLite local product catalog; self-contained x64 build/publish PASS (CI run 51015846652).
+- [ ] Formal MVVM/ViewModel layer, automated SQLite tests and shared schema contract with Android.
+- [ ] Existing shop identity, role permission and Cloud Sync integration.
+- [ ] Full sales/purchases/stock/debt/report modules; keyboard-first workflow and high-density tables.
+- [ ] Windows printer drivers, ESC/POS network and real 58/80mm receipt tests.
+- [ ] Signed MSIX/installer, publisher certificate, update channel, uninstall/repair and backup/restore.
+- [ ] Test supported Windows versions and publish minimum system requirements.
 
 ## 3. Android Distribution — ဘယ်လိုဖြန့်ချိမလဲ
 

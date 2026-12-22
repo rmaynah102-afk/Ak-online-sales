@@ -88,6 +88,9 @@ interface ProductDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertFromCloud(product: ProductEntity)
 
+    @Query("UPDATE products SET costPriceMinor = :costPriceMinor WHERE id = :id AND shopId = :shopId")
+    suspend fun updateCostFromCloud(id: String, shopId: String, costPriceMinor: Long): Int
+
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(product: ProductEntity)
 

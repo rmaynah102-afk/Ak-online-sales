@@ -390,9 +390,13 @@ public sealed class SqliteProductStore
         command.Parameters.AddWithValue("$category", product.Category);
         command.Parameters.AddWithValue("$unit", product.Unit);
         command.Parameters.AddWithValue("$stockMilli", product.StockMilli);
-        command.Parameters.AddWithValue("$retail", product.RetailPriceMmk);
-        command.Parameters.AddWithValue("$wholesale", product.WholesalePriceMmk);
-        command.Parameters.AddWithValue("$cost", product.CostPriceMmk);
+        command.Parameters.AddWithValue("$alertMilli", product.AlertMilli);
+        command.Parameters.AddWithValue("$currencyCode", product.CurrencyCode);
+        command.Parameters.AddWithValue("$retail", product.RetailPriceMinor);
+        command.Parameters.AddWithValue("$wholesale", product.WholesalePriceMinor);
+        command.Parameters.AddWithValue("$cost", product.CostPriceMinor);
+        command.Parameters.AddWithValue("$imageUrl", product.ImageUrl);
+        command.Parameters.AddWithValue("$imagePath", product.ImagePath);
         command.Parameters.AddWithValue("$archived", product.Archived ? 1 : 0);
         command.Parameters.AddWithValue("$updated", product.UpdatedAtMillis);
     }

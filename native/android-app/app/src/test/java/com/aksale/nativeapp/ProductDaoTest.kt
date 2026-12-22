@@ -280,4 +280,25 @@ class ProductRepositoryTest {
         assertTrue(database.syncOutbox().pendingBatch("shop-a", 20).isEmpty())
         assertEquals(0, repository.observePendingCount("shop-a").first())
     }
+
+    @Test
+    fun invalidProductValuesAreRejectedBeforeAnyLocalOrOutboxWrite() = runBlocking {
+        val invalidStock = ProductEntity(
+            shopId = "shop-a",
+            name = "Invalid Stock",
+            sku = "BAD-STOCK",
+            stockMilli = -1
+        )
+        val invalidPrice = ProductEntity(
+            shopId = "shop-a",
+            name = "Invalid Price",
+            sku = "BAD-PRICE",
+            retailPriceMmk = -1
+        )
+
+        assertTrue(runCatching { repository.saveProduct(invalidStock, isNew = true) }.isFailure)
+        assertTrue(runCatching { repository.saveProduct(invalidPrice, isNew = true) }.isFailure)
+        assertEquals(0, database.products().observeActiveCount("shop-a").first())
+        assertTrue(database.syncOutbox().pendingBatch("shop-a", 20).isEmpty())
+    }
 }

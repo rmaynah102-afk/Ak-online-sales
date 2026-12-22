@@ -16,6 +16,8 @@ on:
       - ".github/workflows/test-ak-sale-2.1.317.yml"
       - ".github/workflows/release-ak-sale-native.yml"
       - ".github/workflows/build-ak-sale-pos-v2-apk.yml"
+      - ".github/workflows/build-ak-sale-native-android.yml"
+      - ".github/workflows/build-ak-sale-native-windows.yml"
       - ".github/workflows/build-ak-sale-pos-v2-apk.yml"
   workflow_dispatch:
 concurrency:

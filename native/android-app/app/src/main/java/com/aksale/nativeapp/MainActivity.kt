@@ -279,6 +279,24 @@ private fun NativeAppRoot(
                 authRepository = authRepository,
                 initialMessage = authMessage,
                 busy = signingIn,
+                onRestoreSession = {
+                    scope.launch {
+                        signingIn = true
+                        authMessage = "Rechecking saved Google / Merchant Code session…"
+                        try {
+                            session = authRepository.restoreSession()
+                            authMessage = if (session != null) {
+                                "Verified saved session."
+                            } else {
+                                "No saved verified session. Sign in with Google or Merchant Code."
+                            }
+                        } catch (error: Exception) {
+                            authMessage = error.message ?: "Could not verify the saved session."
+                        } finally {
+                            signingIn = false
+                        }
+                    }
+                },
                 onGoogleSignIn = { activity ->
                     scope.launch {
                         signingIn = true
@@ -317,6 +335,7 @@ private fun NativeLoginScreen(
     authRepository: NativeAuthRepository,
     initialMessage: String,
     busy: Boolean,
+    onRestoreSession: () -> Unit,
     onGoogleSignIn: (Activity) -> Unit,
     onMerchantSignIn: (String, String) -> Unit
 ) {
@@ -359,6 +378,15 @@ private fun NativeLoginScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error
                     )
+                }
+                if (authRepository.currentUserExists()) {
+                    OutlinedButton(
+                        enabled = !busy,
+                        onClick = onRestoreSession,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Retry saved session verification")
+                    }
                 }
                 HorizontalDivider(Modifier.padding(vertical = 16.dp))
                 Text("Merchant Code staff login", style = MaterialTheme.typography.titleMedium)

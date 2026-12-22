@@ -113,7 +113,7 @@ class ProductRepository(private val database: AkSaleDatabase) {
 }
 
 
-enum class NativeAuthMethod { GOOGLE, EMAIL_PASSWORD, MERCHANT_CODE }
+enum class NativeAuthMethod { GOOGLE, MERCHANT_CODE }
 enum class NativeShopRole { PLATFORM_OWNER, OWNER, MANAGER, CASHIER, EMPLOYEE }
 
 data class NativeAccessSnapshot(
@@ -176,20 +176,14 @@ object NativeShopAccessPolicy {
             return NativeShopSession(uid, shopId, role, NativeAuthMethod.MERCHANT_CODE, true, snapshot.nowEpochMillis)
         }
 
+        if (!snapshot.emailVerified || snapshot.providerId != "google.com") return null
+        if (!snapshot.licenseActive) return null
+
         val role = parseRole(snapshot.role) ?: return null
-        if (role == NativeShopRole.PLATFORM_OWNER || !snapshot.emailVerified || !snapshot.licenseActive) return null
-
-        // Platform Owner remains Google-only. A normal shop-owner account may use
-        // the owner-managed Firebase email/password credential issued by the platform.
-        val authMethod = when {
-            snapshot.providerId == "google.com" -> NativeAuthMethod.GOOGLE
-            snapshot.providerId == "password" && role == NativeShopRole.OWNER -> NativeAuthMethod.EMAIL_PASSWORD
-            else -> return null
-        }
-
+        if (role == NativeShopRole.PLATFORM_OWNER) return null
         if (role == NativeShopRole.OWNER && uid == shopId) {
             // Primary owner is the license UID; no duplicate shopMembers document is required.
-            return NativeShopSession(uid, shopId, role, authMethod, true, snapshot.nowEpochMillis)
+            return NativeShopSession(uid, shopId, role, NativeAuthMethod.GOOGLE, true, snapshot.nowEpochMillis)
         }
 
         if (snapshot.membershipUid != uid ||
@@ -197,7 +191,7 @@ object NativeShopAccessPolicy {
             snapshot.membershipRole != role.name.lowercase() ||
             snapshot.membershipStatus != "active") return null
 
-        return NativeShopSession(uid, shopId, role, authMethod, true, snapshot.nowEpochMillis)
+        return NativeShopSession(uid, shopId, role, NativeAuthMethod.GOOGLE, true, snapshot.nowEpochMillis)
     }
 
     fun merchantEmailForCode(code: String): String? {
@@ -399,30 +393,6 @@ class NativeAuthRepository(context: Context) {
             val user = firebaseAuth.signInWithCredential(firebaseCredential).await().user
                 ?: throw IllegalStateException("Firebase did not return a signed-in Google user.")
             resolveSignedInUser(user, merchantCode = null)
-        } catch (error: Exception) {
-            try { firebaseAuth.signOut() } catch (_: Exception) {}
-            throw error
-        }
-    }
-
-    suspend fun signInWithShopOwnerPassword(email: String, password: String): NativeShopSession {
-        val normalizedEmail = email.trim().lowercase()
-        require(normalizedEmail.isNotBlank() && normalizedEmail.contains("@")) {
-            "Enter the shop owner's registered email address."
-        }
-        require(normalizedEmail != NativeShopAccessPolicy.PLATFORM_OWNER_EMAIL) {
-            "Platform Owner must sign in with Google."
-        }
-        require(password.length in 8..128) { "Password length is invalid." }
-        val firebaseAuth = requireAuth()
-        return try {
-            val user = firebaseAuth.signInWithEmailAndPassword(normalizedEmail, password).await().user
-                ?: throw IllegalStateException("Firebase did not return a shop-owner account.")
-            val session = resolveSignedInUser(user, merchantCode = null)
-            require(session.role == NativeShopRole.OWNER && session.authMethod == NativeAuthMethod.EMAIL_PASSWORD) {
-                "This email/password account is not an authorized shop-owner account."
-            }
-            session
         } catch (error: Exception) {
             try { firebaseAuth.signOut() } catch (_: Exception) {}
             throw error

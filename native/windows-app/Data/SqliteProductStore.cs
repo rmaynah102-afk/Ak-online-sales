@@ -175,3 +175,127 @@ public sealed class SqliteProductStore
         command.Parameters.AddWithValue("$updated", product.UpdatedAtMillis);
     }
 }
+
+
+#if WINDOWS_TEST
+public sealed class SqliteProductStoreTests : Xunit.IAsyncLifetime
+{
+    private readonly string _databasePath = Path.Combine(
+        Path.GetTempPath(),
+        "ak-sale-tests",
+        Guid.NewGuid().ToString("N"),
+        "ak-sale-test.db");
+
+    private SqliteProductStore _store = null!;
+
+    public async Task InitializeAsync()
+    {
+        _store = new SqliteProductStore(_databasePath);
+        await _store.InitializeAsync();
+    }
+
+    public Task DisposeAsync()
+    {
+        try
+        {
+            var directory = Path.GetDirectoryName(_databasePath);
+            if (!string.IsNullOrWhiteSpace(directory) && Directory.Exists(directory))
+                Directory.Delete(directory, recursive: true);
+        }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+
+        return Task.CompletedTask;
+    }
+
+    [Xunit.Fact]
+    public async Task SkuIsUniqueWithinShopButCanRepeatAcrossShops()
+    {
+        await _store.InsertAsync(Product("shop-a", "AK-001", "Copper Cable"));
+        await Xunit.Assert.ThrowsAsync<Microsoft.Data.Sqlite.SqliteException>(
+            () => _store.InsertAsync(Product("shop-a", "AK-001", "Duplicate Cable")));
+
+        await _store.InsertAsync(Product("shop-b", "AK-001", "Other Shop Cable"));
+
+        var shopA = await _store.SearchAsync("shop-a", "", includeArchived: false);
+        var shopB = await _store.SearchAsync("shop-b", "", includeArchived: false);
+
+        Xunit.Assert.Single(shopA);
+        Xunit.Assert.Single(shopB);
+        Xunit.Assert.Equal("Copper Cable", shopA[0].Name);
+        Xunit.Assert.Equal("Other Shop Cable", shopB[0].Name);
+    }
+
+    [Xunit.Fact]
+    public async Task SearchIsShopScopedAndMatchesNameSkuBarcodeAndCategory()
+    {
+        var cable = Product("shop-a", "WIRE-1", "Copper Wire") with
+        {
+            Barcode = "899001",
+            Category = "Electrical"
+        };
+        var lamp = Product("shop-a", "LAMP-1", "LED Lamp") with
+        {
+            Barcode = "899002",
+            Category = "Lighting"
+        };
+        await _store.InsertAsync(cable);
+        await _store.InsertAsync(lamp);
+
+        Xunit.Assert.Equal("Copper Wire", Xunit.Assert.Single(await _store.SearchAsync("shop-a", "Copper", false)).Name);
+        Xunit.Assert.Equal("Copper Wire", Xunit.Assert.Single(await _store.SearchAsync("shop-a", "899001", false)).Name);
+        Xunit.Assert.Equal("Copper Wire", Xunit.Assert.Single(await _store.SearchAsync("shop-a", "Electrical", false)).Name);
+        Xunit.Assert.Equal("LED Lamp", Xunit.Assert.Single(await _store.SearchAsync("shop-a", "LAMP-1", false)).Name);
+        Xunit.Assert.Empty(await _store.SearchAsync("shop-a", "Other Shop", false));
+    }
+
+    [Xunit.Fact]
+    public async Task UpdateArchiveRestoreAndSearchCapWork()
+    {
+        var original = Product("shop-a", "AK-002", "Switch");
+        await _store.InsertAsync(original);
+        await _store.UpdateAsync(original with { Name = "Heavy Duty Switch", RetailPriceMmk = 2500 });
+
+        var updated = Xunit.Assert.Single(await _store.SearchAsync("shop-a", "AK-002", false));
+        Xunit.Assert.Equal(original.Id, updated.Id);
+        Xunit.Assert.Equal("Heavy Duty Switch", updated.Name);
+        Xunit.Assert.Equal(2500L, updated.RetailPriceMmk);
+
+        await _store.SetArchivedAsync(updated.Id, "shop-a", archived: true);
+        Xunit.Assert.Empty(await _store.SearchAsync("shop-a", "", false));
+        Xunit.Assert.Single(await _store.SearchAsync("shop-a", "", true));
+        await _store.SetArchivedAsync(updated.Id, "shop-a", archived: false);
+        Xunit.Assert.Single(await _store.SearchAsync("shop-a", "", false));
+
+        for (var index = 0; index < 205; index++)
+            await _store.InsertAsync(Product("shop-a", "SKU-" + index, "Product " + index));
+
+        Xunit.Assert.Equal(200, (await _store.SearchAsync("shop-a", "", false)).Count);
+    }
+
+    [Xunit.Fact]
+    public async Task DatabaseRejectsNegativeStockAndNegativeMoney()
+    {
+        await Xunit.Assert.ThrowsAsync<Microsoft.Data.Sqlite.SqliteException>(
+            () => _store.InsertAsync(Product("shop-a", "BAD-STOCK", "Invalid") with { StockMilli = -1 }));
+        await Xunit.Assert.ThrowsAsync<Microsoft.Data.Sqlite.SqliteException>(
+            () => _store.InsertAsync(Product("shop-a", "BAD-PRICE", "Invalid") with { RetailPriceMmk = -1 }));
+    }
+
+    private static ProductRecord Product(string shopId, string sku, string name) =>
+        new(
+            Guid.NewGuid().ToString("N"),
+            shopId,
+            name,
+            sku,
+            "",
+            "",
+            "ခု",
+            0,
+            0,
+            0,
+            0,
+            false,
+            DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+}
+#endif

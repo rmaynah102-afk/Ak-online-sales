@@ -67,3 +67,41 @@ Legacy 2.1.317 POS regression, Firestore Rules emulator, Cloudflare Worker provi
 - D: Sales/purchases/stock/receipt transaction modules တည်ဆောက်ရန်။
 - E: Printer and barcode hardware integration tests.
 - F: Windows cloud/auth integration, signed installer/update, shared API contract, 50-shop beta rollout and monitoring.
+
+## Stage 2 — Native Product Data Contract (2026-12-22, CI PASS)
+
+Android API 37 and Windows x64 Native Preview builds are green on PR #50:
+- Android CI: https://github.com/rmaynah102-afk/Ak-online-sales/actions/runs/51027005346
+- Windows CI: https://github.com/rmaynah102-afk/Ak-online-sales/actions/runs/51027005348
+- Legacy POS / Rules / Worker CI: https://github.com/rmaynah102-afk/Ak-online-sales/actions/runs/51026991665
+
+Native product storage now uses:
+- stockMilli / alertMilli: quantity multiplied by 1,000, stored as integer.
+- currencyCode: MMK or CNY.
+- retailPriceMinor / wholesalePriceMinor / costPriceMinor: MMK uses factor 1; CNY uses factor 100.
+- imageUrl / imagePath.
+- product SKU unique within shop; search maximum 200 results.
+- Android Room schema v4 includes migration from earlier preview schemas.
+- Windows SQLite schema migration renames the old MMK-only price columns and adds currency, alert and image metadata without deleting product rows.
+
+**Legacy POS compatibility contract:** generic product upload payload maps to legacy field names `name`, `sku`, `category`, `unit`, `stock`, `alert`, `currencyCode`, `retail`, `wholesale`, `imageUrl`, `imagePath`, and `archived`. Quantity is converted from milli-units and CNY prices from minor-units at the adapter boundary. Purchase cost is deliberately excluded from the generic Product payload. The existing POS stores cost separately in `productCosts`; Native cost sync must be an owner/manager-only operation after permission tests.
+
+Both platforms have a **local-only Outbox**. No WorkManager/Firestore transport has been enabled. Pending entries are not yet uploaded. Do not tell a shop that Cloud Sync is working until Stage 4 passes.
+
+## Stage 3 — Authentication / Shop Permission: prerequisites and implementation order
+
+The Native Preview is not yet connected to Firebase Authentication. Before enabling sign-in:
+1. Resolve the commercial package ID and update path. Current Native preview package is `com.aksale.nativeapp`; the repository's existing `google-services.json` is registered for `com.ak.hardware.sales`. They are not interchangeable.
+2. Register the actual Native Android package in Firebase, enable Google provider, add debug/release SHA-1 and SHA-256 certificate fingerprints, then download the matching `google-services.json`. Do not copy the current JSON to the Native package.
+3. Use Android Credential Manager + Google ID token + Firebase Auth. The current Firebase guide requires the server/web OAuth client ID in `setServerClientId` and requires the Android SHA certificate fingerprint to be registered.
+4. Preserve current role resolution: Platform Owner = verified Google identity for the designated owner; shop owner = Google-verified identity + active license; Google staff = active `shopMembers` membership + verified identity; Merchant Code staff = existing Worker-managed `merchantStaff` flow. Never treat Merchant Code staff as an ordinary Google member.
+5. Obtain a Firebase ID token from Firebase Auth and call the existing trusted server-side permission path. The client must not make its own shopId/role claims or trust local values as an authorization boundary.
+6. Verify owner/manager/cashier/employee capabilities against Firestore Rules and callable functions. Cost and profit fields remain restricted to owner/manager. License expiry and revocation must be checked against server-side state, not device time alone.
+7. Add emulator tests for missing license, expired license, suspended member, removed member, incorrect shopId, role mismatch, cross-shop reads/writes and owner-only cost access.
+
+External Firebase Console setup and Google OAuth registration are not performed by this branch. Until those settings are complete, keep the Native Login button disabled or show a clear setup-required message; never fake a successful login.
+
+References:
+- Firebase Android Google sign-in and Credential Manager: https://firebase.google.com/docs/auth/android/google-signin
+- Firebase Android setup and current BoM: https://firebase.google.com/docs/android/setup
+- Existing Auth/role/rules remain the source of truth in `v2/index.html`, `functions/index.js`, `cloudflare/worker.js`, and `firestore.rules`.

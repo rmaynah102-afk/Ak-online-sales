@@ -70,6 +70,8 @@ internal fun ProductEntity.toSyncPayload(): String {
     val retail = if (currencyCode == "CNY") retailPriceMinor / factor else retailPriceMinor
     val wholesale = if (currencyCode == "CNY") wholesalePriceMinor / factor else wholesalePriceMinor
     return JSONObject()
+        .put("id", id)
+        .put("shopId", shopId)
         .put("name", name)
         .put("sku", sku)
         .put("barcode", barcode)
@@ -81,7 +83,6 @@ internal fun ProductEntity.toSyncPayload(): String {
         .put("retail", retail)
         .put("wholesale", wholesale)
         .put("imageUrl", imageUrl)
-        .put("imagePath", imagePath)
         .put("archived", archived)
         .put("updatedAtMillis", updatedAtMillis)
         .toString()

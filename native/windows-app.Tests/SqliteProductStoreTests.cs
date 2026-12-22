@@ -322,6 +322,55 @@ public sealed class SqliteProductStoreTests : IAsyncLifetime
     }
 
     [Fact]
+    public void MerchantCodeMapsToWorkerAccountAndSha256Hash()
+    {
+        const string code = "A1B2C3D4E5F6";
+        Assert.Equal("staff.a1b2c3d4e5f6@akstaff.app", NativeShopAccessPolicy.MerchantEmailForCode(code));
+        Assert.Equal(
+            "8ec2ba71a9cf0e2f802779698e4a2deaa81686e4462da41befe2d6bc8fae3123",
+            NativeShopAccessPolicy.MerchantCodeHash(code));
+        Assert.True(NativeShopAccessPolicy.VerifyMerchantCode(
+            code,
+            "staff.a1b2c3d4e5f6@akstaff.app",
+            NativeShopAccessPolicy.MerchantCodeHash(code)!));
+        Assert.False(NativeShopAccessPolicy.VerifyMerchantCode(
+            code,
+            "staff.other@akstaff.app",
+            NativeShopAccessPolicy.MerchantCodeHash(code)!));
+        Assert.Null(NativeShopAccessPolicy.MerchantEmailForCode("BAD"));
+        Assert.Null(NativeShopAccessPolicy.MerchantCodeHash("BAD"));
+    }
+
+    [Fact]
+    public void MerchantCodeSessionRequiresPasswordProviderActiveMemberAndVerifiedCodeHash()
+    {
+        const string code = "A1B2C3D4E5F6";
+        var snapshot = new NativeAccessSnapshot(
+            "merchant-uid",
+            "staff.a1b2c3d4e5f6@akstaff.app",
+            true,
+            "password",
+            "shop-a",
+            "cashier",
+            "merchant-uid",
+            "shop-a",
+            "cashier",
+            "active",
+            true,
+            MerchantCodeAuthenticated: true,
+            MerchantStaff: true,
+            MerchantCode: code,
+            MerchantCodeHash: NativeShopAccessPolicy.MerchantCodeHash(code));
+
+        Assert.Equal(NativeShopRole.Cashier, NativeShopAccessPolicy.Resolve(snapshot)?.Role);
+        Assert.Null(NativeShopAccessPolicy.Resolve(snapshot with { EmailVerified = false }));
+        Assert.Null(NativeShopAccessPolicy.Resolve(snapshot with { ProviderId = "google.com" }));
+        Assert.Null(NativeShopAccessPolicy.Resolve(snapshot with { MerchantCodeHash = "wrong" }));
+        Assert.Null(NativeShopAccessPolicy.Resolve(snapshot with { MembershipStatus = "suspended" }));
+        Assert.Null(NativeShopAccessPolicy.Resolve(snapshot with { LicenseActive = false }));
+    }
+
+    [Fact]
     public void DirectPosRulesProtectCostAndLimitCashierOperations()
     {
         Assert.False(NativeShopAccessPolicy.CanRead(NativeShopRole.Cashier, "productCosts"));

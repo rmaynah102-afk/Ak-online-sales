@@ -27,6 +27,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import java.util.UUID
+import java.math.BigDecimal
+import java.math.RoundingMode
 import kotlin.math.abs
 
 private const val PREVIEW_SHOP_ID = "LOCAL_PREVIEW_ONLY"
@@ -537,6 +539,7 @@ private fun NativeCatalogScreen(
     var editorProduct by remember { mutableStateOf<ProductEntity?>(null) }
     var showEditor by remember { mutableStateOf(false) }
     var showStaffManager by remember { mutableStateOf(false) }
+    var showCheckout by remember { mutableStateOf(false) }
     var syncBusy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("Cloud sync is ready to check account access.") }
     val scope = rememberCoroutineScope()
@@ -595,6 +598,11 @@ private fun NativeCatalogScreen(
                 }
                 Text("NATIVE DATA · Active products: $activeCount · Pending cloud sync: $pendingSyncCount")
                 Text("Offline changes stay on this device and are queued for the next successful sync.", style = MaterialTheme.typography.labelSmall)
+                if (NativeShopAccessPolicy.canCreate(session.role, "sales")) {
+                    Button(onClick = { showCheckout = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text("New Sale / Checkout")
+                    }
+                }
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
@@ -666,6 +674,18 @@ private fun NativeCatalogScreen(
         }
     }
 
+    if (showCheckout) {
+        NativeCheckoutDialog(
+            products = products,
+            session = session,
+            onDismiss = { showCheckout = false },
+            onSaved = { result ->
+                message = "Sale ${result.sale.receiptNumber} saved locally. Status: ${result.sale.status}. Sales cloud sync and printer are not connected yet."
+                showCheckout = false
+            }
+        )
+    }
+
     if (showStaffManager) {
         NativeStaffManagerDialog(
             authRepository = authRepository,
@@ -695,6 +715,243 @@ private fun NativeCatalogScreen(
                 }
             }
         )
+    }
+}
+
+private data class NativeCheckoutCartRow(
+    val product: ProductEntity,
+    val quantityMilli: Long
+)
+
+@Composable
+private fun NativeCheckoutDialog(
+    products: List<ProductEntity>,
+    session: NativeShopSession,
+    onDismiss: () -> Unit,
+    onSaved: (SaleCommitResult) -> Unit
+) {
+    val context = LocalContext.current
+    val database = remember(context) { AkSaleDatabase.get(context) }
+    val repository = remember(database) { SaleRepository(database) }
+    val scope = rememberCoroutineScope()
+    var cart by remember { mutableStateOf<List<NativeCheckoutCartRow>>(emptyList()) }
+    var priceType by remember { mutableStateOf("RETAIL") }
+    var tenderType by remember { mutableStateOf("CASH") }
+    var receivedText by remember { mutableStateOf("") }
+    var discountText by remember { mutableStateOf("") }
+    var customerId by remember { mutableStateOf("") }
+    var message by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+
+    val currency = cart.firstOrNull()?.product?.currencyCode ?: "MMK"
+    val subtotalMinor = runCatching {
+        cart.fold(0L) { total, row ->
+            val price = if (priceType == "WHOLESALE") row.product.wholesalePriceMinor
+                else row.product.retailPriceMinor
+            val line = BigDecimal.valueOf(row.quantityMilli)
+                .multiply(BigDecimal.valueOf(price))
+                .divide(BigDecimal.valueOf(1000L), 0, RoundingMode.HALF_UP)
+                .longValueExact()
+            Math.addExact(total, line)
+        }
+    }.getOrNull()
+    val discountMinor = if (discountText.isBlank()) 0L else parseMoneyMinor(discountText, currency)
+    val totalMinor = if (subtotalMinor != null && discountMinor != null && discountMinor <= subtotalMinor) {
+        subtotalMinor - discountMinor
+    } else null
+
+    LaunchedEffect(totalMinor, currency) {
+        if (totalMinor != null) receivedText = totalMinor.toString()
+    }
+
+    fun addProduct(product: ProductEntity) {
+        if (cart.isNotEmpty() && cart.first().product.currencyCode != product.currencyCode) {
+            message = "ငွေကြေးမတူသော ပစ္စည်းများကို ဘောင်ချာတစ်ခုထဲ မရောပါနှင့်။"
+            return
+        }
+        val existing = cart.firstOrNull { it.product.id == product.id }
+        cart = if (existing == null) {
+            cart + NativeCheckoutCartRow(product, 1000L)
+        } else {
+            cart.map { row ->
+                if (row.product.id == product.id) row.copy(quantityMilli = Math.addExact(row.quantityMilli, 1000L))
+                else row
+            }
+        }
+        message = ""
+    }
+
+    Dialog(
+        onDismissRequest = { if (!busy) onDismiss() },
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxWidth(0.97f).heightIn(max = 760.dp),
+            shape = MaterialTheme.shapes.large,
+            tonalElevation = 7.dp
+        ) {
+            Column(
+                Modifier.padding(14.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text("New Sale / Checkout", style = MaterialTheme.typography.titleLarge)
+                Text("Shop: ${session.shopId} · Currency: ${currency}", style = MaterialTheme.typography.labelSmall)
+                if (session.role in setOf(NativeShopRole.PLATFORM_OWNER, NativeShopRole.OWNER, NativeShopRole.MANAGER)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = priceType == "RETAIL",
+                            onClick = { priceType = "RETAIL" },
+                            label = { Text("Retail") }
+                        )
+                        FilterChip(
+                            selected = priceType == "WHOLESALE",
+                            onClick = { priceType = "WHOLESALE" },
+                            label = { Text("Wholesale") }
+                        )
+                    }
+                }
+                Text("Products (use catalog search before opening checkout)", style = MaterialTheme.typography.titleMedium)
+                products.filter { !it.archived }.take(20).forEach { product ->
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(product.name, style = MaterialTheme.typography.bodyMedium)
+                            val price = if (priceType == "WHOLESALE") product.wholesalePriceMinor else product.retailPriceMinor
+                            Text(
+                                "${product.sku} · Stock ${formatMilli(product.stockMilli)} ${product.unit} · ${formatMoneyMinor(price, product.currencyCode)}",
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                        }
+                        TextButton(enabled = product.stockMilli > 0L && !busy, onClick = { addProduct(product) }) {
+                            Text("Add")
+                        }
+                    }
+                    HorizontalDivider()
+                }
+
+                Text("Cart · ${cart.size} item(s)", style = MaterialTheme.typography.titleMedium)
+                cart.forEach { row ->
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            val price = if (priceType == "WHOLESALE") row.product.wholesalePriceMinor else row.product.retailPriceMinor
+                            Text(row.product.name)
+                            Text("${formatMoneyMinor(price, row.product.currencyCode)} × ${formatMilli(row.quantityMilli)}", style = MaterialTheme.typography.labelSmall)
+                        }
+                        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            TextButton(onClick = {
+                                cart = cart.mapNotNull { item ->
+                                    if (item.product.id != row.product.id) item
+                                    else if (item.quantityMilli <= 1000L) null
+                                    else item.copy(quantityMilli = item.quantityMilli - 1000L)
+                                }
+                            }) { Text("−") }
+                            Text(formatMilli(row.quantityMilli))
+                            TextButton(onClick = {
+                                cart = cart.map { item ->
+                                    if (item.product.id == row.product.id) item.copy(quantityMilli = Math.addExact(item.quantityMilli, 1000L))
+                                    else item
+                                }
+                            }) { Text("+") }
+                        }
+                    }
+                }
+                if (cart.isEmpty()) Text("Checkout မလုပ်မီ ပစ္စည်းထည့်ပါ။")
+                if (session.role in setOf(NativeShopRole.PLATFORM_OWNER, NativeShopRole.OWNER, NativeShopRole.MANAGER)) {
+                    OutlinedTextField(
+                        value = discountText,
+                        onValueChange = { discountText = it },
+                        label = { Text("Discount (${currency})") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true
+                    )
+                }
+                Text("Subtotal: ${subtotalMinor?.let { formatMoneyMinor(it, currency) } ?: "—"} ${currency}")
+                Text("Total: ${totalMinor?.let { formatMoneyMinor(it, currency) } ?: "—"} ${currency}", style = MaterialTheme.typography.titleMedium)
+                Text("Payment method", style = MaterialTheme.typography.titleSmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("CASH", "BANK_TRANSFER", "MOBILE_WALLET").forEach { method ->
+                        FilterChip(
+                            selected = tenderType == method,
+                            onClick = { tenderType = method },
+                            label = { Text(when (method) {
+                                "CASH" -> "Cash"
+                                "BANK_TRANSFER" -> "Transfer"
+                                else -> "Mobile wallet"
+                            }) }
+                        )
+                    }
+                }
+                OutlinedTextField(
+                    value = receivedText,
+                    onValueChange = { receivedText = it },
+                    label = { Text("Received amount (${currency}); 0 = credit") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true
+                )
+                OutlinedTextField(
+                    value = customerId,
+                    onValueChange = { customerId = it },
+                    label = { Text("Customer ID (required for unpaid balance)") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true
+                )
+                if (message.isNotBlank()) {
+                    Text(message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    TextButton(enabled = !busy, onClick = onDismiss) { Text("Cancel") }
+                    Button(
+                        enabled = !busy && cart.isNotEmpty() && totalMinor != null &&
+                            (discountText.isBlank() || discountMinor != null) &&
+                            parseMoneyMinor(receivedText.ifBlank { "0" }, currency) != null,
+                        onClick = {
+                            if (totalMinor == null) return@Button
+                            val received = parseMoneyMinor(receivedText.ifBlank { "0" }, currency) ?: return@Button
+                            val discount = discountMinor ?: 0L
+                            val payments = if (received > 0L) listOf(SalePaymentInput(tenderType, received)) else emptyList()
+                            busy = true
+                            message = "Saving sale locally…"
+                            scope.launch {
+                                try {
+                                    val result = repository.commitSale(
+                                        shopId = session.shopId,
+                                        createdByUid = session.uid,
+                                        role = session.role,
+                                        currencyCode = currency,
+                                        cartLines = cart.map { row ->
+                                            SaleCartLineInput(
+                                                productId = row.product.id,
+                                                quantityMilli = row.quantityMilli,
+                                                unitPriceMinor = if (priceType == "WHOLESALE") row.product.wholesalePriceMinor else row.product.retailPriceMinor,
+                                                priceType = priceType
+                                            )
+                                        },
+                                        paymentInputs = payments,
+                                        discountMinor = discount,
+                                        customerId = customerId
+                                    )
+                                    onSaved(result)
+                                } catch (error: Exception) {
+                                    busy = false
+                                    message = error.message ?: "Sale could not be saved."
+                                }
+                            }
+                        }
+                    ) { Text(if (busy) "Saving…" else "Confirm Sale") }
+                }
+                Text(
+                    "မှတ်ချက်: Sale ကို ဖုန်းထဲတွင် သိမ်းမည်။ Sales cloud sync၊ receipt PDF နှင့် printer များ မချိတ်ဆက်ရသေးပါ။",
+                    style = MaterialTheme.typography.labelSmall
+                )
+            }
+        }
     }
 }
 

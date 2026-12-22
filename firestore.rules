@@ -778,8 +778,10 @@ service cloud.firestore {
             ['status','plan','shopName','industryType','secondEmail','expiresAt','provisionedBy','provisionedAt','updatedAt'])
           && request.resource.data.secondEmail is string
           && exists(/databases/$(database)/documents/pendingOwnerInvites/$(request.auth.token.email))
-          && (!('secondEmail' in get(/databases/$(database)/documents/pendingOwnerInvites/$(request.auth.token.email)).data)
-            || request.resource.data.secondEmail == get(/databases/$(database)/documents/pendingOwnerInvites/$(request.auth.token.email)).data.secondEmail)
+          && ((('secondEmail' in get(/databases/$(database)/documents/pendingOwnerInvites/$(request.auth.token.email)).data)
+              && request.resource.data.secondEmail == get(/databases/$(database)/documents/pendingOwnerInvites/$(request.auth.token.email)).data.secondEmail)
+            || (!('secondEmail' in get(/databases/$(database)/documents/pendingOwnerInvites/$(request.auth.token.email)).data)
+              && request.resource.data.secondEmail == ''))
           && get(/databases/$(database)/documents/pendingOwnerInvites/$(request.auth.token.email)).data.email == request.auth.token.email
           && get(/databases/$(database)/documents/pendingOwnerInvites/$(request.auth.token.email)).data.shopName == request.resource.data.shopName
           && get(/databases/$(database)/documents/pendingOwnerInvites/$(request.auth.token.email)).data.expiresAt == request.resource.data.expiresAt

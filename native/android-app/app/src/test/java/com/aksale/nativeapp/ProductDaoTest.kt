@@ -359,3 +359,120 @@ class ProductRepositoryTest {
         assertTrue(database.syncOutbox().pendingBatch("shop-a", 20).isEmpty())
     }
 }
+class NativeShopAccessPolicyTest {
+    private val now = 1_800_000_000_000L
+
+    @Test
+    fun platformOwnerRequiresExactVerifiedGoogleIdentityAndOwnUidPath() {
+        val allowed = NativeAccessSnapshot(
+            uid = "platform-owner-uid",
+            email = NativeShopAccessPolicy.PLATFORM_OWNER_EMAIL,
+            emailVerified = true,
+            providerId = "google.com",
+            shopId = "platform-owner-uid",
+            role = "owner",
+            licenseActive = false,
+            nowEpochMillis = now
+        )
+        assertEquals(NativeShopRole.PLATFORM_OWNER, NativeShopAccessPolicy.resolve(allowed)?.role)
+        assertNull(NativeShopAccessPolicy.resolve(allowed.copy(providerId = "password")))
+        assertNull(NativeShopAccessPolicy.resolve(allowed.copy(emailVerified = false)))
+        assertNull(NativeShopAccessPolicy.resolve(allowed.copy(shopId = "another-shop")))
+    }
+
+    @Test
+    fun primaryShopOwnerNeedsVerifiedGoogleAndActiveServerLicense() {
+        val owner = NativeAccessSnapshot(
+            uid = "shop-a",
+            email = "owner@example.com",
+            emailVerified = true,
+            providerId = "google.com",
+            shopId = "shop-a",
+            role = "owner",
+            licenseActive = true,
+            nowEpochMillis = now
+        )
+        assertEquals(NativeShopRole.OWNER, NativeShopAccessPolicy.resolve(owner)?.role)
+        assertNull(NativeShopAccessPolicy.resolve(owner.copy(licenseActive = false)))
+        assertNull(NativeShopAccessPolicy.resolve(owner.copy(providerId = "password")))
+    }
+
+    @Test
+    fun secondaryOwnerAndStaffRequireExactActiveMembershipAndLicense() {
+        val manager = NativeAccessSnapshot(
+            uid = "manager-uid",
+            email = "manager@example.com",
+            emailVerified = true,
+            providerId = "google.com",
+            shopId = "shop-a",
+            role = "manager",
+            membershipUid = "manager-uid",
+            membershipShopId = "shop-a",
+            membershipRole = "manager",
+            membershipStatus = "active",
+            licenseActive = true,
+            nowEpochMillis = now
+        )
+        assertEquals(NativeShopRole.MANAGER, NativeShopAccessPolicy.resolve(manager)?.role)
+        assertNull(NativeShopAccessPolicy.resolve(manager.copy(membershipShopId = "shop-b")))
+        assertNull(NativeShopAccessPolicy.resolve(manager.copy(membershipStatus = "suspended")))
+        assertNull(NativeShopAccessPolicy.resolve(manager.copy(membershipRole = "cashier")))
+        assertNull(NativeShopAccessPolicy.resolve(manager.copy(licenseActive = false)))
+        assertNull(NativeShopAccessPolicy.resolve(manager.copy(emailVerified = false)))
+    }
+
+    @Test
+    fun merchantCodeStaffCannotEnterThroughGenericGoogleMemberPath() {
+        val merchant = NativeAccessSnapshot(
+            uid = "merchant-uid",
+            email = "staff@akstaff.app",
+            emailVerified = true,
+            providerId = "google.com",
+            shopId = "shop-a",
+            role = "cashier",
+            membershipUid = "merchant-uid",
+            membershipShopId = "shop-a",
+            membershipRole = "cashier",
+            membershipStatus = "active",
+            licenseActive = true,
+            merchantStaff = true,
+            merchantCodeAuthenticated = false,
+            nowEpochMillis = now
+        )
+        assertNull(NativeShopAccessPolicy.resolve(merchant))
+        assertEquals(
+            NativeShopRole.CASHIER,
+            NativeShopAccessPolicy.resolve(merchant.copy(merchantCodeAuthenticated = true))?.role
+        )
+        assertNull(NativeShopAccessPolicy.resolve(merchant.copy(
+            merchantCodeAuthenticated = true,
+            membershipStatus = "suspended"
+        )))
+    }
+
+    @Test
+    fun directPosPermissionMatrixMatchesSensitiveCostAndCashierLimits() {
+        assertTrue(NativeShopAccessPolicy.canRead(NativeShopRole.CASHIER, "productCosts").not())
+        assertTrue(NativeShopAccessPolicy.canRead(NativeShopRole.EMPLOYEE, "productCosts").not())
+        assertTrue(NativeShopAccessPolicy.canRead(NativeShopRole.MANAGER, "productCosts"))
+        assertTrue(NativeShopAccessPolicy.canCreate(NativeShopRole.CASHIER, "sales"))
+        assertTrue(NativeShopAccessPolicy.canCreate(NativeShopRole.EMPLOYEE, "sales"))
+        assertFalse(NativeShopAccessPolicy.canCreate(NativeShopRole.CASHIER, "payments"))
+        assertTrue(NativeShopAccessPolicy.canRead(NativeShopRole.CASHIER, "payments"))
+        assertFalse(NativeShopAccessPolicy.canUpdate(NativeShopRole.CASHIER, "products", setOf("retail")))
+        assertTrue(NativeShopAccessPolicy.canUpdate(NativeShopRole.CASHIER, "products", setOf("stock")))
+        assertTrue(NativeShopAccessPolicy.canUpdate(NativeShopRole.MANAGER, "products", setOf("retail", "stock")))
+        assertFalse(NativeShopAccessPolicy.canApplySaleDiscount(NativeShopRole.CASHIER, 100.0))
+        assertTrue(NativeShopAccessPolicy.canApplySaleDiscount(NativeShopRole.CASHIER, 0.0))
+        assertFalse(NativeShopAccessPolicy.canCreateStockMovement(NativeShopRole.EMPLOYEE, "ADJUSTMENT", 1.0))
+        assertTrue(NativeShopAccessPolicy.canCreateStockMovement(NativeShopRole.EMPLOYEE, "SALE_OUT", -1.0))
+    }
+
+    @Test
+    fun versionedWorkspaceAndDirectPosRulesRemainSeparate() {
+        assertFalse(NativeShopAccessPolicy.canWriteVersionedWorkspace(NativeShopRole.MANAGER, "products"))
+        assertTrue(NativeShopAccessPolicy.canWriteVersionedWorkspace(NativeShopRole.CASHIER, "products"))
+        assertFalse(NativeShopAccessPolicy.canWriteVersionedWorkspace(NativeShopRole.EMPLOYEE, "people"))
+        assertTrue(NativeShopAccessPolicy.canWriteWorkspaceMeta(NativeShopRole.CASHIER))
+    }
+}

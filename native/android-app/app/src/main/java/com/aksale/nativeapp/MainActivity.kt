@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -742,6 +743,7 @@ private fun NativeCheckoutDialog(
     var customerId by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
+    var checkoutOperationId by rememberSaveable { mutableStateOf(UUID.randomUUID().toString()) }
 
     val currency = cart.firstOrNull()?.product?.currencyCode ?: "MMK"
     val subtotalMinor = runCatching {
@@ -761,7 +763,7 @@ private fun NativeCheckoutDialog(
     } else null
 
     LaunchedEffect(totalMinor, currency) {
-        if (totalMinor != null) receivedText = totalMinor.toString()
+        if (totalMinor != null) receivedText = formatMoneyMinor(totalMinor, currency)
     }
 
     fun addProduct(product: ProductEntity) {
@@ -935,7 +937,8 @@ private fun NativeCheckoutDialog(
                                         },
                                         paymentInputs = payments,
                                         discountMinor = discount,
-                                        customerId = customerId
+                                        customerId = customerId,
+                                        saleId = checkoutOperationId
                                     )
                                     onSaved(result)
                                 } catch (error: Exception) {

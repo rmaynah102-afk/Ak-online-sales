@@ -812,14 +812,20 @@ class NativeAuthRepository(context: Context) {
 
     private suspend fun resolveSignedInUser(
         user: FirebaseUser,
-        merchantCode: String?
+        merchantCode: String?,
+        source: Source = Source.SERVER,
+        allowOwnerProvisioning: Boolean = true,
+        shopIdOverride: String? = null
     ): NativeShopSession {
         val email = user.email?.trim()?.lowercase().orEmpty()
         require(user.isEmailVerified && email.isNotBlank()) {
             "A verified email address is required for Native AK Sale sign-in."
         }
 
-        val tokenResult = user.getIdToken(true).await()
+        // Use Firebase's cached, still-valid ID token. Firebase refreshes it
+        // automatically only when necessary; forcing a refresh on every launch
+        // added a full network round-trip to every login.
+        val tokenResult = user.getIdToken(false).await()
         val firebaseClaims = tokenResult.claims["firebase"] as? Map<*, *>
         val provider = firebaseClaims?.get("sign_in_provider") as? String
             ?: user.providerData.firstOrNull { it.providerId == "google.com" }?.providerId
@@ -836,26 +842,58 @@ class NativeAuthRepository(context: Context) {
                 licenseActive = true
             )
             return NativeShopAccessPolicy.resolve(snapshot)
-                ?: throw SecurityException("Platform Owner identity or sign-in provider is not permitted.")
+                ?: throw SecurityException("Platform Owner must use the verified Google account.")
+        }
+
+        if (provider == "password") {
+            val code = merchantCode ?: Regex("^staff\\.([a-f0-9]{12})@akstaff\\.app$")
+                .matchEntire(email)?.groupValues?.getOrNull(1)?.uppercase()
+            require(!code.isNullOrBlank()) {
+                "Shop owners must sign in with Google. Staff must use the 12-character Merchant Code."
+            }
+            return verifyMerchantStaffSession(user, code)
+        }
+        require(provider == "google.com") {
+            "Shop owners must sign in with a verified Google account."
         }
 
         val database = firestore ?: throw IllegalStateException("Firestore client is unavailable.")
-        val memberSnapshot = database.collection("shopMembers")
-            .document(user.uid)
-            .get(Source.SERVER)
-            .await()
+        val tokenShopId = shopIdOverride?.trim().orEmpty()
+            .ifBlank { (tokenResult.claims["shopId"] as? String)?.trim().orEmpty() }
+        val shopIdHint = tokenShopId.ifBlank { user.uid }
+
+        // Fetch membership and the most likely tenant license concurrently.
+        // Primary owners use their UID as the shop ID; invited secondary members
+        // receive the tenant ID in their trusted Firebase custom claim.
+        val (memberSnapshot, hintedLicenseSnapshot) = coroutineScope {
+            val membership = async {
+                database.collection("shopMembers").document(user.uid).get(source).await()
+            }
+            val license = async {
+                database.collection("licenses").document(shopIdHint).get(source).await()
+            }
+            membership.await() to license.await()
+        }
 
         val member = memberSnapshot.data.orEmpty()
-        val shopId = (member["shopId"] as? String).orEmpty().ifBlank { user.uid }
-        val role = (member["role"] as? String).orEmpty().ifBlank { "owner" }
-        val status = member["status"] as? String
         val membershipExists = memberSnapshot.exists()
-        val isMerchantStaff = member["merchantStaff"] == true
+        val memberShopId = (member["shopId"] as? String).orEmpty().trim()
+        val shopId = memberShopId.ifBlank { shopIdHint }
+        val role = (member["role"] as? String).orEmpty().ifBlank {
+            (tokenResult.claims["shopRole"] as? String).orEmpty().ifBlank { "owner" }
+        }
+        val status = member["status"] as? String
 
+        if (tokenShopId.isNotBlank() && shopId != tokenShopId) {
+            throw SecurityException("The account's Google shop claim does not match its active membership.")
+        }
         if (membershipExists) {
             require(status == "active") { "Shop membership is suspended or removed." }
             require((member["email"] as? String)?.equals(email, ignoreCase = true) == true) {
                 "Authenticated email does not match the shop membership."
+            }
+            require(member["merchantStaff"] != true) {
+                "Merchant Code staff must use the Merchant Code login."
             }
         } else {
             require(shopId == user.uid && role == "owner") {
@@ -863,18 +901,36 @@ class NativeAuthRepository(context: Context) {
             }
         }
 
-        val licenseSnapshot = database.collection("licenses")
-            .document(shopId)
-            .get(Source.SERVER)
-            .await()
+        val licenseSnapshot = if (shopId == shopIdHint) {
+            hintedLicenseSnapshot
+        } else {
+            database.collection("licenses").document(shopId).get(source).await()
+        }
         val expiresAt = licenseSnapshot.getTimestamp("expiresAt")?.toDate()
         val licenseActive = licenseSnapshot.exists() &&
             licenseSnapshot.getString("status") == "active" &&
             expiresAt != null &&
             expiresAt.after(java.util.Date())
 
-        val codeFromEmail = merchantCode ?: Regex("^staff\\.([a-f0-9]{12})@akstaff\\.app$")
-            .matchEntire(email)?.groupValues?.getOrNull(1)?.uppercase()
+        if (!licenseActive && allowOwnerProvisioning && !membershipExists && shopId == user.uid) {
+            // First Google verification for a Platform-Owner-approved invitation.
+            // The trusted callable claims the invite, creates the license and
+            // records the audit trail. Existing active accounts never take this path.
+            val claim = workerCall("claimOwnerProvisioning")
+            require(claim.optBoolean("ok") && claim.optString("status") == "active" &&
+                claim.optString("role") == "owner") {
+                "The Platform Owner has not activated this Google account for a shop."
+            }
+            val claimedShopId = claim.optString("shopId").trim()
+            require(claimedShopId.isNotBlank()) { "The shop invitation returned an invalid shop ID." }
+            return resolveSignedInUser(
+                user = user,
+                merchantCode = null,
+                source = Source.SERVER,
+                allowOwnerProvisioning = false,
+                shopIdOverride = claimedShopId
+            )
+        }
 
         val snapshot = NativeAccessSnapshot(
             uid = user.uid,
@@ -888,14 +944,12 @@ class NativeAuthRepository(context: Context) {
             membershipRole = if (membershipExists) role else null,
             membershipStatus = status,
             licenseActive = licenseActive,
-            merchantCodeAuthenticated = provider == "password" && isMerchantStaff,
-            merchantStaff = isMerchantStaff,
-            merchantCode = codeFromEmail,
-            merchantCodeHash = member["merchantCodeHash"] as? String
+            merchantCodeAuthenticated = false,
+            merchantStaff = member["merchantStaff"] == true
         )
 
         return NativeShopAccessPolicy.resolve(snapshot)
-            ?: throw SecurityException("This account has no active permission for the selected shop.")
+            ?: throw SecurityException("This Google account has no active permission for the selected shop.")
     }
 
     companion object {

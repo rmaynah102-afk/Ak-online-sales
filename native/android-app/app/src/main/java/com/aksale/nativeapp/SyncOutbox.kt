@@ -71,6 +71,18 @@ interface SyncOutboxDao {
     suspend fun findById(operationId: String): SyncOutboxEntity?
 }
 
+internal fun ProductEntity.toProductCostSyncPayload(): String {
+    val divisor = if (currencyCode == "CNY") 100.0 else 1.0
+    val cost = costPriceMinor / divisor
+    return JSONObject()
+        .put("id", id)
+        .put("shopId", shopId)
+        .put("cost", cost)
+        .put("currencyCode", currencyCode)
+        .put("updatedAtMillis", updatedAtMillis)
+        .toString()
+}
+
 internal fun ProductEntity.toSyncPayload(): String {
     val factor = if (currencyCode == "CNY") 100.0 else 1.0
     val retail = if (currencyCode == "CNY") retailPriceMinor / factor else retailPriceMinor

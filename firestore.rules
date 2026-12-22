@@ -775,7 +775,10 @@ service cloud.firestore {
           && request.resource.data.plan == 'owner-managed'
           && request.resource.data.expiresAt is timestamp
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(
-            ['status','plan','shopName','industryType','expiresAt','provisionedBy','provisionedAt','updatedAt'])
+            ['status','plan','shopName','industryType','secondEmail','expiresAt','provisionedBy','provisionedAt','updatedAt'])
+          && request.resource.data.secondEmail is string
+          && (!('secondEmail' in get(/databases/$(database)/documents/pendingOwnerInvites/$(request.auth.token.email)).data)
+            || request.resource.data.secondEmail == get(/databases/$(database)/documents/pendingOwnerInvites/$(request.auth.token.email)).data.secondEmail)
           && exists(/databases/$(database)/documents/pendingOwnerInvites/$(request.auth.token.email))
           && get(/databases/$(database)/documents/pendingOwnerInvites/$(request.auth.token.email)).data.email == request.auth.token.email
           && get(/databases/$(database)/documents/pendingOwnerInvites/$(request.auth.token.email)).data.shopName == request.resource.data.shopName

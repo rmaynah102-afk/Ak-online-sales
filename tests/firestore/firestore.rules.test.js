@@ -1122,6 +1122,10 @@ akReleaseTest("Platform Owner-approved second Google Gmail joins the same shop a
         uid: shopId, email: "primary.owner@example.com", status: "active",
         plan: "owner-managed", expiresAt: Timestamp.fromDate(new Date(Date.now() + 86400000))
       });
+      await setDoc(doc(admin, "licenses", "second-owner-uid"), {
+        uid: "second-owner-uid", email: secondEmail,
+        status: "pending_payment", plan: "awaiting-owner-approval"
+      });
       await setDoc(doc(admin, "pendingOwnerInvites", secondEmail), {
         email: secondEmail, primaryEmail: "primary.owner@example.com",
         shopId, primaryOwnerUid: shopId, shopName: "QA Hardware",
@@ -1140,10 +1144,14 @@ akReleaseTest("Platform Owner-approved second Google Gmail joins the same shop a
       const inviteRef = doc(secondDb, "pendingOwnerInvites", secondEmail);
       const licenseRef = doc(secondDb, "licenses", shopId);
       const memberRef = doc(secondDb, "shopMembers", "second-owner-uid");
-      const [invite, license, member] = await Promise.all([
-        tx.get(inviteRef), tx.get(licenseRef), tx.get(memberRef)
+      const ownLicenseRef = doc(secondDb, "licenses", "second-owner-uid");
+      const [invite, license, member, ownLicense] = await Promise.all([
+        tx.get(inviteRef), tx.get(licenseRef), tx.get(memberRef), tx.get(ownLicenseRef)
       ]);
-      if (!invite.exists() || !license.exists() || member.exists()) throw new Error("Unexpected QA fixture state");
+      if (!invite.exists() || !license.exists() || member.exists() || !ownLicense.exists()) {
+        throw new Error("Unexpected QA fixture state");
+      }
+      assert.equal(ownLicense.data().status, "pending_payment");
       tx.set(memberRef, {
         shopId, role: "owner", status: "active", email: secondEmail,
         displayName: "Second Owner", createdBy: shopId,
@@ -1152,12 +1160,15 @@ akReleaseTest("Platform Owner-approved second Google Gmail joins the same shop a
       tx.update(inviteRef, {
         status: "claimed-secondary", claimedUid: "second-owner-uid", claimedAt: serverTimestamp()
       });
+      tx.delete(ownLicenseRef);
     }));
     const memberAfter = await getDoc(doc(secondDb, "shopMembers", "second-owner-uid"));
     assert.equal(memberAfter.data().shopId, shopId);
     assert.equal(memberAfter.data().role, "owner");
     const inviteAfter = await getDoc(doc(secondDb, "pendingOwnerInvites", secondEmail));
     assert.equal(inviteAfter.data().status, "claimed-secondary");
+    const ownLicenseAfter = await getDoc(doc(secondDb, "licenses", "second-owner-uid"));
+    assert.equal(ownLicenseAfter.exists(), false);
 
     const intruderDb = env.authenticatedContext("intruder-uid", {
       email: "intruder@example.com", email_verified: true, firebase: { sign_in_provider: "google.com" }

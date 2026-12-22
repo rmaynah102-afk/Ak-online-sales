@@ -13,6 +13,9 @@ on:
       - ".github/workflows/build-ak-sale-native-windows.yml"
   workflow_dispatch:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.head.ref || github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 

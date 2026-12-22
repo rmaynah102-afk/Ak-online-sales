@@ -124,6 +124,8 @@ object NativeShopAccessPolicy {
             return NativeShopSession(uid, uid, NativeShopRole.PLATFORM_OWNER, NativeAuthMethod.GOOGLE, true, snapshot.nowEpochMillis)
         }
 
+        if (snapshot.merchantStaff && !snapshot.merchantCodeAuthenticated) return null
+
         if (snapshot.merchantCodeAuthenticated) {
             if (!snapshot.merchantStaff || snapshot.membershipUid != uid ||
                 snapshot.membershipShopId != shopId || snapshot.membershipStatus != "active") return null

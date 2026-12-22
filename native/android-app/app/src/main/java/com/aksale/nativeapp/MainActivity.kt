@@ -18,6 +18,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.room.*
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import java.util.UUID
@@ -180,14 +181,20 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun NativeCatalogScreen(dao: ProductDao, repository: ProductRepository) {
     var query by remember { mutableStateOf("") }
+    var debouncedQuery by remember { mutableStateOf("") }
     var showArchived by remember { mutableStateOf(false) }
     var editorProduct by remember { mutableStateOf<ProductEntity?>(null) }
     var showEditor by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("Local-only preview database") }
     val scope = rememberCoroutineScope()
 
-    val productsFlow = remember(query, showArchived, dao) {
-        dao.observeSearch(PREVIEW_SHOP_ID, query.trim(), showArchived)
+    LaunchedEffect(query) {
+        delay(140)
+        debouncedQuery = query.trim()
+    }
+
+    val productsFlow = remember(debouncedQuery, showArchived, dao) {
+        dao.observeSearch(PREVIEW_SHOP_ID, debouncedQuery, showArchived)
     }
     val products by productsFlow.collectAsState(initial = emptyList())
     val activeCount by dao.observeActiveCount(PREVIEW_SHOP_ID).collectAsState(initial = 0)

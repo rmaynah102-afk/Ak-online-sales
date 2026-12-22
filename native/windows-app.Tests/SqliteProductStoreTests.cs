@@ -306,18 +306,42 @@ public sealed class SqliteProductStoreTests : IAsyncLifetime
     [Fact]
     public void MerchantCodeStaffIsNotAdmittedThroughGoogleMemberPath()
     {
+        const string code = "A1B2C3D4E5F6";
         var snapshot = new NativeAccessSnapshot(
-            "staff-uid", "staff@example.com", true, "google.com", "shop-a", "cashier",
-            "staff-uid", "shop-a", "cashier", "active", true,
-            MerchantCodeAuthenticated: false, MerchantStaff: true);
+            "staff-uid",
+            "staff.a1b2c3d4e5f6@akstaff.app",
+            true,
+            "password",
+            "shop-a",
+            "cashier",
+            "staff-uid",
+            "shop-a",
+            "cashier",
+            "active",
+            true,
+            MerchantCodeAuthenticated: false,
+            MerchantStaff: true,
+            MerchantCode: code,
+            MerchantCodeHash: NativeShopAccessPolicy.MerchantCodeHash(code));
 
         Assert.Null(NativeShopAccessPolicy.Resolve(snapshot));
-        Assert.Equal(NativeShopRole.Cashier,
+        Assert.Equal(
+            NativeShopRole.Cashier,
             NativeShopAccessPolicy.Resolve(snapshot with { MerchantCodeAuthenticated = true })?.Role);
         Assert.Null(NativeShopAccessPolicy.Resolve(snapshot with
         {
             MerchantCodeAuthenticated = true,
             MembershipStatus = "suspended"
+        }));
+        Assert.Null(NativeShopAccessPolicy.Resolve(snapshot with
+        {
+            MerchantCodeAuthenticated = true,
+            MerchantCodeHash = "wrong"
+        }));
+        Assert.Null(NativeShopAccessPolicy.Resolve(snapshot with
+        {
+            MerchantCodeAuthenticated = true,
+            ProviderId = "google.com"
         }));
     }
 

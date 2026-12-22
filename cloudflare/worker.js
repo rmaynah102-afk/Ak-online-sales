@@ -487,13 +487,15 @@ async function latestPublicApk() {
   });
   if (!response.ok) return null;
   const release = await response.json().catch(()=>null);
+  const tag=String(release?.tag_name||"");
+  const versionMatch=tag.match(/^v?(\\d+\\.\\d+\\.\\d+)(?:[-+].*)?$/);
   const asset = release?.assets?.find(x => String(x.name||"").toLowerCase().endsWith(".apk"));
-  if (!asset?.url || !asset?.browser_download_url) return null;
-  return { tag:release.tag_name||"", version:"2.1.317", publishedAt:release.published_at||"", size:asset.size||0, apiUrl:asset.url, downloadUrl:asset.browser_download_url };
+  if (!versionMatch || !asset?.url || !asset?.browser_download_url) return null;
+  return { tag, version:versionMatch[1], publishedAt:release.published_at||"", size:asset.size||0, apiUrl:asset.url, downloadUrl:asset.browser_download_url };
 }
 async function brandedDownloadPage() {
   const release = await latestPublicApk();
-  const version = release?.version || "2.1.317";
+  const version = release?.version || "မထုတ်ဝေရသေး";
   const status = release ? "အသစ်ဆုံး Public APK အသင့်ရှိပါသည်။" : "Public Release APK ကို ပြင်ဆင်နေဆဲဖြစ်သည်။";
   const button = release ? '<a class="download" href="/download/latest.apk">APK ကို တိုက်ရိုက် Download လုပ်ရန်</a>' : '<button disabled>APK မထုတ်ဝေရသေးပါ</button>';
   const size = release ? (release.size/1048576).toFixed(1)+" MB" : "မထုတ်ဝေရသေး";

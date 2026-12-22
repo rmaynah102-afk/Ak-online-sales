@@ -10,14 +10,14 @@
 |---|---|---|
 | AK Sale 2.1.317 POS regression | CI success | Existing real-device regression ထပ်စမ်း |
 | 50-shop free-beta guard | Rules tests passed | Firestore production deploy ကို approval ရပြီးမှ |
-| Native Android toolchain | API 37, Room tests and Debug APK/checksum PASS (run 51019330453); latest debounce revision recheck pending | Real Android device matrix, release signing and Play AAB |
+| Native Android toolchain | API 37, schema v4 migration/currency/Outbox tests and Debug APK/checksum PASS (run 51027005346; artifact 17533836696) | Real Android device matrix, Firebase registration, release signing and Play AAB |
 | Native Product catalog | Local Room CRUD; DAO/search/tenant scope/200 cap/numeric tests PASS | Explicit v1 migration fixture test, CSV/XLSX, import validation, images, 10k+ performance |
-| Native Login / shop context | မချိတ်ရသေး | Current Firebase identity and membership adapter |
-| Tenant separation / role authorization | Current POS rules ရှိ | Native cross-tenant security tests |
+| Native Login / shop context | Local Android/Windows role policy projections and unit tests added; Firebase Auth not connected | Firebase package/OAuth/signing registration, ID-token adapter and server-validated membership/license |
+| Tenant separation / role authorization | Existing POS Firestore Rules/Worker regression PASS; Native client policy is advisory only | Native token-backed membership, server authorization and emulator cross-tenant tests |
 | Offline sync | Android Room + Windows SQLite transactional Outbox, operation IDs, retry state, local queue tests PASS; no cloud transport/Worker | WorkManager, Firebase Auth token, remote idempotency, backoff, conflict rules, multi-device tests |
 | Sales / purchases / ledger / debt | မတည်ဆောက်ရသေး | Transaction model and reconciliation tests |
 | Receipt / print / scanner | Native preview မပါ | Real 58/80mm Bluetooth, Wi-Fi, USB, camera tests |
-| Windows Native | .NET 10 + WinUI 3 + SQLite tests, self-contained x64 preview and checksum PASS (51019346193) | Shared Auth/Cloud contract, POS modules, printers, signed MSIX/installer and update |
+| Windows Native | .NET 10 + WinUI 3 + SQLite migration/tenant/currency/Outbox tests, x64 preview and checksum PASS (51027005348; artifact 17534735012) | Firebase/OAuth auth flow, POS modules, printers, signed MSIX/installer and update |
 | Release signing | Android Debug APK + Windows unsigned/unpackaged Preview only | Permanent package ID, protected Android release key, Windows publisher certificate and signed installer |
 | Store / download distribution | မတည်ဆောက်ရသေး | Verified developer identity, stable release page, version history |
 | Customer support / sales process | မတည်ဆောက်ရသေး | Burmese guide, demo, support channel, onboarding records |
@@ -43,6 +43,7 @@
 - [ ] Owner, shop owner, manager, cashier, employee role matrix အတိအကျ။
 - [ ] ShopId/branchId သည် client input ပေါ်မူတည်ပြီး security boundary မဖြစ်စေရ။
 - [ ] Cross-shop reads/writes denied test။
+- [x] Local client-side owner/manager/cashier/employee capability projection added for Android/Windows; this is not a substitute for server Rules.
 - [ ] License start/end, 5-day trial, monthly renewal, expired, suspended, restored test။
 - [ ] Shop owner/staff revocation လုပ်လျှင် session အသစ်တွင် permission ပိတ်ကြောင်း။
 - [ ] Password, access token, signing key ကို Firestore/plain text/logs ထဲမသိမ်းရ။

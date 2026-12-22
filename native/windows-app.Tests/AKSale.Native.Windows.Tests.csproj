@@ -20,5 +20,7 @@
   <ItemGroup>
     <Compile Include="../windows-app/Data/ProductRecord.cs" Link="Data/ProductRecord.cs" />
     <Compile Include="../windows-app/Data/SqliteProductStore.cs" Link="Data/SqliteProductStore.cs" />
+    <Compile Include="../windows-app/Data/SalesRecord.cs" Link="Data/SalesRecord.cs" />
+    <Compile Include="../windows-app/Data/SqliteSalesStore.cs" Link="Data/SqliteSalesStore.cs" />
   </ItemGroup>
 </Project>

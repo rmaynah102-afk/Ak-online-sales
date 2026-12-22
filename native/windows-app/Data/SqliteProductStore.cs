@@ -6,6 +6,7 @@ namespace AKSale.Native.Windows.Data;
 public sealed class SqliteProductStore
 {
     private readonly string _connectionString;
+    internal string ConnectionString => _connectionString;
 
     public SqliteProductStore(string? databasePath = null)
     {
@@ -73,6 +74,7 @@ public sealed class SqliteProductStore
             """;
         await command.ExecuteNonQueryAsync(cancellationToken);
         await MigrateProductColumnsAsync(connection, cancellationToken);
+        await MigrateSalesTablesAsync(connection, cancellationToken);
     }
 
     public async Task<IReadOnlyList<ProductRecord>> SearchAsync(
@@ -279,6 +281,109 @@ public sealed class SqliteProductStore
             WHERE operationId = $operationId;
             """;
         command.Parameters.AddWithValue("$operationId", operationId);
+        await command.ExecuteNonQueryAsync(cancellationToken);
+    }
+
+    private static async Task MigrateSalesTablesAsync(SqliteConnection connection, CancellationToken cancellationToken)
+    {
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            CREATE TABLE IF NOT EXISTS sales (
+                id TEXT NOT NULL PRIMARY KEY,
+                shopId TEXT NOT NULL,
+                receiptNumber TEXT NOT NULL,
+                currencyCode TEXT NOT NULL CHECK(currencyCode IN ('MMK','CNY')),
+                subtotalMinor INTEGER NOT NULL CHECK(subtotalMinor >= 0),
+                discountMinor INTEGER NOT NULL CHECK(discountMinor >= 0),
+                totalMinor INTEGER NOT NULL CHECK(totalMinor >= 0),
+                tenderedMinor INTEGER NOT NULL CHECK(tenderedMinor >= 0),
+                changeMinor INTEGER NOT NULL CHECK(changeMinor >= 0),
+                balanceDueMinor INTEGER NOT NULL CHECK(balanceDueMinor >= 0),
+                status TEXT NOT NULL CHECK(status IN ('PAID','PARTIAL','CREDIT')),
+                customerId TEXT,
+                createdAtMillis INTEGER NOT NULL,
+                createdByUid TEXT NOT NULL,
+                requestFingerprint TEXT NOT NULL
+            );
+            CREATE UNIQUE INDEX IF NOT EXISTS index_sales_shopId_receiptNumber
+                ON sales(shopId, receiptNumber);
+            CREATE INDEX IF NOT EXISTS index_sales_shopId_createdAtMillis
+                ON sales(shopId, createdAtMillis);
+            CREATE INDEX IF NOT EXISTS index_sales_shopId_customerId_createdAtMillis
+                ON sales(shopId, customerId, createdAtMillis);
+
+            CREATE TABLE IF NOT EXISTS sale_lines (
+                id TEXT NOT NULL PRIMARY KEY,
+                saleId TEXT NOT NULL,
+                shopId TEXT NOT NULL,
+                productId TEXT NOT NULL,
+                skuSnapshot TEXT NOT NULL,
+                nameSnapshot TEXT NOT NULL,
+                unit TEXT NOT NULL,
+                currencyCode TEXT NOT NULL CHECK(currencyCode IN ('MMK','CNY')),
+                quantityMilli INTEGER NOT NULL CHECK(quantityMilli > 0),
+                unitPriceMinor INTEGER NOT NULL CHECK(unitPriceMinor >= 0),
+                lineTotalMinor INTEGER NOT NULL CHECK(lineTotalMinor >= 0),
+                priceType TEXT NOT NULL,
+                createdAtMillis INTEGER NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS index_sale_lines_shopId_saleId
+                ON sale_lines(shopId, saleId);
+            CREATE INDEX IF NOT EXISTS index_sale_lines_shopId_productId_createdAtMillis
+                ON sale_lines(shopId, productId, createdAtMillis);
+
+            CREATE TABLE IF NOT EXISTS sale_payments (
+                id TEXT NOT NULL PRIMARY KEY,
+                saleId TEXT NOT NULL,
+                shopId TEXT NOT NULL,
+                tenderType TEXT NOT NULL,
+                amountMinor INTEGER NOT NULL CHECK(amountMinor > 0),
+                reference TEXT NOT NULL,
+                createdAtMillis INTEGER NOT NULL,
+                createdByUid TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS index_sale_payments_shopId_saleId
+                ON sale_payments(shopId, saleId);
+            CREATE INDEX IF NOT EXISTS index_sale_payments_shopId_createdAtMillis
+                ON sale_payments(shopId, createdAtMillis);
+
+            CREATE TABLE IF NOT EXISTS stock_movements (
+                id TEXT NOT NULL PRIMARY KEY,
+                shopId TEXT NOT NULL,
+                productId TEXT NOT NULL,
+                sourceType TEXT NOT NULL,
+                sourceId TEXT NOT NULL,
+                quantityDeltaMilli INTEGER NOT NULL,
+                balanceAfterMilli INTEGER NOT NULL CHECK(balanceAfterMilli >= 0),
+                reason TEXT NOT NULL,
+                createdAtMillis INTEGER NOT NULL,
+                createdByUid TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS index_stock_movements_shopId_productId_createdAtMillis
+                ON stock_movements(shopId, productId, createdAtMillis);
+            CREATE INDEX IF NOT EXISTS index_stock_movements_shopId_sourceType_sourceId
+                ON stock_movements(shopId, sourceType, sourceId);
+
+            CREATE TABLE IF NOT EXISTS customer_ledger (
+                id TEXT NOT NULL PRIMARY KEY,
+                shopId TEXT NOT NULL,
+                customerId TEXT NOT NULL,
+                sourceType TEXT NOT NULL,
+                sourceId TEXT NOT NULL,
+                entryType TEXT NOT NULL CHECK(entryType IN ('DEBIT','CREDIT')),
+                currencyCode TEXT NOT NULL CHECK(currencyCode IN ('MMK','CNY')),
+                debitMinor INTEGER NOT NULL CHECK(debitMinor >= 0),
+                creditMinor INTEGER NOT NULL CHECK(creditMinor >= 0),
+                createdAtMillis INTEGER NOT NULL,
+                createdByUid TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS index_customer_ledger_shopId_customerId_createdAtMillis
+                ON customer_ledger(shopId, customerId, createdAtMillis);
+            CREATE INDEX IF NOT EXISTS index_customer_ledger_shopId_sourceType_sourceId
+                ON customer_ledger(shopId, sourceType, sourceId);
+
+            PRAGMA user_version = 4;
+            """;
         await command.ExecuteNonQueryAsync(cancellationToken);
     }
 

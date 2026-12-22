@@ -141,6 +141,9 @@ jobs:
         run: gradle -p native/android-app assembleRelease bundleRelease
       - name: Verify Android APK and AAB signatures and stage release files
         if: steps.release-signing.outputs.ready == 'true'
+        env:
+          AK_RELEASE_STORE_PASSWORD: ${{ secrets.AK_RELEASE_STORE_PASSWORD }}
+          AK_RELEASE_KEY_ALIAS: ${{ secrets.AK_RELEASE_KEY_ALIAS }}
         run: |
           set -euo pipefail
           APK="native/android-app/app/build/outputs/apk/release/app-release.apk"

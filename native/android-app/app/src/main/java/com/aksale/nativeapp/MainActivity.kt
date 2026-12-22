@@ -401,11 +401,11 @@ private fun NativeCatalogScreen(
     }
 
     val productsFlow = remember(debouncedQuery, showArchived, dao) {
-        dao.observeSearch(PREVIEW_SHOP_ID, debouncedQuery, showArchived)
+        dao.observeSearch(session.shopId, debouncedQuery, showArchived)
     }
     val products by productsFlow.collectAsState(initial = emptyList())
-    val activeCount by dao.observeActiveCount(PREVIEW_SHOP_ID).collectAsState(initial = 0)
-    val pendingSyncCount by repository.observePendingCount(PREVIEW_SHOP_ID).collectAsState(initial = 0)
+    val activeCount by dao.observeActiveCount(session.shopId).collectAsState(initial = 0)
+    val pendingSyncCount by repository.observePendingCount(session.shopId).collectAsState(initial = 0)
 
     MaterialTheme {
         Scaffold { padding ->

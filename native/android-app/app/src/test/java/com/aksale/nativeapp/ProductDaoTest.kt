@@ -265,6 +265,41 @@ class ProductRepositoryTest {
     }
 
     @Test
+    fun cnyProductPayloadUsesDecimalMoneyAndKeepsCostOutOfProductDocument() = runBlocking {
+        val product = ProductEntity(
+            shopId = "shop-cny",
+            name = "LED Strip",
+            sku = "CNY-001",
+            barcode = "6900001",
+            category = "Lighting",
+            unit = "m",
+            stockMilli = 2500,
+            alertMilli = 1500,
+            currencyCode = "CNY",
+            retailPriceMinor = 12345,
+            wholesalePriceMinor = 11000,
+            costPriceMinor = 9000,
+            imageUrl = "data:image/jpeg;base64,AA==",
+            imagePath = ""
+        )
+
+        repository.saveProduct(product, isNew = true)
+        val payload = org.json.JSONObject(
+            database.syncOutbox().pendingBatch("shop-cny", 10).single().payloadJson
+        )
+
+        assertEquals(2.5, payload.getDouble("stock"), 0.000001)
+        assertEquals(1.5, payload.getDouble("alert"), 0.000001)
+        assertEquals("CNY", payload.getString("currencyCode"))
+        assertEquals(123.45, payload.getDouble("retail"), 0.000001)
+        assertEquals(110.0, payload.getDouble("wholesale"), 0.000001)
+        assertEquals("data:image/jpeg;base64,AA==", payload.getString("imageUrl"))
+        assertFalse(payload.has("cost"))
+        assertFalse(payload.has("costPrice"))
+        assertFalse(payload.has("costPriceMinor"))
+    }
+
+    @Test
     fun duplicateSkuFailureRollsBackOutboxInsert() = runBlocking {
         val first = ProductEntity(shopId = "shop-a", name = "Switch", sku = "AK-SW-1")
         repository.saveProduct(first, isNew = true)

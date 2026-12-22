@@ -1,16 +1,15 @@
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
     id("org.jetbrains.kotlin.kapt")
 }
 android {
     namespace = "com.aksale.nativeapp"
-    compileSdk = 35
+    compileSdk = 37
     defaultConfig {
         applicationId = "com.aksale.nativeapp"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 37
         versionCode = 1
         versionName = "0.1.0-native-preview"
     }

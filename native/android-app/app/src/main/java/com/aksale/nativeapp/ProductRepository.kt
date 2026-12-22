@@ -457,7 +457,7 @@ class NativeAuthRepository(context: Context) {
         var conflicts = 0
         var skippedForNewLocalChanges = false
         database.withTransaction {
-            if (database.products().pendingSyncCount(session.shopId) > 0) {
+            if (database.syncOutbox().pendingCount(session.shopId) > 0) {
                 skippedForNewLocalChanges = true
                 return@withTransaction
             }
@@ -504,7 +504,7 @@ class NativeAuthRepository(context: Context) {
                 downloaded++
             }
         }
-        val pendingCount = database.products().pendingSyncCount(session.shopId)
+        val pendingCount = database.syncOutbox().pendingCount(session.shopId)
         return NativeCatalogSyncResult(
             uploaded = uploaded,
             downloaded = downloaded,

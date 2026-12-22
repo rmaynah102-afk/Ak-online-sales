@@ -16,7 +16,13 @@ import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.GoogleAuthProvider
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Source
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
 import kotlinx.coroutines.flow.Flow
 import org.json.JSONObject
 
@@ -403,6 +409,85 @@ class NativeAuthRepository(context: Context) {
         }
     }
 
+    suspend fun provisionMerchantStaff(
+        name: String,
+        role: String,
+        password: String
+    ): ProvisionedMerchantStaff {
+        require(role in setOf("manager", "cashier", "employee")) { "Select a supported staff role." }
+        require(name.trim().length in 2..80) { "Staff name must contain 2 to 80 characters." }
+        require(password.length in 8..128) { "Staff password must contain 8 to 128 characters." }
+        val response = workerPost("/staff/provision", JSONObject()
+            .put("name", name.trim())
+            .put("role", role)
+            .put("password", password))
+        return ProvisionedMerchantStaff(
+            uid = response.getString("uid"),
+            code = response.getString("code"),
+            name = response.optString("name", name.trim()),
+            role = response.optString("role", role),
+            slot = response.optInt("slot", 0)
+        )
+    }
+
+    suspend fun listMerchantStaff(): List<MerchantStaffMember> {
+        val response = workerPost("/staff/list", JSONObject())
+        val members = response.optJSONArray("members") ?: JSONArray()
+        return (0 until members.length()).mapNotNull { index ->
+            val member = members.optJSONObject(index) ?: return@mapNotNull null
+            MerchantStaffMember(
+                uid = member.optString("uid"),
+                name = member.optString("name"),
+                role = member.optString("role"),
+                status = member.optString("status")
+            ).takeIf { it.uid.isNotBlank() }
+        }
+    }
+
+    suspend fun revokeMerchantStaff(memberUid: String) {
+        require(memberUid.matches(Regex("^[A-Za-z0-9_-]{10,128}$"))) { "Staff account ID is invalid." }
+        workerPost("/staff/revoke", JSONObject().put("memberUid", memberUid))
+    }
+
+    private suspend fun workerPost(path: String, body: JSONObject): JSONObject {
+        val currentUser = requireAuth().currentUser
+            ?: throw IllegalStateException("A verified shop-owner session is required.")
+        val apiKey = BuildConfig.AK_FIREBASE_API_KEY.trim()
+        require(apiKey.isNotBlank()) { "Firebase API Key is not configured." }
+        val idToken = currentUser.getIdToken(true).await().token
+            ?: throw IllegalStateException("Firebase did not provide an ID token.")
+
+        return withContext(Dispatchers.IO) {
+            val connection = (URL(WORKER_BASE_URL + path).openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                connectTimeout = 15000
+                readTimeout = 20000
+                doOutput = true
+                setRequestProperty("Authorization", "Bearer " + idToken)
+                setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                setRequestProperty("Accept", "application/json")
+            }
+            try {
+                val requestBody = JSONObject(body.toString()).put("apiKey", apiKey).toString()
+                connection.outputStream.use { it.write(requestBody.toByteArray(Charsets.UTF_8)) }
+                val status = connection.responseCode
+                val responseText = (if (status in 200..299) connection.inputStream else connection.errorStream)
+                    ?.bufferedReader(Charsets.UTF_8)
+                    ?.use { it.readText() }
+                    .orEmpty()
+                val response = try { JSONObject(responseText) } catch (_: Exception) {
+                    JSONObject().put("error", "Worker returned an invalid response ($status).")
+                }
+                if (status !in 200..299 || response.optBoolean("ok") != true) {
+                    throw IllegalStateException(response.optString("error").ifBlank { "Worker request failed ($status)." })
+                }
+                response
+            } finally {
+                connection.disconnect()
+            }
+        }
+    }
+
     private fun requireAuth(): FirebaseAuth {
         return auth ?: throw IllegalStateException(initializationError ?: "Firebase is not configured.")
     }
@@ -497,5 +582,21 @@ class NativeAuthRepository(context: Context) {
 
     companion object {
         private const val NATIVE_FIREBASE_APP_NAME = "AKSaleNative"
+        private const val WORKER_BASE_URL = "https://ak-sale-backend.painglin102.workers.dev"
     }
 }
+
+data class ProvisionedMerchantStaff(
+    val uid: String,
+    val code: String,
+    val name: String,
+    val role: String,
+    val slot: Int
+)
+
+data class MerchantStaffMember(
+    val uid: String,
+    val name: String,
+    val role: String,
+    val status: String
+)

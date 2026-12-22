@@ -36,7 +36,7 @@ interface SyncOutboxDao {
     @Query("""
         SELECT * FROM sync_outbox
         WHERE shopId = :shopId AND status IN ('PENDING', 'RETRY')
-        ORDER BY createdAtMillis ASC
+        ORDER BY rowid ASC
         LIMIT :limit
     """)
     suspend fun pendingBatch(shopId: String, limit: Int): List<SyncOutboxEntity>

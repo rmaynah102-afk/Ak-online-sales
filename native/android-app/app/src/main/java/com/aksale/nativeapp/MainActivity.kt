@@ -553,7 +553,11 @@ private fun NativeCatalogScreen(
             onSave = { edited ->
                 scope.launch {
                     try {
-                        repository.saveProduct(edited, isNew = editorProduct == null)
+                        repository.saveProduct(
+                            edited,
+                            isNew = editorProduct == null,
+                            syncCost = canManageProducts
+                        )
                         message = "Product saved locally; cloud sync is queued."
                         showEditor = false
                     } catch (error: Exception) {

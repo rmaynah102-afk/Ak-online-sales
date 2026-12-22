@@ -34,7 +34,11 @@ class ProductRepository(private val database: AkSaleDatabase) {
     fun observePendingCount(shopId: String): Flow<Int> =
         outbox.observePendingCount(shopId)
 
-    suspend fun saveProduct(product: ProductEntity, isNew: Boolean) {
+    suspend fun saveProduct(
+        product: ProductEntity,
+        isNew: Boolean,
+        syncCost: Boolean = false
+    ) {
         require(product.shopId.isNotBlank()) { "Shop ID is required." }
         require(product.name.isNotBlank()) { "Product name is required." }
         require(product.sku.isNotBlank()) { "Product SKU is required." }
@@ -47,9 +51,11 @@ class ProductRepository(private val database: AkSaleDatabase) {
         require(product.currencyCode in setOf("MMK", "CNY")) { "Unsupported shop currency." }
 
         database.withTransaction {
+            val previous = if (isNew) null else products.findById(product.id, product.shopId)
             if (isNew) {
                 products.insert(product)
             } else {
+                check(previous != null) { "Product was not found in this shop." }
                 val changed = products.update(product)
                 check(changed == 1) { "Product was not found in this shop." }
             }
@@ -64,6 +70,19 @@ class ProductRepository(private val database: AkSaleDatabase) {
                     createdAtMillis = System.currentTimeMillis()
                 )
             )
+
+            if (syncCost && (isNew || previous?.costPriceMinor != product.costPriceMinor)) {
+                outbox.enqueue(
+                    SyncOutboxEntity(
+                        shopId = product.shopId,
+                        entityType = "productCost",
+                        entityId = product.id,
+                        operationType = "UPSERT",
+                        payloadJson = product.toProductCostSyncPayload(),
+                        createdAtMillis = System.currentTimeMillis()
+                    )
+                )
+            }
         }
     }
 

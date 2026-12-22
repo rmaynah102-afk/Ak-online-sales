@@ -333,13 +333,13 @@ private fun ProductEditorDialog(
     }
 }
 
-private fun parseMmk(input: String): Long? {
+internal fun parseMmk(input: String): Long? {
     val clean = input.replace(",", "").trim()
     if (clean.isEmpty() || clean.startsWith("-")) return null
     return clean.toLongOrNull()
 }
 
-private fun parseMilli(input: String): Long? {
+internal fun parseMilli(input: String): Long? {
     val clean = input.replace(",", "").trim()
     if (clean.isEmpty() || clean.startsWith("-")) return null
     val parts = clean.split(".")
@@ -351,7 +351,7 @@ private fun parseMilli(input: String): Long? {
     return try { Math.addExact(Math.multiplyExact(whole, 1000L), fraction) } catch (_: ArithmeticException) { null }
 }
 
-private fun formatMilli(value: Long): String {
+internal fun formatMilli(value: Long): String {
     val whole = value / 1000L
     val fraction = abs(value % 1000L).toString().padStart(3, '0').trimEnd('0')
     return if (fraction.isEmpty()) whole.toString() else "$whole.$fraction"

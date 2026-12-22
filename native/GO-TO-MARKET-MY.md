@@ -2,7 +2,7 @@
 
 ဤစာတမ်းသည် AK Sale Professional ကို ဆိုင် ၅၀ အတွက် မိတ်ဆက်၊ စမ်းသပ်၊ တပ်ဆင်၊ ရောင်းချ၊ အကူအညီပေးရန် အသုံးပြုမည့် လုပ်ငန်းအစီအစဉ်ဖြစ်သည်။
 
-လက်ရှိ Native APK သည် Local Product Catalog Preview သာဖြစ်သည်။ ဤ Sales Plan သည် ထုတ်ကုန်ပြည့်စုံပြီး GO အတည်ပြုပြီးမှ အကောင်အထည်ဖော်ရန်ဖြစ်သည်။ Preview ကို ရောင်းချရန်မသုံးရ။
+လက်ရှိ Native Android နှင့် Windows နှစ်မျိုးလုံးသည် Local Product Catalog Preview ဖြစ်ပြီး CI Build အောင်မြင်ထားသည်။ သို့သော် လက်ရှိတွင် Firebase Login/Cloud Sync၊ အရောင်း/အဝယ်/စာရင်းစစ်၊ Printer/Scanner၊ လုံခြုံသော backup၊ signed installer/update မပြည့်စုံသေးပါ။ ဤ Sales Plan သည် ထုတ်ကုန်ပြည့်စုံပြီး GO အတည်ပြုပြီးမှ အကောင်အထည်ဖော်ရန်ဖြစ်သည်။ Preview ကို ရောင်းချရန်မသုံးရ။
 
 ## 1. ရည်ရွယ်သည့်ဈေးကွက်
 

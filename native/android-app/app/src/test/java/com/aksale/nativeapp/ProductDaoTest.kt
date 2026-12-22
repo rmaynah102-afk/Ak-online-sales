@@ -120,7 +120,7 @@ class ProductDaoTest {
         legacyHelper.close()
 
         val upgraded = Room.databaseBuilder(context, AkSaleDatabase::class.java, databaseName)
-            .addMigrations(AkSaleDatabase.MIGRATION_1_2, AkSaleDatabase.MIGRATION_2_3, AkSaleDatabase.MIGRATION_3_4)
+            .addMigrations(AkSaleDatabase.MIGRATION_1_2, AkSaleDatabase.MIGRATION_2_3, AkSaleDatabase.MIGRATION_3_4, AkSaleDatabase.MIGRATION_4_5)
             .build()
 
         try {

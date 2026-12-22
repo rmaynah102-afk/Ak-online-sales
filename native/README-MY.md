@@ -6,10 +6,17 @@
 
 ပထမဆုံး Native preview တွင် -
 - Room / SQLite local database
-- Product name, SKU, barcode, category ဖြင့် local search
-- SKU duplicate ကာကွယ်ခြင်း
-- ပစ္စည်း 200 ခုအထိ query result ပြခြင်း
+- Product add / edit / archive / restore CRUD
+- Product name, SKU, barcode, category ဖြင့် Room Flow search
+- Shop-scoped SKU uniqueness နှင့် barcode index
+- Search result အများဆုံး 200 ခု ပြခြင်း
+- MMK ကို integer Long၊ quantity ကို 1/1000 unit integer အဖြစ်သိမ်းခြင်း
+- Preview database v1 → v2 data migration (old rows kept and converted)
 - Internet မရှိချိန် local catalog အသုံးပြုနိုင်ခြင်း
+
+Native catalog preview ကို local-only `LOCAL_PREVIEW_ONLY` shop ID ဖြင့်သာ သီးခြားထားသည်။ ၎င်းသည် production shop account မဟုတ်၊ Cloud သို့ upload မလုပ်ပါ။
+
+Architecture decisions နှင့် Build Gates ကို `native/ARCHITECTURE-MY.md` တွင် မှတ်တမ်းတင်ထားသည်။
 
 ## မပြီးသေးသောအရာများ
 

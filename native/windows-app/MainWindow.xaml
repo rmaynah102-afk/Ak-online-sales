@@ -2,9 +2,8 @@
     x:Class="AKSale.Native.Windows.MainWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:data="using:AKSale.Native.Windows.Data"
-    Title="AK Sale Professional — Native Windows Preview">
-    <Grid Padding="24" RowSpacing="16" ColumnSpacing="18"
+       Title="AK Sale Professional — Native Windows Preview">
+    <Grid x:Name="RootGrid" Loaded="MainWindow_Loaded" Padding="24" RowSpacing="16" ColumnSpacing="18"
           RowDefinitions="Auto,*" ColumnDefinitions="340,*">
         <StackPanel Grid.Row="0" Grid.ColumnSpan="2" Spacing="4">
             <TextBlock Text="AK Sale Professional" FontSize="28" FontWeight="SemiBold" />
@@ -48,19 +47,19 @@
             <TextBlock x:Name="CountText" Text="0 products" />
             <ListView x:Name="ProductList" SelectionMode="Single">
                 <ListView.ItemTemplate>
-                    <DataTemplate x:DataType="data:ProductRecord">
+                    <DataTemplate>
                         <Border Padding="12" Margin="0,0,0,6"
                                 BorderBrush="{ThemeResource DividerStrokeColorDefault}"
                                 BorderThickness="0,0,0,1">
                             <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
                                 <StackPanel Spacing="3">
-                                    <TextBlock Text="{x:Bind Name}" FontSize="16" FontWeight="SemiBold" />
-                                    <TextBlock Text="{x:Bind SkuText}" FontSize="12" />
-                                    <TextBlock Text="{x:Bind Barcode}" FontSize="12" />
+                                    <TextBlock Text="{Binding Name}" FontSize="16" FontWeight="SemiBold" />
+                                    <TextBlock Text="{Binding SkuText}" FontSize="12" />
+                                    <TextBlock Text="{Binding Barcode}" FontSize="12" />
                                 </StackPanel>
                                 <StackPanel Grid.Column="1" Spacing="3" HorizontalAlignment="Right">
-                                    <TextBlock Text="{x:Bind StockText}" HorizontalAlignment="Right" />
-                                    <TextBlock Text="{x:Bind RetailText}" FontWeight="SemiBold"
+                                    <TextBlock Text="{Binding StockText}" HorizontalAlignment="Right" />
+                                    <TextBlock Text="{Binding RetailText}" FontWeight="SemiBold"
                                                Foreground="{ThemeResource SystemAccentColor}" />
                                 </StackPanel>
                             </Grid>

@@ -8,8 +8,8 @@ import sys
 
 
 _SHA1_LINE = re.compile(
-    r"^\\s*(?:(?:V\\d+(?:\\.\\d+)?\\s+)?Signer(?:\\s+#\\d+)?(?::)?\\s+)?"
-    r"certificate\\s+SHA-1\\s+digest:\\s*([0-9a-fA-F:]+)\\s*$",
+    r"^\s*(?:(?:V\d+(?:\.\d+)?\s+)?Signer(?:\s+#\d+)?(?::)?\s+)?"
+    r"certificate\s+SHA-1\s+digest:\s*([0-9a-fA-F:]+)\s*$",
     re.IGNORECASE | re.MULTILINE,
 )
 

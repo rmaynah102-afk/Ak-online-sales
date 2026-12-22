@@ -30,7 +30,7 @@ Signer #1 certificate SHA-1 digest: aa:bb:cc:dd:ee:ff:00:11:22:33:44:55:66:77:88
         )
 
     def test_parses_legacy_line_without_signer_prefix(self):
-        output = "certificate SHA-1 digest: 00112233445566778899aabbccddeeff00112233\\n"
+        output = "certificate SHA-1 digest: 00112233445566778899aabbccddeeff00112233\n"
         self.assertEqual(extract_sha1(output), "00112233445566778899AABBCCDDEEFF00112233")
 
     def test_does_not_confuse_sha256_for_sha1(self):
@@ -45,7 +45,7 @@ Signer #1 certificate SHA-1 digest: aa:bb:cc:dd:ee:ff:00:11:22:33:44:55:66:77:88
 
     def test_rejects_different_multiple_signers(self):
         output = (
-            "V2 Signer: certificate SHA-1 digest: " + "A" * 40 + "\\n"
+            "V2 Signer: certificate SHA-1 digest: " + "A" * 40 + "\n"
             + "V3 Signer: certificate SHA-1 digest: " + "B" * 40
         )
         with self.assertRaises(ValueError):

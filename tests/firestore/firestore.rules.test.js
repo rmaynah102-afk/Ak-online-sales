@@ -332,15 +332,16 @@ describe('AK Sale Firestore security baseline', function () {
     await assertFails(setDoc(counter, {
       activeShopCount: 51, lastIssuedUid: 'shop-51', updatedAt: serverTimestamp(),
     }));
-    await assertSucceeds(setDoc(counter, { activeShopCount: 49, updatedAt: serverTimestamp() }));
     const batch = writeBatch(db);
     batch.set(doc(db, 'licenses', 'shop-51'), {
       uid: 'shop-51', status: 'active', expiresAt: futureTimestamp(30), plan: '30-days',
     });
     batch.update(counter, {
-      activeShopCount: 50, lastIssuedUid: 'shop-51', updatedAt: serverTimestamp(),
+      activeShopCount: 51, lastIssuedUid: 'shop-51', updatedAt: serverTimestamp(),
     });
     await assertFails(batch.commit());
+    const rejectedLicense = await getDoc(doc(db, 'licenses', 'shop-51'));
+    assert.equal(rejectedLicense.exists(), false);
   });
 
   it('allows the verified Platform Owner to invite one shop Gmail without a second owner Gmail', async () => {

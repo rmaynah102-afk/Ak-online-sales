@@ -79,7 +79,7 @@ test("forwards approved Google owner-invitation verification to the Firebase cal
     assert.equal(body.result.ok,true);
     assert.equal(body.result.shopId,"new-shop-uid");
     assert.equal(forwarded.url,"https://us-central1-ak-onlin-sales.cloudfunctions.net/claimOwnerProvisioning");
-    assert.equal(forwarded.options.headers.Authorization,"Bearer "+testIdToken("google.com"));
+    assert.equal(new Headers(forwarded.options.headers).get("Authorization"),"Bearer "+testIdToken("google.com"));
     assert.deepEqual(JSON.parse(forwarded.options.body),{data:{}});
   } finally {globalThis.fetch=originalFetch}
 });

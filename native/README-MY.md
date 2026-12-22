@@ -13,8 +13,8 @@
 - MMK ကို integer Long၊ quantity ကို 1/1000 unit integer အဖြစ်သိမ်းခြင်း
 - Preview database v1 → v3 migration (old rows converted; v3 adds a durable local sync_outbox)
 - Internet မရှိချိန် local catalog အသုံးပြုနိုင်ခြင်း
-- Product Add/Edit/Archive/Restore ကို Room transaction + sync_outbox record အတူသိမ်းခြင်း
-- Pending local sync count ပြခြင်း; Cloud endpoint/Worker မချိတ်ရသေးကြောင်းရှင်းလင်းပြခြင်း
+- Android/Windows နှစ်မျိုးလုံးတွင် Product Add/Edit/Archive/Restore ကို Local DB transaction + sync_outbox record အတူသိမ်းခြင်း
+- Pending/Retry/Synced state, attempts/error, pending local sync count ပြခြင်း; Cloud endpoint/Worker မချိတ်ရသေးကြောင်းရှင်းလင်းပြခြင်း
 
 Native catalog preview ကို local-only `LOCAL_PREVIEW_ONLY` shop ID ဖြင့်သာ သီးခြားထားသည်။ ၎င်းသည် production shop account မဟုတ်၊ Cloud သို့ upload မလုပ်ပါ။
 
@@ -32,7 +32,7 @@ Android Native:
 Windows Native:
 - .NET 10 LTS + WinUI 3 + Windows App SDK 2.7.2 + SQLite.
 - Local Product Catalog add/edit/archive/restore, shop-scoped SKU search, MMK/quantity precision.
-- Windows SQLite tenant/catalog tests, self-contained x64 Preview publish and SHA-256 artifact PASS in CI run 51019346193 (artifact 17530656375).
+- Windows SQLite tenant/catalog and transactional Outbox retry tests PASS in CI run 51020702651. Earlier self-contained x64 Preview publish and SHA-256 artifact PASS in run 51019346193 (artifact 17530656375); latest UI/Outbox source re-build is being rechecked.
 - Windows Preview သည် unsigned/unpackaged build ဖြစ်ပြီး production installer မဟုတ်ပါ။
 
 Legacy 2.1.317 POS regression, Firestore Rules emulator, Cloudflare Worker provisioning/auth and source checks PASS on the updated PR head in run 51019466319.

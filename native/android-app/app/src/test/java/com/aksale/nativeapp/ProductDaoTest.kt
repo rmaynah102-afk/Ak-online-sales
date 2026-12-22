@@ -520,3 +520,16 @@ class NativeShopAccessPolicyTest {
         assertTrue(NativeShopAccessPolicy.canWriteWorkspaceMeta(NativeShopRole.CASHIER))
     }
 }
+
+class NativeFirebaseBuildConfigTest {
+    @Test
+    fun registeredFirebaseConfigurationIsIncludedInTheNativeApk() {
+        assertEquals("com.ak.hardware.sales", BuildConfig.APPLICATION_ID)
+        assertFalse(BuildConfig.AK_FIREBASE_API_KEY.isBlank())
+        assertEquals("1:1046694954841:android:f1c9d2daeaa9358c33ae48", BuildConfig.AK_FIREBASE_APP_ID)
+        assertEquals("ak-onlin-sales", BuildConfig.AK_FIREBASE_PROJECT_ID)
+        assertEquals("1046694954841", BuildConfig.AK_FIREBASE_SENDER_ID)
+        assertTrue(BuildConfig.AK_GOOGLE_WEB_CLIENT_ID.endsWith(".apps.googleusercontent.com"))
+    }
+}
+

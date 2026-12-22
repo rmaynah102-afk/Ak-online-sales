@@ -320,7 +320,7 @@ test("creates a short-lived public invoice from an authenticated tenant sale wit
     throw new Error("Unexpected invoice request: "+u);
   };
   try {
-    const response=await worker.fetch(staffRequest("/invoice/create",{apiKey:"test-api-key",saleId:"sale-123"},"Bearer "+testIdToken("password")),{});
+    const response=await worker.fetch(staffRequest("/invoice/create",{apiKey:"test-api-key",saleId:"sale-123"},"Bearer "+testIdToken("google.com")),{});
     const body=await response.json();
     assert.equal(response.status,200);
     assert.equal(body.ok,true);

@@ -20,18 +20,19 @@ Native catalog preview ကို local-only `LOCAL_PREVIEW_ONLY` shop ID ဖြ�
 
 Architecture decisions နှင့် Build Gates ကို `native/ARCHITECTURE-MY.md` တွင် မှတ်တမ်းတင်ထားသည်။
 
-## CI တွင်အောင်မြင်ထားသော Native Preview အပိုင်းများ (2026-12-22)
+## CI တွင်အောင်မြင်ထားသော Native Preview အပိုင်းများ (2026-12-23)
 
 Android Native:
-- API 37 / Android 17 target; AGP 9.1.1, Gradle 9.3.1, Kotlin Compose 2.2.10, KSP 2.3.4, Room 2.8.5.
+- API 37 / Android 17 target; AGP 9.1.1, Gradle 9.3.1, Kotlin Compose plugin 2.4.20, KSP 2.3.16, Room 2.8.5.
 - Room CRUD, shop-scoped unique SKU, search 200 cap, MMK integer နှင့် milli-unit quantity.
-- DAO/v1→v4 migration, MMK/CNY decimal conversion, product payload cost exclusion, durable Outbox save/edit/archive/restore, duplicate-SKU rollback and negative stock/price validation tests PASS in CI run 51027005346.
-- Android API 37 Debug APK + SHA-256 artifact PASS in CI run 51027005346 (artifact 17533836696; expires 2027-01-21; temporary CI artifact, not release installer).
+- Room/numeric unit tests, Debug APK build, checksum and artifact upload PASS in CI run 51128870350 (artifact 17577790687; expires 2027-01-21; temporary CI artifact, not release installer).
+- APK SHA-256: `6053d66310477dbd3312a84706cd762abcdb0c75b86ec485e2eac585a5af13a1`.
 
 Windows Native:
 - .NET 10 LTS + WinUI 3 + Windows App SDK 2.7.2 + SQLite.
 - Local Product Catalog add/edit/archive/restore, shop-scoped SKU search, MMK/quantity precision.
-- Windows SQLite legacy-schema migration, tenant/catalog, CNY product payload, transactional Outbox retry and pending-count UI tests + self-contained x64 Preview publish/checksum PASS in CI run 51027005348 (artifact 17534735012; expires 2027-01-21; unsigned preview only).
+- SQLite tests, self-contained x64 Preview publish, 523-file SHA-256 verification and artifact upload PASS in CI run 51128870648 (artifact 17577717247; expires 2027-01-21; unsigned preview only).
+- Windows EXE SHA-256: `78cca10f5242fed4f0f2d61907028b4c4477a53e046ea138c0ed8bd8e781991b`.
 - Windows Preview သည် unsigned/unpackaged build ဖြစ်ပြီး production installer မဟုတ်ပါ။
 
 Legacy 2.1.317 POS regression, Firestore Rules emulator, Cloudflare Worker provisioning/auth and source checks PASS on the updated PR head in run 51026991665.

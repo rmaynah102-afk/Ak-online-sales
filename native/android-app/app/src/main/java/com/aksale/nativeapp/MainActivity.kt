@@ -342,7 +342,7 @@ internal fun parseMmk(input: String): Long? {
 
 internal fun parseMilli(input: String): Long? {
     val clean = input.trim()
-    val validQuantity = Regex("^(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)(?:\\\\.[0-9]{1,3})?$")
+    val validQuantity = Regex("^(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)(?:[.][0-9]{1,3})?$")
     if (!validQuantity.matches(clean)) return null
     val normalized = clean.replace(",", "")
     val parts = normalized.split(".")

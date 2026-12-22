@@ -6,7 +6,7 @@ const OPENAI_API_KEY = defineSecret("OPENAI_API_KEY");
 // Sole platform owner; fixed allowlist, never client-configurable.
 const OWNER_EMAIL = "painglin102@gmail.com";
 // Provisional platform cap for the first multi-thousand-shop rollout; validate with staged load tests.
-const MAX_ACTIVE_SHOPS = 5000;
+const MAX_ACTIVE_SHOPS = 50;
 
 admin.initializeApp();
 const db = admin.firestore();

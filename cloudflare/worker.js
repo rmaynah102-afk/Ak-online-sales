@@ -77,7 +77,7 @@ async function verifyShopOwner(request, body, origin) {
   const provider=firebaseSignInProvider(idToken);
   if (!response.ok || !user || user.emailVerified !== true || !user.localId ||
       !String(user.email||"").includes("@") || String(user.email).toLowerCase() === "painglin102@gmail.com" ||
-      !["google.com","password"].includes(provider)) {
+      provider !== "google.com") {
     return { response: json({ok:false,error:"verified_shop_owner_required"},403,origin) };
   }
   // A secondary shop owner has a different Firebase UID. Resolve the shared

@@ -294,6 +294,78 @@ async function cleanupStaffAuth(apiKey,idToken) {
     method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({idToken})
   }).catch(()=>{});
 }
+async function staffVerifyLogin(request, origin) {
+  let body;
+  try { body = await request.json(); }
+  catch { return json({ ok:false, error:"invalid_json" }, 400, origin); }
+
+  const idToken = bearerToken(request);
+  const apiKey = String(body.apiKey || "");
+  const code = String(body.code || "").trim().toUpperCase();
+  if (!idToken) return json({ ok:false, error:"unauthenticated" }, 401, origin);
+  if (!apiKey || apiKey.length > 200) return json({ ok:false, error:"firebase_api_key_required" }, 400, origin);
+  if (!/^[A-F0-9]{12}$/.test(code)) return json({ ok:false, error:"invalid_merchant_code" }, 400, origin);
+  if (firebaseSignInProvider(idToken) !== "password") {
+    return json({ ok:false, error:"merchant_password_provider_required" }, 403, origin);
+  }
+
+  const authResponse = await fetch("https://identitytoolkit.googleapis.com/v1/accounts:lookup?key="+encodeURIComponent(apiKey), {
+    method:"POST",
+    headers:{ "Content-Type":"application/json" },
+    body:JSON.stringify({ idToken })
+  });
+  const authData = await authResponse.json().catch(()=>({}));
+  const user = authData.users?.[0];
+  const expectedEmail = "staff."+code.toLowerCase()+"@"+STAFF_EMAIL_DOMAIN;
+  if (!authResponse.ok || !user?.localId || user.emailVerified !== true ||
+      String(user.email || "").trim().toLowerCase() !== expectedEmail) {
+    return json({ ok:false, error:"merchant_identity_or_code_invalid" }, 403, origin);
+  }
+
+  const memberResult = await firestoreGet("shopMembers/"+encodeURIComponent(user.localId), idToken);
+  if (memberResult.response.status === 404) {
+    return json({ ok:false, error:"merchant_membership_not_found" }, 403, origin);
+  }
+  if (!memberResult.response.ok) {
+    return json({ ok:false, error:"merchant_membership_check_failed" }, 503, origin);
+  }
+  const member = memberResult.data?.fields || {};
+  const shopId = String(member.shopId?.stringValue || "");
+  const role = String(member.role?.stringValue || "");
+  const storedEmail = String(member.email?.stringValue || "").trim().toLowerCase();
+  const status = String(member.status?.stringValue || "");
+  const isMerchantStaff = member.merchantStaff?.booleanValue === true;
+  const storedCodeHash = String(member.merchantCodeHash?.stringValue || "").toLowerCase();
+  const hashBytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(code));
+  const expectedHash = Array.from(new Uint8Array(hashBytes), x => x.toString(16).padStart(2, "0")).join("");
+  if (!shopId || !["manager","cashier","employee"].includes(role) ||
+      status !== "active" || !isMerchantStaff || storedEmail !== expectedEmail ||
+      storedCodeHash !== expectedHash) {
+    return json({ ok:false, error:"merchant_membership_or_permission_invalid" }, 403, origin);
+  }
+
+  const licenseResult = await firestoreGet("licenses/"+encodeURIComponent(shopId), idToken);
+  if (!licenseResult.response.ok) {
+    return json({ ok:false, error:"active_shop_license_required" }, 403, origin);
+  }
+  const license = licenseResult.data?.fields || {};
+  const expiresAt = Date.parse(license.expiresAt?.timestampValue || "");
+  if (license.status?.stringValue !== "active" || !Number.isFinite(expiresAt) || expiresAt <= Date.now()) {
+    return json({ ok:false, error:"active_shop_license_required" }, 403, origin);
+  }
+
+  return json({
+    ok:true,
+    uid:user.localId,
+    email:expectedEmail,
+    shopId,
+    role,
+    name:String(member.name?.stringValue || ""),
+    canPrint:member.canPrint?.booleanValue === true,
+    licenseExpiresAt:license.expiresAt.timestampValue
+  }, 200, origin);
+}
+
 async function staffProvision(request,origin) {
   let body;try{body=await request.json()}catch{return json({ok:false,error:"invalid_json"},400,origin)}
   const owner=await verifyShopOwner(request,body,origin);if(owner.response)return owner.response;
@@ -500,6 +572,7 @@ export default {
 
     if (url.pathname === "/owner/provision" && request.method === "POST") return json({ ok:false, error:"google_owner_invitation_required" },410,origin);
     if (url.pathname === "/invoice/create" && request.method === "POST") return createPublicInvoice(request, origin);
+    if (url.pathname === "/staff/verify-login" && request.method === "POST") return staffVerifyLogin(request, origin);
     if (url.pathname === "/staff/provision" && request.method === "POST") return staffProvision(request, origin);
     if (url.pathname === "/staff/list" && request.method === "POST") return staffList(request, origin);
     if (url.pathname === "/staff/revoke" && request.method === "POST") return staffRevoke(request, origin);

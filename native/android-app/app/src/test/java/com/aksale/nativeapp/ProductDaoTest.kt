@@ -142,6 +142,8 @@ class ProductDaoTest {
             assertEquals("", migrated.imageUrl)
             assertEquals("", migrated.imagePath)
             assertTrue(upgraded.syncOutbox().pendingBatch("LOCAL_PREVIEW_ONLY", 10).isEmpty())
+            assertTrue(upgraded.sales().recentSales("LOCAL_PREVIEW_ONLY", 10).isEmpty())
+            assertTrue(upgraded.sales().customerLedger("LOCAL_PREVIEW_ONLY", "none").isEmpty())
         } finally {
             upgraded.close()
             context.deleteDatabase(databaseName)

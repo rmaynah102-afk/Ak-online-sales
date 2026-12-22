@@ -2,7 +2,18 @@
 
 ရည်ရွယ်ချက်: AK Sale Professional ကို Android ဖုန်းများ၊ နောက်ပိုင်း Windows ကွန်ပျူတာများတွင် ဆိုင်အများအပြားအတွက် လုံခြုံစိတ်ချစွာ ရောင်းချ၊ တပ်ဆင်၊ အဆင့်မြှင့်၊ အကူအညီပေးနိုင်ရန်။
 
-လက်ရှိအခြေအနေ (2026-12-23, PR head d1bd347): 2.1.317 POS ကို သီးခြားထားသည်။ Native Android နှင့် Windows local product catalog preview နှစ်မျိုးလုံး CI tests/build/publish/checksum အောင်မြင်ထားသည် (Android run 51128870350; Windows run 51128870648)။ Production POS မဟုတ်သေးပါ။ PR #50 သည် open/draft ဖြစ်ပြီး merge / Firebase production deploy မလုပ်ရသေးပါ။
+လက်ရှိအခြေအနေ (2026-12-23, PR head 1471c2b): 2.1.317 POS ကို Native client နှစ်ခုနှင့် သီးခြားထားသည်။ Native Android မှာ Product Catalog preview၊ Google/Firebase Auth source flow နှင့် product-only Firestore sync ရှိသည်။ Windows မှာ local Product Catalog preview သာရှိသည်။ PR #50 open/draft ဖြစ်ပြီး merge / Firebase production deploy မလုပ်ရသေးပါ။
+
+## Latest QA Audit Snapshot (2026-12-23)
+
+- [1,000-case Native QA matrix](QA-1000-TEST-MATRIX-MY.md) added: 20 domains × 10 workflows × 5 fault/data conditions. Every case starts as NOT RUN; the matrix is not evidence that those executions passed.
+- Parser-specific test: 5/5 local unit tests passed; the CI parser step passed in run 51151955602. Full Android run was still executing at the time of this snapshot.
+- Firestore Rules Emulator run 51151956125 passed; Firebase deploy steps were skipped. No production rules were changed.
+- Existing 2.1.317 POS source/security run 51151955652 passed. These legacy POS regression checks do not count as Native POS checkout or printer acceptance.
+- Windows Native preview build and setup installer passed in run 51150093019; code-signing steps were skipped and the UI remains catalog-only.
+- Android run 51150076131 built the debug APK and signed APK/AAB, but the signer SHA-1 verifier could not parse the apksigner output. The verifier has now been replaced by a separately tested parser and expanded to check the AAB signing certificate too; run 51151955602 must pass before any signed Android artifact is accepted.
+
+**Current release decision: BLOCKED.** Native checkout, purchase/receiving, customer/supplier ledgers, stock movement ledger, PDF/receipt rendering, native printer integration, camera scanner, full financial offline sync, Windows auth/cloud sync and Owner AI Maintenance runtime are not implemented and verified in both Native clients.
 
 ## 1. Release Status — လက်ရှိလုပ်ပြီး/မပြီး
 
@@ -10,15 +21,15 @@
 |---|---|---|
 | AK Sale 2.1.317 POS regression | CI success | Existing real-device regression ထပ်စမ်း |
 | 50-shop free-beta guard | Rules tests passed | Firestore production deploy ကို approval ရပြီးမှ |
-| Native Android toolchain | API 37, AGP 9.1.1, Gradle 9.3.1, Compose plugin 2.4.20, KSP 2.3.16, Room 2.8.5; Room/numeric tests + Debug APK + SHA-256 PASS (run 51128870350; artifact 17577790687; APK SHA-256 `6053d66310477dbd3312a84706cd762abcdb0c75b86ec485e2eac585a5af13a1`) | Real Android device matrix, Firebase registration, release signing and Play AAB |
+| Native Android toolchain | Android Room/numeric tests and debug APK build passed in run 51150076131; signed APK/AAB build passed but post-build signer SHA-1 parser failed. Parser fixed and given 5 unit tests; parser step passed in run 51151955602. Remaining Room/release signature checks must pass before a signed candidate exists. | Complete the corrected signer verification, compare APK and AAB fingerprints to keystore + Firebase OAuth, then install/test on real Android devices. |
 | Native Product catalog | Local Room CRUD; DAO/search/tenant scope/200 cap/numeric tests PASS | Explicit v1 migration fixture test, CSV/XLSX, import validation, images, 10k+ performance |
-| Native Login / shop context | Local Android/Windows role policy projections and unit tests added; Firebase Auth not connected | Firebase package/OAuth/signing registration, ID-token adapter and server-validated membership/license |
+| Native Login / shop context | Android source contains Google Credential Manager to Firebase Auth, Firestore membership/license validation, Merchant Code Worker verification and session restore; Android CI checks source/policy. Windows Native login is not implemented. Real-device authentication is not yet verified. | Device tests for owner Gmail, invited shop-owner Gmail, Merchant Code staff, expired/revoked account, session persistence and offline resume; implement Windows auth. |
 | Tenant separation / role authorization | Existing POS Firestore Rules/Worker regression PASS; Native client policy is advisory only | Native token-backed membership, server authorization and emulator cross-tenant tests |
-| Offline sync | Android Room + Windows SQLite transactional Outbox, operation IDs, retry state, local queue tests PASS; no cloud transport/Worker | WorkManager, Firebase Auth token, remote idempotency, backoff, conflict rules, multi-device tests |
+| Offline sync | Android Room + Windows SQLite product outbox are local. Android manually syncs product/productCost with Firestore; Windows has no cloud transport. Sales/purchases/ledger outbox types are unsupported and no transaction sync exists. | WorkManager/background retry, server idempotency, tenant-scoped conflict queue, multi-device stock reconciliation, Windows sync and offline financial transaction tests. |
 | Sales / purchases / ledger / debt | မတည်ဆောက်ရသေး | Transaction model and reconciliation tests |
 | Receipt / print / scanner | Native preview မပါ | Real 58/80mm Bluetooth, Wi-Fi, USB, camera tests |
-| Windows Native | .NET 10 + WinUI 3 + SQLite tests, self-contained x64 publish + 523-file SHA-256 verification PASS (run 51128870648; artifact 17577717247; EXE SHA-256 `78cca10f5242fed4f0f2d61907028b4c4475a53e046ea138c0ed8bd8e781991b`) | Firebase/OAuth auth flow, POS modules, printers, signed MSIX/installer and update |
-| Release signing | Android Debug APK + Windows unsigned/unpackaged Preview only | Permanent package ID, protected Android release key, Windows publisher certificate and signed installer |
+| Windows Native | .NET 10 + WinUI 3 + SQLite product catalog tests/build/publish and per-user x64 installer pass (run 51150093019; artifact 17586361383); installer checksum verified locally. Authenticode steps skipped. UI is local-preview-only. | Implement shop login/cloud sync, POS modules and printing; configure code-signing certificate and verify signed installer/update on clean Windows devices. |
+| Release signing | Android keystore exists and keystore SHA-1 matches Firebase OAuth; APK/AAB were built but the verifier failed before upload. Windows installer is unsigned because certificate is absent. | Verify signed Android APK and AAB fingerprints and install/update; obtain Windows code-signing certificate and verify Authenticode signature. |
 | Store / download distribution | မတည်ဆောက်ရသေး | Verified developer identity, stable release page, version history |
 | Customer support / sales process | မတည်ဆောက်ရသေး | Burmese guide, demo, support channel, onboarding records |
 

@@ -364,7 +364,9 @@ class NativeAuthRepository(context: Context) {
             resolveSignedInUser(
                 current,
                 merchantCode = null,
-                source = Source.DEFAULT,
+                // Always re-check membership and license against the server on
+                // app resume. Cached licenses can be expired or revoked.
+                source = Source.SERVER,
                 allowOwnerProvisioning = false
             )
         } catch (error: Exception) {

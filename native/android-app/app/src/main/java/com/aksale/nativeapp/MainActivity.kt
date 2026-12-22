@@ -105,10 +105,11 @@ interface ProductDao {
     suspend fun setArchived(id: String, shopId: String, archived: Boolean, updatedAtMillis: Long): Int
 }
 
-@Database(entities = [ProductEntity::class, SyncOutboxEntity::class], version = 4, exportSchema = false)
+@Database(entities = [ProductEntity::class, SyncOutboxEntity::class, SaleEntity::class, SaleLineEntity::class, SalePaymentEntity::class, StockMovementEntity::class, CustomerLedgerEntity::class], version = 5, exportSchema = false)
 abstract class AkSaleDatabase : RoomDatabase() {
     abstract fun products(): ProductDao
     abstract fun syncOutbox(): SyncOutboxDao
+    abstract fun sales(): SalesDao
 
     companion object {
         internal val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -185,6 +186,103 @@ abstract class AkSaleDatabase : RoomDatabase() {
             }
         }
 
+        internal val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS sales (
+                        id TEXT NOT NULL PRIMARY KEY,
+                        shopId TEXT NOT NULL,
+                        receiptNumber TEXT NOT NULL,
+                        currencyCode TEXT NOT NULL,
+                        subtotalMinor INTEGER NOT NULL,
+                        discountMinor INTEGER NOT NULL,
+                        totalMinor INTEGER NOT NULL,
+                        tenderedMinor INTEGER NOT NULL,
+                        changeMinor INTEGER NOT NULL,
+                        balanceDueMinor INTEGER NOT NULL,
+                        status TEXT NOT NULL,
+                        customerId TEXT,
+                        createdAtMillis INTEGER NOT NULL,
+                        createdByUid TEXT NOT NULL,
+                        requestFingerprint TEXT NOT NULL
+                    )
+                """.trimIndent())
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_sales_shopId_receiptNumber ON sales(shopId, receiptNumber)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_sales_shopId_createdAtMillis ON sales(shopId, createdAtMillis)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_sales_shopId_customerId_createdAtMillis ON sales(shopId, customerId, createdAtMillis)")
+
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS sale_lines (
+                        id TEXT NOT NULL PRIMARY KEY,
+                        saleId TEXT NOT NULL,
+                        shopId TEXT NOT NULL,
+                        productId TEXT NOT NULL,
+                        skuSnapshot TEXT NOT NULL,
+                        nameSnapshot TEXT NOT NULL,
+                        unit TEXT NOT NULL,
+                        currencyCode TEXT NOT NULL,
+                        quantityMilli INTEGER NOT NULL,
+                        unitPriceMinor INTEGER NOT NULL,
+                        lineTotalMinor INTEGER NOT NULL,
+                        priceType TEXT NOT NULL,
+                        createdAtMillis INTEGER NOT NULL
+                    )
+                """.trimIndent())
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_sale_lines_shopId_saleId ON sale_lines(shopId, saleId)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_sale_lines_shopId_productId_createdAtMillis ON sale_lines(shopId, productId, createdAtMillis)")
+
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS sale_payments (
+                        id TEXT NOT NULL PRIMARY KEY,
+                        saleId TEXT NOT NULL,
+                        shopId TEXT NOT NULL,
+                        tenderType TEXT NOT NULL,
+                        amountMinor INTEGER NOT NULL,
+                        reference TEXT NOT NULL,
+                        createdAtMillis INTEGER NOT NULL,
+                        createdByUid TEXT NOT NULL
+                    )
+                """.trimIndent())
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_sale_payments_shopId_saleId ON sale_payments(shopId, saleId)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_sale_payments_shopId_createdAtMillis ON sale_payments(shopId, createdAtMillis)")
+
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS stock_movements (
+                        id TEXT NOT NULL PRIMARY KEY,
+                        shopId TEXT NOT NULL,
+                        productId TEXT NOT NULL,
+                        sourceType TEXT NOT NULL,
+                        sourceId TEXT NOT NULL,
+                        quantityDeltaMilli INTEGER NOT NULL,
+                        balanceAfterMilli INTEGER NOT NULL,
+                        reason TEXT NOT NULL,
+                        createdAtMillis INTEGER NOT NULL,
+                        createdByUid TEXT NOT NULL
+                    )
+                """.trimIndent())
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_stock_movements_shopId_productId_createdAtMillis ON stock_movements(shopId, productId, createdAtMillis)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_stock_movements_shopId_sourceType_sourceId ON stock_movements(shopId, sourceType, sourceId)")
+
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS customer_ledger (
+                        id TEXT NOT NULL PRIMARY KEY,
+                        shopId TEXT NOT NULL,
+                        customerId TEXT NOT NULL,
+                        sourceType TEXT NOT NULL,
+                        sourceId TEXT NOT NULL,
+                        entryType TEXT NOT NULL,
+                        currencyCode TEXT NOT NULL,
+                        debitMinor INTEGER NOT NULL,
+                        creditMinor INTEGER NOT NULL,
+                        createdAtMillis INTEGER NOT NULL,
+                        createdByUid TEXT NOT NULL
+                    )
+                """.trimIndent())
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_customer_ledger_shopId_customerId_createdAtMillis ON customer_ledger(shopId, customerId, createdAtMillis)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_customer_ledger_shopId_sourceType_sourceId ON customer_ledger(shopId, sourceType, sourceId)")
+            }
+        }
+
         @Volatile private var instance: AkSaleDatabase? = null
 
         fun get(context: Context): AkSaleDatabase =
@@ -194,7 +292,7 @@ abstract class AkSaleDatabase : RoomDatabase() {
                     AkSaleDatabase::class.java,
                     "ak-sale-native.db"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                     .build()
                     .also { instance = it }
             }

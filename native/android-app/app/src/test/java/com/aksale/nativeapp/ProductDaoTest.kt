@@ -97,6 +97,8 @@ class ProductNumberParsingTest {
         assertEquals(150000L, parseMmk("150,000"))
         assertNull(parseMmk("-100"))
         assertNull(parseMmk("150.50"))
+        assertNull(parseMmk("1,5"))
+        assertNull(parseMmk("12,34"))
         assertNull(parseMmk("abc"))
     }
 
@@ -105,6 +107,10 @@ class ProductNumberParsingTest {
         assertEquals(12345L, parseMilli("12.345"))
         assertEquals(1000L, parseMilli("1"))
         assertEquals(1L, parseMilli("0.001"))
+        assertEquals(12345600L, parseMilli("12,345.600"))
+        assertNull(parseMilli("1,5"))
+        assertNull(parseMilli("12."))
+        assertNull(parseMilli("."))
         assertEquals("12.345", formatMilli(12345L))
         assertEquals("1", formatMilli(1000L))
     }

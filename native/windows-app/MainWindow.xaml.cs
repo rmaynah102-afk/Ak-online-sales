@@ -18,7 +18,6 @@ public sealed partial class MainWindow : Window
     {
         InitializeComponent();
         ProductList.ItemsSource = _products;
-        Loaded += MainWindow_Loaded;
         Closed += (_, _) => _searchCancellation?.Cancel();
     }
 

@@ -139,25 +139,54 @@ jobs:
           AK_RELEASE_KEY_ALIAS: ${{ secrets.AK_RELEASE_KEY_ALIAS }}
           AK_RELEASE_KEY_PASSWORD: ${{ secrets.AK_RELEASE_KEY_PASSWORD }}
         run: gradle -p native/android-app assembleRelease bundleRelease
-      - name: Generate signed Android release checksums
+      - name: Verify Android APK and AAB signatures and stage release files
         if: steps.release-signing.outputs.ready == 'true'
         run: |
-          cd native/android-app/app/build/outputs/apk/release
-          sha256sum app-release.apk > app-release.apk.sha256
-          cd ../../bundle/release
-          sha256sum app.aab > app.aab.sha256
+          set -euo pipefail
+          APK="native/android-app/app/build/outputs/apk/release/app-release.apk"
+          BUNDLE_ROOT="native/android-app/app/build/outputs/bundle/release"
+          AAB="$(find "$BUNDLE_ROOT" -maxdepth 1 -type f -name '*.aab' -print -quit)"
+          test -s "$APK"
+          test -n "$AAB" && test -s "$AAB"
+          APK_CERT_SHA1="$(keytool -printcert -jarfile "$APK" | awk '/SHA1:/{print $2; exit}' | tr -d ':' | tr '[:lower:]' '[:upper:]')"
+          EXPECTED_SHA1="$(python3 - <<'PY'
+          import json
+          from pathlib import Path
+          config=json.loads(Path("google-services.json").read_text())
+          gradle=Path("native/android-app/app/build.gradle.kts").read_text()
+          line=next(line.strip() for line in gradle.splitlines() if line.strip().startswith('applicationId = "'))
+          package_name=line.split('"')[1]
+          client=next(x for x in config["client"] if x.get("client_info",{}).get("android_client_info",{}).get("package_name")==package_name)
+          oauth=next(x for x in client.get("oauth_client",[]) if x.get("client_type")==1)
+          print(oauth["android_info"]["certificate_hash"].replace(":","").upper())
+          PY
+          )"
+          if [ -z "$APK_CERT_SHA1" ] || [ "$APK_CERT_SHA1" != "$EXPECTED_SHA1" ]; then
+            echo "::error::Signed APK certificate does not match the Firebase Android OAuth certificate."
+            exit 1
+          fi
+          jarsigner -verify "$AAB" >/dev/null
+          mkdir -p native/release-artifacts
+          cp "$APK" native/release-artifacts/AK-Sale-Native-3.0.0.apk
+          cp "$AAB" native/release-artifacts/AK-Sale-Native-3.0.0.aab
+          cd native/release-artifacts
+          sha256sum AK-Sale-Native-3.0.0.apk AK-Sale-Native-3.0.0.aab > SHA256SUMS.txt
+          cd ../..
+          rm -f native/android-app/app/ak-release.keystore
       - name: Upload signed Android release candidate
         if: steps.release-signing.outputs.ready == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: ak-sale-native-android-signed-release-candidate
           path: |
-            native/android-app/app/build/outputs/apk/release/app-release.apk
-            native/android-app/app/build/outputs/apk/release/app-release.apk.sha256
-            native/android-app/app/build/outputs/bundle/release/app.aab
-            native/android-app/app/build/outputs/bundle/release/app.aab.sha256
+            native/release-artifacts/AK-Sale-Native-3.0.0.apk
+            native/release-artifacts/AK-Sale-Native-3.0.0.aab
+            native/release-artifacts/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 30
+      - name: Remove Android release signing key
+        if: always()
+        run: rm -f native/android-app/app/ak-release.keystore
       - name: Remove Android release signing key
         if: always()
         run: rm -f native/android-app/app/ak-release.keystore

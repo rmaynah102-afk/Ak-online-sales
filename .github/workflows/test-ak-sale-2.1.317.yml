@@ -14,6 +14,7 @@ on:
       - "storage.rules"
       - "tests/firestore/**"
       - ".github/workflows/test-ak-sale-2.1.317.yml"
+      - ".github/workflows/release-ak-sale-native.yml"
       - ".github/workflows/build-ak-sale-pos-v2-apk.yml"
       - ".github/workflows/build-ak-sale-pos-v2-apk.yml"
   workflow_dispatch:
@@ -52,6 +53,35 @@ jobs:
           console.log('Checking', blocks.length, 'inline script blocks');
           NODE
           node --check "$(node -p "require('node:os').tmpdir() + '/ak-sale-inline-check.js'")"
+      - name: Validate Native 3.0.0 public release safety gate
+        run: |
+          ruby -e 'require "yaml"; YAML.load_file(".github/workflows/release-ak-sale-native.yml"); puts "Native release workflow YAML syntax passed."'
+          node <<'NODE'
+          const fs = require('node:fs');
+          const yml = fs.readFileSync('.github/workflows/release-ak-sale-native.yml', 'utf8');
+          const required = [
+            'workflow_dispatch:',
+            'confirm_public_release:',
+            "vars.AK_NATIVE_PUBLIC_RELEASE_APPROVED == 'true'",
+            'Test AK Sale Professional 2.1.317',
+            'Test and Deploy AK Sale Firebase Rules and Indexes',
+            'Build AK Sale Native Android Preview',
+            'Build AK Sale Native Windows Preview',
+            'ak-sale-native-android-signed-release-candidate',
+            'ak-sale-native-windows-signed-release-candidate',
+            'apksigner verify --verbose',
+            'jarsigner -verify',
+            'gh release create',
+            'v3.0.0-native-'
+          ];
+          for (const token of required) {
+            if (!yml.includes(token)) throw new Error('Native public release gate is missing: ' + token);
+          }
+          if (!yml.includes('contents: write') || !yml.includes('actions: read')) {
+            throw new Error('Native release workflow requires explicit minimal GitHub release permissions.');
+          }
+          console.log('Native 3.0.0 release requires explicit approval, same-commit test success and signed Android/Windows candidates.');
+          NODE
       - name: Verify Spark-only Google sign-in, owner provisioning and staff control
         run: |
           node <<'NODE'

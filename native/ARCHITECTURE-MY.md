@@ -93,11 +93,11 @@ Gate: independent Windows installer, update/signing, backup/restore, 50-shop pil
 - Myanmar text cannot be assumed to exist in a printer's resident font. Render the full receipt (including Burmese glyphs, logo, QR and barcode) to a monochrome bitmap and send raster data; verify line width, darkness, paper feed and cutter per printer model.
 - Evaluate open-source library license, maintenance, Android API compatibility, USB behavior and image output before adopting. No printer library has been integrated into the Native preview yet.
 
-## 8. Verified Build Baseline (2026-12-22)
+## 8. Verified Build Baseline (2026-12-23)
 
-- Android Native: API 37, AGP 9.1.1, Gradle 9.3.1, Kotlin Compose 2.2.10, KSP 2.3.4, Room 2.8.5. Room DAO, v1→v3 migration, numeric parser, transactional Outbox, duplicate rollback tests, Debug APK build and SHA-256 artifact passed in CI run 51019330453 (artifact 17529879217). Latest Android search-debounce revision has a separate CI run pending.
-- Windows Native: .NET 10 LTS, WinUI 3, Windows App SDK 2.7.2 and SQLite. Tenant/catalog tests, build, self-contained x64 publish, checksum and artifact upload passed in CI run 51019346193 (artifact 17530656375). It is unsigned and unpackaged, not a customer installer.
-- Existing 2.1.317 source/security, Firestore Rules emulator and Cloudflare Worker tests passed in latest PR-head CI run 51019466319.
+- Android Native: API 37, AGP 9.1.1, Gradle 9.3.1, Kotlin Compose plugin 2.4.20, KSP 2.3.16, Room 2.8.5. Room/numeric unit tests, Debug APK build, checksum and artifact upload passed in CI run 51128870350 (artifact 17577790687; APK SHA-256 `6053d66310477dbd3312a84706cd762abcdb0c75b86ec485e2eac585a5af13a1`). Real device testing, Firebase registration and release signing remain incomplete.
+- Windows Native: .NET 10 LTS, WinUI 3, Windows App SDK 2.7.2 and SQLite. SQLite tests, build, self-contained x64 publish, 523-file checksum verification and artifact upload passed in CI run 51128870648 (artifact 17577717247). It remains unsigned and unpackaged, not a customer installer.
+- Existing 2.1.317 source/security, Firestore Rules emulator and Cloudflare Worker tests are a separate regression gate; the two native build runs above did not execute that legacy regression suite.
 
 ## 9. External Research References
 

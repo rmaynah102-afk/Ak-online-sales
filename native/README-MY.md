@@ -2,7 +2,7 @@
 
 ## လက်ရှိအခြေအနေ
 
-`native/android-app` သည် သီးခြား Android Native (Kotlin + Jetpack Compose) စမ်းသပ်တည်ဆောက်မှုဖြစ်သည်။ `v2/index.html` / Capacitor APK 2.1.317 ကို အစားမထိုးသေးပါ။ လက်ရှိ APK ၏ Login နှင့် POS ကို မပြောင်းဘဲ Native app ကို သီးခြားတည်ဆောက်စမ်းသပ်မည်။
+`native/android-app` သည် Android Native (Kotlin + Jetpack Compose) ဖြစ်ပြီး `native/windows-app` သည် Windows Native (C# + WinUI 3) သီးခြား Preview projects ဖြစ်သည်။ `v2/index.html` / Capacitor APK 2.1.317 ကို အစားမထိုးသေးပါ။ လက်ရှိ APK ၏ Login နှင့် POS ကို မပြောင်းဘဲ Native နှစ်မျိုးလုံးကို သီးခြားတည်ဆောက်စမ်းသပ်နေသည်။
 
 ပထမဆုံး Native preview တွင် -
 - Room / SQLite local database
@@ -18,6 +18,22 @@ Native catalog preview ကို local-only `LOCAL_PREVIEW_ONLY` shop ID ဖြ�
 
 Architecture decisions နှင့် Build Gates ကို `native/ARCHITECTURE-MY.md` တွင် မှတ်တမ်းတင်ထားသည်။
 
+## CI တွင်အောင်မြင်ထားသော Native Preview အပိုင်းများ (2026-12-22)
+
+Android Native:
+- API 37 / Android 17 target; AGP 9.1.1, Gradle 9.3.1, Kotlin Compose 2.2.10, KSP 2.3.4, Room 2.8.5.
+- Room CRUD, shop-scoped unique SKU, search 200 cap, MMK integer နှင့် milli-unit quantity.
+- DAO tests (duplicate SKU, tenant scoping, name/barcode/category search, archive/restore, 200 results) နှင့် number parsing tests PASS.
+- Debug APK + SHA-256 artifact: CI run 51014865795.
+
+Windows Native:
+- .NET 10 LTS + WinUI 3 + Windows App SDK 2.7.2 + SQLite.
+- Local Product Catalog add/edit/archive/restore, shop-scoped SKU search, MMK/quantity precision.
+- Self-contained x64 Windows Preview publish + SHA-256 artifact: CI run 51015846652.
+- Windows Preview သည် unsigned/unpackaged build ဖြစ်ပြီး production installer မဟုတ်ပါ။
+
+Legacy 2.1.317 POS regression နှင့် source/security CI သည် လက်ရှိ PR head အတွက် run 51015846639 တွင် PASS ဖြစ်သည်။
+
 ## မပြီးသေးသောအရာများ
 
 ဤ preview ကို production POS သို့မဟုတ် ဆိုင် 50 အတွက် ဖြန့်ချိနိုင်သော APK ဟု မသတ်မှတ်ရ။ အောက်ပါအရာများ မပါသေးပါ -
@@ -28,7 +44,8 @@ Architecture decisions နှင့် Build Gates ကို `native/ARCHITECTUR
 - Bluetooth / Wi-Fi / USB ESC-POS printer integration
 - Camera barcode scanning
 - Product photo object storage migration
-- Windows Native app
+- Native Windows အတွက် Firebase login/cloud sync, sales/purchases/ledger, printer and barcode modules
+- Signed MSIX/installer, update service and backup/restore on Windows
 
 ## တည်ဆောက်မှုစည်းမျဉ်း
 
@@ -38,7 +55,7 @@ Architecture decisions နှင့် Build Gates ကို `native/ARCHITECTUR
 4. Product, sale, purchase, stock movement တို့ကို transaction များဖြင့် သိမ်းပြီး stock balance ကို ledger နှင့် reconcile လုပ်နိုင်ရမည်။
 5. Firestore/R2/Worker binding မတပ်ဆင်ရသေးဘဲ cloud photo upload သို့မဟုတ် production endpoint ဖွင့်မထားရ။
 6. Android build, unit tests, emulator tests နှင့် physical printer/device tests အောင်မြင်မှသာ release candidate သတ်မှတ်။
-7. Windows Native client ကို .NET 8/WinUI 3 သီးခြား project အဖြစ် တည်ဆောက်ပြီး backend contract တူညီစေရမည်။
+7. Windows Native client ကို .NET 10 LTS / WinUI 3 သီးခြား project အဖြစ် စတင်ထားသည်။ Android နှင့် တူညီသော backend contract ကို Cloud ချိတ်မီ integration tests ဖြင့်အတည်ပြုရမည်။
 
 ## အဆင့်လိုက် ဆောင်ရွက်ရန်
 
@@ -47,4 +64,4 @@ Architecture decisions နှင့် Build Gates ကို `native/ARCHITECTUR
 - C: Product data import/export နှင့် offline sync protocol ကို emulator tests ဖြင့် စစ်ရန်။
 - D: Sales/purchases/stock/receipt transaction modules တည်ဆောက်ရန်။
 - E: Printer and barcode hardware integration tests.
-- F: Windows Native client, shared API contract, 50-shop beta rollout and monitoring.
+- F: Windows cloud/auth integration, signed installer/update, shared API contract, 50-shop beta rollout and monitoring.

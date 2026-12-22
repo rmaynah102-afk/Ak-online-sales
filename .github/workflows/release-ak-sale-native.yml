@@ -78,8 +78,6 @@ jobs:
             --dir release-candidate/windows
 
       - name: Verify Android signatures and stage public distribution files
-        env:
-          ANDROID_HOME: ${{ env.ANDROID_HOME }}
         run: |
           set -euo pipefail
           APK="$(find release-candidate/android -type f -name 'AK-Sale-Native-3.0.0.apk' -print -quit)"

@@ -94,10 +94,56 @@ jobs:
             Get-FileHash -Algorithm SHA256 |
             ForEach-Object { "$($_.Hash.ToLower())  $($_.Path)" } |
             Set-Content native/windows-app/publish/SHA256SUMS.txt
-      - name: Upload Native Windows preview
+      - name: Build per-user Windows setup installer
+        shell: pwsh
+        run: |
+          choco install innosetup --no-progress -y
+          $compiler = Get-Command ISCC.exe -ErrorAction SilentlyContinue
+          if (-not $compiler) { $compiler = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" }
+          if (-not (Test-Path $compiler.Source -ErrorAction SilentlyContinue) -and -not (Test-Path $compiler)) {
+            throw "Inno Setup compiler ISCC.exe was not installed."
+          }
+          & $compiler /Qp "native/windows-app/installer/AKSale.Native.Windows.iss"
+          if ($LASTEXITCODE -ne 0) { throw "Windows setup installer build failed." }
+      - name: Sign and verify Windows setup installer
+        if: steps.windows-signing.outputs.ready == 'true'
+        env:
+          AK_WINDOWS_SIGNING_PFX_BASE64: ${{ secrets.AK_WINDOWS_SIGNING_PFX_BASE64 }}
+          AK_WINDOWS_SIGNING_PFX_PASSWORD: ${{ secrets.AK_WINDOWS_SIGNING_PFX_PASSWORD }}
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $pfx = Join-Path $env:RUNNER_TEMP "ak-sale-installer-signing.pfx"
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:AK_WINDOWS_SIGNING_PFX_BASE64))
+          try {
+            $signtool = Get-ChildItem "$env:ProgramFiles(x86)\Windows Kits\10\bin" -Filter signtool.exe -Recurse |
+              Where-Object { $_.FullName -match "\\x64\\signtool.exe$" } |
+              Sort-Object FullName -Descending | Select-Object -First 1
+            if (-not $signtool) { throw "Windows SDK signtool.exe was not found." }
+            $installer = "artifacts/windows/AK-Sale-Native-Windows-Setup-x64.exe"
+            if (-not (Test-Path $installer)) { throw "Windows setup installer output is missing." }
+            & $signtool.FullName sign /fd SHA256 /f $pfx /p $env:AK_WINDOWS_SIGNING_PFX_PASSWORD /tr http://timestamp.digicert.com /td SHA256 $installer
+            if ($LASTEXITCODE -ne 0) { throw "Windows setup installer signing failed." }
+            & $signtool.FullName verify /pa /all /v $installer
+            if ($LASTEXITCODE -ne 0) { throw "Windows setup installer signature verification failed." }
+            Write-Host "Windows setup installer signed and verified."
+          }
+          finally {
+            Remove-Item $pfx -Force -ErrorAction SilentlyContinue
+          }
+      - name: Generate Windows installer checksum
+        shell: pwsh
+        run: |
+          $installer = "artifacts/windows/AK-Sale-Native-Windows-Setup-x64.exe"
+          $hash = (Get-FileHash $installer -Algorithm SHA256).Hash.ToLower()
+          "$hash  AK-Sale-Native-Windows-Setup-x64.exe" |
+            Set-Content "artifacts/windows/SHA256SUMS.txt"
+      - name: Upload Native Windows installer and application
         uses: actions/upload-artifact@v4
         with:
-          name: ak-sale-native-windows-preview
-          path: native/windows-app/publish/**
+          name: ${{ steps.windows-signing.outputs.ready == 'true' && 'ak-sale-native-windows-signed-release-candidate' || 'ak-sale-native-windows-preview' }}
+          path: |
+            native/windows-app/publish/**
+            artifacts/windows/**
           if-no-files-found: error
           retention-days: 30

@@ -46,6 +46,17 @@ async function seedPrivateData(uid) {
   });
 }
 
+function shopAuthContext(uid, claims = {}) {
+  const firebaseClaims = claims.firebase || {};
+  return testEnv.authenticatedContext(uid, {
+    ...claims,
+    firebase: {
+      ...firebaseClaims,
+      sign_in_provider: firebaseClaims.sign_in_provider || "google.com",
+    },
+  });
+}
+
 describe('AK Sale Firestore security baseline', function () {
   this.timeout(30000);
 
@@ -75,7 +86,7 @@ describe('AK Sale Firestore security baseline', function () {
     await testEnv.withSecurityRulesDisabled(async context => {
       await setDoc(doc(context.firestore(), 'shops/shop-a/pos/sales/records/sale-1'), sale);
     });
-    const ownerDb = testEnv.authenticatedContext('shop-a', {
+    const ownerDb = shopAuthContext('shop-a', {
       email: 'shop-a@example.com', email_verified: true,
     }).firestore();
     const tokenHash = 'a'.repeat(64);
@@ -101,7 +112,7 @@ describe('AK Sale Firestore security baseline', function () {
         subtotal: 10000, total: 10000, paid: 10000, due: 0, createdAt: Timestamp.now(),
       });
     });
-    const ownerDb = testEnv.authenticatedContext('shop-a', {
+    const ownerDb = shopAuthContext('shop-a', {
       email: 'shop-a@example.com', email_verified: true,
     }).firestore();
     await assertFails(setDoc(doc(ownerDb, 'publicInvoices', 'b'.repeat(64)), {
@@ -131,7 +142,7 @@ describe('AK Sale Firestore security baseline', function () {
   });
 
   it('allows an authenticated user to check their own missing staff membership', async () => {
-    const db = testEnv.authenticatedContext('new-user', {
+    const db = shopAuthContext('new-user', {
       email: 'new-user@example.com', email_verified: true,
     }).firestore();
     await assertSucceeds(getDoc(doc(db, 'shopMembers', 'new-user')));
@@ -147,7 +158,7 @@ describe('AK Sale Firestore security baseline', function () {
   it('allows an active licensed shop owner to access their own private POS data', async () => {
     await seedLicense('shop-a');
     await seedPrivateData('shop-a');
-    const db = testEnv.authenticatedContext('shop-a', {
+    const db = shopAuthContext('shop-a', {
       email: 'shop-a@example.com',
       email_verified: true,
     }).firestore();
@@ -157,6 +168,38 @@ describe('AK Sale Firestore security baseline', function () {
       marker: 'shop-a',
       updatedAt: Timestamp.now(),
     }));
+  });
+
+  it('requires Google verification for owner-level access but preserves Merchant Code staff access', async () => {
+    await seedLicense('shop-a');
+    await testEnv.withSecurityRulesDisabled(async context => {
+      const db = context.firestore();
+      await setDoc(doc(db, 'shops', 'shop-a', 'pos', 'products', 'records', 'p1'), {
+        name: 'Cable', sku: 'C-001', stock: 4, retail: 1000, wholesale: 900,
+      });
+      await setDoc(doc(db, 'shopMembers', 'staff-a'), {
+        shopId: 'shop-a', role: 'cashier', status: 'active',
+        email: 'staff.a1b2c3d4e5f6@akstaff.app', merchantStaff: true,
+      });
+    });
+
+    const googleOwner = shopAuthContext('shop-a', {
+      email: 'shop-a@example.com', email_verified: true,
+      firebase: { sign_in_provider: 'google.com' },
+    }).firestore();
+    await assertSucceeds(getDoc(doc(googleOwner, 'shops', 'shop-a', 'pos', 'products', 'records', 'p1')));
+
+    const passwordOwner = shopAuthContext('shop-a', {
+      email: 'shop-a@example.com', email_verified: true,
+      firebase: { sign_in_provider: 'password' },
+    }).firestore();
+    await assertFails(getDoc(doc(passwordOwner, 'shops', 'shop-a', 'pos', 'products', 'records', 'p1')));
+
+    const merchantStaff = shopAuthContext('staff-a', {
+      email: 'staff.a1b2c3d4e5f6@akstaff.app', email_verified: true,
+      firebase: { sign_in_provider: 'password' },
+    }).firestore();
+    await assertSucceeds(getDoc(doc(merchantStaff, 'shops', 'shop-a', 'pos', 'products', 'records', 'p1')));
   });
 
   it('denies access when the shop license is expired', async () => {
@@ -172,7 +215,7 @@ describe('AK Sale Firestore security baseline', function () {
       });
     });
 
-    const db = testEnv.authenticatedContext('shop-a', {
+    const db = shopAuthContext('shop-a', {
       email: 'shop-a@example.com',
       email_verified: true,
     }).firestore();
@@ -183,7 +226,7 @@ describe('AK Sale Firestore security baseline', function () {
     await seedLicense('shop-a');
     await seedLicense('shop-b');
     await seedPrivateData('shop-b');
-    const db = testEnv.authenticatedContext('shop-a', {
+    const db = shopAuthContext('shop-a', {
       email: 'shop-a@example.com',
       email_verified: true,
     }).firestore();
@@ -191,7 +234,7 @@ describe('AK Sale Firestore security baseline', function () {
   });
 
   it('prevents a customer from issuing or changing their own license', async () => {
-    const db = testEnv.authenticatedContext('shop-a', {
+    const db = shopAuthContext('shop-a', {
       email: 'shop-a@example.com',
       email_verified: true,
     }).firestore();
@@ -205,7 +248,7 @@ describe('AK Sale Firestore security baseline', function () {
   });
 
   it('requires a verified Gmail before creating a subscription access request', async () => {
-    const unverified = testEnv.authenticatedContext('shop-a', {
+    const unverified = shopAuthContext('shop-a', {
       email: 'shop-a@example.com', email_verified: false,
     }).firestore();
     const requestData = {
@@ -213,7 +256,7 @@ describe('AK Sale Firestore security baseline', function () {
       createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
     };
     await assertFails(setDoc(doc(unverified, 'subscriptionAccessRequests', 'shop-a'), requestData));
-    const verified = testEnv.authenticatedContext('shop-b', {
+    const verified = shopAuthContext('shop-b', {
       email: 'shop-b@example.com', email_verified: true,
     }).firestore();
     await assertSucceeds(setDoc(doc(verified, 'subscriptionAccessRequests', 'shop-b'), {
@@ -222,7 +265,7 @@ describe('AK Sale Firestore security baseline', function () {
   });
 
   it('denies Platform Owner privileges when the verified email is not authenticated with Google', async () => {
-    const passwordOwner = testEnv.authenticatedContext('platform-owner-password', {
+    const passwordOwner = shopAuthContext('platform-owner-password', {
       email: 'painglin102@gmail.com', email_verified: true,
       firebase: { sign_in_provider: 'password' },
     }).firestore();
@@ -232,7 +275,7 @@ describe('AK Sale Firestore security baseline', function () {
   });
 
   it('allows the Platform Owner to suspend and reactivate owner-managed licenses with an atomic capacity update', async () => {
-    const ownerDb = testEnv.authenticatedContext('platform-owner-uid', {
+    const ownerDb = shopAuthContext('platform-owner-uid', {
       email: 'painglin102@gmail.com', email_verified: true,
       firebase: { sign_in_provider: 'google.com' },
     }).firestore();
@@ -267,7 +310,7 @@ describe('AK Sale Firestore security baseline', function () {
       email:'changed@example.com',updatedAt:serverTimestamp()
     },{merge:true}));
 
-    const shopDb = testEnv.authenticatedContext('google-shop-a', {
+    const shopDb = shopAuthContext('google-shop-a', {
       email: 'shop-a@example.com', email_verified: true,
       firebase: { sign_in_provider: 'google.com' },
     }).firestore();
@@ -277,7 +320,7 @@ describe('AK Sale Firestore security baseline', function () {
   });
 
   it('allows the Platform Owner to renew a suspended license and atomically restore active capacity', async () => {
-    const ownerDb = testEnv.authenticatedContext('platform-owner-uid', {
+    const ownerDb = shopAuthContext('platform-owner-uid', {
       email: 'painglin102@gmail.com', email_verified: true,
       firebase: { sign_in_provider: 'google.com' },
     }).firestore();
@@ -301,7 +344,7 @@ describe('AK Sale Firestore security baseline', function () {
   });
 
   it('allows the Platform Owner to issue a license with an atomic capacity increment', async () => {
-    const db = testEnv.authenticatedContext('platform-owner-uid', {
+    const db = shopAuthContext('platform-owner-uid', {
       email: 'painglin102@gmail.com',
       email_verified: true,
       firebase: { sign_in_provider: 'google.com' },
@@ -323,7 +366,7 @@ describe('AK Sale Firestore security baseline', function () {
   });
 
   it('enforces the 50-shop Free Beta capacity and rejects a 51st shop or counter-only increment', async () => {
-    const db = testEnv.authenticatedContext('platform-owner-uid', {
+    const db = shopAuthContext('platform-owner-uid', {
       email: 'painglin102@gmail.com', email_verified: true,
       firebase: { sign_in_provider: 'google.com' },
     }).firestore();
@@ -345,7 +388,7 @@ describe('AK Sale Firestore security baseline', function () {
   });
 
   it('allows the verified Platform Owner to invite one shop Gmail without a second owner Gmail', async () => {
-    const ownerDb = testEnv.authenticatedContext('platform-owner-uid', {
+    const ownerDb = shopAuthContext('platform-owner-uid', {
       email: 'painglin102@gmail.com', email_verified: true,
       firebase: { sign_in_provider: 'google.com' },
     }).firestore();
@@ -366,7 +409,7 @@ describe('AK Sale Firestore security baseline', function () {
     }));
     await assertSucceeds(getDoc(invite));
     await assertSucceeds(getDocs(collection(ownerDb, 'pendingOwnerInvites')));
-    const stranger = testEnv.authenticatedContext('stranger', {
+    const stranger = shopAuthContext('stranger', {
       email: 'stranger@example.com', email_verified: true,
       firebase: { sign_in_provider: 'google.com' },
     }).firestore();
@@ -383,7 +426,7 @@ describe('AK Sale Firestore security baseline', function () {
       await setDoc(doc(context.firestore(),'shopMembers','manager-a'),{shopId:'shop-a',role:'manager',status:'active',merchantStaff:true});
       await setDoc(doc(context.firestore(),'shopMembers','cashier-a'),{shopId:'shop-a',role:'cashier',status:'active',merchantStaff:true});
     });
-    const manager=testEnv.authenticatedContext('manager-a',{email:'manager-a@akstaff.app',email_verified:true}).firestore();
+    const manager=shopAuthContext('manager-a',{email:'manager-a@akstaff.app',email_verified:true}).firestore();
     await assertSucceeds(setDoc(doc(manager,'shops','shop-a','pos','settings','records','shopProfile'),{
       shopName:'Test Shop',address:'Mandalay',phone:'09',currencyCode:'MMK',currencyLocked:true,
       logoDataUrl:'data:image/jpeg;base64,Zm9v'
@@ -394,7 +437,7 @@ describe('AK Sale Firestore security baseline', function () {
     await assertFails(setDoc(doc(manager,'shops','shop-a','pos','settings','records','shopProfile'),{
       shopName:'Test Shop',logoDataUrl:'data:image/jpeg;base64,'+'A'.repeat(220001)
     },{merge:true}));
-    const cashier=testEnv.authenticatedContext('cashier-a',{email:'cashier-a@akstaff.app',email_verified:true}).firestore();
+    const cashier=shopAuthContext('cashier-a',{email:'cashier-a@akstaff.app',email_verified:true}).firestore();
     await assertSucceeds(getDoc(doc(cashier,'shops','shop-a','pos','settings','records','shopProfile')));
     await assertFails(setDoc(doc(cashier,'shops','shop-a','pos','settings','records','shopProfile'),{shopName:'No edit'}));
   });
@@ -405,14 +448,14 @@ describe('AK Sale Firestore security baseline', function () {
       await setDoc(doc(context.firestore(),'shopMembers','manager-a'),{shopId:'shop-a',role:'manager',status:'active',merchantStaff:true});
       await setDoc(doc(context.firestore(),'shopMembers','cashier-a'),{shopId:'shop-a',role:'cashier',status:'active',merchantStaff:true});
     });
-    const manager=testEnv.authenticatedContext('manager-a',{email:'manager-a@akstaff.app',email_verified:true}).firestore();
+    const manager=shopAuthContext('manager-a',{email:'manager-a@akstaff.app',email_verified:true}).firestore();
     const branch=doc(manager,'shops','shop-a','branches','BR01');
     await assertSucceeds(setDoc(branch,{
       code:'BR01',name:'Branch One',address:'Mandalay',phone:'09',status:'active',
       isPrimary:false,createdAt:serverTimestamp(),updatedAt:serverTimestamp(),createdBy:'manager-a'
     }));
     await assertSucceeds(setDoc(branch,{name:'Branch Updated',address:'Yangon',phone:'09',updatedAt:serverTimestamp(),updatedBy:'manager-a'},{merge:true}));
-    const cashier=testEnv.authenticatedContext('cashier-a',{email:'cashier-a@akstaff.app',email_verified:true}).firestore();
+    const cashier=shopAuthContext('cashier-a',{email:'cashier-a@akstaff.app',email_verified:true}).firestore();
     await assertFails(getDoc(doc(cashier,'shops','shop-a','branches','BR01')));
     await assertFails(setDoc(doc(cashier,'shops','shop-a','branches','BR02'),{
       code:'BR02',name:'No Access',address:'',phone:'',status:'active',isPrimary:false,
@@ -428,7 +471,7 @@ describe('AK Sale Firestore security baseline', function () {
       });
     });
 
-    const db = testEnv.authenticatedContext('shop-a', {
+    const db = shopAuthContext('shop-a', {
       email: 'shop-a@example.com',
       email_verified: true,
     }).firestore();
@@ -448,7 +491,7 @@ describe('AK Sale Firestore security baseline', function () {
   }
 
   async function claimInvite(staffUid, email, shopId, code, slot = 1, role = 'cashier') {
-    const db = testEnv.authenticatedContext(staffUid, {
+    const db = shopAuthContext(staffUid, {
       email, email_verified: true,
     }).firestore();
     const slotId = shopId + '_' + slot;
@@ -469,14 +512,14 @@ describe('AK Sale Firestore security baseline', function () {
 
   it('allows a shop owner to create and advance workspace revision metadata only', async () => {
     await seedLicense('shop-a');
-    const ownerDb = testEnv.authenticatedContext('shop-a', {
+    const ownerDb = shopAuthContext('shop-a', {
       email: 'shop-a@example.com', email_verified: true,
     }).firestore();
     const meta = doc(ownerDb, 'shops', 'shop-a', 'workspace', 'current');
     await assertSucceeds(setDoc(meta, { revision: 1, updatedAt: serverTimestamp() }));
     await assertSucceeds(setDoc(meta, { revision: 2, updatedAt: serverTimestamp() }));
     await assertFails(setDoc(meta, { revision: 4, updatedAt: serverTimestamp() }));
-    const otherDb = testEnv.authenticatedContext('other-shop', {
+    const otherDb = shopAuthContext('other-shop', {
       email: 'other@example.com', email_verified: true,
     }).firestore();
     await assertFails(getDoc(doc(otherDb, 'shops', 'shop-a', 'workspace', 'current')));
@@ -484,7 +527,7 @@ describe('AK Sale Firestore security baseline', function () {
 
   it('allows a licensed shop owner to create an invite and a verified code holder to read it', async () => {
     await seedLicense('shop-a');
-    const ownerDb = testEnv.authenticatedContext('shop-a', {
+    const ownerDb = shopAuthContext('shop-a', {
       email: 'shop-a@example.com', email_verified: true,
     }).firestore();
     const inviteRef = doc(ownerDb, 'shopInvites', 'ABCDEF0123456789ABCDEF0123456789');
@@ -492,14 +535,14 @@ describe('AK Sale Firestore security baseline', function () {
       shopId: 'shop-a', role: 'cashier', email: 'staff-a@example.com', status: 'open',
       createdAt: serverTimestamp(), expiresAt: futureTimestamp(1), createdBy: 'shop-a',
     }));
-    const strangerDb = testEnv.authenticatedContext('random-user', {
+    const strangerDb = shopAuthContext('random-user', {
       email: 'random@example.com', email_verified: true,
     }).firestore();
     await assertFails(getDoc(doc(strangerDb, 'shopInvites', 'ABCDEF0123456789ABCDEF0123456789')));
   });
 
   it('rejects an unverified Platform Owner from creating staff invites', async () => {
-    const ownerDb = testEnv.authenticatedContext('platform-owner', {
+    const ownerDb = shopAuthContext('platform-owner', {
       email: 'painglin102@gmail.com', email_verified: false,
     }).firestore();
     const inviteRef = doc(ownerDb, 'shopInvites', 'FEDCBA9876543210FEDCBA9876543210');
@@ -538,7 +581,7 @@ describe('AK Sale Firestore security baseline', function () {
         createdBy: 'shop-a',
       });
     });
-    const staffDb = testEnv.authenticatedContext('staff-a', {
+    const staffDb = shopAuthContext('staff-a', {
       email: 'staff-a@example.com', email_verified: true,
     }).firestore();
     await assertFails(getDoc(doc(staffDb, 'shopInvites', 'EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE')));
@@ -593,7 +636,7 @@ describe('AK Sale Firestore security baseline', function () {
         });
       }
     });
-    const ownerDb = testEnv.authenticatedContext('shop-a', {
+    const ownerDb = shopAuthContext('shop-a', {
       email: 'shop-a@example.com', email_verified: true,
     }).firestore();
     await assertFails(setDoc(doc(ownerDb, 'shopInvites', 'FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF'), {
@@ -606,7 +649,7 @@ describe('AK Sale Firestore security baseline', function () {
     await seedLicense('shop-a');
     await seedLicense('shop-b');
     await seedInvite('shop-a', '0123456789ABCDEF0123456789ABCDEF');
-    const unverified = testEnv.authenticatedContext('staff-a', {
+    const unverified = shopAuthContext('staff-a', {
       email: 'staff-a@example.com', email_verified: false,
     }).firestore();
     await assertFails(setDoc(doc(unverified, 'shopMembers', 'staff-a'), {
@@ -635,11 +678,11 @@ describe('AK Sale Firestore security baseline', function () {
   it('allows the same shop-owner Google account to use two devices without a second Gmail', async () => {
     await seedLicense('shop-a');
     await seedPrivateData('shop-a');
-    const phoneA = testEnv.authenticatedContext('shop-a', {
+    const phoneA = shopAuthContext('shop-a', {
       email: 'shop-a@example.com', email_verified: true,
       firebase: { sign_in_provider: 'google.com' },
     }).firestore();
-    const phoneB = testEnv.authenticatedContext('shop-a', {
+    const phoneB = shopAuthContext('shop-a', {
       email: 'shop-a@example.com', email_verified: true,
       firebase: { sign_in_provider: 'google.com' },
     }).firestore();
@@ -655,11 +698,11 @@ describe('AK Sale Firestore security baseline', function () {
         total: 12000,
       });
     });
-    const phoneA = testEnv.authenticatedContext('staff-a', {
+    const phoneA = shopAuthContext('staff-a', {
       email: 'staff-a@example.com', email_verified: true,
       firebase: { sign_in_provider: 'google.com' },
     }).firestore();
-    const phoneB = testEnv.authenticatedContext('staff-a', {
+    const phoneB = shopAuthContext('staff-a', {
       email: 'staff-a@example.com', email_verified: true,
       firebase: { sign_in_provider: 'google.com' },
     }).firestore();
@@ -677,7 +720,7 @@ describe('AK Sale Firestore security baseline', function () {
         name: 'Hammer', retail: 5000,
       });
     });
-    const db = testEnv.authenticatedContext('cashier-a', {
+    const db = shopAuthContext('cashier-a', {
       email: 'cashier-a@example.com', email_verified: true,
     }).firestore();
     await assertSucceeds(getDoc(doc(db, 'shops', 'shop-a', 'pos', 'products', 'records', 'p1')));
@@ -704,10 +747,10 @@ describe('AK Sale Firestore security baseline', function () {
         cost: 15000, profit: 5000,
       });
     });
-    const cashier = testEnv.authenticatedContext('cashier-a', {
+    const cashier = shopAuthContext('cashier-a', {
       email: 'cashier-a@example.com', email_verified: true,
     }).firestore();
-    const manager = testEnv.authenticatedContext('manager-a', {
+    const manager = shopAuthContext('manager-a', {
       email: 'manager-a@example.com', email_verified: true,
     }).firestore();
     await assertSucceeds(getDoc(doc(cashier, 'shops', 'shop-a', 'pos', 'products', 'records', 'p1')));
@@ -725,7 +768,7 @@ describe('AK Sale Firestore security baseline', function () {
     await seedLicense('shop-a');
     await seedLicense('shop-b');
     await seedMember('manager-a', 'shop-a', 'manager');
-    const db = testEnv.authenticatedContext('manager-a', {
+    const db = shopAuthContext('manager-a', {
       email: 'manager-a@example.com', email_verified: true,
     }).firestore();
     await assertSucceeds(setDoc(doc(db, 'shops', 'shop-a', 'pos', 'products', 'records', 'p1'), { name: 'Hammer', stock: 0 }));
@@ -739,10 +782,10 @@ describe('AK Sale Firestore security baseline', function () {
     await seedLicense('shop-a');
     await seedMember('cashier-a', 'shop-a', 'cashier');
     await seedMember('manager-a', 'shop-a', 'manager');
-    const cashier = testEnv.authenticatedContext('cashier-a', {
+    const cashier = shopAuthContext('cashier-a', {
       email: 'cashier-a@example.com', email_verified: true,
     }).firestore();
-    const manager = testEnv.authenticatedContext('manager-a', {
+    const manager = shopAuthContext('manager-a', {
       email: 'manager-a@example.com', email_verified: true,
     }).firestore();
     const path = (db, name, id) => doc(db, 'shops', 'shop-a', 'pos', name, 'records', id);
@@ -770,10 +813,10 @@ describe('AK Sale Firestore security baseline', function () {
     await seedLicense('shop-b');
     await seedMember('cashier-a', 'shop-a', 'cashier');
     await seedMember('manager-a', 'shop-a', 'manager');
-    const cashier = testEnv.authenticatedContext('cashier-a', {
+    const cashier = shopAuthContext('cashier-a', {
       email: 'cashier-a@example.com', email_verified: true,
     }).firestore();
-    const manager = testEnv.authenticatedContext('manager-a', {
+    const manager = shopAuthContext('manager-a', {
       email: 'manager-a@example.com', email_verified: true,
     }).firestore();
     const report = {
@@ -810,7 +853,7 @@ describe('AK Sale Firestore security baseline', function () {
         slotId: 'shop-a_1', canPrint: false,
       });
     });
-    const db = testEnv.authenticatedContext('cashier-a', {
+    const db = shopAuthContext('cashier-a', {
       email: 'cashier-a@example.com', email_verified: true,
     }).firestore();
     await assertFails(getDoc(doc(db, 'shops', 'shop-a', 'pos', 'products', 'records', 'p1')));
@@ -822,7 +865,7 @@ describe('AK Sale Firestore security baseline', function () {
     await seedInvite('shop-a', '0123456789ABCDEF0123456789ABCDEF');
     await claimInvite('staff-a', 'staff-a@example.com', 'shop-a',
       '0123456789ABCDEF0123456789ABCDEF');
-    const ownerDb = testEnv.authenticatedContext('shop-a', {
+    const ownerDb = shopAuthContext('shop-a', {
       email: 'shop-a@example.com', email_verified: true,
     }).firestore();
     await assertSucceeds(deleteDoc(doc(ownerDb, 'shopMembers', 'staff-a')));
@@ -838,7 +881,7 @@ describe('AK Sale Firestore security baseline', function () {
         name: 'Hammer', stock: 8, retail: 5000,
       });
     });
-    const db = testEnv.authenticatedContext('merchant-cashier', {
+    const db = shopAuthContext('merchant-cashier', {
       email: 'staff.abc@akstaff.app', email_verified: true,
     }).firestore();
     await assertSucceeds(getDoc(doc(db, 'licenses', 'shop-a')));
@@ -859,7 +902,7 @@ describe('AK Sale Firestore security baseline', function () {
         email: 'co-owner@example.com', createdAt: Timestamp.now(),
       });
     });
-    const ownerDb = testEnv.authenticatedContext('co-owner-uid', {
+    const ownerDb = shopAuthContext('co-owner-uid', {
       email: 'co-owner@example.com', email_verified: true,
     }).firestore();
     await assertSucceeds(setDoc(doc(ownerDb, 'shopInvites', 'ACACACACACACACACACACACACACACACAC'), {
@@ -892,7 +935,7 @@ describe('AK Sale Firestore security baseline', function () {
 
   it('supports Worker-created Merchant Code staff and owner slot probes without Firebase Functions', async () => {
     await seedLicense('shop-a');
-    const ownerDb = testEnv.authenticatedContext('shop-a', {
+    const ownerDb = shopAuthContext('shop-a', {
       email: 'shop-a@example.com', email_verified: true,
     }).firestore();
     const emptySlot = await assertSucceeds(getDoc(doc(ownerDb, 'shopStaffSlots', 'shop-a_1')));
@@ -910,7 +953,7 @@ describe('AK Sale Firestore security baseline', function () {
       createdAt, merchantStaff: true, role: 'cashier',
     });
     await assertSucceeds(batch.commit());
-    const staffDb = testEnv.authenticatedContext('staff-uid-001', {
+    const staffDb = shopAuthContext('staff-uid-001', {
       email: 'staff.0123456789ab@akstaff.app', email_verified: true,
     }).firestore();
     const member = await assertSucceeds(getDoc(doc(staffDb, 'shopMembers', 'staff-uid-001')));
@@ -928,7 +971,7 @@ describe('AK Sale Firestore security baseline', function () {
 
 
   it('allows only the invited Google account to claim one shop license atomically on Spark', async () => {
-    const ownerDb = testEnv.authenticatedContext('platform-owner', {
+    const ownerDb = shopAuthContext('platform-owner', {
       email: 'painglin102@gmail.com', email_verified: true,
       firebase: { sign_in_provider: 'google.com' },
     }).firestore();
@@ -945,14 +988,14 @@ describe('AK Sale Firestore security baseline', function () {
       updatedAt: serverTimestamp(),
     }));
 
-    const wrongDb = testEnv.authenticatedContext('wrong-user', {
+    const wrongDb = shopAuthContext('wrong-user', {
       email: 'wrong@example.com', email_verified: true,
       firebase: { sign_in_provider: 'google.com' },
     }).firestore();
     await assertFails(getDoc(doc(wrongDb, 'pendingOwnerInvites', email)));
 
     const shopUid = 'google-shop-uid';
-    const shopDb = testEnv.authenticatedContext(shopUid, {
+    const shopDb = shopAuthContext(shopUid, {
       email, email_verified: true,
       firebase: { sign_in_provider: 'google.com' },
     }).firestore();
@@ -980,7 +1023,7 @@ describe('AK Sale Firestore security baseline', function () {
   });
 
   it('allows an invited Google owner to upgrade their existing pending_payment placeholder', async () => {
-    const ownerDb = testEnv.authenticatedContext('platform-owner', {
+    const ownerDb = shopAuthContext('platform-owner', {
       email: 'painglin102@gmail.com', email_verified: true,
       firebase: { sign_in_provider: 'google.com' },
     }).firestore();
@@ -1003,7 +1046,7 @@ describe('AK Sale Firestore security baseline', function () {
       updatedAt: serverTimestamp(),
     }));
 
-    const shopDb = testEnv.authenticatedContext(shopUid, {
+    const shopDb = shopAuthContext(shopUid, {
       email, email_verified: true,
       firebase: { sign_in_provider: 'google.com' },
     }).firestore();
@@ -1029,7 +1072,7 @@ describe('AK Sale Firestore security baseline', function () {
 
   it('rejects non-Google accounts and claims without a matching owner invitation', async () => {
     const email = 'approved-shop@example.com';
-    const ownerDb = testEnv.authenticatedContext('platform-owner', {
+    const ownerDb = shopAuthContext('platform-owner', {
       email: 'painglin102@gmail.com', email_verified: true,
       firebase: { sign_in_provider: 'google.com' },
     }).firestore();
@@ -1042,13 +1085,13 @@ describe('AK Sale Firestore security baseline', function () {
       invitedBy: 'painglin102@gmail.com', updatedAt: serverTimestamp(),
     }));
 
-    const passwordDb = testEnv.authenticatedContext('password-user', {
+    const passwordDb = shopAuthContext('password-user', {
       email, email_verified: true,
       firebase: { sign_in_provider: 'password' },
     }).firestore();
     await assertFails(getDoc(doc(passwordDb, 'pendingOwnerInvites', email)));
 
-    const otherDb = testEnv.authenticatedContext('other-google-user', {
+    const otherDb = shopAuthContext('other-google-user', {
       email: 'other@example.com', email_verified: true,
       firebase: { sign_in_provider: 'google.com' },
     }).firestore();

@@ -74,3 +74,159 @@ class ProductRepository(private val database: AkSaleDatabase) {
         }
     }
 }
+
+
+enum class NativeAuthMethod { GOOGLE, MERCHANT_CODE }
+enum class NativeShopRole { PLATFORM_OWNER, OWNER, MANAGER, CASHIER, EMPLOYEE }
+
+data class NativeAccessSnapshot(
+    val uid: String,
+    val email: String,
+    val emailVerified: Boolean,
+    val providerId: String,
+    val shopId: String,
+    val role: String,
+    val membershipUid: String? = null,
+    val membershipShopId: String? = null,
+    val membershipRole: String? = null,
+    val membershipStatus: String? = null,
+    val licenseActive: Boolean = false,
+    val merchantCodeAuthenticated: Boolean = false,
+    val merchantStaff: Boolean = false,
+    val nowEpochMillis: Long = System.currentTimeMillis()
+)
+
+data class NativeShopSession(
+    val uid: String,
+    val shopId: String,
+    val role: NativeShopRole,
+    val authMethod: NativeAuthMethod,
+    val licenseActive: Boolean,
+    val resolvedAtEpochMillis: Long
+)
+
+/**
+ * Client-side capability projection only. Firestore Rules and trusted callables
+ * remain authoritative and must re-check every remote operation.
+ */
+object NativeShopAccessPolicy {
+    const val PLATFORM_OWNER_EMAIL = "painglin102@gmail.com"
+
+    fun resolve(snapshot: NativeAccessSnapshot): NativeShopSession? {
+        val uid = snapshot.uid.trim()
+        val email = snapshot.email.trim().lowercase()
+        val shopId = snapshot.shopId.trim()
+        if (uid.isEmpty() || shopId.isEmpty()) return null
+
+        if (email == PLATFORM_OWNER_EMAIL) {
+            if (!snapshot.emailVerified || snapshot.providerId != "google.com" || snapshot.merchantCodeAuthenticated) return null
+            if (shopId != uid) return null
+            return NativeShopSession(uid, uid, NativeShopRole.PLATFORM_OWNER, NativeAuthMethod.GOOGLE, true, snapshot.nowEpochMillis)
+        }
+
+        if (snapshot.merchantCodeAuthenticated) {
+            if (!snapshot.merchantStaff || snapshot.membershipUid != uid ||
+                snapshot.membershipShopId != shopId || snapshot.membershipStatus != "active") return null
+            val role = parseRole(snapshot.membershipRole ?: snapshot.role) ?: return null
+            if (role !in setOf(NativeShopRole.MANAGER, NativeShopRole.CASHIER, NativeShopRole.EMPLOYEE)) return null
+            if (!snapshot.licenseActive) return null
+            return NativeShopSession(uid, shopId, role, NativeAuthMethod.MERCHANT_CODE, true, snapshot.nowEpochMillis)
+        }
+
+        if (!snapshot.emailVerified || snapshot.providerId != "google.com") return null
+        if (!snapshot.licenseActive) return null
+
+        val role = parseRole(snapshot.role) ?: return null
+        if (role == NativeShopRole.PLATFORM_OWNER) return null
+        if (role == NativeShopRole.OWNER && uid == shopId) {
+            // Primary owner is the license UID; no duplicate shopMembers document is required.
+            return NativeShopSession(uid, shopId, role, NativeAuthMethod.GOOGLE, true, snapshot.nowEpochMillis)
+        }
+
+        if (snapshot.membershipUid != uid ||
+            snapshot.membershipShopId != shopId ||
+            snapshot.membershipRole != role.name.lowercase() ||
+            snapshot.membershipStatus != "active") return null
+
+        return NativeShopSession(uid, shopId, role, NativeAuthMethod.GOOGLE, true, snapshot.nowEpochMillis)
+    }
+
+    fun canRead(role: NativeShopRole, collection: String): Boolean = when (collection) {
+        "products", "sales", "settings" -> role in setOf(
+            NativeShopRole.PLATFORM_OWNER, NativeShopRole.OWNER, NativeShopRole.MANAGER,
+            NativeShopRole.CASHIER, NativeShopRole.EMPLOYEE
+        )
+        "purchases", "expenses", "adCampaigns", "productCosts", "saleCosts",
+        "stocktakes", "stockMovements", "refunds", "cashClosings", "auditLogs", "supportReports" ->
+            role in setOf(NativeShopRole.PLATFORM_OWNER, NativeShopRole.OWNER, NativeShopRole.MANAGER)
+        "people", "payments" -> role in setOf(
+            NativeShopRole.PLATFORM_OWNER, NativeShopRole.OWNER, NativeShopRole.MANAGER, NativeShopRole.CASHIER
+        )
+        else -> false
+    }
+
+    fun canCreate(role: NativeShopRole, collection: String): Boolean = when (collection) {
+        "products", "purchases", "payments", "settings", "expenses", "adCampaigns",
+        "productCosts", "saleCosts", "stocktakes", "stockMovements", "refunds", "cashClosings" ->
+            role in setOf(NativeShopRole.PLATFORM_OWNER, NativeShopRole.OWNER, NativeShopRole.MANAGER)
+        "sales" -> role in setOf(
+            NativeShopRole.PLATFORM_OWNER, NativeShopRole.OWNER, NativeShopRole.MANAGER,
+            NativeShopRole.CASHIER, NativeShopRole.EMPLOYEE
+        )
+        "people" -> role in setOf(
+            NativeShopRole.PLATFORM_OWNER, NativeShopRole.OWNER, NativeShopRole.MANAGER, NativeShopRole.CASHIER
+        )
+        "auditLogs", "supportReports" -> role in setOf(
+            NativeShopRole.PLATFORM_OWNER, NativeShopRole.OWNER, NativeShopRole.MANAGER,
+            NativeShopRole.CASHIER, NativeShopRole.EMPLOYEE
+        )
+        else -> false
+    }
+
+    fun canUpdate(role: NativeShopRole, collection: String, changedFields: Set<String>): Boolean = when (collection) {
+        "products" -> when (role) {
+            NativeShopRole.PLATFORM_OWNER, NativeShopRole.OWNER, NativeShopRole.MANAGER -> true
+            NativeShopRole.CASHIER, NativeShopRole.EMPLOYEE -> changedFields.isNotEmpty() && changedFields.all { it == "stock" }
+            else -> false
+        }
+        "sales", "purchases", "payments", "settings", "expenses", "adCampaigns", "productCosts", "saleCosts" ->
+            role in setOf(NativeShopRole.PLATFORM_OWNER, NativeShopRole.OWNER, NativeShopRole.MANAGER) &&
+                (collection != "sales" || role != NativeShopRole.CASHIER)
+        "people" -> role in setOf(NativeShopRole.PLATFORM_OWNER, NativeShopRole.OWNER, NativeShopRole.MANAGER, NativeShopRole.CASHIER)
+        else -> role in setOf(NativeShopRole.PLATFORM_OWNER, NativeShopRole.OWNER)
+    }
+
+    fun canDelete(role: NativeShopRole, collection: String): Boolean =
+        role in setOf(NativeShopRole.PLATFORM_OWNER, NativeShopRole.OWNER) ||
+            (role == NativeShopRole.MANAGER && collection in setOf(
+                "products", "purchases", "people", "payments", "expenses", "productCosts", "saleCosts", "adCampaigns"
+            ))
+
+    fun canCreateStockMovement(role: NativeShopRole, type: String, quantity: Double): Boolean =
+        role in setOf(NativeShopRole.PLATFORM_OWNER, NativeShopRole.OWNER, NativeShopRole.MANAGER) ||
+            (role in setOf(NativeShopRole.CASHIER, NativeShopRole.EMPLOYEE) &&
+                type == "SALE_OUT" && quantity < 0)
+
+    fun canApplySaleDiscount(role: NativeShopRole, discount: Double): Boolean =
+        role !in setOf(NativeShopRole.CASHIER, NativeShopRole.EMPLOYEE) || discount == 0.0
+
+    fun canWriteWorkspaceMeta(role: NativeShopRole): Boolean =
+        role in setOf(NativeShopRole.PLATFORM_OWNER, NativeShopRole.OWNER, NativeShopRole.MANAGER, NativeShopRole.CASHIER)
+
+    /** Callable versioned workspace is intentionally distinct from direct POS collection Rules. */
+    fun canWriteVersionedWorkspace(role: NativeShopRole, collection: String): Boolean = when (role) {
+        NativeShopRole.PLATFORM_OWNER, NativeShopRole.OWNER ->
+            collection in setOf("products", "sales", "purchases", "people", "payments", "expenses")
+        NativeShopRole.CASHIER -> collection in setOf("products", "sales", "people", "payments")
+        NativeShopRole.EMPLOYEE -> collection in setOf("products", "sales", "payments")
+        NativeShopRole.MANAGER -> false
+    }
+
+    private fun parseRole(value: String): NativeShopRole? = when (value.trim().lowercase()) {
+        "owner" -> NativeShopRole.OWNER
+        "manager" -> NativeShopRole.MANAGER
+        "cashier" -> NativeShopRole.CASHIER
+        "employee" -> NativeShopRole.EMPLOYEE
+        else -> null
+    }
+}

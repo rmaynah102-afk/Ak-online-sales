@@ -259,6 +259,7 @@ public sealed class SqliteProductStoreTests : IAsyncLifetime
         }
         finally
         {
+            SqliteConnection.ClearAllPools();
             if (Directory.Exists(legacyDirectory)) Directory.Delete(legacyDirectory, recursive: true);
         }
     }

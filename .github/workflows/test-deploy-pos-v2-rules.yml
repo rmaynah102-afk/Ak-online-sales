@@ -12,6 +12,7 @@ on:
       - ".github/workflows/test-deploy-pos-v2-rules.yml"
       - ".github/workflows/build-ak-sale-native-android.yml"
       - ".github/workflows/build-ak-sale-native-windows.yml"
+      - ".github/workflows/test-ak-sale-2.1.317.yml"
   pull_request:
     branches: [main]
     paths:

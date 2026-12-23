@@ -1,7 +1,7 @@
 name: Build AAK POS Windows Desktop
 on:
   push:
-    branches: [feat/aak-pos-317-full-system]
+    branches: [feat/aak-pos-317-full-system, fix/aak-pos-2.1.317-reported-issues]
     paths:
       - "native/windows-app/**"
       - "v2/**"

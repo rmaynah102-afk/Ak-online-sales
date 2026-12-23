@@ -1413,7 +1413,7 @@ private fun NativeReceiptPrintDialog(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(
                     enabled = !printing && printerHost.isNotBlank() &&
-                        (printerPort.toIntOrNull() in 1..65535),
+                        (printerPort.toIntOrNull()?.let { it in 1..65535 } == true),
                     onClick = {
                         val port = printerPort.toIntOrNull()
                         if (port == null || port !in 1..65535 || printerHost.isBlank()) {

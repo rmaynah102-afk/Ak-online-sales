@@ -1,23 +1,10 @@
 <Application
     x:Class="AKSale.Native.Windows.App"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    StartupUri="MainWindow.xaml">
     <Application.Resources>
-        <ResourceDictionary>
-            <ResourceDictionary.ThemeDictionaries>
-                <ResourceDictionary x:Key="Default">
-                    <SolidColorBrush x:Key="AkNavyBrush" Color="#071A34" />
-                    <SolidColorBrush x:Key="AkGoldBrush" Color="#D6A83A" />
-                </ResourceDictionary>
-                <ResourceDictionary x:Key="Light">
-                    <SolidColorBrush x:Key="AkNavyBrush" Color="#071A34" />
-                    <SolidColorBrush x:Key="AkGoldBrush" Color="#D6A83A" />
-                </ResourceDictionary>
-                <ResourceDictionary x:Key="Dark">
-                    <SolidColorBrush x:Key="AkNavyBrush" Color="#071A34" />
-                    <SolidColorBrush x:Key="AkGoldBrush" Color="#E0B94F" />
-                </ResourceDictionary>
-            </ResourceDictionary.ThemeDictionaries>
-        </ResourceDictionary>
+        <SolidColorBrush x:Key="AkNavyBrush" Color="#071A34" />
+        <SolidColorBrush x:Key="AkGoldBrush" Color="#D6A83A" />
     </Application.Resources>
 </Application>

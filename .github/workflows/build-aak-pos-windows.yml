@@ -1,3 +1,4 @@
+# Rebuild after latest AAK POS staff-expiry and Firestore regression fixes.
 name: Build AAK POS Windows Desktop
 on:
   push:

@@ -51,16 +51,18 @@ object ReceiptLayout {
         validate(data)
         val columns = width.columns
         val rows = mutableListOf<String>()
-        fun add(value: String = "") { rows += value.take(columns).padEnd(columns) }
+        fun add(value: String = "") { rows += takeClusters(value, columns).padEnd(columns) }
         fun centered(value: String) {
-            val text = value.take(columns)
-            val left = ((columns - text.length) / 2).coerceAtLeast(0)
+            val text = takeClusters(value, columns)
+            val left = ((columns - graphemeClusters(text).size) / 2).coerceAtLeast(0)
             add(" ".repeat(left) + text)
         }
         fun pair(label: String, value: String) {
-            val right = value.take(columns)
-            val left = label.take((columns - right.length - 1).coerceAtLeast(0))
-            add(left + " ".repeat((columns - left.length - right.length).coerceAtLeast(1)) + right)
+            val right = takeClusters(value, columns)
+            val rightWidth = graphemeClusters(right).size
+            val left = takeClusters(label, (columns - rightWidth - 1).coerceAtLeast(0))
+            val leftWidth = graphemeClusters(left).size
+            add(left + " ".repeat((columns - leftWidth - rightWidth).coerceAtLeast(1)) + right)
         }
         fun rule() = add("-".repeat(columns))
         fun amount(value: Long) = money(value, data.currencyCode)
@@ -100,21 +102,25 @@ object ReceiptLayout {
         val result = mutableListOf<String>()
         var current = StringBuilder()
         text.split(Regex("\\s+")).forEach { word ->
-            if (word.codePointCount(0, word.length) > columns) {
+            val clusters = graphemeClusters(word)
+            if (clusters.size > columns) {
                 if (current.isNotEmpty()) { result += current.toString(); current = StringBuilder() }
+                var chunkCount = 0
                 var chunk = StringBuilder()
-                word.codePoints().toArray().forEach { cp ->
-                    val chars = String(Character.toChars(cp))
-                    if (chunk.codePointCount(0, chunk.length) >= columns) {
+                clusters.forEach { cluster ->
+                    if (chunkCount == columns) {
                         result += chunk.toString()
                         chunk = StringBuilder()
+                        chunkCount = 0
                     }
-                    chunk.append(chars)
+                    chunk.append(cluster)
+                    chunkCount++
                 }
                 if (chunk.isNotEmpty()) current.append(chunk)
             } else {
+                val currentWidth = graphemeClusters(current.toString()).size
                 val extra = if (current.isEmpty()) 0 else 1
-                if (current.codePointCount(0, current.length) + extra + word.codePointCount(0, word.length) > columns) {
+                if (currentWidth + extra + clusters.size > columns) {
                     if (current.isNotEmpty()) result += current.toString()
                     current = StringBuilder(word)
                 } else {
@@ -126,6 +132,44 @@ object ReceiptLayout {
         if (current.isNotEmpty()) result += current.toString()
         return result.ifEmpty { listOf("") }
     }
+
+    /**
+     * Keeps combining marks, Myanmar virama stacks, variation selectors,
+     * emoji modifiers and joined sequences together when wrapping printer rows.
+     * The layout is rasterized, so cluster count is a safer logical column
+     * estimate than UTF-16 length or raw code-point count.
+     */
+    private fun graphemeClusters(value: String): List<String> {
+        val result = mutableListOf<StringBuilder>()
+        var regionalIndicatorCount = 0
+        value.codePoints().toArray().forEach { cp ->
+            val type = Character.getType(cp)
+            val isMark = type == Character.NON_SPACING_MARK.toInt() ||
+                type == Character.COMBINING_SPACING_MARK.toInt() ||
+                type == Character.ENCLOSING_MARK.toInt()
+            val isVariationSelector = cp in 0xFE00..0xFE0F || cp in 0xE0100..0xE01EF
+            val isEmojiModifier = cp in 0x1F3FB..0x1F3FF
+            val isRegionalIndicator = cp in 0x1F1E6..0x1F1FF
+            val previous = result.lastOrNull()
+            val previousCodePoints = previous?.codePoints()?.toArray().orEmpty()
+            val joinsPrevious = previous != null && (
+                isMark || isVariationSelector || isEmojiModifier || cp == 0x200D ||
+                    previousCodePoints.lastOrNull() == 0x200D ||
+                    previousCodePoints.contains(0x1039) ||
+                    (isRegionalIndicator && regionalIndicatorCount % 2 == 1)
+                )
+            if (joinsPrevious) {
+                previous!!.append(String(Character.toChars(cp)))
+            } else {
+                result += StringBuilder(String(Character.toChars(cp)))
+            }
+            if (isRegionalIndicator) regionalIndicatorCount++ else if (cp != 0x200D && !isMark) regionalIndicatorCount = 0
+        }
+        return result.map { it.toString() }
+    }
+
+    private fun takeClusters(value: String, maxClusters: Int): String =
+        graphemeClusters(value).take(maxClusters.coerceAtLeast(0)).joinToString("")
 
     /** Formats MMK as whole kyat and CNY from fen to yuan. */
     fun money(minor: Long, currencyCode: String): String {

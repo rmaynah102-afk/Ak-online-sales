@@ -9,7 +9,6 @@ const APP_SHELL = [
   "./vendor/firebase-app-compat.js",
   "./vendor/firebase-auth-compat.js",
   "./vendor/firebase-firestore-compat.js",
-  "./vendor/firebase-functions-compat.js",
   "./vendor/qrcode.min.js",
   "./vendor/xlsx.full.min.js"
 ];

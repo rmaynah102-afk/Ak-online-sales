@@ -55,7 +55,9 @@ jobs:
           const fs = require('node:fs');
           const html = fs.readFileSync('v2/index.html', 'utf8');
           const worker = fs.readFileSync('cloudflare/worker.js', 'utf8');
-          const section = html.match(/<section id="tab-staffManagement"[\\s\\S]*?<\\/section>/)?.[0] || '';
+          const sectionStart = html.indexOf('<section id="tab-staffManagement"');
+          const sectionEnd = html.indexOf('</section>', sectionStart);
+          const section = sectionStart >= 0 && sectionEnd >= 0 ? html.slice(sectionStart, sectionEnd + 10) : '';
           if (!section || !section.includes('id="merchantStaffRows"') || !section.includes('id="createMerchantStaffBtn"')) throw new Error('Merchant Code staff control panel is missing');
           if (!html.includes('id="googleLoginBtn"') || !html.includes('useCredentialManager:true')) throw new Error('One Google Credential Manager owner login path is missing');
           if (!html.includes('id="staffMerchantCode"') || !html.includes('id="staffPassword"') ||

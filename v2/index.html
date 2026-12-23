@@ -643,6 +643,7 @@ async function boot(){
  if(typeof firebase.auth!=="function"||typeof firebase.firestore!=="function")throw Error("Firebase Auth/Firestore SDK မပြည့်စုံပါ။");
  if(!firebase.apps.length)firebase.initializeApp(PROJECT);
  auth=firebase.auth();db=firebase.firestore();auth.languageCode="my";
+ try{db.settings({experimentalForceLongPolling:true,useFetchStreams:false})}catch(transportError){console.warn("Firestore WebView transport setting:",transportError?.code||transportError?.message||transportError)}
  firebaseInitError="";
  try{await db.enablePersistence({synchronizeTabs:true});offlinePersistenceEnabled=true}catch(e){console.warn("Firestore offline persistence unavailable:",e?.code||e?.message||e)}
  try{await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL)}catch(persistenceError){console.warn("Auth persistence unavailable:",persistenceError?.code||persistenceError?.message||persistenceError)}
@@ -891,7 +892,7 @@ async function loadLicenses(reset=true){
  });
  const count=Number(capacitySnap.data()?.activeShopCount);
  $("shopCount").textContent=Number.isFinite(count)?count:licenses.filter(x=>x.status==="active"&&x.expiresAt?.toDate?.().getTime?.()>Date.now()).length;
- const shopRows=licenses.map(x=>'<tr><td><b>'+esc(x.shopName||"ဆိုင်")+'</b><br>အဓိက Gmail: '+esc(x.email||x.id)+'<br>ဒုတိယ Gmail: '+esc(x.secondEmail||"မရှိ")+' · '+(x.secondaryOwnerVerified?"Google အတည်ပြုပြီး":"Google အတည်ပြုရန် စောင့်ဆိုင်း")+'</td><td>'+esc(x.plan||"-")+'</td><td>'+dateText(x.expiresAt)+'</td><td>'+esc(x.status||"-")+'</td><td><button class="secondary" data-edit-shop-profile="'+esc(x.id)+'">အသေးစိတ်ပြင်ရန်</button> <button class="secondary" onclick="renewLicense(\''+x.id+'\')">သက်တမ်းတိုး</button> <button class="danger" onclick="toggleLicense(\''+x.id+'\')">'+(x.status==="suspended"?"ပြန်ဖွင့်":"ပိတ်")+'</button></td></tr>').join("");
+ const shopRows=licenses.map(x=>'<tr><td><b>'+esc(x.shopName||"ဆိုင်")+'</b><br>အဓိက Gmail: '+esc(x.email||x.id)+'<br>ဒုတိယ Gmail: '+esc(x.secondEmail||"မရှိ")+' · '+(x.secondaryOwnerVerified?"Google အတည်ပြုပြီး":"Google အတည်ပြုရန် စောင့်ဆိုင်း")+'</td><td>'+esc(x.plan||"-")+'</td><td>'+dateText(x.expiresAt)+'</td><td>'+esc(x.status||"-")+'</td><td><button class="secondary" data-edit-shop-profile="'+esc(x.id)+'">အသေးစိတ်ပြင်ရန်</button> <button class="secondary" onclick="renewLicense(\''+x.id+'\')">သက်တမ်းတိုး</button> <button class="danger" onclick="toggleLicense(\''+x.id+'\')">'+(x.status==="suspended"||x.status==="deleted"?"ပြန်ဖွင့်":"ပိတ်")+'</button> '+(x.status==="deleted"?'':'<button class="danger" onclick="deleteLicense(\\''+x.id+'\\')">အကောင့်ဖျက်</button>')+'</td></tr>').join("");
  const pendingRows=inviteSnap.docs.map(d=>({id:d.id,...d.data()})).filter(x=>x.status==="pending"||x.status==="pending-secondary").map(x=>'<tr><td><b>'+esc(x.shopName||"ဆိုင်")+'</b><br>'+esc(x.email||x.id)+'</td><td>'+(x.secondaryOwner?"ဒုတိယ Gmail · Platform Owner":"ပထမ Gmail · Platform Owner")+'</td><td>'+dateText(x.expiresAt)+'</td><td>'+(x.status==="pending-secondary"&&!x.shopId?"ပထမ Gmail Login စောင့်ဆိုင်း":"Google Login စောင့်ဆိုင်း")+'</td><td><button class="danger" onclick="cancelOwnerInvite(\''+esc(x.id)+'\')">ဖိတ်ကြားချက်ပယ်ဖျက်</button></td></tr>').join("");
  $("licenseRows").innerHTML=shopRows+pendingRows||'<tr><td colspan="5">ဆိုင်အကောင့် မရှိသေးပါ</td></tr>';
  $("licenseRows").querySelectorAll("[data-edit-shop-profile]").forEach(button=>{
@@ -983,10 +984,33 @@ window.renewLicense=async id=>{
   alert("သက်တမ်းတိုးပြီးပါပြီ။ ကုန်ဆုံးမည့်ရက်: "+expiresOn);
  }catch(e){alert("သက်တမ်းတိုးမအောင်မြင်ပါ: "+friendlyAuthError(e))}
 };
+
+window.deleteLicense=async id=>{
+ const cached=licenses.find(x=>x.id===id);
+ if(!cached)return alert("ဆိုင်အကောင့်စာရင်းကို ပြန်ဖတ်ပြီးမှ ထပ်လုပ်ပါ။");
+ if(!confirm("ဤဆိုင်အကောင့်ကို ဖျက်သိမ်းမလား? Login ပြီး POS အသုံးပြုခွင့် ပိတ်မည်။ အရောင်း၊ အဝယ်နှင့် စာရင်းဟောင်းများကို မဖျက်ဘဲ သိမ်းထားမည်။"))return;
+ try{
+  const ref=db.collection("licenses").doc(id),capacityRef=db.collection("platformMeta").doc("shopCapacity");
+  await db.runTransaction(async tx=>{
+   const [snap,capacitySnap]=await Promise.all([tx.get(ref),tx.get(capacityRef)]);
+   if(!snap.exists)throw Error("ဆိုင် License မတွေ့ပါ။");
+   const current=snap.data()||{};if(current.status==="deleted")return;
+   const expiry=current.expiresAt?.toDate?.()?.getTime?.()||0;
+   tx.update(ref,{status:"deleted",updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
+   if(capacitySnap.exists&&current.status==="active"&&expiry>Date.now()){
+    const count=Math.max(0,Number(capacitySnap.data()?.activeShopCount||0)-1);
+    tx.update(capacityRef,{activeShopCount:count,updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
+   }
+  });
+  try{await db.collection("platformAuditLogs").add({action:"shop_account_deleted",targetUid:id,targetEmail:cached.email||"",actor:OWNER,businessDataRetained:true,createdAt:firebase.firestore.FieldValue.serverTimestamp()})}catch(auditError){console.warn("Account deleted; audit log skipped:",auditError)}
+  await loadLicenses();alert("ဆိုင်အကောင့်ကို ဖျက်သိမ်းပြီးပါပြီ။ စာရင်းဟောင်းများကို ထိန်းသိမ်းထားသည်။ ပြန်ဖွင့်ရန် သက်တမ်းရှိနေဖို့လိုသည်။");
+ }catch(e){alert("အကောင့်ဖျက်မရပါ: "+friendlyAuthError(e))}
+};
+
 window.toggleLicense=async id=>{
  const cached=licenses.find(x=>x.id===id);
  if(!cached)return alert("ဆိုင်အကောင့်စာရင်းကို ပြန်ဖတ်ပြီးမှ ထပ်လုပ်ပါ။");
- const next=cached.status==="suspended"?"reactivate":"suspend";
+ const next=cached.status==="suspended"||cached.status==="deleted"?"reactivate":"suspend";
  const label=cached.shopName||cached.email||id;
  if(!confirm((next==="suspend"?"ဤဆိုင်အကောင့်ကို ပိတ်မည်လား? ":"ဤဆိုင်အကောင့်ကို ပြန်ဖွင့်မည်လား? ")+label+" · ဒေတာများကို မဖျက်ပါ။"))return;
  try{

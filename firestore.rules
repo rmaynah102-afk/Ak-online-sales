@@ -239,8 +239,6 @@ service cloud.firestore {
             && (isPosShopOwner(shopId) || hasShopMemberRole(shopId, ['manager','cashier','employee']))))
         && (collection != 'settings' || validShopLogoData(request.resource.data))
         && (collection != 'settings' || documentId != 'shopProfile' || isPosShopOwner(shopId)
-          || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['staffCanSeeCosts','staffCanSeeStockList']))
-        && (collection != 'settings' || documentId != 'shopProfile' || isPosShopOwner(shopId)
           || (request.resource.data.get('staffCanSeeCosts', false) == false
             && request.resource.data.get('staffCanSeeStockList', false) == false))
         && (collection != 'products' || validProductImageData(request.resource.data))
@@ -260,6 +258,8 @@ service cloud.firestore {
       allow update: if (collection != 'settings' || documentId == 'shopProfile')
         && canUpdatePosCollection(shopId, collection)
         && (collection != 'settings' || validShopLogoData(request.resource.data))
+        && (collection != 'settings' || documentId != 'shopProfile' || isPosShopOwner(shopId)
+          || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['staffCanSeeCosts','staffCanSeeStockList']))
         && (collection != 'products' || validProductImageData(request.resource.data))
         && (collection != 'settings'
           || documentId != 'shopProfile'

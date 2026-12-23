@@ -71,11 +71,15 @@ service cloud.firestore {
     }
 
     function isPosShopOwner(shopId) {
+      // All shop-owner identities, including primary and secondary owners,
+      // must use the verified Google provider. Password auth is reserved for
+      // Merchant Code staff and cannot inherit owner-level access.
       return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.firebase.sign_in_provider == 'google.com'
         && ((request.auth.uid == shopId && activeShopLicense(shopId))
           || hasShopMemberRole(shopId, ['owner'])
-          || (request.auth.token.email_verified == true
-            && request.auth.token.shopId == shopId
+          || (request.auth.token.shopId == shopId
             && request.auth.token.shopRole == 'owner'
             && activeShopLicense(shopId)));
     }
@@ -557,13 +561,13 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['activeShopCount','updatedAt'])
         && request.resource.data.activeShopCount is int
         && request.resource.data.activeShopCount >= 0
-        && request.resource.data.activeShopCount <= 10000
+        && request.resource.data.activeShopCount <= 50
         && request.resource.data.updatedAt == request.time;
       allow update: if documentId == 'shopCapacity' && (
         (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['activeShopCount','updatedAt','lastIssuedUid'])
           && resource.data.activeShopCount is int
           && request.resource.data.activeShopCount == resource.data.activeShopCount + 1
-          && request.resource.data.activeShopCount <= 10000
+          && request.resource.data.activeShopCount <= 50
           && request.resource.data.lastIssuedUid is string
           && existsAfter(/databases/$(database)/documents/licenses/$(request.resource.data.lastIssuedUid))
           && getAfter(/databases/$(database)/documents/licenses/$(request.resource.data.lastIssuedUid)).data.uid == request.resource.data.lastIssuedUid
@@ -580,7 +584,7 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['activeShopCount','updatedAt'])
           && request.resource.data.activeShopCount is int
           && request.resource.data.activeShopCount >= 0
-          && request.resource.data.activeShopCount <= 10000
+          && request.resource.data.activeShopCount <= 50
           && request.resource.data.updatedAt == request.time)
       );
       allow delete: if false;
@@ -717,7 +721,7 @@ service cloud.firestore {
         && request.resource.data.plan in ['trial-5-days','30-days','90-days','180-days','365-days']
         && exists(/databases/$(database)/documents/platformMeta/shopCapacity)
         && get(/databases/$(database)/documents/platformMeta/shopCapacity).data.activeShopCount is int
-        && get(/databases/$(database)/documents/platformMeta/shopCapacity).data.activeShopCount < 10000
+        && get(/databases/$(database)/documents/platformMeta/shopCapacity).data.activeShopCount < 50
         && existsAfter(/databases/$(database)/documents/platformMeta/shopCapacity)
         && getAfter(/databases/$(database)/documents/platformMeta/shopCapacity).data.activeShopCount
           == get(/databases/$(database)/documents/platformMeta/shopCapacity).data.activeShopCount + 1
@@ -740,7 +744,7 @@ service cloud.firestore {
           && getAfter(/databases/$(database)/documents/pendingOwnerInvites/$(request.auth.token.email)).data.claimedUid == userId
           && exists(/databases/$(database)/documents/platformMeta/shopCapacity)
           && get(/databases/$(database)/documents/platformMeta/shopCapacity).data.activeShopCount is int
-          && get(/databases/$(database)/documents/platformMeta/shopCapacity).data.activeShopCount < 10000
+          && get(/databases/$(database)/documents/platformMeta/shopCapacity).data.activeShopCount < 50
           && getAfter(/databases/$(database)/documents/platformMeta/shopCapacity).data.activeShopCount
             == get(/databases/$(database)/documents/platformMeta/shopCapacity).data.activeShopCount + 1
           && getAfter(/databases/$(database)/documents/platformMeta/shopCapacity).data.lastIssuedUid == userId);
@@ -771,8 +775,13 @@ service cloud.firestore {
           && request.resource.data.plan == 'owner-managed'
           && request.resource.data.expiresAt is timestamp
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(
-            ['status','plan','shopName','industryType','expiresAt','provisionedBy','provisionedAt','updatedAt'])
+            ['status','plan','shopName','industryType','secondEmail','expiresAt','provisionedBy','provisionedAt','updatedAt'])
+          && request.resource.data.secondEmail is string
           && exists(/databases/$(database)/documents/pendingOwnerInvites/$(request.auth.token.email))
+          && ((('secondEmail' in get(/databases/$(database)/documents/pendingOwnerInvites/$(request.auth.token.email)).data)
+              && request.resource.data.secondEmail == get(/databases/$(database)/documents/pendingOwnerInvites/$(request.auth.token.email)).data.secondEmail)
+            || (!('secondEmail' in get(/databases/$(database)/documents/pendingOwnerInvites/$(request.auth.token.email)).data)
+              && request.resource.data.secondEmail == ''))
           && get(/databases/$(database)/documents/pendingOwnerInvites/$(request.auth.token.email)).data.email == request.auth.token.email
           && get(/databases/$(database)/documents/pendingOwnerInvites/$(request.auth.token.email)).data.shopName == request.resource.data.shopName
           && get(/databases/$(database)/documents/pendingOwnerInvites/$(request.auth.token.email)).data.expiresAt == request.resource.data.expiresAt
@@ -782,11 +791,28 @@ service cloud.firestore {
           && getAfter(/databases/$(database)/documents/pendingOwnerInvites/$(request.auth.token.email)).data.claimedUid == userId
           && exists(/databases/$(database)/documents/platformMeta/shopCapacity)
           && get(/databases/$(database)/documents/platformMeta/shopCapacity).data.activeShopCount is int
-          && get(/databases/$(database)/documents/platformMeta/shopCapacity).data.activeShopCount < 10000
+          && get(/databases/$(database)/documents/platformMeta/shopCapacity).data.activeShopCount < 50
           && getAfter(/databases/$(database)/documents/platformMeta/shopCapacity).data.activeShopCount
             == get(/databases/$(database)/documents/platformMeta/shopCapacity).data.activeShopCount + 1
           && getAfter(/databases/$(database)/documents/platformMeta/shopCapacity).data.lastIssuedUid == userId);
-      allow delete: if false;
+      allow delete: if isVerifiedOwner()
+        || (request.auth != null
+          && request.auth.uid == userId
+          && request.auth.token.email_verified == true
+          && request.auth.token.firebase.sign_in_provider == 'google.com'
+          && resource.data.status == 'pending_payment'
+          && resource.data.plan == 'awaiting-owner-approval'
+          && resource.data.email == request.auth.token.email
+          && exists(/databases/$(database)/documents/pendingOwnerInvites/$(request.auth.token.email))
+          && get(/databases/$(database)/documents/pendingOwnerInvites/$(request.auth.token.email)).data.status == 'pending-secondary'
+          && get(/databases/$(database)/documents/pendingOwnerInvites/$(request.auth.token.email)).data.shopId is string
+          && get(/databases/$(database)/documents/pendingOwnerInvites/$(request.auth.token.email)).data.platformOwnerApproved == true
+          && getAfter(/databases/$(database)/documents/pendingOwnerInvites/$(request.auth.token.email)).data.status == 'claimed-secondary'
+          && getAfter(/databases/$(database)/documents/pendingOwnerInvites/$(request.auth.token.email)).data.claimedUid == userId
+          && getAfter(/databases/$(database)/documents/shopMembers/$(userId)).data.shopId
+            == get(/databases/$(database)/documents/pendingOwnerInvites/$(request.auth.token.email)).data.shopId
+          && getAfter(/databases/$(database)/documents/shopMembers/$(userId)).data.role == 'owner'
+          && getAfter(/databases/$(database)/documents/shopMembers/$(userId)).data.status == 'active');
     }
 
     match /subscriptionAccessRequests/{userId} {

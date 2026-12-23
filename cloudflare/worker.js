@@ -15,6 +15,7 @@ const ALLOWED_FUNCTIONS = new Set([
   "reviewSponsoredAd",
   "createShopOwnerAccount",
   "verifyShopOwnerLogin",
+  "claimOwnerProvisioning",
   "listPlatformUsers",
   "requestSubscriptionAccess",
   "grantSubscription",
@@ -76,7 +77,7 @@ async function verifyShopOwner(request, body, origin) {
   const provider=firebaseSignInProvider(idToken);
   if (!response.ok || !user || user.emailVerified !== true || !user.localId ||
       !String(user.email||"").includes("@") || String(user.email).toLowerCase() === "painglin102@gmail.com" ||
-      !["google.com","password"].includes(provider)) {
+      provider !== "google.com") {
     return { response: json({ok:false,error:"verified_shop_owner_required"},403,origin) };
   }
   // A secondary shop owner has a different Firebase UID. Resolve the shared
@@ -294,6 +295,78 @@ async function cleanupStaffAuth(apiKey,idToken) {
     method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({idToken})
   }).catch(()=>{});
 }
+async function staffVerifyLogin(request, origin) {
+  let body;
+  try { body = await request.json(); }
+  catch { return json({ ok:false, error:"invalid_json" }, 400, origin); }
+
+  const idToken = bearerToken(request);
+  const apiKey = String(body.apiKey || "");
+  const code = String(body.code || "").trim().toUpperCase();
+  if (!idToken) return json({ ok:false, error:"unauthenticated" }, 401, origin);
+  if (!apiKey || apiKey.length > 200) return json({ ok:false, error:"firebase_api_key_required" }, 400, origin);
+  if (!/^[A-F0-9]{12}$/.test(code)) return json({ ok:false, error:"invalid_merchant_code" }, 400, origin);
+  if (firebaseSignInProvider(idToken) !== "password") {
+    return json({ ok:false, error:"merchant_password_provider_required" }, 403, origin);
+  }
+
+  const authResponse = await fetch("https://identitytoolkit.googleapis.com/v1/accounts:lookup?key="+encodeURIComponent(apiKey), {
+    method:"POST",
+    headers:{ "Content-Type":"application/json" },
+    body:JSON.stringify({ idToken })
+  });
+  const authData = await authResponse.json().catch(()=>({}));
+  const user = authData.users?.[0];
+  const expectedEmail = "staff."+code.toLowerCase()+"@"+STAFF_EMAIL_DOMAIN;
+  if (!authResponse.ok || !user?.localId || user.emailVerified !== true ||
+      String(user.email || "").trim().toLowerCase() !== expectedEmail) {
+    return json({ ok:false, error:"merchant_identity_or_code_invalid" }, 403, origin);
+  }
+
+  const memberResult = await firestoreGet("shopMembers/"+encodeURIComponent(user.localId), idToken);
+  if (memberResult.response.status === 404) {
+    return json({ ok:false, error:"merchant_membership_not_found" }, 403, origin);
+  }
+  if (!memberResult.response.ok) {
+    return json({ ok:false, error:"merchant_membership_check_failed" }, 503, origin);
+  }
+  const member = memberResult.data?.fields || {};
+  const shopId = String(member.shopId?.stringValue || "");
+  const role = String(member.role?.stringValue || "");
+  const storedEmail = String(member.email?.stringValue || "").trim().toLowerCase();
+  const status = String(member.status?.stringValue || "");
+  const isMerchantStaff = member.merchantStaff?.booleanValue === true;
+  const storedCodeHash = String(member.merchantCodeHash?.stringValue || "").toLowerCase();
+  const hashBytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(code));
+  const expectedHash = Array.from(new Uint8Array(hashBytes), x => x.toString(16).padStart(2, "0")).join("");
+  if (!shopId || !["manager","cashier","employee"].includes(role) ||
+      status !== "active" || !isMerchantStaff || storedEmail !== expectedEmail ||
+      storedCodeHash !== expectedHash) {
+    return json({ ok:false, error:"merchant_membership_or_permission_invalid" }, 403, origin);
+  }
+
+  const licenseResult = await firestoreGet("licenses/"+encodeURIComponent(shopId), idToken);
+  if (!licenseResult.response.ok) {
+    return json({ ok:false, error:"active_shop_license_required" }, 403, origin);
+  }
+  const license = licenseResult.data?.fields || {};
+  const expiresAt = Date.parse(license.expiresAt?.timestampValue || "");
+  if (license.status?.stringValue !== "active" || !Number.isFinite(expiresAt) || expiresAt <= Date.now()) {
+    return json({ ok:false, error:"active_shop_license_required" }, 403, origin);
+  }
+
+  return json({
+    ok:true,
+    uid:user.localId,
+    email:expectedEmail,
+    shopId,
+    role,
+    name:String(member.name?.stringValue || ""),
+    canPrint:member.canPrint?.booleanValue === true,
+    licenseExpiresAt:license.expiresAt.timestampValue
+  }, 200, origin);
+}
+
 async function staffProvision(request,origin) {
   let body;try{body=await request.json()}catch{return json({ok:false,error:"invalid_json"},400,origin)}
   const owner=await verifyShopOwner(request,body,origin);if(owner.response)return owner.response;
@@ -414,13 +487,15 @@ async function latestPublicApk() {
   });
   if (!response.ok) return null;
   const release = await response.json().catch(()=>null);
+  const tag=String(release?.tag_name||"");
+  const versionMatch=tag.match(/^v?(\d+\.\d+\.\d+)(?:[-+].*)?$/);
   const asset = release?.assets?.find(x => String(x.name||"").toLowerCase().endsWith(".apk"));
-  if (!asset?.url || !asset?.browser_download_url) return null;
-  return { tag:release.tag_name||"", version:"2.1.317", publishedAt:release.published_at||"", size:asset.size||0, apiUrl:asset.url, downloadUrl:asset.browser_download_url };
+  if (!versionMatch || !asset?.url || !asset?.browser_download_url) return null;
+  return { tag, version:versionMatch[1], publishedAt:release.published_at||"", size:asset.size||0, apiUrl:asset.url, downloadUrl:asset.browser_download_url };
 }
 async function brandedDownloadPage() {
   const release = await latestPublicApk();
-  const version = release?.version || "2.1.317";
+  const version = release?.version || "မထုတ်ဝေရသေး";
   const status = release ? "အသစ်ဆုံး Public APK အသင့်ရှိပါသည်။" : "Public Release APK ကို ပြင်ဆင်နေဆဲဖြစ်သည်။";
   const button = release ? '<a class="download" href="/download/latest.apk">APK ကို တိုက်ရိုက် Download လုပ်ရန်</a>' : '<button disabled>APK မထုတ်ဝေရသေးပါ</button>';
   const size = release ? (release.size/1048576).toFixed(1)+" MB" : "မထုတ်ဝေရသေး";
@@ -500,6 +575,7 @@ export default {
 
     if (url.pathname === "/owner/provision" && request.method === "POST") return json({ ok:false, error:"google_owner_invitation_required" },410,origin);
     if (url.pathname === "/invoice/create" && request.method === "POST") return createPublicInvoice(request, origin);
+    if (url.pathname === "/staff/verify-login" && request.method === "POST") return staffVerifyLogin(request, origin);
     if (url.pathname === "/staff/provision" && request.method === "POST") return staffProvision(request, origin);
     if (url.pathname === "/staff/list" && request.method === "POST") return staffList(request, origin);
     if (url.pathname === "/staff/revoke" && request.method === "POST") return staffRevoke(request, origin);
@@ -544,12 +620,16 @@ export default {
     }
 
     const upstream = `https://${REGION}-${PROJECT_ID}.cloudfunctions.net/${functionName}`;
-    const headers = new Headers({ "Content-Type": "application/json" });
-    headers.set("Authorization", authorization);
+    // Use a plain header record so the bearer token is preserved consistently
+    // by both Cloudflare fetch and the Node-based Worker regression harness.
+    const headers = {
+      "Content-Type": "application/json",
+      "Authorization": authorization
+    };
     const appCheck = request.headers.get("X-Firebase-AppCheck");
-    if (appCheck) headers.set("X-Firebase-AppCheck", appCheck);
+    if (appCheck) headers["X-Firebase-AppCheck"] = appCheck;
     const gmpid = request.headers.get("X-Firebase-GMPID");
-    if (gmpid) headers.set("X-Firebase-GMPID", gmpid);
+    if (gmpid) headers["X-Firebase-GMPID"] = gmpid;
 
     try {
       const upstreamResponse = await fetch(upstream, {

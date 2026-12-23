@@ -1,7 +1,7 @@
 name: Test AK Sale Professional 2.1.317
 on:
   push:
-    branches: [ak-pos-2.1.317-professional-base, ak-pos-2.1.317-account-printer-refactor, work/2.1.317-all-requested-updates, work/2.1.317-support-diagnostics-update, work/2.1.300-based-on-317-repair, work/company-control-center-v1]
+    branches: [ak-pos-2.1.317-professional-base, ak-pos-2.1.317-account-printer-refactor, work/2.1.317-all-requested-updates, work/2.1.317-support-diagnostics-update, work/2.1.300-based-on-317-repair, work/company-control-center-v1, fix/ak-sale-free-beta-50]
     paths:
       - "v2/**"
       - "company/**"
@@ -14,9 +14,16 @@ on:
       - "storage.rules"
       - "tests/firestore/**"
       - ".github/workflows/test-ak-sale-2.1.317.yml"
+      - ".github/workflows/release-ak-sale-native.yml"
       - ".github/workflows/build-ak-sale-pos-v2-apk.yml"
+      - ".github/workflows/build-ak-sale-native-android.yml"
+      - ".github/workflows/build-ak-sale-native-windows.yml"
+      - ".github/workflows/test-deploy-pos-v2-rules.yml"
       - ".github/workflows/build-ak-sale-pos-v2-apk.yml"
   workflow_dispatch:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.head.ref || github.ref_name }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
@@ -49,6 +56,35 @@ jobs:
           console.log('Checking', blocks.length, 'inline script blocks');
           NODE
           node --check "$(node -p "require('node:os').tmpdir() + '/ak-sale-inline-check.js'")"
+      - name: Validate Native 3.0.0 public release safety gate
+        run: |
+          ruby -e 'require "yaml"; YAML.load_file(".github/workflows/release-ak-sale-native.yml"); puts "Native release workflow YAML syntax passed."'
+          node <<'NODE'
+          const fs = require('node:fs');
+          const yml = fs.readFileSync('.github/workflows/release-ak-sale-native.yml', 'utf8');
+          const required = [
+            'workflow_dispatch:',
+            'confirm_public_release:',
+            "vars.AK_NATIVE_PUBLIC_RELEASE_APPROVED == 'true'",
+            'Test AK Sale Professional 2.1.317',
+            'Test and Deploy AK Sale Firebase Rules and Indexes',
+            'Build AK Sale Native Android Preview',
+            'Build AK Sale Native Windows Preview',
+            'ak-sale-native-android-signed-release-candidate',
+            'ak-sale-native-windows-signed-release-candidate',
+            '"$APKSIGNER" verify --verbose',
+            'jarsigner -verify',
+            'gh release create',
+            'v3.0.0-native-'
+          ];
+          for (const token of required) {
+            if (!yml.includes(token)) throw new Error('Native public release gate is missing: ' + token);
+          }
+          if (!yml.includes('contents: write') || !yml.includes('actions: read')) {
+            throw new Error('Native release workflow requires explicit minimal GitHub release permissions.');
+          }
+          console.log('Native 3.0.0 release requires explicit approval, same-commit test success and signed Android/Windows candidates.');
+          NODE
       - name: Verify Spark-only Google sign-in, owner provisioning and staff control
         run: |
           node <<'NODE'
@@ -526,6 +562,15 @@ jobs:
           }
           if (!html.includes('async function buildReceiptEscPos') || !html.includes('cfg.cutMode==="partial"?1:0') || !html.includes('cfg.autoCut===false') || !html.includes('for(let copy=0;copy<c.copies;copy++)')) {
             throw new Error('Direct ESC/POS raster, cut and copy handling missing.');
+          }
+          for (const token of ['function normalizeProductSearchValue(value)','function rebuildProductSearchIndex()','function productMatchesQuery(product,query)','productSearchIndex=new Map(products.map','p.barcode,p.code,p.ean,p.upc,p.gtin','rows.slice(0,200)','id="saleProductSearchNote"','saleProductSearchTimer=setTimeout(renderSaleProductOptions,90)','rebuildProductSearchIndex();']) {
+            if (!html.includes(token)) throw new Error('Large-catalog product search optimization missing: ' + token);
+          }
+          const saleSearchStart = html.indexOf('function renderSaleProductOptions()');
+          const saleSearchEnd = html.indexOf('function ', saleSearchStart + 10);
+          const saleSearch = html.slice(saleSearchStart, saleSearchEnd);
+          if (!saleSearch.includes('visibleRows=rows.slice(0,200)') || !saleSearch.includes('rows.length>200')) {
+            throw new Error('Sale product dropdown must be capped and show a result-count hint.');
           }
           for (const token of ['id="saleProductTiles"','class="sale-product-tile"','data-sale-tile','$("salePriceType").addEventListener("change",renderSaleProductOptions)','id="receiptAutoCut"','id="receiptCutMode"','id="receiptFeedLines"','autoCut:$("receiptAutoCut").value==="yes"','cutMode:$("receiptCutMode").value||"full"','feedLines:Math.min(8','autoCut:c.autoCut,cutMode:c.cutMode,feedLines:c.feedLines']) {
             if (!html.includes(token)) throw new Error('Missing Galaxy POS / configurable printer feature: ' + token);

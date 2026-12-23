@@ -1,0 +1,158 @@
+name: Build AK Sale Native Windows Preview
+on:
+  push:
+    branches: [fix/ak-sale-free-beta-50]
+    paths:
+      - "native/windows-app/**"
+      - "native/windows-app.Tests/**"
+      - ".github/workflows/build-ak-sale-native-windows.yml"
+      - ".github/workflows/test-ak-sale-2.1.317.yml"
+      - ".github/workflows/test-deploy-pos-v2-rules.yml"
+  pull_request:
+    branches: [work/company-control-center-v1]
+    paths:
+      - "native/windows-app/**"
+      - ".github/workflows/build-ak-sale-native-windows.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.head.ref || github.ref_name }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+
+jobs:
+  windows-native-preview:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: "10.0.x"
+      - name: Show .NET SDK
+        run: dotnet --info
+      - name: Test Windows SQLite data layer
+        run: dotnet test native/windows-app.Tests/AKSale.Native.Windows.Tests.csproj -c Release -p:Platform=x64
+      - name: Restore Native Windows project
+        run: dotnet restore native/windows-app/AKSale.Native.Windows.csproj
+      - name: Build Native Windows preview
+        run: dotnet build native/windows-app/AKSale.Native.Windows.csproj -c Release -p:Platform=x64 --no-restore
+      - name: Publish self-contained x64 native app
+        run: dotnet publish native/windows-app/AKSale.Native.Windows.csproj -c Release -r win-x64 --self-contained true -p:Platform=x64 -p:WindowsPackageType=None -p:WindowsAppSDKSelfContained=true -o native/windows-app/publish
+      - name: Check Windows code-signing certificate
+        id: windows-signing
+        env:
+          AK_WINDOWS_SIGNING_PFX_BASE64: ${{ secrets.AK_WINDOWS_SIGNING_PFX_BASE64 }}
+          AK_WINDOWS_SIGNING_PFX_PASSWORD: ${{ secrets.AK_WINDOWS_SIGNING_PFX_PASSWORD }}
+        shell: pwsh
+        run: |
+          if ($env:AK_WINDOWS_SIGNING_PFX_BASE64 -and $env:AK_WINDOWS_SIGNING_PFX_PASSWORD) {
+            "ready=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+            Write-Host "Windows code-signing certificate secrets are available."
+          } else {
+            "ready=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+            Write-Host "::notice::No Windows code-signing PFX secrets are configured. The Windows output is an unsigned preview, not a release installer."
+          }
+      - name: Sign and verify Windows native binaries
+        if: steps.windows-signing.outputs.ready == 'true'
+        env:
+          AK_WINDOWS_SIGNING_PFX_BASE64: ${{ secrets.AK_WINDOWS_SIGNING_PFX_BASE64 }}
+          AK_WINDOWS_SIGNING_PFX_PASSWORD: ${{ secrets.AK_WINDOWS_SIGNING_PFX_PASSWORD }}
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $pfx = Join-Path $env:RUNNER_TEMP "ak-sale-code-signing.pfx"
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:AK_WINDOWS_SIGNING_PFX_BASE64))
+          try {
+            $cert = Get-PfxCertificate -FilePath $pfx -Password (ConvertTo-SecureString $env:AK_WINDOWS_SIGNING_PFX_PASSWORD -AsPlainText -Force)
+            if (-not $cert -or $cert.NotAfter -le (Get-Date)) { throw "Windows code-signing certificate is missing or expired." }
+            if (-not ($cert.EnhancedKeyUsageList | Where-Object { $_.ObjectId.Value -eq "1.3.6.1.5.5.7.3.3" })) {
+              throw "The supplied PFX certificate does not include the Code Signing EKU."
+            }
+            $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Filter signtool.exe -Recurse |
+              Where-Object { $_.FullName -match "\\x64\\signtool.exe$" } |
+              Sort-Object FullName -Descending | Select-Object -First 1
+            if (-not $signtool) { throw "Windows SDK signtool.exe was not found." }
+            $targets = @(
+              "native/windows-app/publish/AKSale.Native.Windows.exe",
+              "native/windows-app/publish/AKSale.Native.Windows.dll"
+            )
+            foreach ($target in $targets) {
+              if (-not (Test-Path $target)) { throw "Required native binary is missing: $target" }
+              & $signtool.FullName sign /fd SHA256 /f $pfx /p $env:AK_WINDOWS_SIGNING_PFX_PASSWORD /tr http://timestamp.digicert.com /td SHA256 $target
+              if ($LASTEXITCODE -ne 0) { throw "Signing failed for $target" }
+              & $signtool.FullName verify /pa /all /v $target
+              if ($LASTEXITCODE -ne 0) { throw "Signature verification failed for $target" }
+            }
+            Write-Host "Windows native executable and application assembly signed and verified."
+          }
+          finally {
+            Remove-Item $pfx -Force -ErrorAction SilentlyContinue
+          }
+      - name: Generate SHA-256 checksums
+        shell: pwsh
+        run: |
+          Get-ChildItem native/windows-app/publish -File -Recurse |
+            Get-FileHash -Algorithm SHA256 |
+            ForEach-Object { "$($_.Hash.ToLower())  $($_.Path)" } |
+            Set-Content native/windows-app/publish/SHA256SUMS.txt
+      - name: Build per-user Windows setup installer
+        shell: pwsh
+        run: |
+          choco install innosetup --no-progress -y
+          $compilerPath = (Get-Command ISCC.exe -ErrorAction SilentlyContinue).Source
+          if (-not $compilerPath) { $compilerPath = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" }
+          if (-not (Test-Path $compilerPath)) {
+            throw "Inno Setup compiler ISCC.exe was not installed."
+          }
+          Push-Location "native/windows-app/installer"
+          try {
+            & $compilerPath /Qp "AKSale.Native.Windows.iss"
+            if ($LASTEXITCODE -ne 0) { throw "Windows setup installer build failed." }
+          }
+          finally {
+            Pop-Location
+          }
+      - name: Sign and verify Windows setup installer
+        if: steps.windows-signing.outputs.ready == 'true'
+        env:
+          AK_WINDOWS_SIGNING_PFX_BASE64: ${{ secrets.AK_WINDOWS_SIGNING_PFX_BASE64 }}
+          AK_WINDOWS_SIGNING_PFX_PASSWORD: ${{ secrets.AK_WINDOWS_SIGNING_PFX_PASSWORD }}
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $pfx = Join-Path $env:RUNNER_TEMP "ak-sale-installer-signing.pfx"
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:AK_WINDOWS_SIGNING_PFX_BASE64))
+          try {
+            $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Filter signtool.exe -Recurse |
+              Where-Object { $_.FullName -match "\\x64\\signtool.exe$" } |
+              Sort-Object FullName -Descending | Select-Object -First 1
+            if (-not $signtool) { throw "Windows SDK signtool.exe was not found." }
+            $installer = "artifacts/windows/AK-Sale-Native-Windows-Setup-x64.exe"
+            if (-not (Test-Path $installer)) { throw "Windows setup installer output is missing." }
+            & $signtool.FullName sign /fd SHA256 /f $pfx /p $env:AK_WINDOWS_SIGNING_PFX_PASSWORD /tr http://timestamp.digicert.com /td SHA256 $installer
+            if ($LASTEXITCODE -ne 0) { throw "Windows setup installer signing failed." }
+            & $signtool.FullName verify /pa /all /v $installer
+            if ($LASTEXITCODE -ne 0) { throw "Windows setup installer signature verification failed." }
+            Write-Host "Windows setup installer signed and verified."
+          }
+          finally {
+            Remove-Item $pfx -Force -ErrorAction SilentlyContinue
+          }
+      - name: Generate Windows installer checksum
+        shell: pwsh
+        run: |
+          $installer = "artifacts/windows/AK-Sale-Native-Windows-Setup-x64.exe"
+          $hash = (Get-FileHash $installer -Algorithm SHA256).Hash.ToLower()
+          "$hash  AK-Sale-Native-Windows-Setup-x64.exe" |
+            Set-Content "artifacts/windows/SHA256SUMS.txt"
+      - name: Upload Native Windows installer and application
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.windows-signing.outputs.ready == 'true' && 'ak-sale-native-windows-signed-release-candidate' || 'ak-sale-native-windows-preview' }}
+          path: |
+            native/windows-app/publish/**
+            artifacts/windows/**
+          if-no-files-found: error
+          retention-days: 30

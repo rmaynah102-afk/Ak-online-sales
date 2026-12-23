@@ -1,7 +1,7 @@
 name: Test and Deploy AK Sale Firebase Rules and Indexes
 on:
   push:
-    branches: [ak-sale-pos-v2-main, main, ak-pos-2.1.317-professional-base, ak-pos-2.1.317-account-printer-refactor, work/company-control-center-v1]
+    branches: [ak-sale-pos-v2-main, main, ak-pos-2.1.317-professional-base, ak-pos-2.1.317-account-printer-refactor, work/company-control-center-v1, fix/ak-sale-free-beta-50]
     paths:
       - "firestore.rules"
       - "firestore.indexes.json"
@@ -10,6 +10,9 @@ on:
       - "functions/**"
       - "tests/firestore/**"
       - ".github/workflows/test-deploy-pos-v2-rules.yml"
+      - ".github/workflows/build-ak-sale-native-android.yml"
+      - ".github/workflows/build-ak-sale-native-windows.yml"
+      - ".github/workflows/test-ak-sale-2.1.317.yml"
   pull_request:
     branches: [main]
     paths:

@@ -1338,7 +1338,7 @@ service cloud.firestore {
         && request.resource.data.saleId is string
         && activeShopLicense(request.resource.data.shopId)
         && (isPosShopOwner(request.resource.data.shopId)
-          || hasShopMemberRole(request.resource.data.shopId, ['manager','cashier']))
+          || hasShopMemberRole(request.resource.data.shopId, ['manager','cashier','employee']))
         && exists(/databases/$(database)/documents/shops/$(request.resource.data.shopId)/pos/sales/records/$(request.resource.data.saleId))
         && (
           (('items' in get(/databases/$(database)/documents/shops/$(request.resource.data.shopId)/pos/sales/records/$(request.resource.data.saleId)).data.keys()) && request.resource.data.items == get(/databases/$(database)/documents/shops/$(request.resource.data.shopId)/pos/sales/records/$(request.resource.data.saleId)).data.items)

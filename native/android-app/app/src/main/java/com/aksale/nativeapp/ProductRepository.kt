@@ -65,16 +65,39 @@ class ProductRepository(private val database: AkSaleDatabase) {
                 check(changed == 1) { "Product was not found in this shop." }
             }
 
+            val productPayload = JSONObject(product.toSyncPayload())
+            if (!isNew) productPayload.remove("stock")
             outbox.enqueue(
                 SyncOutboxEntity(
                     shopId = product.shopId,
                     entityType = "product",
                     entityId = product.id,
                     operationType = "UPSERT",
-                    payloadJson = product.toSyncPayload(),
+                    payloadJson = productPayload.toString(),
                     createdAtMillis = System.currentTimeMillis()
                 )
             )
+
+            if (!isNew && previous != null && previous.stockMilli != product.stockMilli) {
+                require(product.stockMilli >= 0L) { "Stock cannot be negative." }
+                val adjustmentId = UUID.randomUUID().toString()
+                outbox.enqueue(
+                    SyncOutboxEntity(
+                        shopId = product.shopId,
+                        entityType = "stockAdjustment",
+                        entityId = adjustmentId,
+                        operationType = "ADJUST",
+                        payloadJson = JSONObject()
+                            .put("id", adjustmentId)
+                            .put("shopId", product.shopId)
+                            .put("productId", product.id)
+                            .put("expectedStockMilli", previous.stockMilli)
+                            .put("newStockMilli", product.stockMilli)
+                            .put("createdAtMillis", System.currentTimeMillis())
+                            .toString()
+                    )
+                )
+            }
 
             if (syncCost && (isNew || previous?.costPriceMinor != product.costPriceMinor)) {
                 outbox.enqueue(

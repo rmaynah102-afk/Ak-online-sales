@@ -181,6 +181,34 @@ test("rejects revoked Merchant Code memberships and expired shop licenses", asyn
   }finally{globalThis.fetch=originalFetch}
 });
 
+
+test("allows the owner to suspend and reactivate a Merchant Code staff account without releasing its reserved slot", async () => {
+  const originalFetch=globalThis.fetch,commits=[];
+  globalThis.fetch=async(url,options={})=>{
+    const u=String(url);
+    if(u.includes("accounts:lookup"))return new Response(JSON.stringify({users:[{localId:"shop-owner-uid",email:"shop@example.com",emailVerified:true}]}),{status:200});
+    if(u.includes("/documents/shopMembers/shop-owner-uid"))return new Response(JSON.stringify({error:{status:"NOT_FOUND"}}),{status:404});
+    if(u.includes("/documents/licenses/shop-owner-uid"))return new Response(JSON.stringify({fields:{status:{stringValue:"active"},expiresAt:{timestampValue:"2099-01-01T00:00:00.000Z"}}}),{status:200});
+    if(u.includes("/documents/shopMembers/staff-uid-123"))return new Response(JSON.stringify({fields:{
+      shopId:{stringValue:"shop-owner-uid"},role:{stringValue:"cashier"},status:{stringValue:"suspended"},
+      merchantStaff:{booleanValue:true},slotId:{stringValue:"shop-owner-uid_1"}
+    }}),{status:200});
+    if(u.includes("/documents/shopStaffSlots/shop-owner-uid_1"))return new Response(JSON.stringify({fields:{
+      shopId:{stringValue:"shop-owner-uid"},uid:{stringValue:"staff-uid-123"}
+    }}),{status:200});
+    if(u.endsWith("/documents:commit")){commits.push(JSON.parse(options.body));return new Response(JSON.stringify({writeResults:[{}]}),{status:200});}
+    throw new Error("Unexpected request: "+u);
+  };
+  try{
+    const response=await worker.fetch(staffRequest("/staff/status",{apiKey:"test-api-key",memberUid:"staff-uid-123",status:"active"}),{});
+    const body=await response.json();
+    assert.equal(response.status,200);assert.equal(body.ok,true);assert.equal(body.status,"active");
+    const write=commits[0].writes[0];
+    assert.deepEqual(write.update.fields,{status:{stringValue:"active"}});
+    assert.deepEqual(write.updateMask.fieldPaths,["status"]);
+  }finally{globalThis.fetch=originalFetch}
+});
+
 test("serves an AK-branded browser download page without exposing GitHub URLs", async () => {
   const originalFetch=globalThis.fetch;
   globalThis.fetch=async(url)=>{

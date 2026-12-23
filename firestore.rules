@@ -222,7 +222,7 @@ service cloud.firestore {
         && request.resource.data.address.size() <= 250
         && request.resource.data.phone is string
         && request.resource.data.phone.size() <= 40
-        && request.resource.data.status in ['active','suspended','deleted']
+        && request.resource.data.status in ['active','suspended']
         && (branchId != 'MAIN' || request.resource.data.status == 'active')
         && request.resource.data.updatedAt == request.time
         && request.resource.data.updatedBy == request.auth.uid;
@@ -781,7 +781,7 @@ service cloud.firestore {
           && getAfter(/databases/$(database)/documents/platformMeta/shopCapacity).data.lastIssuedUid == userId);
       allow update: if (isVerifiedOwner()
         && request.resource.data.uid == userId
-        && request.resource.data.status in ['active','suspended']
+        && request.resource.data.status in ['active','suspended','deleted']
         && request.resource.data.expiresAt is timestamp
         && request.resource.data.plan in ['owner-managed','trial-5-days','30-days','90-days','180-days','365-days']
         && request.resource.data.diff(resource.data).affectedKeys()

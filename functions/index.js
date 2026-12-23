@@ -1626,6 +1626,171 @@ exports.loadShopWorkspace = functions.https.onCall(async (data,context)=>{
   return {ok:true,shopId:identity.shopId,role:identity.role,revision:Number(meta.revision||0),data:result};
 });
 
+/**
+ * Idempotent, server-authoritative native sale sync.
+ * Inventory is re-read and decremented in the same Firestore transaction as
+ * the sale document, preventing two devices from selling the same final stock.
+ */
+exports.syncNativeSale = functions.https.onCall(async (data, context) => {
+  const identity = await workspaceIdentity(context);
+  await verifyWorkspaceMember(context, identity);
+  if (!workspaceCanWrite(identity.role, "sales")) {
+    throw new functions.https.HttpsError("permission-denied", "ဤအကောင့်တွင် အရောင်း Sync ခွင့်မရှိပါ။");
+  }
+  const sale = data && data.sale;
+  const lines = data && data.lines;
+  const payments = data && data.payments;
+  const ledgerEntry = data && data.customerLedgerEntry || null;
+  if (!sale || typeof sale !== "object" || !Array.isArray(lines) || !Array.isArray(payments)) {
+    throw new functions.https.HttpsError("invalid-argument", "Sale Sync ဒေတာပုံစံ မမှန်ပါ။");
+  }
+  const saleId = String(sale.id || "");
+  if (!/^[A-Za-z0-9_-]{1,128}$/.test(saleId) ||
+      String(sale.shopId || "") !== identity.shopId ||
+      !/^[A-Za-z0-9_-]{1,128}$/.test(String(sale.requestFingerprint || "")) &&
+      !/^[a-f0-9]{64}$/i.test(String(sale.requestFingerprint || ""))) {
+    throw new functions.https.HttpsError("invalid-argument", "Sale ID သို့မဟုတ် Shop ID မမှန်ပါ။");
+  }
+  if (lines.length < 1 || lines.length > 300 || payments.length > 30) {
+    throw new functions.https.HttpsError("resource-exhausted", "Sale items သို့မဟုတ် payments အရေအတွက် ကန့်သတ်ချက်ကျော်နေသည်။");
+  }
+  const currency = String(sale.currencyCode || "").toUpperCase();
+  if (!["MMK", "CNY"].includes(currency)) throw new functions.https.HttpsError("invalid-argument", "ငွေကြေးအမျိုးအစား မမှန်ပါ။");
+  const factor = currency === "CNY" ? 100 : 1;
+  const safeInt = value => Number.isSafeInteger(Number(value)) && Number(value) >= 0;
+  const qtyLineIds = new Set();
+  let subtotal = 0;
+  const normalizedLines = lines.map(line => {
+    const productId = String(line.productId || "");
+    const lineId = String(line.id || "");
+    const qty = Number(line.quantityMilli);
+    const price = Number(line.unitPriceMinor);
+    const total = Number(line.lineTotalMinor);
+    if (!/^[A-Za-z0-9_-]{1,128}$/.test(productId) ||
+        !/^[A-Za-z0-9_-]{1,128}$/.test(lineId) || qty <= 0 ||
+        !Number.isSafeInteger(qty) || !safeInt(price) || !safeInt(total) ||
+        line.currencyCode !== currency ||
+        !["RETAIL", "WHOLESALE", "CUSTOM"].includes(String(line.priceType || "")) ||
+        qtyLineIds.has(productId)) {
+      throw new functions.https.HttpsError("invalid-argument", "Sale line တစ်ခု၏ ဒေတာ မမှန်ပါ။");
+    }
+    qtyLineIds.add(productId);
+    const expectedTotal = Math.round(qty * price / 1000);
+    if (!Number.isSafeInteger(expectedTotal) || expectedTotal !== total) {
+      throw new functions.https.HttpsError("invalid-argument", "ပစ္စည်းတန်ဖိုး တွက်ချက်မှု မကိုက်ညီပါ။");
+    }
+    subtotal += total;
+    if (!Number.isSafeInteger(subtotal)) throw new functions.https.HttpsError("invalid-argument", "Sale subtotal အလွန်ကြီးနေသည်။");
+    return {
+      id: lineId, productId, skuSnapshot: String(line.skuSnapshot || "").slice(0, 100),
+      nameSnapshot: String(line.nameSnapshot || "").slice(0, 180),
+      unit: String(line.unit || "ခု").slice(0, 30), currencyCode: currency,
+      quantityMilli: qty, unitPriceMinor: price, lineTotalMinor: total,
+      priceType: String(line.priceType), createdAtMillis: Number(line.createdAtMillis || sale.createdAtMillis)
+    };
+  });
+  const discount = Number(sale.discountMinor);
+  const total = Number(sale.totalMinor);
+  const tendered = Number(sale.tenderedMinor);
+  const change = Number(sale.changeMinor);
+  const balance = Number(sale.balanceDueMinor);
+  if (![discount, total, tendered, change, balance].every(safeInt) ||
+      discount > subtotal || total !== subtotal - discount ||
+      change !== Math.max(tendered - total, 0) ||
+      balance !== Math.max(total - tendered, 0) ||
+      (balance > 0 && !String(sale.customerId || "").trim())) {
+    throw new functions.https.HttpsError("invalid-argument", "Sale subtotal, discount, payment သို့မဟုတ် balance မကိုက်ညီပါ။");
+  }
+  if (discount > 0 && ["cashier", "employee"].includes(identity.role)) {
+    throw new functions.https.HttpsError("permission-denied", "Cashier/Employee သည် discount မပေးနိုင်ပါ။");
+  }
+  const normalizedPayments = payments.map(payment => {
+    const amount = Number(payment.amountMinor);
+    if (!safeInt(amount) || amount <= 0 ||
+        !["CASH", "BANK_TRANSFER", "CARD", "MOBILE_WALLET", "OTHER"].includes(String(payment.tenderType || "").toUpperCase())) {
+      throw new functions.https.HttpsError("invalid-argument", "Payment ဒေတာ မမှန်ပါ။");
+    }
+    return {
+      id: String(payment.id || ""), tenderType: String(payment.tenderType).toUpperCase(),
+      amountMinor: amount, reference: String(payment.reference || "").slice(0, 160),
+      createdAtMillis: Number(payment.createdAtMillis || sale.createdAtMillis),
+      createdByUid: String(payment.createdByUid || context.auth.uid)
+    };
+  });
+  const paidSum = normalizedPayments.reduce((sum, p) => sum + p.amountMinor, 0);
+  if (!Number.isSafeInteger(paidSum) || paidSum !== tendered ||
+      change > normalizedPayments.filter(p => p.tenderType === "CASH").reduce((sum,p)=>sum+p.amountMinor,0)) {
+    throw new functions.https.HttpsError("invalid-argument", "Payment စုစုပေါင်း မကိုက်ညီပါ။");
+  }
+  const movements = Array.isArray(data.stockMovements) ? data.stockMovements : [];
+  if (movements.length !== normalizedLines.length) {
+    throw new functions.https.HttpsError("invalid-argument", "Stock movement အရေအတွက် မကိုက်ညီပါ။");
+  }
+  const productCollection = db.collection("shops").doc(identity.shopId).collection("pos").doc("products").collection("records");
+  const salesCollection = db.collection("shops").doc(identity.shopId).collection("pos").doc("sales").collection("records");
+  const saleRef = salesCollection.doc(saleId);
+  return db.runTransaction(async tx => {
+    const existing = await tx.get(saleRef);
+    if (existing.exists) {
+      if (String(existing.data().requestFingerprint || "") !== String(sale.requestFingerprint)) {
+        throw new functions.https.HttpsError("already-exists", "ဤ Sale ID ကို အခြားအရောင်းအတွက် အသုံးပြုပြီးဖြစ်သည်။");
+      }
+      return { ok: true, alreadySynced: true, saleId };
+    }
+    const productRefs = normalizedLines.map(line => productCollection.doc(line.productId));
+    const productSnaps = await Promise.all(productRefs.map(ref => tx.get(ref)));
+    const stockUpdates = [];
+    for (let index = 0; index < normalizedLines.length; index++) {
+      const line = normalizedLines[index];
+      const snap = productSnaps[index];
+      if (!snap.exists) throw new functions.https.HttpsError("failed-precondition", "Cloud တွင် ပစ္စည်းမတွေ့ပါ။ Sync ပြန်လုပ်ပါ။");
+      const product = snap.data() || {};
+      if (product.archived === true || String(product.currencyCode || "MMK").toUpperCase() !== currency) {
+        throw new functions.https.HttpsError("failed-precondition", "ပစ္စည်းအခြေအနေ သို့မဟုတ် ငွေကြေး မကိုက်ညီပါ။");
+      }
+      const expectedPrice = line.priceType === "RETAIL" ? product.retail :
+        line.priceType === "WHOLESALE" ? product.wholesale : line.unitPriceMinor / factor;
+      if (line.priceType !== "CUSTOM" && Math.round(Number(expectedPrice) * factor) !== line.unitPriceMinor) {
+        throw new functions.https.HttpsError("failed-precondition", "Cloud ပစ္စည်းဈေးနှုန်း ပြောင်းလဲထားသည်။ Cart ပြန်တည်ဆောက်ပါ။");
+      }
+      if (line.priceType !== "RETAIL" && !["owner", "manager"].includes(identity.role)) {
+        throw new functions.https.HttpsError("permission-denied", "Wholesale/Custom ဈေးနှုန်းကို Owner သို့ Manager သာ သုံးနိုင်သည်။");
+      }
+      const currentStock = Number(product.stock || 0);
+      const requiredQty = line.quantityMilli / 1000;
+      const nextStock = currentStock - requiredQty;
+      if (!Number.isFinite(currentStock) || currentStock < requiredQty || nextStock < 0) {
+        throw new functions.https.HttpsError("failed-precondition", "Cloud stock မလုံလောက်ပါ။ အရောင်းကို မသိမ်းပါ။");
+      }
+      stockUpdates.push({ ref: snap.ref, stock: nextStock });
+    }
+    const saleRecord = {
+      id: saleId, shopId: identity.shopId, receiptNumber: String(sale.receiptNumber || "").slice(0, 100),
+      currencyCode: currency, subtotalMinor: subtotal, discountMinor: discount, totalMinor: total,
+      tenderedMinor: tendered, changeMinor: change, balanceDueMinor: balance,
+      status: String(sale.status || ""), customerId: sale.customerId || null,
+      createdAtMillis: Number(sale.createdAtMillis), createdByUid: context.auth.uid,
+      requestFingerprint: String(sale.requestFingerprint), lines: normalizedLines,
+      payments: normalizedPayments, stockMovements: movements.map(m => ({
+        id: String(m.id || ""), productId: String(m.productId || ""),
+        quantityDeltaMilli: Number(m.quantityDeltaMilli), balanceAfterMilli: Number(m.balanceAfterMilli),
+        reason: String(m.reason || "").slice(0, 160), createdAtMillis: Number(m.createdAtMillis || sale.createdAtMillis)
+      })),
+      customerLedgerEntry: ledgerEntry ? {
+        id: String(ledgerEntry.id || ""), customerId: String(ledgerEntry.customerId || ""),
+        entryType: String(ledgerEntry.entryType || ""), currencyCode: currency,
+        debitMinor: Number(ledgerEntry.debitMinor || 0), creditMinor: Number(ledgerEntry.creditMinor || 0)
+      } : null,
+      syncedAt: admin.firestore.FieldValue.serverTimestamp()
+    };
+    tx.create(saleRef, saleRecord);
+    for (const update of stockUpdates) {
+      tx.update(update.ref, { stock: update.stock, updatedAtMillis: Date.now() });
+    }
+    return { ok: true, alreadySynced: false, saleId };
+  });
+});
+
 exports.saveShopWorkspace = functions.https.onCall(async (data,context)=>{
   const identity=await workspaceIdentity(context);
   await verifyWorkspaceMember(context,identity);

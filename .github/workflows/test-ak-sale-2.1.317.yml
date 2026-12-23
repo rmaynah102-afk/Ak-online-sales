@@ -1,7 +1,7 @@
 name: Test AK Sale Professional 2.1.317
 on:
   push:
-    branches: [ak-pos-2.1.317-professional-base, ak-pos-2.1.317-account-printer-refactor, work/2.1.317-all-requested-updates, work/2.1.317-support-diagnostics-update, work/2.1.300-based-on-317-repair, work/company-control-center-v1, feat/aak-pos-317-full-system]
+    branches: [ak-pos-2.1.317-professional-base, ak-pos-2.1.317-account-printer-refactor, work/2.1.317-all-requested-updates, work/2.1.317-support-diagnostics-update, work/2.1.300-based-on-317-repair, work/company-control-center-v1, feat/aak-pos-317-full-system, fix/aak-pos-2.1.317-reported-issues]
     paths:
       - "v2/**"
       - "company/**"
@@ -15,7 +15,8 @@ on:
       - "tests/firestore/**"
       - ".github/workflows/test-ak-sale-2.1.317.yml"
       - ".github/workflows/build-ak-sale-pos-v2-apk.yml"
-      - ".github/workflows/build-ak-sale-pos-v2-apk.yml"
+      - ".github/workflows/build-aak-pos-windows.yml"
+      - ".github/workflows/test-ak-sale-2.1.317.yml"
   workflow_dispatch:
 permissions:
   contents: read

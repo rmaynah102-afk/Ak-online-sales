@@ -39,7 +39,7 @@ class ReceiptLayoutTest {
     }
 
     @Test fun wrapsMyanmarTextWithoutDroppingCharacters() {
-        val source = "မြန်မာကုန်မာဆိုင်"
+        val source = "မြန်မာကုန်မာဆိုင်င်္က"
         val rows = ReceiptLayout.wrap(source, 5)
         assertEquals(source, rows.joinToString(""))
         // A printer row must never begin with a detached Myanmar combining mark

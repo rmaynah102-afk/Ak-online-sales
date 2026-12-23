@@ -650,8 +650,8 @@ class NativeAuthRepository(context: Context) {
         database: AkSaleDatabase,
         session: NativeShopSession
     ): Int {
-        require(session.role in setOf(NativeShopRole.PLATFORM_OWNER, NativeShopRole.OWNER, NativeShopRole.MANAGER)) {
-            "Only the shop owner or manager can sync stock adjustments."
+        if (session.role !in setOf(NativeShopRole.PLATFORM_OWNER, NativeShopRole.OWNER, NativeShopRole.MANAGER)) {
+            return 0
         }
         val currentUser = requireAuth().currentUser
             ?: throw IllegalStateException("Sign in before syncing stock adjustments.")

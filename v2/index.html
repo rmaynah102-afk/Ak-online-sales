@@ -986,31 +986,6 @@ function applyRoleUI(){
  document.querySelectorAll("[data-open-tab]").forEach(q=>{const target=Array.from(document.querySelectorAll("#tabs button[data-tab]")).find(x=>x.dataset.tab===q.dataset.openTab);q.classList.toggle("hidden",!target||target.classList.contains("hidden"))});
  ["saveSale","savePurchase","savePerson","saveExpense","saveStocktake","saveRefund","saveCashClosing"].forEach(id=>{const b=$(id);if(b)b.disabled=(id==="saveSale"?! (salesUser):id==="savePerson"?! (manager||cashier):!manager)});
 }
-$("approveGoogleStaffBtn").onclick=async()=>{
- const button=$("approveGoogleStaffBtn"),email=$("googleStaffEmail").value.trim().toLowerCase(),role=$("googleStaffRole").value;
- button.disabled=true;$("googleStaffStatus").textContent="Google ဝန်ထမ်းဖိတ်ကြားချက် ဖန်တီးနေသည်...";
- try{
-  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw Error("ဝန်ထမ်း၏ Google Account Gmail မှန်ကန်စွာ ထည့်ပါ။");
-  if(email===String(user?.email||"").toLowerCase())throw Error("ဆိုင်ရှင်၏ Gmail ကို ဝန်ထမ်းအဖြစ် ထည့်၍မရပါ။");
-  if(!["manager","cashier","employee"].includes(role))throw Error("ဝန်ထမ်းရာထူး မမှန်ပါ။");
-  const slots=await Promise.all([1,2,3].map(async n=>({n,snap:await db.collection("shopStaffSlots").doc(shopId+"_"+n).get()})));
-  const inviteSnap=await db.collection("shopInvites").where("shopId","==",shopId).get();
-  const reserved=new Set(inviteSnap.docs.map(d=>d.data()||{}).filter(x=>x.status==="open"&&x.expiresAt?.toDate?.()>new Date()).map(x=>String(x.slotId||"")));
-  const available=slots.find(x=>!x.snap.exists&&!reserved.has(shopId+"_"+x.n));
-  if(!available)throw Error("ဝန်ထမ်းအကောင့် ၃ နေရာလုံး အသုံးပြုနေသည် သို့မဟုတ် ဖိတ်ကြားထားပြီးဖြစ်သည်။");
-  const random=new Uint8Array(16);crypto.getRandomValues(random);
-  const code=Array.from(random,x=>x.toString(16).padStart(2,"0")).join("").toUpperCase();
-  const inviteRef=db.collection("shopInvites").doc(code),expiresAt=new Date(Date.now()+24*60*60*1000);
-  await inviteRef.set({
-   shopId,role,email,status:"open",createdAt:firebase.firestore.FieldValue.serverTimestamp(),
-   expiresAt:firebase.firestore.Timestamp.fromDate(expiresAt),createdBy:user.uid,slotId:shopId+"_"+available.n
-  });
-  $("googleStaffStatus").textContent="ဖိတ်ကြားကုဒ် ဖန်တီးပြီးပါပြီ။ "+email+" · "+role+" · ၂၄ နာရီအတွင်း တစ်ကြိမ်သာ အသုံးပြုနိုင်သည်။ Code: "+code+" · ဝန်ထမ်းက Google Login တွင် Code ထည့်ပြီး Verify လုပ်ရမည်။";
-  try{await navigator.clipboard.writeText(code)}catch(_){}
-  $("googleStaffEmail").value="";await loadMerchantStaff();
- }catch(e){$("googleStaffStatus").textContent="ဖိတ်ကြားမရပါ: "+friendlyAuthError(e)}
- finally{button.disabled=false}
-};
 async function loadMerchantStaff(){
  try{
   const result=await workerStaffPost("/staff/list",{});

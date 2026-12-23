@@ -167,11 +167,10 @@ body[data-ak-theme="black-gold"] td{color:#e8edf3!important}
 <header><button id="menuToggle" type="button" class="menu-toggle" aria-label="မီနူးဖွင့်ရန်" aria-expanded="false">☰</button><div class="brand"><img src="./icon.svg" alt="AAK POS Logo"><div><h1>AAK POS</h1></div></div><select id="languageSelect" aria-label="Language" title="Language"><option value="my">မြန်မာ</option><option value="en">English</option><option value="zh">中文</option></select><div id="userBadge" class="muted" style="color:#fff"></div><div id="networkStatus" class="muted" style="color:#fff;font-size:11px;max-width:230px"></div><button id="pcModeToggle" class="secondary pc-mode-button" type="button" aria-pressed="false">PC စနစ်</button><button id="checkUpdateBtn" class="secondary" type="button" style="min-height:34px;padding:6px 9px;font-size:12px">Update စစ်ရန်</button><button id="reportIssueBtn" class="secondary" type="button" style="min-height:34px;padding:6px 9px;font-size:12px">ပြဿနာတင်ရန်</button></header>
 <main>
 <section id="loginPanel" class="card">
-<h2>AAK POS · Google အကောင့်ဝင်ရန်</h2>
-<div class="notice">Platform Owner၊ ဆိုင်ရှင်နှင့် ဝန်ထမ်းအားလုံးသည် Google Account တစ်ခုတည်းသော Login လမ်းကြောင်းကို သုံးပါ။ Google အတည်ပြုပြီးနောက် အကောင့်အမျိုးအစားကို Server က စစ်ဆေးပြီး သက်ဆိုင်ရာ Control Center သို့ အလိုအလျောက် ဝင်ပေးမည်။ ဝန်ထမ်းအသစ် ပထမဆုံးချိတ်ဆက်ချိန်တွင်သာ ဆိုင်ရှင်ပေးထားသော ၃၂ လုံး Invitation Code ကို ထည့်ပါ။</div>
-<label>ဝန်ထမ်းဖိတ်ကြားကုဒ် (ဝန်ထမ်းအသစ် ပထမဆုံးချိတ်ဆက်ချိန်တွင်သာ)</label>
-<input id="staffInviteCode" autocomplete="one-time-code" inputmode="text" maxlength="32" autocapitalize="characters" placeholder="ဝန်ထမ်းဖြစ်ပါက ၃၂ လုံး One-time Code ထည့်ပါ၊ ဆိုင်ရှင် / Owner ဆိုလျှင် ဗလာထားပါ">
-<div class="row" style="margin-top:12px"><button id="googleLoginBtn" type="button">Google ဖြင့် ဝင်မည် / Verify</button></div>
+<h2>AAK POS · အကောင့်ဝင်ရန်</h2>
+<div class="notice">Platform Owner နှင့် ဆိုင်ရှင်သည် Google Account ဖြင့် ဝင်ပါ။ ဝန်ထမ်းသည် ဆိုင်ရှင်ထုတ်ပေးသော Merchant Code နှင့် Password ဖြင့် ဝင်ပါ။ ဝန်ထမ်းအကောင့်ကို ဆိုင်ရှင်က ပိတ်/ပြန်ဖွင့်နိုင်သည်။</div>
+<div class="card"><h3>Owner / ဆိုင်ရှင်</h3><button id="googleLoginBtn" type="button">Google ဖြင့် ဝင်မည်</button></div>
+<div class="card"><h3>ဝန်ထမ်း Login</h3><label>Merchant Code (၁၂ လုံး)</label><input id="staffMerchantCode" autocomplete="username" inputmode="text" maxlength="12" autocapitalize="characters" placeholder="ဥပမာ A1B2C3D4E5F6"><label>Password</label><input id="staffPassword" type="password" autocomplete="current-password" maxlength="128" placeholder="ဆိုင်ရှင်ပေးထားသော Password"><button id="staffLoginBtn" type="button">ဝန်ထမ်းအဖြစ် ဝင်မည်</button></div>
 <div id="status" aria-live="polite"></div></section>
 <section id="ownerPanel" class="hidden">
 <div class="card"><div class="row"><h2 style="flex:2">Platform Owner Control Center</h2><button id="ownerPOSBtn" class="secondary">Owner POS သို့</button><button id="logoutOwner" class="secondary">Logout</button></div>
@@ -227,12 +226,15 @@ body[data-ak-theme="black-gold"] td{color:#e8edf3!important}
  </div></details>
 </nav>
 <section id="tab-staffManagement" class="card hidden"><h2>ဝန်ထမ်းအကောင့် စီမံခန့်ခွဲမှု</h2>
-<p class="muted">ဝန်ထမ်းအသစ်သည် Gmail ကို Google Verify လုပ်ပြီး ဆိုင်ရှင်ထုတ်ပေးသော ၃၂ လုံး Invitation Code ဖြင့် တစ်ကြိမ်ချိတ်ဆက်ရမည်။ ချိတ်ဆက်ပြီးနောက် Gmail တစ်ခုတည်းဖြင့် ဖုန်းအများအပြားတွင် ဝင်နိုင်သည်။ Password မလိုပါ။ အကောင့်ဟောင်းများကို မှတ်တမ်းအဖြစ် ထိန်းထားပြီး Login ကို ပိတ်ထားသည်။</p>
-<div class="card"><h3>Google Verify ဝန်ထမ်းဖိတ်ကြားရန်</h3><p class="muted">ဝန်ထမ်း Gmail နှင့် ရာထူးရွေးပြီး ဖိတ်ကြားကုဒ်ထုတ်ပါ။ Code သည် အဆိုပါ Gmail အတွက်သာဖြစ်ပြီး ၂၄ နာရီအတွင်း တစ်ကြိမ် claim လုပ်နိုင်သည်။</p>
-<div class="row"><input id="googleStaffEmail" type="email" autocomplete="email" placeholder="ဝန်ထမ်း Gmail"><select id="googleStaffRole"><option value="cashier">အရောင်းဝန်ထမ်း</option><option value="manager">မန်နေဂျာ</option><option value="employee">ဝန်ထမ်း</option></select><button id="approveGoogleStaffBtn" type="button">Gmail ဖိတ်ကြားကုဒ် ဖန်တီးမည်</button></div>
-<div id="googleStaffStatus" class="muted" aria-live="polite"></div><div class="row"><button id="refreshGoogleStaffBtn" class="secondary" type="button">ဝန်ထမ်းစာရင်း ပြန်ဖတ်ရန်</button></div>
-<div class="tablewrap"><table><thead><tr><th>Gmail / အကောင့်</th><th>ရာထူး</th><th>အခြေအနေ</th><th>လုပ်ဆောင်ချက်</th></tr></thead><tbody id="googleStaffRows"></tbody></table></div></div>
-<p class="muted">မှတ်ချက်: ဝန်ထမ်း Login သည် Google Verify တစ်ခုတည်းကိုသာ အသုံးပြုသည်။ Merchant Code/Password အဟောင်းကို အသစ်ဖန်တီး၍ မရပါ။ ဒုတိယဆိုင်ရှင် Gmail လိုအပ်ပါက Platform Owner Control Center မှသာ ခွင့်ပြုနိုင်သည်။</p></section><section id="tab-branches" class="card hidden">
+<p class="muted">ဆိုင်ရှင်က ဝန်ထမ်းတစ်ဦးစီအတွက် Merchant Code နှင့် Password ကို ဖန်တီးပေးနိုင်သည်။ Gmail မလိုပါ။ Code သည် တစ်ကြိမ်သာ ပြသမည်ဖြစ်၍ ဝန်ထမ်းထံ လုံခြုံစွာ ပေးပို့ပြီး သိမ်းထားပါ။ ဝန်ထမ်းအများဆုံး ၃ ဦးအထိ ဖွင့်နိုင်သည်။</p>
+<div class="card"><h3>ဝန်ထမ်းအသစ် ဖန်တီးရန်</h3>
+<div class="grid"><div><label>ဝန်ထမ်းအမည်</label><input id="merchantStaffName" maxlength="80" placeholder="ဝန်ထမ်းအမည်"></div>
+<div><label>ရာထူး</label><select id="merchantStaffRole"><option value="cashier">အရောင်းဝန်ထမ်း</option><option value="manager">မန်နေဂျာ</option><option value="employee">ဝန်ထမ်း</option></select></div>
+<div><label>ဝန်ထမ်း Password (အနည်းဆုံး ၈ လုံး)</label><input id="merchantStaffPassword" type="password" minlength="8" maxlength="128" autocomplete="new-password" placeholder="ဝန်ထမ်းအတွက် Password သတ်မှတ်ပါ"></div></div>
+<button id="createMerchantStaffBtn" type="button">Merchant Code အကောင့် ဖန်တီးမည်</button>
+<div id="merchantStaffStatus" class="muted" aria-live="polite"></div>
+<div class="row"><button id="refreshMerchantStaffBtn" class="secondary" type="button">ဝန်ထမ်းစာရင်း ပြန်ဖတ်ရန်</button></div>
+<div class="tablewrap"><table><thead><tr><th>ဝန်ထမ်း</th><th>Merchant Login</th><th>ရာထူး</th><th>အခြေအနေ</th><th>လုပ်ဆောင်ချက်</th></tr></thead><tbody id="merchantStaffRows"></tbody></table></div></div></section><section id="tab-branches" class="card hidden">
 <h2>ဆိုင်ခွဲ ထိန်းချုပ်ရေးစင်တာ</h2>
 <p class="muted">ဆိုင်ခွဲ Code တစ်ခုစီဖြင့် အရောင်း၊ အဝယ်နှင့် ဘောင်ချာမှတ်တမ်းကို ခွဲခြားသတ်မှတ်မည်။ လက်ရှိကုန်ပစ္စည်းလက်ကျန်သည် ဆိုင်တစ်ဆိုင်လုံး၏ စုစုပေါင်းလက်ကျန်ဖြစ်ပြီး ဆိုင်ခွဲတစ်ခုချင်း၏ သီးခြားကုန်လက်ကျန် မဟုတ်သေးပါ။</p>
 <div class="grid">
@@ -662,14 +664,11 @@ async function boot(){
      try{await loadLicenses()}catch(licenseError){$("ownerStatus").textContent="Owner Login အောင်မြင်ပါသည်။ ဆိုင်စာရင်းဖတ်မရပါ: "+friendlyAuthError(licenseError)}
     }else $("ownerStatus").textContent="Offline Mode · Control Center ကို ဖွင့်ထားသည်။ Online ပြန်ရချိန် ဆိုင်စာရင်း ပြန်ဖတ်ပါ။";
    }
-   else if(pendingStaffInviteCode){
-     const code=pendingStaffInviteCode;pendingStaffInviteCode="";
-     const member=await claimGoogleStaffInvite(u,code);
-     shopId=member.shopId;staffRole=member.role||"employee";await loadShop()
-    }else if(email.endsWith("@akstaff.app")||(await db.collection("shopMembers").doc(u.uid).get()).exists){
+   else if(email.endsWith("@akstaff.app")||(await db.collection("shopMembers").doc(u.uid).get()).exists){
      const memberSnap=await db.collection("shopMembers").doc(u.uid).get(),member=memberSnap.data()||{};
      const provider=(await u.getIdTokenResult(true)).claims?.firebase?.sign_in_provider;
-     if(!memberSnap.exists||member.merchantStaff===true||provider!=="google.com"||u.emailVerified!==true||member.status!=="active"||!member.shopId||String(member.email||"").trim().toLowerCase()!==email){await auth.signOut();show("loginPanel");status("ဝန်ထမ်းအကောင့်ကို Google Verify ဖြင့် ချိတ်ဆက်ထားမှု မရှိပါ၊ သို့မဟုတ် ပိတ်ထားသည်။ ဆိုင်ရှင်ထံမှ Google Invitation Code အသစ်ရယူပါ။");return}
+     const merchantStaff=member.merchantStaff===true,providerAllowed=merchantStaff?provider==="password":provider==="google.com";
+     if(!memberSnap.exists||!providerAllowed||u.emailVerified!==true||member.status!=="active"||!member.shopId||String(member.email||"").trim().toLowerCase()!==email||!["manager","cashier","employee"].includes(member.role)){await auth.signOut();show("loginPanel");status("ဝန်ထမ်းအကောင့် မမှန်ပါ သို့မဟုတ် ဆိုင်ရှင်က ပိတ်ထားသည်။ Merchant Code/Password ကို ပြန်စစ်ပါ။");return}
      shopId=member.shopId;staffRole=member.role||"employee";await loadShop()
     }else{
      const authInfo=await u.getIdTokenResult(true);
@@ -740,9 +739,7 @@ function friendlyAuthError(e){
 }
 function isPlatformOwner(u=user){return !!u&&String(u.email||"").trim().toLowerCase()===OWNER}
 async function googleSignIn(button){
- const code=String($("staffInviteCode").value||"").trim().toUpperCase();
- if(code&&!/^[A-F0-9]{32}$/.test(code)){status("ဝန်ထမ်း Invitation Code သည် အက္ခရာ/ဂဏန်း ၃၂ လုံးဖြစ်ရမည်။");return}
- pendingStaffInviteCode=code;button.disabled=true;button.textContent="Google အတည်ပြုနေသည်...";
+ pendingStaffInviteCode="";button.disabled=true;button.textContent="Google အတည်ပြုနေသည်...";
  try{
   if(!auth)throw Error(firebaseInitError||"Firebase မစတင်ရသေးပါ။");
   try{await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL)}catch(e){console.warn("Auth persistence unavailable:",e?.code||e?.message||e)}
@@ -764,6 +761,17 @@ async function googleSignIn(button){
  finally{button.disabled=false;button.textContent="Google ဖြင့် ဝင်မည် / Verify"}
 }
 $("googleLoginBtn").onclick=()=>googleSignIn($("googleLoginBtn"));
+$("staffLoginBtn").onclick=async()=>{
+ const button=$("staffLoginBtn"),code=String($("staffMerchantCode").value||"").trim().toUpperCase(),password=$("staffPassword").value;
+ if(!/^[A-F0-9]{12}$/.test(code)){status("Merchant Code သည် အက္ခရာ/ဂဏန်း ၁၂ လုံးဖြစ်ရမည်။");return}
+ if(!password){status("ဝန်ထမ်း Password ဖြည့်ပါ။");return}
+ if(!auth){status("Firebase စနစ် စတင်နေဆဲဖြစ်သည်။ ခဏစောင့်ပြီး ပြန်စမ်းပါ။");return}
+ button.disabled=true;button.textContent="ဝင်ရောက်နေသည်...";
+ try{await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);await auth.signInWithEmailAndPassword("staff."+code.toLowerCase()+"@akstaff.app",password)}
+ catch(e){status("ဝန်ထမ်း Login မအောင်မြင်: "+friendlyAuthError(e))}
+ finally{button.disabled=false;button.textContent="ဝန်ထမ်းအဖြစ် ဝင်မည်"}
+};
+
 $("ownerPOSBtn").onclick=async()=>{try{shopId=user.uid;staffRole="owner";await loadShop()}catch(e){status("Owner POS မဖွင့်နိုင်ပါ: "+errText(e),"ownerStatus")}};
 $("ownerControlBtn").onclick=async()=>{try{show("ownerPanel");$("userBadge").textContent="Platform Owner";await loadLicenses()}catch(e){status("Control Center မဖွင့်နိုင်ပါ: "+errText(e),"ownerStatus")}};
 async function performLogout(){
@@ -959,95 +967,21 @@ function applyRoleUI(){
  document.querySelectorAll("[data-open-tab]").forEach(q=>{const target=Array.from(document.querySelectorAll("#tabs button[data-tab]")).find(x=>x.dataset.tab===q.dataset.openTab);q.classList.toggle("hidden",!target||target.classList.contains("hidden"))});
  ["saveSale","savePurchase","savePerson","saveExpense","saveStocktake","saveRefund","saveCashClosing"].forEach(id=>{const b=$(id);if(b)b.disabled=(id==="saveSale"?! (salesUser):id==="savePerson"?! (manager||cashier):!manager)});
 }
-$("approveGoogleStaffBtn").onclick=async()=>{
- const button=$("approveGoogleStaffBtn"),email=$("googleStaffEmail").value.trim().toLowerCase(),role=$("googleStaffRole").value;
- button.disabled=true;$("googleStaffStatus").textContent="Google ဝန်ထမ်းဖိတ်ကြားချက် ဖန်တီးနေသည်...";
+$("createMerchantStaffBtn").onclick=async()=>{
+ const button=$("createMerchantStaffBtn"),name=$("merchantStaffName").value.trim(),role=$("merchantStaffRole").value,password=$("merchantStaffPassword").value;
+ button.disabled=true;$("merchantStaffStatus").textContent="Merchant Code အကောင့် ဖန်တီးနေသည်...";
  try{
-  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw Error("ဝန်ထမ်း၏ Google Account Gmail မှန်ကန်စွာ ထည့်ပါ။");
-  if(email===String(user?.email||"").toLowerCase())throw Error("ဆိုင်ရှင်၏ Gmail ကို ဝန်ထမ်းအဖြစ် ထည့်၍မရပါ။");
+  if(name.length<2||name.length>80)throw Error("ဝန်ထမ်းအမည် ၂ လုံးမှ ၈၀ လုံးအတွင်း ဖြည့်ပါ။");
   if(!["manager","cashier","employee"].includes(role))throw Error("ဝန်ထမ်းရာထူး မမှန်ပါ။");
-  const slots=await Promise.all([1,2,3].map(async n=>({n,snap:await db.collection("shopStaffSlots").doc(shopId+"_"+n).get()})));
-  const inviteSnap=await db.collection("shopInvites").where("shopId","==",shopId).get();
-  const reserved=new Set(inviteSnap.docs.map(d=>d.data()||{}).filter(x=>x.status==="open"&&x.expiresAt?.toDate?.()>new Date()).map(x=>String(x.slotId||"")));
-  const available=slots.find(x=>!x.snap.exists&&!reserved.has(shopId+"_"+x.n));
-  if(!available)throw Error("ဝန်ထမ်းအကောင့် ၃ နေရာလုံး အသုံးပြုနေသည် သို့မဟုတ် ဖိတ်ကြားထားပြီးဖြစ်သည်။");
-  const random=new Uint8Array(16);crypto.getRandomValues(random);
-  const code=Array.from(random,x=>x.toString(16).padStart(2,"0")).join("").toUpperCase();
-  const inviteRef=db.collection("shopInvites").doc(code),expiresAt=new Date(Date.now()+24*60*60*1000);
-  await inviteRef.set({
-   shopId,role,email,status:"open",createdAt:firebase.firestore.FieldValue.serverTimestamp(),
-   expiresAt:firebase.firestore.Timestamp.fromDate(expiresAt),createdBy:user.uid,slotId:shopId+"_"+available.n
-  });
-  $("googleStaffStatus").textContent="ဖိတ်ကြားကုဒ် ဖန်တီးပြီးပါပြီ။ "+email+" · "+role+" · ၂၄ နာရီအတွင်း တစ်ကြိမ်သာ အသုံးပြုနိုင်သည်။ Code: "+code+" · ဝန်ထမ်းက Google Login တွင် Code ထည့်ပြီး Verify လုပ်ရမည်။";
-  try{await navigator.clipboard.writeText(code)}catch(_){}
-  $("googleStaffEmail").value="";await loadGoogleStaff();
- }catch(e){$("googleStaffStatus").textContent="ဖိတ်ကြားမရပါ: "+friendlyAuthError(e)}
+  if(password.length<8||password.length>128)throw Error("Password ကို ၈ လုံးမှ ၁၂၈ လုံးအတွင်း သတ်မှတ်ပါ။");
+  const result=await workerPost("/staff/provision",{name,role,password});
+  $("merchantStaffPassword").value="";$("merchantStaffName").value="";
+  $("merchantStaffStatus").textContent="အကောင့်ဖန်တီးပြီးပါပြီ။ Merchant Code: "+result.code+" · Password ကို ဆိုင်ရှင်သတ်မှတ်ထားသည်။ Code ကို တစ်ကြိမ်သာ ပြသထားသောကြောင့် ဝန်ထမ်းထံ ပေးပြီး လုံခြုံစွာ သိမ်းထားပါ။";
+  try{await navigator.clipboard.writeText(result.code)}catch(_){}
+  await loadMerchantStaff();
+ }catch(e){$("merchantStaffStatus").textContent="အကောင့်ဖန်တီးမရပါ: "+friendlyAuthError(e)}
  finally{button.disabled=false}
 };
-async function claimGoogleStaffInvite(u,code){
- const token=await u.getIdTokenResult(true);
- if(token?.claims?.firebase?.sign_in_provider!=="google.com"||u.emailVerified!==true)throw Error("Google အတည်ပြုထားသော Gmail ဖြင့် Login ဝင်ပါ။");
- const email=String(u.email||"").trim().toLowerCase(),inviteCode=String(code||"").trim().toUpperCase();
- if(!email||!/^[A-F0-9]{32}$/.test(inviteCode))throw Error("ဝန်ထမ်းဖိတ်ကြားကုဒ် ၃၂ လုံး မမှန်ပါ။");
- const inviteRef=db.collection("shopInvites").doc(inviteCode),memberRef=db.collection("shopMembers").doc(u.uid);
- return await db.runTransaction(async tx=>{
-  const [inviteSnap,memberSnap]=await Promise.all([tx.get(inviteRef),tx.get(memberRef)]);
-  if(memberSnap.exists){
-   const existing=memberSnap.data()||{};
-   if(existing.status==="active"&&existing.email===email&&["manager","cashier","employee"].includes(existing.role))return {shopId:existing.shopId,role:existing.role};
-   throw Error("ဤ Gmail သည် အခြားဝန်ထမ်း/ဆိုင်အကောင့်နှင့် ချိတ်ထားပြီးဖြစ်သည်။");
-  }
-  if(!inviteSnap.exists)throw Error("ဖိတ်ကြားကုဒ် မတွေ့ပါ။ ဆိုင်ရှင်ထံမှ Code အသစ်တောင်းပါ။");
-  const invite=inviteSnap.data()||{};
-  if(invite.status!=="open"||String(invite.email||"").trim().toLowerCase()!==email||!(invite.expiresAt?.toDate?.()>new Date()))throw Error("ဖိတ်ကြားကုဒ် သက်တမ်းကုန်နေသည် သို့မဟုတ် Gmail မကိုက်ပါ။");
-  if(!["manager","cashier","employee"].includes(invite.role)||!invite.shopId)throw Error("ဖိတ်ကြားချက် အချက်အလက် မမှန်ပါ။");
-  const slotId=String(invite.slotId||"");
-  const match=slotId.match(/^(.+)_([123])$/);
-  if(!match||match[1]!==String(invite.shopId))throw Error("ဝန်ထမ်းနေရာ သတ်မှတ်ချက် မမှန်ပါ။");
-  const slotRef=db.collection("shopStaffSlots").doc(slotId);
-  const slot=Number(match[2]);
-  tx.set(memberRef,{
-   shopId:invite.shopId,role:invite.role,status:"active",email,
-   createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:invite.shopId,
-   inviteCode,slotId,canPrint:false
-  });
-  tx.set(slotRef,{
-   shopId:invite.shopId,uid:u.uid,slot,
-   createdAt:firebase.firestore.FieldValue.serverTimestamp(),inviteCode
-  });
-  tx.update(inviteRef,{status:"claimed",claimedBy:u.uid,claimedAt:firebase.firestore.FieldValue.serverTimestamp()});
-  return {shopId:invite.shopId,role:invite.role};
- });
-}
-async function loadGoogleStaff(){
- try{
-  const snap=await db.collection("shopMembers").where("shopId","==",shopId).limit(10).get();
-  const rows=snap.docs.map(d=>({uid:d.id,...d.data()})).filter(m=>m.merchantStaff===true||["manager","cashier","employee"].includes(m.role));
-  $("googleStaffRows").innerHTML=rows.map(m=>{
-   const legacy=m.merchantStaff===true;
-   const label=legacy?"Legacy · Login ပိတ်ထားသည်":String(m.status||"");
-   const role=legacy?(String(m.role||"employee")+" · Legacy"):String(m.role||"");
-   return '<tr><td>'+esc(m.email||m.name||"")+'</td><td>'+esc(role)+'</td><td>'+esc(label)+'</td><td><button class="danger" data-remove-google-staff="'+esc(m.uid)+'">ဖယ်ရှား</button></td></tr>';
-  }).join("")||'<tr><td colspan="4">ဝန်ထမ်း မရှိသေးပါ</td></tr>';
-  $("googleStaffRows").querySelectorAll("[data-remove-google-staff]").forEach(b=>b.onclick=async()=>{
-   if(!confirm("ဤဝန်ထမ်းအကောင့်ကို ဆိုင်မှ ဖယ်ရှားမလား?"))return;
-   b.disabled=true;
-   try{
-    const memberRef=db.collection("shopMembers").doc(b.dataset.removeGoogleStaff),memberSnap=await memberRef.get();
-    if(!memberSnap.exists)throw Error("ဝန်ထမ်းအကောင့် မတွေ့ပါ။");
-    const member=memberSnap.data()||{};
-    if(member.shopId!==shopId||member.merchantStaff===true||!["manager","cashier","employee"].includes(member.role))throw Error("ဤအကောင့်ကို ဖယ်ရှားခွင့် မရှိပါ။");
-    const batch=db.batch();batch.delete(memberRef);
-    if(member.slotId&&String(member.slotId).startsWith(shopId+"_"))batch.delete(db.collection("shopStaffSlots").doc(member.slotId));
-    if(member.inviteCode&&/^[A-F0-9]{32}$/.test(member.inviteCode))batch.delete(db.collection("shopInvites").doc(member.inviteCode));
-    await batch.commit();
-    await loadGoogleStaff();$("googleStaffStatus").textContent="ဝန်ထမ်းအသုံးပြုခွင့်ကို Firestore မှ ဖယ်ရှားပြီးပါပြီ။";
-   }catch(e){$("googleStaffStatus").textContent="ဖယ်ရှားမရပါ: "+friendlyAuthError(e)}
-   finally{b.disabled=false}
-  });
- }catch(e){$("googleStaffStatus").textContent="ဝန်ထမ်းစာရင်း ဖတ်မရပါ: "+friendlyAuthError(e)}
-}
-$("refreshGoogleStaffBtn").onclick=loadGoogleStaff;
 const col=name=>db.collection("shops").doc(shopId).collection("pos").doc(name).collection("records");
 async function getRows(name){const ref=col(name),rows=[];let query=ref.limit(500),last=null;while(true){const snap=await (last?query.startAfter(last).get():query.get());rows.push(...snap.docs.map(d=>({id:d.id,...d.data()})));if(snap.size<500)break;last=snap.docs[snap.docs.length-1]}return rows}
 let shopLicenseExpiryInterval=null;
@@ -1326,7 +1260,7 @@ async function loadShop(){
  }
  show("shopPanel");await loadShopProfile();$("userBadge").textContent=platformOwner?"Platform Owner · POS":staffRole==="owner"?"ဆိုင်ရှင်":("ဝန်ထမ်း · "+staffRole);
  printerRender();receiptLoadForm();applyRoleUI();
- if(staffRole==="owner"&&!platformOwner){await loadGoogleStaff();}
+ if(staffRole==="owner"&&!platformOwner){await loadMerchantStaff();}
  await loadShopBranches();await reloadAll();startShopRealtimeSync();await syncPendingOfflineStocktakes();
 }
 async function getRecentRows(name,limit=500){const snap=await col(name).orderBy("createdAt","desc").limit(limit).get();return snap.docs.map(d=>({id:d.id,...d.data()}))}

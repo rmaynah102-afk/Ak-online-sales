@@ -14,6 +14,7 @@ const ALLOWED_FUNCTIONS = new Set([
   "listPendingAds",
   "reviewSponsoredAd",
   "createShopOwnerAccount",
+  "deleteCompanyShopAccount",
   "verifyShopOwnerLogin",
   "listPlatformUsers",
   "requestSubscriptionAccess",
@@ -46,7 +47,7 @@ const ALLOWED_FUNCTIONS = new Set([
 ]);
 
 
-const ALLOWED_ORIGINS = new Set(["https://rmaynah102-afk.github.io","capacitor://localhost","https://localhost","http://localhost","http://localhost:8100"]);
+const ALLOWED_ORIGINS = new Set(["https://rmaynah102-afk.github.io","https://ak-sale-backend.painglin102.workers.dev","capacitor://localhost","https://localhost","http://localhost","http://localhost:8100"]);
 const STAFF_EMAIL_DOMAIN = "akstaff.app";
 
 function bearerToken(request) {

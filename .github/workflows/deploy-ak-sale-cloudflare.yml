@@ -2,7 +2,7 @@ name: Deploy AK Sale Cloudflare Worker
 
 on:
   push:
-    branches: [ak-pos-2.1.317-professional-base, work/company-control-center-v1]
+    branches: [ak-pos-2.1.317-professional-base, work/company-control-center-v1, feat/aak-pos-317-full-system]
     paths:
       - "cloudflare/**"
       - ".github/workflows/deploy-ak-sale-cloudflare.yml"

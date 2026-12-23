@@ -2423,6 +2423,7 @@ async function recordPrintAuditSafely(action,details){
  catch(error){console.warn("Receipt was sent but print history could not be saved:",error);return "Print History Sync မအောင်မြင်သေးပါ: "+errText(error)}
 }
 window.printSaleReceipt=async(id,preopenedWindow=null)=>{
+ if(staffRole!=="owner"&&staffRole!=="manager"&&!staffCanPrint)throw Error("Printer အသုံးပြုခွင့်ကို ဆိုင်ရှင်က မဖွင့်ပေးရသေးပါ။");
  const sale=sales.find(x=>x.id===id);if(!sale)throw Error("သိမ်းထားသော ဘောင်ချာကို မတွေ့ပါ။ စာရင်းကို ပြန် Refresh လုပ်ပြီး ပြန်ထုတ်ပါ။");
  const c=receiptReadForm(),printer=printerRead().find(x=>x.default)||printerRead()[0];
  if(printer&&["bluetooth","wifi","usb"].includes(printer.type)&&window.Capacitor?.isNativePlatform?.()&&["58mm","80mm"].includes(c.paper)){
@@ -2451,6 +2452,7 @@ window.printSaleReceipt=async(id,preopenedWindow=null)=>{
  return {mode:"system",auditWarning};
 };
 async function printRefundReceipt(refundId){
+ if(staffRole!=="owner"&&staffRole!=="manager"&&!staffCanPrint)throw Error("Printer အသုံးပြုခွင့်ကို ဆိုင်ရှင်က မဖွင့်ပေးရသေးပါ။");
  const refund=refunds.find(x=>x.id===String(refundId));if(!refund)throw Error("ပြန်အမ်းမှတ်တမ်း မတွေ့ပါ။");
  const original=sales.find(x=>x.id===refund.saleId);if(!original)throw Error("မူရင်းဘောင်ချာ မတွေ့ပါ။");
  const c=receiptReadForm(),printer=printerRead().find(x=>x.default)||printerRead()[0],amount=Number(refund.amount||refund.total||original.paid||0);

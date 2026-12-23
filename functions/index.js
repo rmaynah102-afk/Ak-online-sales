@@ -1705,17 +1705,21 @@ exports.syncNativeSale = functions.https.onCall(async (data, context) => {
   if (discount > 0 && ["cashier", "employee"].includes(identity.role)) {
     throw new functions.https.HttpsError("permission-denied", "Cashier/Employee သည် discount မပေးနိုင်ပါ။");
   }
+  const paymentIds = new Set();
   const normalizedPayments = payments.map(payment => {
     const amount = Number(payment.amountMinor);
-    if (!safeInt(amount) || amount <= 0 ||
+    const paymentId = String(payment.id || "");
+    const paymentTime = Number(payment.createdAtMillis || sale.createdAtMillis);
+    if (!/^[A-Za-z0-9_-]{1,128}$/.test(paymentId) || paymentIds.has(paymentId) ||
+        !safeInt(amount) || amount <= 0 || !Number.isSafeInteger(paymentTime) || paymentTime <= 0 ||
         !["CASH", "BANK_TRANSFER", "CARD", "MOBILE_WALLET", "OTHER"].includes(String(payment.tenderType || "").toUpperCase())) {
       throw new functions.https.HttpsError("invalid-argument", "Payment ဒေတာ မမှန်ပါ။");
     }
+    paymentIds.add(paymentId);
     return {
-      id: String(payment.id || ""), tenderType: String(payment.tenderType).toUpperCase(),
+      id: paymentId, tenderType: String(payment.tenderType).toUpperCase(),
       amountMinor: amount, reference: String(payment.reference || "").slice(0, 160),
-      createdAtMillis: Number(payment.createdAtMillis || sale.createdAtMillis),
-      createdByUid: String(payment.createdByUid || context.auth.uid)
+      createdAtMillis: paymentTime, createdByUid: context.auth.uid
     };
   });
   const paidSum = normalizedPayments.reduce((sum, p) => sum + p.amountMinor, 0);
@@ -1726,6 +1730,52 @@ exports.syncNativeSale = functions.https.onCall(async (data, context) => {
   const movements = Array.isArray(data.stockMovements) ? data.stockMovements : [];
   if (movements.length !== normalizedLines.length) {
     throw new functions.https.HttpsError("invalid-argument", "Stock movement အရေအတွက် မကိုက်ညီပါ။");
+  }
+  const movementByProduct = new Map();
+  for (const movement of movements) {
+    const productId = String(movement.productId || "");
+    const movementId = String(movement.id || "");
+    const delta = Number(movement.quantityDeltaMilli);
+    const balanceAfter = Number(movement.balanceAfterMilli);
+    const movementTime = Number(movement.createdAtMillis || sale.createdAtMillis);
+    if (!/^[A-Za-z0-9_-]{1,128}$/.test(movementId) ||
+        !/^[A-Za-z0-9_-]{1,128}$/.test(productId) ||
+        !Number.isSafeInteger(delta) || delta >= 0 ||
+        !safeInt(balanceAfter) || !Number.isSafeInteger(movementTime) || movementTime <= 0 ||
+        movementByProduct.has(productId)) {
+      throw new functions.https.HttpsError("invalid-argument", "Stock movement ဒေတာ မမှန်ပါ။");
+    }
+    movementByProduct.set(productId, {
+      id: movementId, productId, quantityDeltaMilli: delta,
+      balanceAfterMilli: balanceAfter,
+      reason: String(movement.reason || "").slice(0, 160),
+      createdAtMillis: movementTime
+    });
+  }
+  for (const line of normalizedLines) {
+    const movement = movementByProduct.get(line.productId);
+    if (!movement || movement.quantityDeltaMilli !== -line.quantityMilli) {
+      throw new functions.https.HttpsError("invalid-argument", "Stock movement ပမာဏသည် အရောင်းလိုင်းနှင့် မကိုက်ညီပါ။");
+    }
+  }
+  let normalizedLedger = null;
+  if (ledgerEntry) {
+    const ledgerId = String(ledgerEntry.id || "");
+    if (!/^[A-Za-z0-9_-]{1,128}$/.test(ledgerId) ||
+        !sale.customerId || String(ledgerEntry.customerId || "") !== String(sale.customerId) ||
+        String(ledgerEntry.entryType || "").toUpperCase() !== "DEBIT" ||
+        String(ledgerEntry.currencyCode || "").toUpperCase() !== currency ||
+        Number(ledgerEntry.debitMinor) !== balance || Number(ledgerEntry.creditMinor) !== 0 ||
+        balance <= 0) {
+      throw new functions.https.HttpsError("invalid-argument", "Customer ledger entry သည် အရောင်းလက်ကျန်နှင့် မကိုက်ညီပါ။");
+    }
+    normalizedLedger = {
+      id: ledgerId, customerId: String(ledgerEntry.customerId),
+      entryType: "DEBIT", currencyCode: currency,
+      debitMinor: balance, creditMinor: 0
+    };
+  } else if (balance > 0) {
+    throw new functions.https.HttpsError("invalid-argument", "အကြွေးကျန်အတွက် Customer ledger entry လိုအပ်သည်။");
   }
   const productCollection = db.collection("shops").doc(identity.shopId).collection("pos").doc("products").collection("records");
   const salesCollection = db.collection("shops").doc(identity.shopId).collection("pos").doc("sales").collection("records");
@@ -1758,30 +1808,38 @@ exports.syncNativeSale = functions.https.onCall(async (data, context) => {
         throw new functions.https.HttpsError("permission-denied", "Wholesale/Custom ဈေးနှုန်းကို Owner သို့ Manager သာ သုံးနိုင်သည်။");
       }
       const currentStock = Number(product.stock || 0);
+      const currentStockMilli = Math.round(currentStock * 1000);
       const requiredQty = line.quantityMilli / 1000;
       const nextStock = currentStock - requiredQty;
-      if (!Number.isFinite(currentStock) || currentStock < requiredQty || nextStock < 0) {
-        throw new functions.https.HttpsError("failed-precondition", "Cloud stock မလုံလောက်ပါ။ အရောင်းကို မသိမ်းပါ။");
+      const movement = movementByProduct.get(line.productId);
+      if (!Number.isFinite(currentStock) || !Number.isSafeInteger(currentStockMilli) ||
+          Math.abs(currentStock * 1000 - currentStockMilli) > 0.000001 ||
+          currentStock < requiredQty || nextStock < 0 ||
+          !movement || movement.balanceAfterMilli !== currentStockMilli - line.quantityMilli) {
+        throw new functions.https.HttpsError("failed-precondition", "Cloud stock မလုံလောက်ပါ သို့မဟုတ် Stock movement မကိုက်ညီပါ။ အရောင်းကို မသိမ်းပါ။");
       }
       stockUpdates.push({ ref: snap.ref, stock: nextStock });
     }
+      const createdAtMillis = Number(sale.createdAtMillis);
+    const expectedStatus = balance === 0 ? "PAID" : (tendered === 0 ? "CREDIT" : "PARTIAL");
+    if (!Number.isSafeInteger(createdAtMillis) || createdAtMillis <= 0 ||
+        !String(sale.receiptNumber || "").trim() ||
+        String(sale.status || "").toUpperCase() !== expectedStatus ||
+        (sale.createdByUid && String(sale.createdByUid) !== context.auth.uid)) {
+      throw new functions.https.HttpsError("invalid-argument", "Sale status, receipt number သို့မဟုတ် timestamp မမှန်ပါ။");
+    }
     const saleRecord = {
-      id: saleId, shopId: identity.shopId, receiptNumber: String(sale.receiptNumber || "").slice(0, 100),
+      id: saleId, shopId: identity.shopId, receiptNumber: String(sale.receiptNumber).slice(0, 100),
       currencyCode: currency, subtotalMinor: subtotal, discountMinor: discount, totalMinor: total,
       tenderedMinor: tendered, changeMinor: change, balanceDueMinor: balance,
-      status: String(sale.status || ""), customerId: sale.customerId || null,
-      createdAtMillis: Number(sale.createdAtMillis), createdByUid: context.auth.uid,
+      status: expectedStatus, customerId: sale.customerId || null,
+      createdAtMillis, createdByUid: context.auth.uid,
       requestFingerprint: String(sale.requestFingerprint), lines: normalizedLines,
-      payments: normalizedPayments, stockMovements: movements.map(m => ({
-        id: String(m.id || ""), productId: String(m.productId || ""),
-        quantityDeltaMilli: Number(m.quantityDeltaMilli), balanceAfterMilli: Number(m.balanceAfterMilli),
-        reason: String(m.reason || "").slice(0, 160), createdAtMillis: Number(m.createdAtMillis || sale.createdAtMillis)
-      })),
-      customerLedgerEntry: ledgerEntry ? {
-        id: String(ledgerEntry.id || ""), customerId: String(ledgerEntry.customerId || ""),
-        entryType: String(ledgerEntry.entryType || ""), currencyCode: currency,
-        debitMinor: Number(ledgerEntry.debitMinor || 0), creditMinor: Number(ledgerEntry.creditMinor || 0)
-      } : null,
+      payments: normalizedPayments, stockMovements: normalizedLines.map(line => {
+        const movement = movementByProduct.get(line.productId);
+        return movement;
+      }),
+      customerLedgerEntry: normalizedLedger,
       syncedAt: admin.firestore.FieldValue.serverTimestamp()
     };
     tx.create(saleRef, saleRecord);

@@ -27,22 +27,17 @@ test("disables legacy password-based shop-owner provisioning", async () => {
   } finally { globalThis.fetch = originalFetch; }
 });
 
-test("accepts a verified email-password shop owner with an active direct license", async () => {
+test("rejects email-password identities from owner-only staff provisioning", async () => {
   const originalFetch = globalThis.fetch;
-  const calls = [];
-  globalThis.fetch = async (url) => {
-    const u = String(url); calls.push(u);
-    if (u.includes("accounts:lookup")) return new Response(JSON.stringify({ users: [{ email: "shop@example.com", localId: "shop-owner-uid", emailVerified: true }] }), { status: 200 });
-    if (u.includes("/documents/shopMembers/")) return new Response(JSON.stringify({ error: { status: "NOT_FOUND" } }), { status: 404 });
-    throw new Error("Unexpected Firebase request: " + u);
-  };
+  let calls = 0;
+  globalThis.fetch = async () => { calls++; return new Response(JSON.stringify({users:[{email:"shop@example.com",localId:"shop-owner-uid",emailVerified:true}]}),{status:200}); };
   try {
     const response = await worker.fetch(staffRequest("/staff/provision", {
-      apiKey: "test-api-key", name: "", role: "cashier", password: "strong-pass-123"
+      apiKey:"test-api-key",name:"",role:"cashier"
     }, "Bearer " + testIdToken("password")), {});
-    assert.equal(response.status, 400);
-    assert.equal((await response.json()).error, "staff_name_required");
-    assert.equal(calls.length, 2);
+    assert.equal(response.status,403);
+    assert.equal((await response.json()).error,"verified_shop_owner_required");
+    assert.equal(calls,1);
   } finally { globalThis.fetch = originalFetch; }
 });
 
@@ -74,8 +69,8 @@ test("provisions a Merchant Code staff account through Firebase Auth REST and at
   };
   try{
     const response=await worker.fetch(staffRequest("/staff/provision",{
-      apiKey:"test-api-key",name:"Cashier One",role:"cashier",password:"strong-pass-123"
-    }),"Bearer "+testIdToken("password"));
+      apiKey:"test-api-key",name:"Cashier One",role:"cashier"
+    }),"Bearer "+testIdToken("google.com"));
     const body=await response.json();
     assert.equal(response.status,200);
     assert.equal(body.ok,true);
@@ -84,6 +79,7 @@ test("provisions a Merchant Code staff account through Firebase Auth REST and at
     assert.equal(body.slot,1);
     const signUp= calls.find(x=>x.url.includes("accounts:signUp"));
     assert.equal(JSON.parse(signUp.options.body).email,"staff."+body.code.toLowerCase()+"@akstaff.app");
+    assert.equal(JSON.parse(signUp.options.body).password,body.code);
     const update= calls.find(x=>x.url.includes("accounts:update"));
     assert.equal(JSON.parse(update.options.body).emailVerified,true);
     const commit=calls.find(x=>x.url.includes("documents:commit"));
@@ -108,13 +104,82 @@ test("refuses Merchant Code staff creation when the shop license is inactive", a
     throw new Error("No further Firebase call expected");
   };
   try{
-    const response=await worker.fetch(staffRequest("/staff/provision",{apiKey:"test-api-key",name:"Cashier",role:"cashier",password:"strong-pass-123"}),{});
+    const response=await worker.fetch(staffRequest("/staff/provision",{apiKey:"test-api-key",name:"Cashier",role:"cashier"}),{});
     assert.equal(response.status,403);
     assert.equal((await response.json()).error,"active_shop_license_required");
     assert.equal(calls.length,3);
   }finally{globalThis.fetch=originalFetch}
 });
 
+
+
+test("verifies Merchant Code and active membership/license in one client request", async () => {
+  const originalFetch=globalThis.fetch;
+  const calls=[];
+  const code="A1B2C3D4E5F6";
+  const email="staff."+code.toLowerCase()+"@akstaff.app";
+  const hash=createHash("sha256").update(code).digest("hex");
+  globalThis.fetch=async(url,options={})=>{
+    const u=String(url);calls.push({url:u,options});
+    if(u.includes("accounts:lookup"))return new Response(JSON.stringify({users:[{localId:"merchant-staff-uid",email,emailVerified:true}]}),{status:200});
+    if(u.includes("/documents/shopMembers/merchant-staff-uid"))return new Response(JSON.stringify({fields:{
+      shopId:{stringValue:"shop-verified-uid"},role:{stringValue:"cashier"},status:{stringValue:"active"},
+      email:{stringValue:email},merchantStaff:{booleanValue:true},merchantCodeHash:{stringValue:hash},
+      name:{stringValue:"Cashier One"},canPrint:{booleanValue:true}
+    }}),{status:200});
+    if(u.includes("/documents/licenses/shop-verified-uid"))return new Response(JSON.stringify({fields:{
+      status:{stringValue:"active"},expiresAt:{timestampValue:"2099-01-01T00:00:00.000Z"}
+    }}),{status:200});
+    throw new Error("Unexpected Firebase request: "+u);
+  };
+  try{
+    const response=await worker.fetch(staffRequest("/staff/verify-login",{apiKey:"test-api-key",code},"Bearer "+testIdToken("password")),{});
+    const body=await response.json();
+    assert.equal(response.status,200);assert.equal(body.ok,true);
+    assert.equal(body.uid,"merchant-staff-uid");assert.equal(body.email,email);
+    assert.equal(body.shopId,"shop-verified-uid");assert.equal(body.role,"cashier");
+    assert.equal(body.name,"Cashier One");assert.equal(body.canPrint,true);
+    assert.equal(calls.length,3);
+  }finally{globalThis.fetch=originalFetch}
+});
+
+test("rejects invalid Merchant Code or Google token before querying staff data", async () => {
+  const originalFetch=globalThis.fetch;let calls=0;
+  globalThis.fetch=async()=>{calls++;throw new Error("No Firebase calls expected");};
+  try{
+    const invalid=await worker.fetch(staffRequest("/staff/verify-login",{apiKey:"test-api-key",code:"BAD"},"Bearer "+testIdToken("password")),{});
+    assert.equal(invalid.status,400);assert.equal((await invalid.json()).error,"invalid_merchant_code");
+    const google=await worker.fetch(staffRequest("/staff/verify-login",{apiKey:"test-api-key",code:"A1B2C3D4E5F6"},"Bearer "+testIdToken("google.com")),{});
+    assert.equal(google.status,403);assert.equal((await google.json()).error,"merchant_password_provider_required");
+    assert.equal(calls,0);
+  }finally{globalThis.fetch=originalFetch}
+});
+
+test("rejects revoked Merchant Code memberships and expired shop licenses", async () => {
+  const originalFetch=globalThis.fetch;
+  const code="A1B2C3D4E5F6",email="staff."+code.toLowerCase()+"@akstaff.app";
+  const hash=createHash("sha256").update(code).digest("hex");
+  let status="suspended",expiry="2099-01-01T00:00:00.000Z";
+  globalThis.fetch=async(url)=>{
+    const u=String(url);
+    if(u.includes("accounts:lookup"))return new Response(JSON.stringify({users:[{localId:"merchant-staff-uid",email,emailVerified:true}]}),{status:200});
+    if(u.includes("/documents/shopMembers/"))return new Response(JSON.stringify({fields:{
+      shopId:{stringValue:"shop-a"},role:{stringValue:"employee"},status:{stringValue:status},
+      email:{stringValue:email},merchantStaff:{booleanValue:true},merchantCodeHash:{stringValue:hash}
+    }}),{status:200});
+    if(u.includes("/documents/licenses/"))return new Response(JSON.stringify({fields:{
+      status:{stringValue:"active"},expiresAt:{timestampValue:expiry}
+    }}),{status:200});
+    throw new Error("Unexpected Firebase request: "+u);
+  };
+  try{
+    let response=await worker.fetch(staffRequest("/staff/verify-login",{apiKey:"test-api-key",code},"Bearer "+testIdToken("password")),{});
+    assert.equal(response.status,403);assert.equal((await response.json()).error,"merchant_membership_or_permission_invalid");
+    status="active";expiry="2000-01-01T00:00:00.000Z";
+    response=await worker.fetch(staffRequest("/staff/verify-login",{apiKey:"test-api-key",code},"Bearer "+testIdToken("password")),{});
+    assert.equal(response.status,403);assert.equal((await response.json()).error,"active_shop_license_required");
+  }finally{globalThis.fetch=originalFetch}
+});
 
 test("serves an AK-branded browser download page without exposing GitHub URLs", async () => {
   const originalFetch=globalThis.fetch;

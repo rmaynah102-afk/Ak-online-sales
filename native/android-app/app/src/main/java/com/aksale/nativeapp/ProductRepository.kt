@@ -421,8 +421,7 @@ class NativeAuthRepository(context: Context) {
         // authorized credential on this device. GetGoogleIdOption with
         // filterByAuthorizedAccounts=true can return "No credentials available"
         // for a first-time device and is not the correct first-choice button flow.
-        val googleOption = GetSignInWithGoogleOption.Builder()
-            .setServerClientId(webClientId)
+        val googleOption = GetSignInWithGoogleOption.Builder(webClientId)
             .build()
         val request = GetCredentialRequest.Builder()
             .addCredentialOption(googleOption)

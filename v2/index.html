@@ -651,7 +651,7 @@ async function boot(){
   try{
    const email=String(u.email||"").trim().toLowerCase();
    if(email===OWNER){
-    pendingStaffInviteCode="";
+    ="";
     const ownerAuthInfo=await u.getIdTokenResult(true);
     if(ownerAuthInfo?.claims?.firebase?.sign_in_provider!=="google.com"||u.emailVerified!==true){await auth.signOut();show("loginPanel");status("Platform Owner သည် အတည်ပြုပြီးသော Google Account ဖြင့်သာ ဝင်ရပါမည်။");return}
     staffRole="owner";shopId=u.uid;
@@ -739,7 +739,7 @@ function friendlyAuthError(e){
 }
 function isPlatformOwner(u=user){return !!u&&String(u.email||"").trim().toLowerCase()===OWNER}
 async function googleSignIn(button){
- pendingStaffInviteCode="";button.disabled=true;button.textContent="Google အတည်ပြုနေသည်...";
+ ="";button.disabled=true;button.textContent="Google အတည်ပြုနေသည်...";
  try{
   if(!auth)throw Error(firebaseInitError||"Firebase မစတင်ရသေးပါ။");
   try{await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL)}catch(e){console.warn("Auth persistence unavailable:",e?.code||e?.message||e)}
@@ -755,9 +755,9 @@ async function googleSignIn(button){
    const provider=new firebase.auth.GoogleAuthProvider();provider.setCustomParameters({prompt:"select_account"});
    signed=await auth.signInWithPopup(provider);
   }
-  if(!signed?.user||signed.user.emailVerified!==true){pendingStaffInviteCode="";try{await auth.signOut()}catch(_){}throw Error("Google Account အတည်ပြုချက် မရပါ။ Google Verify ပြီးသော Gmail ကို အသုံးပြုပါ။")}
+  if(!signed?.user||signed.user.emailVerified!==true){="";try{await auth.signOut()}catch(_){}throw Error("Google Account အတည်ပြုချက် မရပါ။ Google Verify ပြီးသော Gmail ကို အသုံးပြုပါ။")}
   status("Google Verify အောင်မြင်ပါပြီ။ ဆိုင်/ဝန်ထမ်း ခွင့်ပြုချက်နှင့် သက်တမ်းကို စစ်ဆေးပြီး ဝင်ပေးနေသည်...");
- }catch(e){pendingStaffInviteCode="";status("Google Login မအောင်မြင်: "+friendlyAuthError(e))}
+ }catch(e){="";status("Google Login မအောင်မြင်: "+friendlyAuthError(e))}
  finally{button.disabled=false;button.textContent="Google ဖြင့် ဝင်မည် / Verify"}
 }
 $("googleLoginBtn").onclick=()=>googleSignIn($("googleLoginBtn"));

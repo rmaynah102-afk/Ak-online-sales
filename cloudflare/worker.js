@@ -327,6 +327,9 @@ async function staffVerifyLogin(request, origin) {
   if (memberResult.response.status === 404) {
     return json({ ok:false, error:"merchant_membership_not_found" }, 403, origin);
   }
+  if (memberResult.response.status === 403) {
+    return json({ ok:false, error:"merchant_membership_permission_denied" }, 403, origin);
+  }
   if (!memberResult.response.ok) {
     return json({ ok:false, error:"merchant_membership_check_failed" }, 503, origin);
   }

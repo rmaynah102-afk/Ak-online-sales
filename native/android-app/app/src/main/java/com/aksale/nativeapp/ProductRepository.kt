@@ -8,7 +8,7 @@ import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.NoCredentialException
-import com.google.android.libraries.identity.googleid.GetGoogleIdOption
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseOptions
@@ -416,28 +416,31 @@ class NativeAuthRepository(context: Context) {
             "Google Web OAuth Client ID is missing. Register the Native Android package in Firebase and configure its OAuth client."
         }
 
-        // Returning users are offered their previously authorized Google account
-        // first. Only first-time users fall back to the full account picker.
-        val authorizedOption = GetGoogleIdOption.Builder()
-            .setFilterByAuthorizedAccounts(true)
+        // This is an explicit user-initiated sign-in button. GetSignInWithGoogleOption
+        // opens the account chooser even when Credential Manager has no saved
+        // authorized credential on this device. GetGoogleIdOption with
+        // filterByAuthorizedAccounts=true can return "No credentials available"
+        // for a first-time device and is not the correct first-choice button flow.
+        val googleOption = GetSignInWithGoogleOption.Builder()
             .setServerClientId(webClientId)
-            .setAutoSelectEnabled(true)
             .build()
-        val authorizedRequest = GetCredentialRequest.Builder()
-            .addCredentialOption(authorizedOption)
+        val request = GetCredentialRequest.Builder()
+            .addCredentialOption(googleOption)
             .build()
+
         val result = try {
-            credentialManager.getCredential(activity, authorizedRequest)
-        } catch (_: NoCredentialException) {
-            val allAccountsOption = GetGoogleIdOption.Builder()
-                .setFilterByAuthorizedAccounts(false)
-                .setServerClientId(webClientId)
-                .setAutoSelectEnabled(false)
-                .build()
-            val allAccountsRequest = GetCredentialRequest.Builder()
-                .addCredentialOption(allAccountsOption)
-                .build()
-            credentialManager.getCredential(activity, allAccountsRequest)
+            credentialManager.getCredential(activity, request)
+        } catch (error: Exception) {
+            val detail = error.message?.takeIf { it.isNotBlank() }
+            throw IllegalStateException(
+                when (error) {
+                    is NoCredentialException ->
+                        "Google account picker returned no credential. Check Google Play services, internet connection, and that a Google account is added to this phone."
+                    else -> "Google sign-in could not open the account picker" +
+                        (detail?.let { ": " + it } ?: ".")
+                },
+                error
+            )
         }
 
         val custom = result.credential as? CustomCredential

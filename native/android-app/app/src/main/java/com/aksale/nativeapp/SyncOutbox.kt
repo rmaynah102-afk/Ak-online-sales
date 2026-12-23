@@ -79,6 +79,14 @@ interface SyncOutboxDao {
     suspend fun markRetry(operationId: String, error: String): Int
 
     @Query("""
+        UPDATE sync_outbox
+        SET status = 'SYNCED', lastError = NULL
+        WHERE shopId = :shopId AND entityType = :entityType AND entityId = :entityId
+    """)
+    suspend fun markEntitySynced(shopId: String, entityType: String, entityId: String): Int
+
+
+    @Query("""
         SELECT * FROM sync_outbox
         WHERE operationId = :operationId
         LIMIT 1

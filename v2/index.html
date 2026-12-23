@@ -418,7 +418,7 @@ try{(function initAkLanguage(){
  observer.observe(document.body,{subtree:true,childList:true,characterData:true});
 })()}catch(languageInitError){console.warn("AK language module skipped; continuing app startup:",languageInitError)};
 const OWNER="painglin102@gmail.com", GATEWAY="https://ak-sale-backend.painglin102.workers.dev", PROJECT=window.AK_FIREBASE_PUBLIC_CONFIG;
-let auth,db,offlinePersistenceEnabled=false,firebaseInitError="",user,shopId="",staffRole="owner",staffCanPrint=false,products=[],sales=[],purchases=[],people=[],expenses=[],stocktakes=[],stockMovements=[],refunds=[],payments=[],cashClosings=[],auditLogs=[],adCampaigns=[],editingProduct=null,licenses=[],licensePageIndex=0,licensePageEnds=[];
+let auth,db,firebaseBootPromise=null,offlinePersistenceEnabled=false,firebaseInitError="",user,shopId="",staffRole="owner",staffCanPrint=false,products=[],sales=[],purchases=[],people=[],expenses=[],stocktakes=[],stockMovements=[],refunds=[],payments=[],cashClosings=[],auditLogs=[],adCampaigns=[],editingProduct=null,licenses=[],licensePageIndex=0,licensePageEnds=[];
 const $=id=>document.getElementById(id);
 function setPcMode(enabled){
  document.body.classList.toggle("pc-mode",!!enabled);
@@ -745,7 +745,7 @@ function isPlatformOwner(u=user){return !!u&&String(u.email||"").trim().toLowerC
 async function googleSignIn(button){
  button.disabled=true;button.textContent="Google အတည်ပြုနေသည်...";
  try{
-  if(!auth)throw Error(firebaseInitError||"Firebase မစတင်ရသေးပါ။");
+  await ensureFirebaseReady();if(!auth)throw Error(firebaseInitError||"Firebase မစတင်နိုင်သေးပါ။");
   try{await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL)}catch(e){console.warn("Auth persistence unavailable:",e?.code||e?.message||e)}
   let signed;const cap=window.Capacitor,nativeAuth=cap?.Plugins?.FirebaseAuthentication;
   if(cap&&typeof cap.isNativePlatform==="function"&&cap.isNativePlatform()){
@@ -769,7 +769,7 @@ async function merchantCodeLogin(button){
  if(!/^[A-F0-9]{12}$/.test(code)){status("Merchant Code သည် အက္ခရာ/ဂဏန်း ၁၂ လုံးဖြစ်ရမည်။");return}
  button.disabled=true;button.textContent="Code စစ်ဆေးနေသည်...";
  try{
-  if(!auth)throw Error(firebaseInitError||"Firebase မစတင်ရသေးပါ။");
+  await ensureFirebaseReady();if(!auth)throw Error(firebaseInitError||"Firebase မစတင်နိုင်သေးပါ။");
   await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
   if(auth.currentUser)await auth.signOut();
   const email="staff."+code.toLowerCase()+"@akstaff.app";
@@ -2759,6 +2759,19 @@ $("exportCsv").onclick=async()=>{try{
  }catch(e){alert("CSV Export မအောင်မြင်ပါ: "+errText(e))}
 };
 
-boot().catch(e=>{akRememberError(e,"startup");firebaseInitError=String(e?.message||e||"Unknown Firebase startup error");auth=null;db=null;$("googleLoginBtn").disabled=false;status("Firebase စတင်မရပါ: "+friendlyAuthError(e));console.error("AAK POS Firebase startup failed:",e);});
+ensureFirebaseReady().catch(e=>{akRememberError(e,"startup");firebaseInitError=String(e?.message||e||"Unknown Firebase startup error");auth=null;db=null;$("googleLoginBtn").disabled=false;status("Firebase စတင်မရပါ: "+friendlyAuthError(e));console.error("AAK POS Firebase startup failed:",e);});
+async function ensureFirebaseReady(){
+ if(auth&&db)return true;
+ if(!firebaseBootPromise){
+  firebaseBootPromise=boot().catch(e=>{
+   firebaseInitError=String(e?.message||e||"Unknown Firebase startup error");
+   auth=null;db=null;
+   throw e;
+  }).finally(()=>{firebaseBootPromise=null;});
+ }
+ await firebaseBootPromise;
+ if(!auth||!db)throw Error(firebaseInitError||"Firebase စတင်မရပါ။");
+ return true;
+}
 // Android APK uses bundled local assets; no PWA/service-worker runtime.
 </script></body></html>

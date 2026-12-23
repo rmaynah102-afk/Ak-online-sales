@@ -19,13 +19,24 @@ object ReceiptBitmapRenderer {
         width: ReceiptWidth = ReceiptWidth.MM_58,
         dotsPerLine: Int = defaultDots(width),
         marginDots: Int = 12,
-        textSizePx: Float = 20f
+        textSizePx: Float = 20f,
+        qrSizeDots: Int = 160,
+        qrGapDots: Int = 12
     ): Bitmap {
         require(dotsPerLine > 0) { "Printer dot width must be positive." }
         require(marginDots >= 0 && marginDots * 2 < dotsPerLine) { "Receipt margins are invalid." }
         require(textSizePx > 0f) { "Receipt text size must be positive." }
+        require(qrGapDots >= 0) { "QR spacing cannot be negative." }
 
         val rows = ReceiptLayout.render(data, width)
+        val qrBitmap = data.qrPayload?.takeIf { it.isNotBlank() }?.let {
+            ReceiptQrRenderer.render(it, qrSizeDots)
+        }
+        if (qrBitmap != null && qrBitmap.width > dotsPerLine - marginDots * 2) {
+            qrBitmap.recycle()
+            throw IllegalArgumentException("QR code is wider than the printable receipt area.")
+        }
+
         val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
             color = Color.BLACK
             textSize = textSizePx
@@ -33,7 +44,8 @@ object ReceiptBitmapRenderer {
             style = Paint.Style.FILL
         }
         val lineHeight = ceil(textSizePx * 1.5f).toInt().coerceAtLeast(1)
-        val bitmapHeight = (rows.size * lineHeight + marginDots * 2).coerceAtLeast(1)
+        val qrBlockHeight = if (qrBitmap == null) 0 else qrGapDots + qrBitmap.height
+        val bitmapHeight = (rows.size * lineHeight + marginDots * 2 + qrBlockHeight).coerceAtLeast(1)
         val bitmap = Bitmap.createBitmap(dotsPerLine, bitmapHeight, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         canvas.drawColor(Color.WHITE)
@@ -54,6 +66,12 @@ object ReceiptBitmapRenderer {
                 canvas.restore()
             }
             baseline += lineHeight
+        }
+        qrBitmap?.let { qr ->
+            val left = (dotsPerLine - qr.width) / 2f
+            val top = marginDots + rows.size * lineHeight + qrGapDots.toFloat()
+            canvas.drawBitmap(qr, left, top, null)
+            qr.recycle()
         }
         return bitmap
     }

@@ -27,6 +27,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
+import com.google.firebase.firestore.FirebaseFirestore
 import java.util.UUID
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -1309,10 +1311,26 @@ private fun NativeReceiptPrintDialog(
     var printing by remember { mutableStateOf(false) }
     var printerHost by rememberSaveable(result.sale.id) { mutableStateOf("") }
     var printerPort by rememberSaveable(result.sale.id) { mutableStateOf("9100") }
+    var receiptShopName by remember(session.shopId) { mutableStateOf(session.shopId) }
     val scope = rememberCoroutineScope()
-    val receipt = remember(result.sale.id) {
+    LaunchedEffect(session.shopId) {
+        receiptShopName = try {
+            FirebaseFirestore.getInstance()
+                .collection("licenses")
+                .document(session.shopId)
+                .get()
+                .await()
+                .getString("shopName")
+                ?.trim()
+                ?.takeIf { it.isNotEmpty() }
+                ?: session.shopId
+        } catch (_: Exception) {
+            session.shopId
+        }
+    }
+    val receipt = remember(result.sale.id, receiptShopName) {
         ReceiptData(
-            shopName = session.shopId,
+            shopName = receiptShopName,
             receiptNumber = result.sale.receiptNumber,
             dateText = java.text.SimpleDateFormat(
                 "yyyy-MM-dd HH:mm",

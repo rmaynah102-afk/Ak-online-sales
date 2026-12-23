@@ -1,9 +1,9 @@
-# AK Sale · Printer Setup (မြန်မာ)
+# AAK POS · Printer Setup (မြန်မာ)
 
 ## ၁။ Bluetooth Classic ESC/POS Printer
 
 1. Printer ကို ဖွင့်ပြီး Android ဖုန်း၏ Settings → Bluetooth မှာ Pair လုပ်ပါ။
-2. AK Sale APK ကိုဖွင့်ပါ။ Backup / Settings → Printer အများအပြား စီမံရန် သို့ဝင်ပါ။
+2. AAK POS APK ကိုဖွင့်ပါ။ Backup / Settings → Printer အများအပြား စီမံရန် သို့ဝင်ပါ။
 3. ချိတ်ဆက်မှုအမျိုးအစားတွင် Bluetooth Classic ESC/POS ကိုရွေးပါ။
 4. Paired စက်ရှာရန် ကိုနှိပ်ပြီး သင့် Printer အမည်နှင့် Address ကိုရွေးပါ။
 5. Printer အမည်ထည့်ပြီး Printer ထည့်မည် ကိုနှိပ်ပါ။ စာရင်းထဲက Printer ကို Default ထားပါ။
@@ -15,7 +15,7 @@
 
 1. Printer နှင့် Android ဖုန်းကို Wi-Fi Router တစ်ခုတည်းသို့ ချိတ်ပါ။
 2. Printer ၏ IP Address ကို Printer Network Settings သို့မဟုတ် Router Device List မှ ရှာပါ။
-3. AK Sale ထဲတွင် Wi-Fi Direct (TCP 9100) ကိုရွေးပါ။
+3. AAK POS ထဲတွင် Wi-Fi Direct (TCP 9100) ကိုရွေးပါ။
 4. Printer အမည်၊ IP Address နှင့် Port ထည့်ပါ။ RAW printing Port သည် များသောအားဖြင့် 9100 ဖြစ်သော်လည်း Printer Manual ကို စစ်ဆေးပါ။
 5. Printer ကို Default ထားပြီး စမ်းသပ် Print လုပ်ပါ။
 
@@ -46,7 +46,7 @@
 ## ၆။ Thermer / USB OTG Thermal Printer ဖြင့် ထုတ်ရန်
 
 1. Android ဖုန်းတွင် Thermer (Bluetooth Thermal Printer App) ကို ထည့်သွင်းပြီး Thermer အတွင်း၌ Bluetooth သို့မဟုတ် USB OTG Printer ကို အရင်ချိတ်ဆက်ကာ Test Print လုပ်ပါ။
-2. AK Sale ၏ အရောင်းမှတ်တမ်းထဲမှ ဘောင်ချာတစ်ခုကို ရွေးပါ။
+2. AAK POS ၏ အရောင်းမှတ်တမ်းထဲမှ ဘောင်ချာတစ်ခုကို ရွေးပါ။
 3. **Thermer / Printer App သို့ပို့** ကိုနှိပ်ပါ။
 4. Android Share Menu ပွင့်လာလျှင် Thermer ကိုရွေးပါ။
 5. Thermer ထဲတွင် စာရွက်အကျယ်၊ ပုံချိန်ညှိမှုနှင့် Printer ကို စစ်ပြီး Print လုပ်ပါ။

@@ -6,7 +6,7 @@
         <ResourceDictionary>
             <ResourceDictionary.ThemeDictionaries>
                 <ResourceDictionary x:Key="Default">
-                    <SolidColorBrush x:Key="AkNavyBrush" Color="#12304A" />
+                    <SolidColorBrush x:Key="AkNavyBrush" Color="#123B63" />
                     <SolidColorBrush x:Key="AkGoldBrush" Color="#D6A83A" />
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="Light">
@@ -14,7 +14,7 @@
                     <SolidColorBrush x:Key="AkGoldBrush" Color="#D6A83A" />
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="Dark">
-                    <SolidColorBrush x:Key="AkNavyBrush" Color="#0B1D2B" />
+                    <SolidColorBrush x:Key="AkNavyBrush" Color="#0B2942" />
                     <SolidColorBrush x:Key="AkGoldBrush" Color="#E0B94F" />
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>

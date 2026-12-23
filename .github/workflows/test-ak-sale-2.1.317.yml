@@ -93,10 +93,10 @@ jobs:
               !html.includes('staffStockListVisible!==false')) {
             throw new Error('Owner-controlled staff purchase-cost and stock-list visibility controls are incomplete.');
           }
-          const rules = fs.readFileSync('firestore.rules', 'utf8');
-          if (!rules.includes('function canReadProductCosts(shopId)') ||
-              !rules.includes("request.resource.data.diff(resource.data).affectedKeys().hasAny(['staffCostVisible','staffStockListVisible'])") ||
-              !rules.includes("isPosShopOwner(shopId)")) {
+          const rulesForCost = fs.readFileSync('firestore.rules', 'utf8');
+          if (!rulesForCost.includes('function canReadProductCosts(shopId)') ||
+              !rulesForCost.includes("request.resource.data.diff(resource.data).affectedKeys().hasAny(['staffCostVisible','staffStockListVisible'])") ||
+              !rulesForCost.includes("isPosShopOwner(shopId)")) {
             throw new Error('Firestore must enforce owner-only cost visibility and staff-only product-cost reads.');
           }
 

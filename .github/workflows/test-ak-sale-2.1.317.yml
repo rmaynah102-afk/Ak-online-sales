@@ -78,6 +78,18 @@ jobs:
           if (!html.includes('if(staffRole!=="owner"&&staffRole!=="manager"&&!staffCanPrint)')) {
             throw new Error('Staff receipt printing must be guarded by owner-controlled print permission.');
           }
+          if (!html.includes('id="staffCostVisible"') || !html.includes('id="staffStockListVisible"') ||
+              !html.includes('canViewCost=manager||window.akShopProfile.staffCostVisible===true') ||
+              !html.includes('staffStockListVisible!==false')) {
+            throw new Error('Owner-controlled staff purchase-cost and stock-list visibility controls are incomplete.');
+          }
+          const rules = fs.readFileSync('firestore.rules', 'utf8');
+          if (!rules.includes('function canReadProductCosts(shopId)') ||
+              !rules.includes("request.resource.data.diff(resource.data).affectedKeys().hasAny(['staffCostVisible','staffStockListVisible'])") ||
+              !rules.includes("isPosShopOwner(shopId)")) {
+            throw new Error('Firestore must enforce owner-only cost visibility and staff-only product-cost reads.');
+          }
+
           const inviteStart = html.indexOf('async function createOwnerInvitesDirectly(');
           const inviteEnd = html.indexOf('$("createShopBtn").onclick=', inviteStart);
           const claimStart = html.indexOf('async function claimOwnerInvite(');

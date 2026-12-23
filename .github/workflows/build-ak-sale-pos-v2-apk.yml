@@ -2,7 +2,7 @@ name: Build AK Sale POS 2.1.317 Professional Android APK
 
 on:
   push:
-    branches: [ak-pos-2.1.317-professional-base, ak-pos-2.1.317-account-printer-refactor, work/2.1.317-all-requested-updates, work/2.1.317-support-diagnostics-update, work/2.1.300-based-on-317-repair, work/company-control-center-v1]
+    branches: [ak-pos-2.1.317-professional-base, ak-pos-2.1.317-account-printer-refactor, work/2.1.317-all-requested-updates, work/2.1.317-support-diagnostics-update, work/2.1.300-based-on-317-repair, work/company-control-center-v1, work/ak-pos-full-system-restore]
     paths:
       - "v2/**"
       - "native/**"
@@ -88,7 +88,7 @@ jobs:
           cat > capacitor.config.json <<'JSON'
           {
             "appId": "com.ak.hardware.sales",
-            "appName": "AK Sale POS 2.1.317",
+            "appName": "AAK POS 2.1.317",
             "webDir": "www",
             "bundledWebRuntime": false,
             "plugins": {
@@ -126,7 +126,7 @@ jobs:
           scripts.forEach(([, , code],i)=>new vm.Script(code,{filename:'v2-inline-'+(i+1)}));
           if(!html.includes('id="reportIssueBtn"')||!html.includes('id="checkUpdateBtn"')||!html.includes('AK_DIAG_KEY')||!html.includes('col("supportReports").doc(item.reportId)')||!html.includes('akFlushDiagnosticQueue')) throw new Error('In-app diagnostics or Spark Firestore support queue is missing');
           if(!html.includes('id="googleLoginBtn"')||!html.includes('nativeAuth.signInWithGoogle({skipNativeAuth:true,useCredentialManager:true})')||!html.includes('GoogleAuthProvider.credential(idToken)')||!html.includes('async function googleSignIn')) throw new Error('Single native Google Credential Manager login bridge is missing');
-          if(!html.includes('function isPlatformOwner')||!html.includes('AK Hardware & Electrical · Owner POS')||!html.includes('ownerControlBtn')) throw new Error('Separate Owner POS and Control Center routing is missing');
+          if(!html.includes('function isPlatformOwner')||!html.includes('AAK POS · Owner POS')||!html.includes('ownerControlBtn')) throw new Error('Separate Owner POS and Control Center routing is missing');
           if(!html.includes('id="tab-quotation"')||!html.includes('window.akQuoteRead')||!html.includes('window.akQuoteKey')||!html.includes('data-tab="quotation"')) throw new Error('APK quotation module or backup integration is missing');
           if(!html.includes('data-tab="printer"')||!html.includes('data-tab="ads"')) throw new Error('Printer or Ads navigation controls are missing');
           if(!html.includes('async function akStartBarcodeScanner')||!html.includes('window.akPrintRawToDefault')||!html.includes('shareReceiptImage')||!html.includes('shareText')||!html.includes('id="adCanvas"')||!html.includes('id="exportCsv"')||!html.includes('id="exportExcel"')||!html.includes('function exportExcelWorkbook')||!html.includes('function saveInlineProductField')) throw new Error('Barcode, native printer, social sharing, Excel workbook or inline product editing modules are missing');

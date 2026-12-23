@@ -213,14 +213,16 @@ jobs:
           const productTable = html.slice(html.indexOf('function renderProductTable'), html.indexOf('async function saveInlineProductField'));
           const inlineProductEdit = html.slice(html.indexOf('async function saveInlineProductField'), html.indexOf('$("productRows").addEventListener'));
           if (!html.includes('<th>ပုံ</th>') || !productTable.includes('p.imageUrl||""') || !productTable.includes('colspan="8"')) throw new Error('Product photo table layout is incomplete.');
-          if (!productTable.includes('manager?') || !productTable.includes("manager?' <th>")) {
-            if (!productTable.includes("manager?'<th>ဝယ်ဈေး</th>':'")) throw new Error('Purchase cost column must only render for owner/manager.');
+          if (!productTable.includes("canViewCost?'<th>ဝယ်ဈေး</th>':'")) {
+            throw new Error('Purchase cost column must follow the owner-controlled staff visibility setting.');
           }
-          if (!productTable.includes("manager?'<td><input") || !productTable.includes("'<td>'+money(p.retail||0)+'</td>'") ||
+          if (!productTable.includes("manager?'<td><input") ||
+              !productTable.includes("canViewCost?'<td>'+money(p.cost||0)+'</td>':''") ||
+              !productTable.includes("'<td>'+money(p.retail||0)+'</td>'") ||
               !inlineProductEdit.includes('if(!manager&&["retail","wholesale","cost"].includes(field))')) {
-            throw new Error('Staff must not see purchase cost or receive price-edit controls.');
+            throw new Error('Staff cost visibility must be read-only and must not grant price-edit controls.');
           }
-          console.log('Spark product photos, tenant thumbnails and role-protected cost/price UI passed.');
+          console.log('Spark product photos, tenant thumbnails and owner-controlled cost/price UI passed.');
           NODE
       - name: Verify direct ESC/POS Bluetooth, Wi-Fi and USB OTG printing
         run: |

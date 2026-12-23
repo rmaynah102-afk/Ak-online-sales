@@ -516,19 +516,19 @@ private fun NativeLoginScreen(
                         Spacer(Modifier.width(14.dp))
                         Column {
                             Text(
-                                "AK SALE",
+                                "AAK POS",
                                 style = MaterialTheme.typography.labelLarge,
                                 color = AkGold,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                "Professional",
+                                "AAK POS",
                                 style = MaterialTheme.typography.headlineSmall,
                                 color = AkNavy,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                "ကုန်မာနှင့် လျှပ်စစ်ပစ္စည်း အရောင်းစနစ်",
+                                "AAK POS",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -647,7 +647,7 @@ private fun NativeLoginScreen(
                         }
                     }
                     Text(
-                        "AK SALE PROFESSIONAL  •  MMK  •  Offline-first POS",
+                        "AAK POS  •  MMK  •  Offline-first",
                         modifier = Modifier.fillMaxWidth(),
                         textAlign = TextAlign.Center,
                         style = MaterialTheme.typography.labelSmall,

@@ -1635,7 +1635,7 @@ exports.loadShopWorkspace = functions.https.onCall(async (data,context)=>{
 exports.syncNativeSale = functions.https.onCall(async (data, context) => {
   const identity = await workspaceIdentity(context);
   await verifyWorkspaceMember(context, identity);
-  if (!workspaceCanWrite(identity.role, "sales")) {
+  if (!["owner", "manager", "cashier", "employee"].includes(identity.role)) {
     throw new functions.https.HttpsError("permission-denied", "ဤအကောင့်တွင် အရောင်း Sync ခွင့်မရှိပါ။");
   }
   const sale = data && data.sale;

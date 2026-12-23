@@ -151,7 +151,7 @@ object ReceiptLayout {
             val isEmojiModifier = cp in 0x1F3FB..0x1F3FF
             val isRegionalIndicator = cp in 0x1F1E6..0x1F1FF
             val previous = result.lastOrNull()
-            val previousCodePoints = previous?.codePoints()?.toArray().orEmpty()
+            val previousCodePoints = previous?.codePoints()?.toArray() ?: intArrayOf()
             val joinsPrevious = previous != null && (
                 isMark || isVariationSelector || isEmojiModifier || cp == 0x200D ||
                     previousCodePoints.lastOrNull() == 0x200D ||

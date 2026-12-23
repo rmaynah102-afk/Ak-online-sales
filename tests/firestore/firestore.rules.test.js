@@ -144,7 +144,7 @@ describe('AK Sale Firestore security baseline', function () {
         uid: 'employee-a', shopId: 'shop-a', role: 'employee', status: 'active',
       });
       await setDoc(doc(db, 'shops/shop-a/pos/settings/records/shopProfile'), {
-        shopName: 'Test Shop', staffCanSeeCosts: false, staffCanSeeStockList: false,
+        shopName: 'Test Shop', currencyLocked: false, staffCanSeeCosts: false, staffCanSeeStockList: false,
       });
       await setDoc(doc(db, 'shops/shop-a/pos/products/records/p1'), {
         name: 'Wire', stock: 10, retail: 150, wholesale: 120,

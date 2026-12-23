@@ -108,6 +108,18 @@ service cloud.firestore {
               && data.imageUrl.matches('data:image/jpeg;base64,[A-Za-z0-9+/=]+'))));
     }
 
+    function canReadProductCosts(shopId) {
+      return hasShopMemberRole(shopId, ['manager'])
+        || (hasShopMemberRole(shopId, ['cashier','employee'])
+          && exists(/databases/$(database)/documents/shops/$(shopId)/pos/settings/records/shopProfile)
+          && get(/databases/$(database)/documents/shops/$(shopId)/pos/settings/records/shopProfile).data.staffCostVisible == true);
+    }
+
+    function validStaffVisibilitySettings(data) {
+      return (!('staffCostVisible' in data) || data.staffCostVisible is bool)
+        && (!('staffStockListVisible' in data) || data.staffStockListVisible is bool);
+    }
+
     function canReadPosCollection(shopId, collection) {
       return isPosShopOwner(shopId)
         || (collection == 'products' && hasShopMemberRole(shopId, ['manager','cashier','employee']))
@@ -118,7 +130,8 @@ service cloud.firestore {
         || (collection == 'settings' && hasShopMemberRole(shopId, ['manager','cashier','employee']))
         || (collection == 'expenses' && hasShopMemberRole(shopId, ['manager']))
         || (collection == 'adCampaigns' && hasShopMemberRole(shopId, ['manager']))
-        || (collection in ['productCosts','saleCosts','stocktakes','stockMovements','refunds','cashClosings','auditLogs','supportReports'] && hasShopMemberRole(shopId, ['manager']));
+        || (collection == 'productCosts' && canReadProductCosts(shopId))
+        || (collection in ['saleCosts','stocktakes','stockMovements','refunds','cashClosings','auditLogs','supportReports'] && hasShopMemberRole(shopId, ['manager']));
     }
 
     function cashierSaleDiscountIsZero(shopId, data) {
@@ -231,6 +244,12 @@ service cloud.firestore {
           || (collection == 'supportReports'
             && (isPosShopOwner(shopId) || hasShopMemberRole(shopId, ['manager','cashier','employee']))))
         && (collection != 'settings' || validShopLogoData(request.resource.data))
+        && (collection != 'settings' || documentId != 'shopProfile'
+          || validStaffVisibilitySettings(request.resource.data))
+        && (collection != 'settings' || documentId != 'shopProfile'
+          || isPosShopOwner(shopId)
+          || ((!('staffCostVisible' in request.resource.data) || request.resource.data.staffCostVisible == false)
+            && (!('staffStockListVisible' in request.resource.data) || request.resource.data.staffStockListVisible == true)))
         && (collection != 'products' || validProductImageData(request.resource.data))
         && (collection != 'supportReports' || (
           request.resource.data.keys().hasOnly(['reportId','shopId','userId','role','appVersion','timestampClient','description','recentErrors','device','online','persistenceEnabled','lastAction','createdAt','status'])
@@ -248,6 +267,11 @@ service cloud.firestore {
       allow update: if (collection != 'settings' || documentId == 'shopProfile')
         && canUpdatePosCollection(shopId, collection)
         && (collection != 'settings' || validShopLogoData(request.resource.data))
+        && (collection != 'settings' || documentId != 'shopProfile'
+          || validStaffVisibilitySettings(request.resource.data))
+        && (collection != 'settings' || documentId != 'shopProfile'
+          || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['staffCostVisible','staffStockListVisible'])
+          || isPosShopOwner(shopId))
         && (collection != 'products' || validProductImageData(request.resource.data))
         && (collection != 'settings'
           || documentId != 'shopProfile'

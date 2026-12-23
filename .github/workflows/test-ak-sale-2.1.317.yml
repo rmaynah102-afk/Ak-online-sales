@@ -305,18 +305,19 @@ jobs:
           if (!printer.includes('webView.loadDataWithBaseURL("https://localhost/"')) throw new Error('Android receipt printer cannot load bundled QR assets.');
           console.log('Keyboard barcode checkout, Myanmar payment methods, print audit and Android paper-size checks passed.');
           NODE
-      - name: Verify receipt-image sharing replaces online invoice links
+      - name: Verify online invoice links and receipt-image sharing
         run: |
           node <<'NODE'
           const fs = require('node:fs');
           const html = fs.readFileSync('v2/index.html', 'utf8');
-          if (html.includes('data-online-invoice') || html.includes('GATEWAY+"/invoice/create"') || html.includes('sale.online_invoice_create')) {
-            throw new Error('Online invoice links must not be shown or invoked in the POS UI.');
+          const worker = fs.readFileSync('cloudflare/worker.js', 'utf8');
+          const rules = fs.readFileSync('firestore.rules', 'utf8');
+          for (const token of ['data-online-invoice', 'async function createOnlineInvoiceLink(saleId)', 'GATEWAY+"/invoice/create"', 'data-share-receipt', 'window.shareSaleReceipt=async', 'shareReceiptImage']) {
+            if (!html.includes(token)) throw new Error('Missing online invoice or receipt sharing feature: ' + token);
           }
-          for (const token of ['data-share-receipt', 'window.shareSaleReceipt=async', 'shareReceiptImage']) {
-            if (!html.includes(token)) throw new Error('Receipt image sharing is missing: ' + token);
-          }
-          console.log('Sales history uses shareable receipt images; online invoice link action is absent.');
+          if (!worker.includes('url.pathname === "/invoice/create"') || !worker.includes('publicInvoicePage(url)')) throw new Error('Public online invoice Worker routes are missing.');
+          if (!rules.includes('match /publicInvoices/{tokenHash}') || !rules.includes('allow get: if resource.data.tokenHash == tokenHash')) throw new Error('Public invoice Firestore access rules are missing.');
+          console.log('Online invoice link creation, public token page, Firestore rules and receipt-image sharing are present.');
           NODE
       - name: Verify customer ledgers, stock history, ads and Excel features
         run: |

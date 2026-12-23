@@ -1850,6 +1850,77 @@ exports.syncNativeSale = functions.https.onCall(async (data, context) => {
   });
 });
 
+
+/**
+ * Applies an explicit stock count correction only if the cloud quantity still
+ * equals the quantity the operator originally edited. This prevents stale
+ * offline product edits from restoring stock sold on another device.
+ */
+exports.syncNativeStockAdjustment = functions.https.onCall(async (data, context) => {
+  const identity = await workspaceIdentity(context);
+  await verifyWorkspaceMember(context, identity);
+  if (!["owner", "manager"].includes(identity.role)) {
+    throw new functions.https.HttpsError("permission-denied", "Stock ချိန်ညှိခွင့်ကို Owner သို့ Manager သာ ရရှိသည်။");
+  }
+  const adjustment = data && data.adjustment;
+  if (!adjustment || typeof adjustment !== "object") {
+    throw new functions.https.HttpsError("invalid-argument", "Stock adjustment ဒေတာ မမှန်ပါ။");
+  }
+  const id = String(adjustment.id || "");
+  const shopId = String(adjustment.shopId || "");
+  const productId = String(adjustment.productId || "");
+  const expectedStockMilli = Number(adjustment.expectedStockMilli);
+  const newStockMilli = Number(adjustment.newStockMilli);
+  const createdAtMillis = Number(adjustment.createdAtMillis);
+  if (!/^[A-Za-z0-9_-]{1,128}$/.test(id) ||
+      !/^[A-Za-z0-9_-]{1,128}$/.test(productId) ||
+      shopId !== identity.shopId ||
+      !Number.isSafeInteger(expectedStockMilli) || expectedStockMilli < 0 ||
+      !Number.isSafeInteger(newStockMilli) || newStockMilli < 0 ||
+      !Number.isSafeInteger(createdAtMillis) || createdAtMillis <= 0 ||
+      expectedStockMilli === newStockMilli) {
+    throw new functions.https.HttpsError("invalid-argument", "Stock adjustment အချက်အလက် မမှန်ပါ။");
+  }
+  const shop = db.collection("shops").doc(identity.shopId).collection("pos");
+  const productRef = shop.doc("products").collection("records").doc(productId);
+  const adjustmentRef = shop.doc("stockAdjustments").collection("records").doc(id);
+  return db.runTransaction(async tx => {
+    const prior = await tx.get(adjustmentRef);
+    if (prior.exists) {
+      const old = prior.data() || {};
+      if (old.productId !== productId || old.expectedStockMilli !== expectedStockMilli ||
+          old.newStockMilli !== newStockMilli) {
+        throw new functions.https.HttpsError("already-exists", "Stock adjustment ID ကို အခြားလုပ်ဆောင်မှုတွင် အသုံးပြုပြီးဖြစ်သည်။");
+      }
+      return { ok: true, alreadyApplied: true, adjustmentId: id };
+    }
+    const productSnap = await tx.get(productRef);
+    if (!productSnap.exists) {
+      throw new functions.https.HttpsError("failed-precondition", "Stock ချိန်ညှိမည့် ပစ္စည်းကို Cloud တွင် မတွေ့ပါ။");
+    }
+    const product = productSnap.data() || {};
+    const cloudStock = Number(product.stock || 0);
+    const cloudStockMilli = Math.round(cloudStock * 1000);
+    if (!Number.isFinite(cloudStock) || !Number.isSafeInteger(cloudStockMilli) ||
+        Math.abs(cloudStock * 1000 - cloudStockMilli) > 0.000001 ||
+        cloudStockMilli !== expectedStockMilli) {
+      throw new functions.https.HttpsError("aborted", "Cloud လက်ကျန်စာရင်း ပြောင်းလဲနေသည်။ ပစ္စည်းစာရင်းကို ပြန် Sync လုပ်ပြီးမှ ချိန်ညှိပါ။");
+    }
+    tx.update(productRef, {
+      stock: newStockMilli / 1000,
+      updatedAtMillis: Date.now()
+    });
+    tx.create(adjustmentRef, {
+      id, shopId: identity.shopId, productId,
+      expectedStockMilli, newStockMilli,
+      deltaMilli: newStockMilli - expectedStockMilli,
+      createdAtMillis, createdByUid: context.auth.uid,
+      syncedAt: admin.firestore.FieldValue.serverTimestamp()
+    });
+    return { ok: true, alreadyApplied: false, adjustmentId: id };
+  });
+});
+
 exports.saveShopWorkspace = functions.https.onCall(async (data,context)=>{
   const identity=await workspaceIdentity(context);
   await verifyWorkspaceMember(context,identity);

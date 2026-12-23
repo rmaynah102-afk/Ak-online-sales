@@ -240,10 +240,10 @@ service cloud.firestore {
             && (isPosShopOwner(shopId) || hasShopMemberRole(shopId, ['manager','cashier','employee']))))
         && (collection != 'settings' || validShopLogoData(request.resource.data))
         && (collection != 'settings' || documentId != 'shopProfile' || isPosShopOwner(shopId)
-          || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['staffCanSeeCosts']))
+          || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['staffCanSeeCosts','staffCanSeeStockList']))
         && (collection != 'settings' || documentId != 'shopProfile' || isPosShopOwner(shopId)
-          || !request.resource.data.keys().hasAny(['staffCanSeeCosts'])
-          || request.resource.data.staffCanSeeCosts == false)
+          || (request.resource.data.get('staffCanSeeCosts', false) == false
+            && request.resource.data.get('staffCanSeeStockList', false) == false))
         && (collection != 'products' || validProductImageData(request.resource.data))
         && (collection != 'supportReports' || (
           request.resource.data.keys().hasOnly(['reportId','shopId','userId','role','appVersion','timestampClient','description','recentErrors','device','online','persistenceEnabled','lastAction','createdAt','status'])

@@ -450,9 +450,36 @@ async function staffList(request,origin) {
   const members=(Array.isArray(data)?data:[]).filter(x=>x.document).map(x=>{
     const d=x.document,fields=d.fields||{};
     return {uid:d.name.split("/").pop(),name:fields.name?.stringValue||"",role:fields.role?.stringValue||"",
-      status:fields.status?.stringValue||"",merchantStaff:fields.merchantStaff?.booleanValue===true};
+      status:fields.status?.stringValue||"",merchantStaff:fields.merchantStaff?.booleanValue===true,canPrint:fields.canPrint?.booleanValue===true};
   }).filter(x=>x.merchantStaff);
   return json({ok:true,maxStaff:3,members},200,origin);
+}
+async function staffSetStatus(request,origin) {
+  let body;try{body=await request.json()}catch{return json({ok:false,error:"invalid_json"},400,origin)}
+  const owner=await verifyShopOwner(request,body,origin);if(owner.response)return owner.response;
+  if(!await verifyActiveShopLicense(owner.shopId,owner.idToken))return json({ok:false,error:"active_shop_license_required"},403,origin);
+  const uid=String(body.memberUid||"").trim(),status=String(body.status||"").toLowerCase();
+  if(!/^[A-Za-z0-9_-]{10,128}$/.test(uid)||uid===owner.shopId)return json({ok:false,error:"invalid_staff_uid"},400,origin);
+  if(!["active","suspended"].includes(status))return json({ok:false,error:"invalid_staff_status"},400,origin);
+  const memberResult=await firestoreGet("shopMembers/"+encodeURIComponent(uid),owner.idToken);
+  if(!memberResult.response.ok)return json({ok:false,error:"staff_not_found"},404,origin);
+  const fields=memberResult.data?.fields||{};
+  if(fields.shopId?.stringValue!==owner.shopId||fields.merchantStaff?.booleanValue!==true)
+    return json({ok:false,error:"staff_not_found"},404,origin);
+  if(status==="active"){
+    const slotId=String(fields.slotId?.stringValue||"");
+    if(!slotId.startsWith(owner.shopId+"_"))return json({ok:false,error:"staff_slot_unavailable"},409,origin);
+    const slot=await firestoreGet("shopStaffSlots/"+encodeURIComponent(slotId),owner.idToken);
+    if(!slot.response.ok||slot.data?.fields?.uid?.stringValue!==uid||slot.data?.fields?.shopId?.stringValue!==owner.shopId)
+      return json({ok:false,error:"staff_slot_unavailable"},409,origin);
+  }
+  const path="projects/"+PROJECT_ID+"/databases/(default)/documents/shopMembers/"+uid;
+  const commit=await fetch("https://firestore.googleapis.com/v1/projects/"+PROJECT_ID+"/databases/(default)/documents:commit",{
+    method:"POST",headers:{"Authorization":"Bearer "+owner.idToken,"Content-Type":"application/json"},
+    body:JSON.stringify({writes:[{update:{name:path,fields:{status:{stringValue:status}}},updateMask:{fieldPaths:["status"]}}]})
+  });
+  if(!commit.ok){const error=await commit.json().catch(()=>({}));return json({ok:false,error:String(error.error?.message||"staff_status_update_failed").slice(0,180)},400,origin)}
+  return json({ok:true,status},200,origin);
 }
 async function staffRevoke(request,origin) {
   let body;try{body=await request.json()}catch{return json({ok:false,error:"invalid_json"},400,origin)}
@@ -574,6 +601,7 @@ export default {
     if (url.pathname === "/invoice/create" && request.method === "POST") return createPublicInvoice(request, origin);
     if (url.pathname === "/staff/verify-login" && request.method === "POST") return staffVerifyLogin(request, origin);
     if (url.pathname === "/staff/provision" && request.method === "POST") return staffProvision(request, origin);
+    if (url.pathname === "/staff/status" && request.method === "POST") return staffSetStatus(request, origin);
     if (url.pathname === "/staff/list" && request.method === "POST") return staffList(request, origin);
     if (url.pathname === "/staff/revoke" && request.method === "POST") return staffRevoke(request, origin);
 

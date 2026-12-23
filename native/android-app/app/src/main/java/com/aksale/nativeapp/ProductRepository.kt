@@ -645,6 +645,57 @@ class NativeAuthRepository(context: Context) {
     }
 
 
+
+    suspend fun syncPendingStockAdjustments(
+        database: AkSaleDatabase,
+        session: NativeShopSession
+    ): Int {
+        require(session.role in setOf(NativeShopRole.PLATFORM_OWNER, NativeShopRole.OWNER, NativeShopRole.MANAGER)) {
+            "Only the shop owner or manager can sync stock adjustments."
+        }
+        val currentUser = requireAuth().currentUser
+            ?: throw IllegalStateException("Sign in before syncing stock adjustments.")
+        require(currentUser.uid == session.uid) { "The signed-in account changed. Sign in again." }
+        val verified = resolveSignedInUser(currentUser, null, allowOwnerProvisioning = false)
+        require(verified.shopId == session.shopId && verified.role == session.role) {
+            "Shop access changed. Sign in again before syncing stock adjustments."
+        }
+        val firebase = firebaseApp ?: throw IllegalStateException("Firebase is not initialized.")
+        val callable = FirebaseFunctions.getInstance(firebase, "us-central1")
+            .getHttpsCallable("syncNativeStockAdjustment")
+        val queue = database.syncOutbox().pendingBatchForTypes(
+            session.shopId, listOf("stockAdjustment"), 500
+        )
+        var uploaded = 0
+        for (operation in queue) {
+            require(operation.shopId == session.shopId && operation.entityId.isNotBlank()) {
+                "A stock adjustment belongs to another shop or has no ID."
+            }
+            try {
+                val payload = JSONObject(operation.payloadJson)
+                require(payload.optString("id") == operation.entityId &&
+                    payload.optString("shopId") == session.shopId) {
+                    "A queued stock adjustment does not match the active shop."
+                }
+                val response = callable.call(
+                    mapOf("adjustment" to payload.toFirestoreMap())
+                ).await()
+                val data = response.data as? Map<*, *>
+                    ?: throw IllegalStateException("Stock adjustment returned an invalid server response.")
+                check(data["ok"] == true) { "Stock adjustment was not accepted by the server." }
+                database.syncOutbox().markSynced(operation.operationId)
+                uploaded++
+            } catch (error: Exception) {
+                database.syncOutbox().markRetry(
+                    operation.operationId,
+                    error.message ?: error.javaClass.simpleName
+                )
+                throw error
+            }
+        }
+        return uploaded
+    }
+
     /**
      * Sends each offline sale through a trusted callable. The server validates
      * shop membership and atomically checks/decrements cloud stock before

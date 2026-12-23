@@ -54,6 +54,7 @@ jobs:
           node <<'NODE'
           const fs = require('node:fs');
           const html = fs.readFileSync('v2/index.html', 'utf8');
+          const worker = fs.readFileSync('cloudflare/worker.js', 'utf8');
           const section = html.match(/<section id="tab-staffManagement"[\\s\\S]*?<\\/section>/)?.[0] || '';
           if (!section || !section.includes('id="merchantStaffRows"') || !section.includes('id="createMerchantStaffBtn"')) throw new Error('Merchant Code staff control panel is missing');
           if (!html.includes('id="googleLoginBtn"') || !html.includes('useCredentialManager:true')) throw new Error('One Google Credential Manager owner login path is missing');
@@ -69,7 +70,7 @@ jobs:
               !html.includes('member.status!=="active"') || !html.includes('member.shopId')) {
             throw new Error('Merchant Code staff authentication must enforce active tenant membership.');
           }
-          if (!html.includes('merchantCodeHash') || !html.includes('staff_limit_3_reached')) {
+          if (!worker.includes('merchantCodeHash') || !worker.includes('staff_limit_3_reached')) {
             throw new Error('Merchant Code staff records must be hashed and capped at three accounts.');
           }
           for (const legacy of ['id="loginType"','id="loginBtn"','id="ownerGoogleBtn"','id="shopGoogleBtn"','id="staffGoogleBtn"','id="staffInviteCode"','id="googleStaffEmail"','id="approveGoogleStaffBtn"']) {

@@ -2,9 +2,9 @@
 <html lang="my">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#080a0e"><meta name="description" content="AK Sale Professional 2.1.317 — Hardware & Electrical shop management">
+<meta name="theme-color" content="#080a0e"><meta name="description" content="AAK POS">
 <link rel="manifest" href="./manifest.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>AK Sale Professional 2.1.317</title>
+<title>AAK POS</title>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <script src="./firebase-config.js"></script>
 <style>
@@ -164,10 +164,10 @@ body[data-ak-theme="black-gold"] td{color:#e8edf3!important}
 <!-- AK_SEPARATE_PRINT_MENU_V2 -->
 </head>
 <body>
-<header><button id="menuToggle" type="button" class="menu-toggle" aria-label="မီနူးဖွင့်ရန်" aria-expanded="false">☰</button><div class="brand"><img src="./icon.svg" alt="AK Hardware & Electrical Logo"><div><h1>AK Sale Professional 2.1.317</h1><small>Hardware & Electrical Shop Management</small></div></div><select id="languageSelect" aria-label="Language" title="Language"><option value="my">မြန်မာ</option><option value="en">English</option><option value="zh">中文</option></select><div id="userBadge" class="muted" style="color:#fff"></div><div id="networkStatus" class="muted" style="color:#fff;font-size:11px;max-width:230px"></div><button id="pcModeToggle" class="secondary pc-mode-button" type="button" aria-pressed="false">PC စနစ်</button><button id="checkUpdateBtn" class="secondary" type="button" style="min-height:34px;padding:6px 9px;font-size:12px">Update စစ်ရန်</button><button id="reportIssueBtn" class="secondary" type="button" style="min-height:34px;padding:6px 9px;font-size:12px">ပြဿနာတင်ရန်</button></header>
+<header><button id="menuToggle" type="button" class="menu-toggle" aria-label="မီနူးဖွင့်ရန်" aria-expanded="false">☰</button><div class="brand"><img src="./icon.svg" alt="AAK POS Logo"><div><h1>AAK POS</h1></div></div><select id="languageSelect" aria-label="Language" title="Language"><option value="my">မြန်မာ</option><option value="en">English</option><option value="zh">中文</option></select><div id="userBadge" class="muted" style="color:#fff"></div><div id="networkStatus" class="muted" style="color:#fff;font-size:11px;max-width:230px"></div><button id="pcModeToggle" class="secondary pc-mode-button" type="button" aria-pressed="false">PC စနစ်</button><button id="checkUpdateBtn" class="secondary" type="button" style="min-height:34px;padding:6px 9px;font-size:12px">Update စစ်ရန်</button><button id="reportIssueBtn" class="secondary" type="button" style="min-height:34px;padding:6px 9px;font-size:12px">ပြဿနာတင်ရန်</button></header>
 <main>
 <section id="loginPanel" class="card">
-<h2>AK Sale · Google အကောင့်ဝင်ရန်</h2>
+<h2>AAK POS · Google အကောင့်ဝင်ရန်</h2>
 <div class="notice">Platform Owner၊ ဆိုင်ရှင်နှင့် ဝန်ထမ်းအားလုံးသည် Google Account တစ်ခုတည်းသော Login လမ်းကြောင်းကို သုံးပါ။ Google အတည်ပြုပြီးနောက် အကောင့်အမျိုးအစားကို Server က စစ်ဆေးပြီး သက်ဆိုင်ရာ Control Center သို့ အလိုအလျောက် ဝင်ပေးမည်။ ဝန်ထမ်းအသစ် ပထမဆုံးချိတ်ဆက်ချိန်တွင်သာ ဆိုင်ရှင်ပေးထားသော ၃၂ လုံး Invitation Code ကို ထည့်ပါ။</div>
 <label>ဝန်ထမ်းဖိတ်ကြားကုဒ် (ဝန်ထမ်းအသစ် ပထမဆုံးချိတ်ဆက်ချိန်တွင်သာ)</label>
 <input id="staffInviteCode" autocomplete="one-time-code" inputmode="text" maxlength="32" autocapitalize="characters" placeholder="ဝန်ထမ်းဖြစ်ပါက ၃၂ လုံး One-time Code ထည့်ပါ၊ ဆိုင်ရှင် / Owner ဆိုလျှင် ဗလာထားပါ">
@@ -281,7 +281,7 @@ body[data-ak-theme="black-gold"] td{color:#e8edf3!important}
 <div><label>ဘောင်ချာဒီဇိုင်း</label><select id="receiptDesign"><option value="classic">Classic · ရိုးရှင်း</option><option value="modern">Modern · Professional</option><option value="compact">Compact · ကျစ်လစ်</option></select></div><div><label>စာလုံးအရွယ်အစား</label><select id="receiptFont"><option value="small">အသေး</option><option value="normal" selected>ပုံမှန်</option><option value="large">အကြီး</option></select></div>
 <div><label>စာရွက်အနေအထား</label><select id="receiptOrientation"><option value="portrait" selected>ဒေါင်လိုက်</option><option value="landscape">အလျားလိုက်</option></select></div>
 <div><label>မိတ္တူအရေအတွက်</label><input id="receiptCopies" type="number" min="1" max="5" value="1"></div><div><label>အလိုအလျောက် စက္ကူဖြတ်ခြင်း</label><select id="receiptAutoCut"><option value="yes" selected>ဖွင့်မည်</option><option value="no">ပိတ်မည်</option></select></div><div><label>ဖြတ်တောက်ပုံ</label><select id="receiptCutMode"><option value="full" selected>အပြည့်ဖြတ်</option><option value="partial">တစ်စိတ်တစ်ပိုင်းဖြတ်</option></select></div><div><label>ဖြတ်မီ စက္ကူရွှေ့တင်မှု (လိုင်း)</label><input id="receiptFeedLines" type="number" min="0" max="8" value="3"></div>
-<div><label>ဆိုင်အမည်</label><input id="receiptShopName" placeholder="AK Hardware & Electrical"></div>
+<div><label>ဆိုင်အမည်</label><input id="receiptShopName" placeholder="ဆိုင်အမည်"></div>
 <div><label>ဆိုင်လိပ်စာ</label><input id="receiptAddress" placeholder="ဆိုင်လိပ်စာ"></div>
 <div><label>ဖုန်းနံပါတ်</label><input id="receiptPhone" placeholder="09xxxxxxxxx"></div>
 <div><label>ဆိုင် Logo</label><input id="receiptLogo" type="file" accept="image/*"></div>
@@ -376,7 +376,7 @@ body[data-ak-theme="black-gold"] td{color:#e8edf3!important}
 <div class="row"><button id="restoreData" class="danger">Backup ဖိုင်မှ ပြန်လည်ရယူရန်</button></div><div id="backupStatus" class="muted" aria-live="polite"></div>
 </section>
 </section>
-</main><footer>AK Sale Professional 2.1.317 · Hardware & Electrical · <span id="footerCurrency">MMK</span></footer>
+</main><footer>AAK POS · <span id="footerCurrency">MMK</span></footer>
 <script>
 const AK_I18N={
  en:{
@@ -1313,7 +1313,7 @@ async function loadShop(){
  try{setPcMode(localStorage.getItem("ak_pos_pc_mode_"+shopId)==="yes")}catch(_){setPcMode(false)}
  const platformOwner=isPlatformOwner();
  if(platformOwner){
-  $("shopTitle").textContent="AK Hardware & Electrical · Owner POS";
+  $("shopTitle").textContent="AAK POS · Owner POS";
   $("licenseBadge").textContent="Platform Owner · ကိုယ်ပိုင်ဆိုင်";
   $("ownerControlBtn").classList.remove("hidden");
  }else{
@@ -2372,7 +2372,7 @@ async function buildReceiptEscPos(s,paper="80mm"){
  const push=(text,size=20,bold=false,align="left")=>lines.push({text:String(text??""),size:Math.round(size*scale),bold,align});
  const wrap=(text,size,bold=false)=>{ctx.font=(bold?"bold ":"")+Math.round(size*scale)+"px 'Noto Sans Myanmar',Arial,sans-serif";const parts=typeof Intl.Segmenter==="function"?Array.from(new Intl.Segmenter("my",{granularity:"grapheme"}).segment(String(text??"")),x=>x.segment):Array.from(String(text??""));let line="";for(const p of parts){if(line&&ctx.measureText(line+p).width>contentWidth){push(line,size,bold);line=p}else line+=p}if(line)push(line,size,bold)};
  const date=s.createdAt?.toDate?s.createdAt.toDate():new Date(s.createdAt||Date.now()),items=receiptItems(s);
- wrap(cfg.shopName||"AK Hardware & Electrical",27,true);if(cfg.address)wrap(cfg.address,16);if(cfg.phone)wrap("ဖုန်း: "+cfg.phone,16);push("--------------------------------",17,false,"center");
+ wrap(cfg.shopName||"AAK POS",27,true);if(cfg.address)wrap(cfg.address,16);if(cfg.phone)wrap("ဖုန်း: "+cfg.phone,16);push("--------------------------------",17,false,"center");
  wrap(s.receiptTitle||"အရောင်းဘောင်ချာ",20,true);wrap("ဘောင်ချာ: "+String(s.id||"").slice(-10),18,true);wrap("ရက်စွဲ: "+date.toLocaleString(),16);wrap("ဆိုင်ခွဲ: "+(s.branchName||"ပင်မဆိုင်"),16);wrap("ဖောက်သည်: "+(s.customer||"လက်ငင်း"),16);wrap("Cashier: "+(s.cashier||user?.displayName||user?.email||staffRole),16);
  push("--------------------------------",17,false,"center");items.forEach(it=>{wrap((it.name||it.productName||"ပစ္စည်း")+(it.isFoc?" (FOC)":""),18,true);wrap(Number(it.qty||0)+" "+(it.unit||"ခု")+" × "+money(it.price||0)+" = "+money(it.total??(Number(it.qty||0)*Number(it.price||0))),17)});
  push("--------------------------------",17,false,"center");wrap("စုစုပေါင်း: "+money(s.subtotal??s.total),18);if(s.discount)wrap("လျှော့ဈေး: "+money(s.discount),17);wrap("ကျသင့်ငွေ: "+money(s.total),20,true);wrap("ပေးချေပြီး: "+money(s.paid),18);wrap("ကျန်ငွေ: "+money(s.due),18,true);const referenceEquivalent=moneyEquivalent(s.total);if(referenceEquivalent)wrap("အခြားငွေကြေးညွှန်းတန်ဖိုး: "+referenceEquivalent+" (manual rate)",15);push(s.receiptFooter||cfg.footer||"ကျေးဇူးတင်ပါသည်",18,true,"center");

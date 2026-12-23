@@ -2,7 +2,7 @@ name: Build AAK POS 2.1.317 Professional Android APK
 
 on:
   push:
-    branches: [ak-pos-2.1.317-professional-base, ak-pos-2.1.317-account-printer-refactor, work/2.1.317-all-requested-updates, work/2.1.317-support-diagnostics-update, work/2.1.300-based-on-317-repair, work/company-control-center-v1, feat/aak-pos-317-full-system]
+    branches: [ak-pos-2.1.317-professional-base, ak-pos-2.1.317-account-printer-refactor, work/2.1.317-all-requested-updates, work/2.1.317-support-diagnostics-update, work/2.1.300-based-on-317-repair, work/company-control-center-v1, feat/aak-pos-317-full-system, fix/aak-pos-2.1.317-reported-issues]
     paths:
       - "v2/**"
       - "native/android-app/**"
@@ -190,7 +190,10 @@ jobs:
           console.log('AK Sale Android version',versionName,'code',versionCode);
           NODE
       - name: Install AK native Bluetooth / Wi-Fi printer bridge
-        run: node scripts/install-native-printer.js
+        run: |
+          node scripts/install-native-printer.js
+          grep -Fq 'path="ak-file-share/"' android/app/src/main/res/xml/ak_file_paths.xml
+          grep -Fq 'path="ak-receipt-share/"' android/app/src/main/res/xml/ak_file_paths.xml
       - name: Generate AK Sale Android launcher icons
         run: node scripts/generate-android-icons.js
       - name: Check release signing secrets

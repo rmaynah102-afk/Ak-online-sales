@@ -219,8 +219,8 @@ test("serves an AK-branded browser download page without exposing GitHub URLs", 
     const response=await worker.fetch(new Request("https://ak-sale-backend.painglin102.workers.dev/download"),{});
     const html=await response.text();
     assert.equal(response.status,200);
-    assert.match(html,/AK POS &amp; WHOLESALE COMPANY|AK POS & WHOLESALE COMPANY/);
-    assert.match(html,/AK Sale Professional/);
+    assert.match(html,/AAK POS/);
+    assert.doesNotMatch(html,/AK Sale Professional|WHOLESALE COMPANY/);
     assert.ok(html.includes("Version 2.1.317"));
     assert.ok(html.includes("/download/latest.apk"));
     assert.doesNotMatch(html,/github\\.com/);
@@ -240,7 +240,7 @@ test("streams the latest public APK through the branded AK download endpoint", a
     const response=await worker.fetch(new Request("https://ak-sale-backend.painglin102.workers.dev/download/latest.apk"),{});
     assert.equal(response.status,200);
     assert.equal(response.headers.get("Content-Type"),"application/vnd.android.package-archive");
-    assert.ok(response.headers.get("Content-Disposition").includes("AK-POS-Wholesale-Company-Software.apk"));
+    assert.ok(response.headers.get("Content-Disposition").includes("AAK-POS.apk"));
     assert.deepEqual(Array.from(new Uint8Array(await response.arrayBuffer())),[1,2,3,4,5]);
     assert.equal(calls.length,2);
   }finally{globalThis.fetch=originalFetch}

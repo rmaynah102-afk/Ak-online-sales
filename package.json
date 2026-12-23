@@ -1,8 +1,8 @@
 {
-  "name": "ak-sale-pos",
+  "name": "aak-pos",
   "version": "2.1.317",
   "private": true,
-  "description": "AK Sale Professional POS for Android",
+  "description": "AAK POS",
   "scripts": {},
   "dependencies": {
     "@capacitor/android": "8.6.0",

@@ -887,6 +887,7 @@ describe('AK Sale Firestore security baseline', function () {
       email: 'staff.abcdef012345@akstaff.app', createdAt,
       createdBy: 'co-owner-uid', merchantStaff: true, name: 'Manager',
       merchantCodeHash: 'b'.repeat(64), slotId: 'shop-a_1', canPrint: false,
+      expiresAt: futureTimestamp(3),
     });
     batch.set(doc(ownerDb, 'shopStaffSlots', 'shop-a_1'), {
       shopId: 'shop-a', uid: 'staff-co-owner-001', slot: 1,
@@ -917,6 +918,7 @@ describe('AK Sale Firestore security baseline', function () {
       email: 'staff.0123456789ab@akstaff.app', createdAt,
       createdBy: 'shop-a', merchantStaff: true, name: 'Cashier One',
       merchantCodeHash: 'a'.repeat(64), slotId: 'shop-a_1', canPrint: false,
+      expiresAt: futureTimestamp(3),
     });
     batch.set(doc(ownerDb, 'shopStaffSlots', 'shop-a_1'), {
       shopId: 'shop-a', uid: 'staff-uid-001', slot: 1,

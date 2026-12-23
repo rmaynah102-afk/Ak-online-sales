@@ -754,9 +754,9 @@ async function googleSignIn(button){
    const provider=new firebase.auth.GoogleAuthProvider();provider.setCustomParameters({prompt:"select_account"});
    signed=await auth.signInWithPopup(provider);
   }
-  if(!signed?.user||signed.user.emailVerified!==true){="";try{await auth.signOut()}catch(_){}throw Error("Google Account အတည်ပြုချက် မရပါ။ Google Verify ပြီးသော Gmail ကို အသုံးပြုပါ။")}
+  if(!signed?.user||signed.user.emailVerified!==true ){try{await auth.signOut()}catch(_){}throw Error("Google Account အတည်ပြုချက် မရပါ။ Google Verify ပြီးသော Gmail ကို အသုံးပြုပါ။")}
   status("Google Verify အောင်မြင်ပါပြီ။ ဆိုင်/ဝန်ထမ်း ခွင့်ပြုချက်နှင့် သက်တမ်းကို စစ်ဆေးပြီး ဝင်ပေးနေသည်...");
- }catch(e){="";status("Google Login မအောင်မြင်: "+friendlyAuthError(e))}
+ }catch(e ){status("Google Login မအောင်မြင်: "+friendlyAuthError(e))}
  finally{button.disabled=false;button.textContent="Google ဖြင့် ဝင်မည် / Verify"}
 }
 $("googleLoginBtn").onclick=()=>googleSignIn($("googleLoginBtn"));

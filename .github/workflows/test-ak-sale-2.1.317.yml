@@ -70,7 +70,9 @@ jobs:
               !html.includes('workerStaffPost("/staff/list"') || !html.includes('workerStaffPost("/staff/status"') ||
               !html.includes('data-staff-status') || !html.includes('data-staff-print') ||
               !html.includes('merchantStaff!==true') && !html.includes('merchantStaff===true') ||
-              !html.includes('member.canPrint!==true')) {
+              !html.includes('member.canPrint!==true') || !html.includes('merchantCodeSha256') ||
+              !html.includes('get({source:"server"})') || !html.includes('get({source:"cache"})') ||
+              !html.includes('offlineGraceMs=7*24*60*60*1000')) {
             throw new Error('Merchant Code provisioning, verification, status toggle and printer permission controls are incomplete.');
           }
           if (!html.includes('if(staffRole!=="owner"&&staffRole!=="manager"&&!staffCanPrint)')) {

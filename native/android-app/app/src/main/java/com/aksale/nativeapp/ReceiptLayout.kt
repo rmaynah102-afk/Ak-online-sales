@@ -33,7 +33,8 @@ data class ReceiptData(
     val changeMinor: Long = 0,
     val balanceDueMinor: Long = 0,
     val customerName: String? = null,
-    val footer: String? = null
+    val footer: String? = null,
+    val qrPayload: String? = null
 )
 
 enum class ReceiptWidth(val columns: Int) {

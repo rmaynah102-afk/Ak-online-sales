@@ -1293,3 +1293,95 @@ internal fun formatMilli(value: Long): String {
     val fraction = abs(value % 1000L).toString().padStart(3, '0').trimEnd('0')
     return if (fraction.isEmpty()) whole.toString() else "$whole.$fraction"
 }
+
+
+@Composable
+private fun NativeReceiptPrintDialog(
+    session: NativeShopSession,
+    result: SaleCommitResult,
+    onDismiss: () -> Unit,
+    onMessage: (String) -> Unit
+) {
+    val context = LocalContext.current
+    var width by remember(result.sale.id) { mutableStateOf(ReceiptWidth.MM_58) }
+    var printing by remember { mutableStateOf(false) }
+    val receipt = remember(result.sale.id) {
+        ReceiptData(
+            shopName = session.shopId,
+            receiptNumber = result.sale.receiptNumber,
+            dateText = java.text.SimpleDateFormat(
+                "yyyy-MM-dd HH:mm",
+                java.util.Locale.getDefault()
+            ).format(java.util.Date(result.sale.createdAtMillis)),
+            currencyCode = result.sale.currencyCode,
+            lines = result.lines.map {
+                ReceiptLine(it.nameSnapshot, it.quantityMilli, it.unitPriceMinor, it.lineTotalMinor)
+            },
+            subtotalMinor = result.sale.subtotalMinor,
+            discountMinor = result.sale.discountMinor,
+            totalMinor = result.sale.totalMinor,
+            payments = result.payments.map {
+                ReceiptPayment(it.tenderType, it.amountMinor, it.reference)
+            },
+            changeMinor = result.sale.changeMinor,
+            balanceDueMinor = result.sale.balanceDueMinor,
+            qrPayload = "AKSALE:${result.sale.shopId}:${result.sale.receiptNumber}",
+            footer = "Thank you"
+        )
+    }
+    val previewRows = remember(receipt, width) { ReceiptLayout.render(receipt, width) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Receipt · ${result.sale.receiptNumber}") },
+        text = {
+            Column(
+                Modifier.fillMaxWidth().heightIn(max = 440.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text("Paper width")
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = width == ReceiptWidth.MM_58,
+                        onClick = { width = ReceiptWidth.MM_58 },
+                        label = { Text("58mm") }
+                    )
+                    FilterChip(
+                        selected = width == ReceiptWidth.MM_80,
+                        onClick = { width = ReceiptWidth.MM_80 },
+                        label = { Text("80mm") }
+                    )
+                }
+                SelectionContainer {
+                    Text(
+                        previewRows.joinToString("\n") { it.trimEnd() },
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+                Text(
+                    "Choose Print to open Android's installed printer services.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                enabled = !printing,
+                onClick = {
+                    printing = true
+                    try {
+                        ReceiptPrintManager.print(context, receipt, width)
+                        onMessage("Android print dialog opened for ${result.sale.receiptNumber}.")
+                        onDismiss()
+                    } catch (error: Exception) {
+                        onMessage("Receipt print failed: " + (error.message ?: error.javaClass.simpleName))
+                        printing = false
+                    }
+                }
+            ) { Text(if (printing) "Opening…" else "Print receipt") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !printing) { Text("Close") }
+        }
+    )
+}

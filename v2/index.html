@@ -1098,8 +1098,9 @@ $("saveShopProfile").onclick=async()=>{
    phone:$("profileShopPhone").value.trim(),themeId:"black-gold",
    logoPath:window.akShopProfile.logoPath||"",logoDataUrl:window.akShopProfile.logoDataUrl||"",
    currencyCode:currencyEditable?$("profileCurrency").value:currencyCode(),
-   cnyToMmk:currencyEditable?Number($("profileCnyRate").value||0):Number(window.akShopProfile.cnyToMmk||0),staffCanSeeCosts:currencyEditable?$("profileStaffCanSeeCosts").checked:window.akShopProfile.staffCanSeeCosts===true
+   cnyToMmk:currencyEditable?Number($("profileCnyRate").value||0):Number(window.akShopProfile.cnyToMmk||0)
   };
+  if(currencyEditable)p.staffCanSeeCosts=$("profileStaffCanSeeCosts").checked;
   if(p.shopName.length<2)throw Error("ဆိုင်အမည် အနည်းဆုံး ၂ လုံး ဖြည့်ပါ။");
   if(p.shopName.length>100||p.address.length>250||p.phone.length>40)throw Error("ဆိုင်အချက်အလက် အရှည်ကန့်သတ်ချက် ကျော်နေပါသည်။");
   if(!["MMK","CNY"].includes(p.currencyCode))throw Error("အခြေခံငွေကြေးကို MMK သို့မဟုတ် CNY ရွေးပါ။");
@@ -1117,7 +1118,7 @@ $("saveShopProfile").onclick=async()=>{
   p.updatedAt=firebase.firestore.FieldValue.serverTimestamp();p.updatedBy=user.uid;
   await col("settings").doc("shopProfile").set(p,{merge:true});
   window.akShopProfile={...window.akShopProfile,...p,logoUrl:p.logoDataUrl||""};await reloadAll();applyRoleUI();
-  try{await writeAudit("shop.profile.updated",{shopName:p.shopName,currencyCode:p.currencyCode,logoUpdated:!!logoFile,logoRemoved:shopLogoRemoveRequested,staffCanSeeCosts:p.staffCanSeeCosts})}catch(auditError){console.warn("Shop profile saved; audit skipped:",auditError)}
+  try{await writeAudit("shop.profile.updated",{shopName:p.shopName,currencyCode:p.currencyCode,logoUpdated:!!logoFile,logoRemoved:shopLogoRemoveRequested,staffCanSeeCosts:currencyEditable?p.staffCanSeeCosts:window.akShopProfile.staffCanSeeCosts===true})}catch(auditError){console.warn("Shop profile saved; audit skipped:",auditError)}
   applyShopTheme(p.themeId);shopLogoRemoveRequested=false;$("profileShopLogoFile").value="";
   $("profileShopLogoPreview").src=window.akShopProfile.logoUrl||"";
   $("profileShopLogoPreview").classList.toggle("hidden",!window.akShopProfile.logoUrl);
@@ -1256,6 +1257,7 @@ function queueShopRealtimeReload(collectionName=""){
   shopRealtimeReloading=true;
   const changed=[...shopRealtimePendingCollections];shopRealtimePendingCollections.clear();
   try{
+   if(changed.includes("settings")){await loadShopProfile();applyRoleUI()}
    await reloadAll();
    if(changed.includes("branches"))await loadShopBranches();
    if(changed.includes("shopMembers")){

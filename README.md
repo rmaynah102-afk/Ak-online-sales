@@ -1,18 +1,18 @@
-# AK Sale Software · AK Shopping Markets
+# AAK POS · AK Shopping Markets
 
 Myanmar-first shop POS and public product market for hardware, electrical and general retail/wholesale shops.
 
 ## အသုံးပြုနည်းလမ်းညွှန်
 
-- [AK Sale Software အသုံးပြုနည်း (မြန်မာ)](./USER-GUIDE-MY.md)
-- [AK Sale Software User Guide (English)](./USER-GUIDE-EN.md)
+- [AAK POS အသုံးပြုနည်း (မြန်မာ)](./USER-GUIDE-MY.md)
+- [AAK POS User Guide (English)](./USER-GUIDE-EN.md)
 - [ဆိုင်လုပ်ငန်းလမ်းညွှန် (မြန်မာ)](./BUSINESS-GUIDE-MY.md)
 - [Business Operations Handbook (English)](./BUSINESS-GUIDE-EN.md)
 - [Device, Sensor & Digital Integration Roadmap](./SENSOR-DIGITAL-ROADMAP.md)
 - [Firebase Deploy Secret ထည့်သွင်းနည်း](./FIREBASE-DEPLOY-SETUP-MY.md)
 - [Bluetooth / Wi-Fi Printer Setup (မြန်မာ)](./PRINTER-SETUP-MY.md)
 
-## AK Sale POS 2.0 (new rebuild)
+## AAK POS 2.1.317
 
 - **New POS web app:** https://rmaynah102-afk.github.io/Ak-online-sales/v2/
 - **Android test APK builds:** [GitHub Actions](https://github.com/rmaynah102-afk/Ak-online-sales/actions/workflows/build-ak-sale-pos-v2-apk.yml)

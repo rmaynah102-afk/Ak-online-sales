@@ -29,6 +29,7 @@ data class SyncOutboxEntity(
 )
 
 @Dao
+/** Queue rows are committed in the same Room transaction as their local business records. */
 interface SyncOutboxDao {
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun enqueue(operation: SyncOutboxEntity)

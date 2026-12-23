@@ -920,7 +920,8 @@ describe('AK Sale Firestore security baseline', function () {
       status: 'suspended', revokedAt: Timestamp.now(),
     });
     await assertSucceeds(suspend.commit());
-    const suspendedMember = await assertSucceeds(getDoc(doc(staffDb, 'shopMembers', 'staff-uid-001')));\n    assert.equal(suspendedMember.data().status, 'suspended');
+    const suspendedMember = await assertSucceeds(getDoc(doc(staffDb, 'shopMembers', 'staff-uid-001')));
+    assert.equal(suspendedMember.data().status, 'suspended');
     const reactivate = writeBatch(ownerDb);
     reactivate.update(doc(ownerDb, 'shopMembers', 'staff-uid-001'), { status: 'active' });
     await assertSucceeds(reactivate.commit());
@@ -931,7 +932,8 @@ describe('AK Sale Firestore security baseline', function () {
     });
     revoke.delete(doc(ownerDb, 'shopStaffSlots', 'shop-a_1'));
     await assertSucceeds(revoke.commit());
-    const revokedMember = await assertSucceeds(getDoc(doc(staffDb, 'shopMembers', 'staff-uid-001')));\n    assert.equal(revokedMember.data().status, 'suspended');
+    const revokedMember = await assertSucceeds(getDoc(doc(staffDb, 'shopMembers', 'staff-uid-001')));
+    assert.equal(revokedMember.data().status, 'suspended');
   });
 
 

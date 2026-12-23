@@ -295,12 +295,30 @@ jobs:
           done
           echo "Gradle build still blocked by Maven Central rate limiting after 3 attempts."
           exit 1
+      - name: Verify APK signature, package identity and checksum
+        if: steps.signing.outputs.ready == 'true'
+        working-directory: android
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK"
+          APKSIGNER="$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          AAPT="$ANDROID_HOME/build-tools/36.0.0/aapt"
+          test -x "$APKSIGNER" && test -x "$AAPT"
+          "$APKSIGNER" verify --verbose --print-certs "$APK"
+          BADGING=$("$AAPT" dump badging "$APK")
+          echo "$BADGING" | grep -F "name='com.ak.hardware.sales'"
+          echo "$BADGING" | grep -F "versionName='2.1.317'"
+          echo "$BADGING" | grep -F "application-label:'AAK POS'"
+          sha256sum "$APK" > app/build/outputs/apk/release/SHA256SUMS.txt
       - name: Upload signed release APK
         if: steps.signing.outputs.ready == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: AK-Sale-POS-2.1.317-SIGNED-RELEASE-APK
-          path: android/app/build/outputs/apk/release/app-release.apk
+          name: AAK-POS-2.1.317-SIGNED-RELEASE-APK
+          path: |
+            android/app/build/outputs/apk/release/app-release.apk
+            android/app/build/outputs/apk/release/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 30
       - name: Publish public release after matching regression tests pass

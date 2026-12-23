@@ -371,7 +371,7 @@ service cloud.firestore {
       ) || (
         request.auth != null
         && isPosShopOwner(request.resource.data.shopId)
-        && request.resource.data.keys().hasOnly(['shopId','role','status','email','createdAt','createdBy','merchantStaff','name','merchantCodeHash','slotId','canPrint'])
+        && request.resource.data.keys().hasOnly(['shopId','role','status','email','createdAt','createdBy','merchantStaff','name','merchantCodeHash','slotId','canPrint','expiresAt'])
         && request.resource.data.merchantStaff == true
         && request.resource.data.email is string
         && request.resource.data.email.matches('^staff\\.[a-f0-9]{12}@akstaff\\.app$')
@@ -382,6 +382,9 @@ service cloud.firestore {
         && request.resource.data.createdAt is timestamp
         && request.resource.data.merchantCodeHash is string
         && request.resource.data.merchantCodeHash.size() == 64
+        && request.resource.data.expiresAt is timestamp
+        && request.resource.data.expiresAt > request.time
+        && request.resource.data.expiresAt <= request.time + duration.value(3, 'd')
         && !request.resource.data.merchantCodeHash.matches('.*[^a-f0-9].*')
         && request.resource.data.slotId in [request.resource.data.shopId + '_1', request.resource.data.shopId + '_2', request.resource.data.shopId + '_3']
         && existsAfter(/databases/$(database)/documents/shopStaffSlots/$(request.resource.data.slotId))

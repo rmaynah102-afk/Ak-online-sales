@@ -10,7 +10,8 @@ const APP_SHELL = [
   "./vendor/firebase-auth-compat.js",
   "./vendor/firebase-firestore-compat.js",
   "./vendor/qrcode.min.js",
-  "./vendor/xlsx.full.min.js"
+  "./vendor/xlsx.full.min.js",
+  "./vendor/zxing.min.js"
 ];
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE_NAME).then(async cache => {

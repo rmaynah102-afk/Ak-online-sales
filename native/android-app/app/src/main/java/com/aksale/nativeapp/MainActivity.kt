@@ -1307,6 +1307,9 @@ private fun NativeReceiptPrintDialog(
     val context = LocalContext.current
     var width by remember(result.sale.id) { mutableStateOf(ReceiptWidth.MM_58) }
     var printing by remember { mutableStateOf(false) }
+    var printerHost by rememberSaveable(result.sale.id) { mutableStateOf("") }
+    var printerPort by rememberSaveable(result.sale.id) { mutableStateOf("9100") }
+    val scope = rememberCoroutineScope()
     val receipt = remember(result.sale.id) {
         ReceiptData(
             shopName = session.shopId,
@@ -1361,7 +1364,31 @@ private fun NativeReceiptPrintDialog(
                     )
                 }
                 Text(
-                    "Choose Print to open Android's installed printer services.",
+                    "Android system print service",
+                    style = MaterialTheme.typography.labelLarge
+                )
+                Text(
+                    "Use this for printers installed through Android Print Service.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+                OutlinedTextField(
+                    value = printerHost,
+                    onValueChange = { printerHost = it.trim() },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Wi-Fi printer IP / host") },
+                    singleLine = true,
+                    enabled = !printing
+                )
+                OutlinedTextField(
+                    value = printerPort,
+                    onValueChange = { printerPort = it.filter(Char::isDigit).take(5) },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("TCP port (usually 9100)") },
+                    singleLine = true,
+                    enabled = !printing
+                )
+                Text(
+                    "Wi-Fi ESC/POS printer must be reachable on the same local network.",
                     style = MaterialTheme.typography.bodySmall
                 )
             }
@@ -1383,7 +1410,44 @@ private fun NativeReceiptPrintDialog(
             ) { Text(if (printing) "Opening…" else "Print receipt") }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !printing) { Text("Close") }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(
+                    enabled = !printing && printerHost.isNotBlank() &&
+                        (printerPort.toIntOrNull() in 1..65535),
+                    onClick = {
+                        val port = printerPort.toIntOrNull()
+                        if (port == null || port !in 1..65535 || printerHost.isBlank()) {
+                            onMessage("Enter a valid printer IP/host and TCP port.")
+                            return@TextButton
+                        }
+                        printing = true
+                        scope.launch {
+                            val bitmap = try {
+                                ReceiptBitmapRenderer.render(receipt, width)
+                            } catch (error: Exception) {
+                                printing = false
+                                onMessage("Receipt render failed: " + (error.message ?: error.javaClass.simpleName))
+                                return@launch
+                            }
+                            try {
+                                val sent = EscPosNetworkPrinter.print(
+                                    host = printerHost,
+                                    bitmap = bitmap,
+                                    port = port
+                                )
+                                onMessage("Wi-Fi printer accepted " + sent + " bytes for " + result.sale.receiptNumber + ".")
+                                onDismiss()
+                            } catch (error: Exception) {
+                                onMessage("Wi-Fi print failed: " + (error.message ?: error.javaClass.simpleName))
+                                printing = false
+                            } finally {
+                                if (!bitmap.isRecycled) bitmap.recycle()
+                            }
+                        }
+                    }
+                ) { Text("Wi-Fi Print") }
+                TextButton(onClick = onDismiss, enabled = !printing) { Text("Close") }
+            }
         }
     )
 }

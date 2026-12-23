@@ -47,6 +47,9 @@ object ReceiptBitmapRenderer {
         val qrBlockHeight = if (qrBitmap == null) 0 else qrGapDots + qrBitmap.height
         val bitmapHeight = (rows.size * lineHeight + marginDots * 2 + qrBlockHeight).coerceAtLeast(1)
         val bitmap = Bitmap.createBitmap(dotsPerLine, bitmapHeight, Bitmap.Config.ARGB_8888)
+        // Initialize the full paper background explicitly; some Android graphics
+        // backends do not eagerly clear a newly allocated ARGB bitmap.
+        bitmap.eraseColor(Color.WHITE)
         val canvas = Canvas(bitmap)
         canvas.drawColor(Color.WHITE)
 

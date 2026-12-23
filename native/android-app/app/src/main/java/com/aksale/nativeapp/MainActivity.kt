@@ -609,7 +609,7 @@ private fun NativeLoginScreen(
                         )
                         Button(
                             enabled = !busy && code.length == 12 && code.all { it in '0'..'9' || it in 'A'..'F' },
-                            onClick = { onMerchantSignIn(code, password) },
+                            onClick = { onMerchantSignIn(code) },
                             modifier = Modifier.fillMaxWidth().height(52.dp),
                             shape = RoundedCornerShape(14.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = AkNavy)

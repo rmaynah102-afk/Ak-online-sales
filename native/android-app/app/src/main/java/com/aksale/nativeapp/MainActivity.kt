@@ -541,6 +541,7 @@ private fun NativeCatalogScreen(
     var showEditor by remember { mutableStateOf(false) }
     var showStaffManager by remember { mutableStateOf(false) }
     var showCheckout by remember { mutableStateOf(false) }
+    var receiptToPrint by remember { mutableStateOf<SaleCommitResult?>(null) }
     var syncBusy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("Cloud sync is ready to check account access.") }
     val scope = rememberCoroutineScope()
@@ -681,9 +682,19 @@ private fun NativeCatalogScreen(
             session = session,
             onDismiss = { showCheckout = false },
             onSaved = { result ->
-                message = "Sale ${result.sale.receiptNumber} saved locally. Status: ${result.sale.status}. Sales cloud sync and printer are not connected yet."
+                message = "Sale ${result.sale.receiptNumber} saved locally. Status: ${result.sale.status}."
+                receiptToPrint = result
                 showCheckout = false
             }
+        )
+    }
+
+    receiptToPrint?.let { result ->
+        NativeReceiptPrintDialog(
+            session = session,
+            result = result,
+            onDismiss = { receiptToPrint = null },
+            onMessage = { message = it }
         )
     }
 

@@ -223,7 +223,8 @@ test("rejects revoked Merchant Code memberships and expired shop licenses", asyn
     if(u.includes("accounts:lookup"))return new Response(JSON.stringify({users:[{localId:"merchant-staff-uid",email,emailVerified:true}]}),{status:200});
     if(u.includes("/documents/shopMembers/"))return new Response(JSON.stringify({fields:{
       shopId:{stringValue:"shop-a"},role:{stringValue:"employee"},status:{stringValue:status},
-      email:{stringValue:email},merchantStaff:{booleanValue:true},merchantCodeHash:{stringValue:hash}
+      email:{stringValue:email},merchantStaff:{booleanValue:true},merchantCodeHash:{stringValue:hash},
+      expiresAt:{timestampValue:"2099-01-01T00:00:00.000Z"}
     }}),{status:200});
     if(u.includes("/documents/licenses/"))return new Response(JSON.stringify({fields:{
       status:{stringValue:"active"},expiresAt:{timestampValue:expiry}

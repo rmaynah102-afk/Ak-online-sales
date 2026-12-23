@@ -66,7 +66,7 @@ th{background:linear-gradient(180deg,#e8edf2,#cbd5df);color:#183451}
 @media(min-width:761px){#shopPanel>#tabs{transform:none!important}.menu-toggle{display:none!important}}
 @media(max-width:760px){header{flex-wrap:wrap}#networkStatus{order:10;flex:1 1 100%;max-width:none!important}#checkUpdateBtn,#reportIssueBtn{font-size:11px!important;padding:5px 7px!important;min-height:32px!important}}
 
-/* AK Sale Professional blue + gold shop theme */
+/* AAK POS Professional blue + gold shop theme */
 :root{--ak-gold:#c39a42;--ak-gold-light:#f5e5b8;--ak-navy:#071b36;--ak-blue:#173d68}
 body{background:radial-gradient(ellipse at 50% -12%,#f8f4e9 0%,#c6d0dc 16%,#18385e 42%,#06172d 78%) fixed}
 header{background:linear-gradient(120deg,#06172e 0%,#12385f 58%,#1a426b 100%);color:#f8efcf;border-bottom:3px solid var(--ak-gold)}
@@ -466,7 +466,7 @@ async function makeShopLogoDataUrl(file){
  }finally{image.close?.()}
 }
 function applyShopTheme(themeId){
- // AK Sale Professional uses one consistent black-and-gold theme.
+ // AAK POS Professional uses one consistent black-and-gold theme.
  const theme="black-gold";
  document.body.dataset.akTheme=theme;
  return theme;
@@ -541,12 +541,12 @@ $("reportIssueBtn").onclick=async()=>{
  if(description===null)return;
  const payload=akDiagnosticPayload(description),queue=akPendingDiagnostics();queue.push(payload);akSavePendingDiagnostics(queue);
  let sent=false;try{sent=(await akFlushDiagnosticQueue())>0}catch(_){}
- const reportText=["AK Sale Diagnostic Report","Report ID: "+payload.reportId,"App: "+payload.appVersion,"Description: "+payload.description,"Last action: "+payload.lastAction,"Online: "+payload.online,"Role: "+payload.role,"Device: "+payload.device,"Recent errors:",...payload.recentErrors.map(x=>x.at+" ["+x.source+"] "+x.message+" "+x.stack)].join("\\n");
+ const reportText=["AAK POS Diagnostic Report","Report ID: "+payload.reportId,"App: "+payload.appVersion,"Description: "+payload.description,"Last action: "+payload.lastAction,"Online: "+payload.online,"Role: "+payload.role,"Device: "+payload.device,"Recent errors:",...payload.recentErrors.map(x=>x.at+" ["+x.source+"] "+x.message+" "+x.stack)].join("\\n");
  let shared=false;
  try{
   const nativeShare=window.Capacitor?.isNativePlatform?.()&&window.Capacitor?.Plugins?.AkPrinter;
-  if(nativeShare?.shareText){await nativeShare.shareText({title:"AK Sale ပြဿနာမှတ်တမ်း",text:reportText});shared=true}
-  else if(navigator.share){await navigator.share({title:"AK Sale ပြဿနာမှတ်တမ်း",text:reportText});shared=true}
+  if(nativeShare?.shareText){await nativeShare.shareText({title:"AAK POS ပြဿနာမှတ်တမ်း",text:reportText});shared=true}
+  else if(navigator.share){await navigator.share({title:"AAK POS ပြဿနာမှတ်တမ်း",text:reportText});shared=true}
  }catch(e){if(e?.name!=="AbortError")akRememberError(e,"diagnostic-share")}
  const copied=shared?false:await akCopyDiagnostic(reportText);
  alert((sent?"ပြဿနာမှတ်တမ်းကို Cloud ထဲပို့ပြီးပါပြီ။ ":"Report ကို စက်ထဲတွင် သိမ်းထားပါပြီ။ ")+(shared?"မျှဝေရန်စာရင်း ပွင့်လာပါပြီ။ ChatGPT ကိုရွေးပြီး ပို့နိုင်သည်။":copied?"Diagnostic Report ကို Copy လုပ်ထားသည်။ ဒီ ChatGPT ထဲ Paste လုပ်ပါ။":"Report ID: "+payload.reportId));
@@ -942,7 +942,7 @@ window.toggleLicense=async id=>{
    updatedAt:firebase.firestore.FieldValue.serverTimestamp()
   });
   await loadLicenses();
-  alert("ဆိုင်အကောင့်အခြေအနေကို Firestore မှ ပြောင်းပြီးပါပြီ။ Firebase Login ကို ပိတ်ခြင်းမဟုတ်ဘဲ AK Sale ဝင်ရောက်ခွင့်ကို ပိတ်/ဖွင့်ထားခြင်းဖြစ်သည်။");
+  alert("ဆိုင်အကောင့်အခြေအနေကို Firestore မှ ပြောင်းပြီးပါပြီ။ Firebase Login ကို ပိတ်ခြင်းမဟုတ်ဘဲ AAK POS ဝင်ရောက်ခွင့်ကို ပိတ်/ဖွင့်ထားခြင်းဖြစ်သည်။");
  }catch(e){alert("အကောင့်အခြေအနေ မပြောင်းနိုင်ပါ: "+friendlyAuthError(e))}
 };
 
@@ -2135,7 +2135,7 @@ function downloadBackupFile(label="manual"){
 }
 function validateBackupData(d){
  if(!d||typeof d!=="object"||Array.isArray(d))throw Error("Backup ဖိုင်ပုံစံ မမှန်ပါ။");
- if(d.format!=="AK-SALE-BACKUP"||![2,3].includes(Number(d.version)))throw Error("AK Sale Backup Version 2 သို့မဟုတ် 3 ဖိုင်သာ Restore လုပ်နိုင်ပါသည်။");
+ if(d.format!=="AK-SALE-BACKUP"||![2,3].includes(Number(d.version)))throw Error("AAK POS Backup Version 2 သို့မဟုတ် 3 ဖိုင်သာ Restore လုပ်နိုင်ပါသည်။");
  if(!shopId||!d.shopId||String(d.shopId)!==String(shopId))throw Error("ဤ Backup သည် လက်ရှိဆိုင်၏ Backup မဟုတ်ပါ။");
  const keys=["products","sales","purchases","people","expenses","stocktakes","stockMovements","refunds","payments","cashClosings","auditLogs"];
  let total=0;
@@ -2218,7 +2218,7 @@ async function akLoadZxing(){
  return akZxingPromise;
 }
 async function akStartBarcodeScanner(target="product",cameraId=""){
- if(!navigator.mediaDevices?.getUserMedia){alert("ဒီစက်တွင် Camera API မရပါ။ HTTPS Website သို့မဟုတ် AK Sale APK အသစ်ကို အသုံးပြုပါ။");return}
+ if(!navigator.mediaDevices?.getUserMedia){alert("ဒီစက်တွင် Camera API မရပါ။ HTTPS Website သို့မဟုတ် AAK POS APK အသစ်ကို အသုံးပြုပါ။");return}
  await akStopBarcodeScanner();
  const box=document.createElement("div");box.id="akBarcodeScanner";box.style.cssText="position:fixed;inset:0;background:#06152bee;z-index:99999;display:grid;place-items:center;padding:12px;overflow:auto";
  box.innerHTML='<div style="background:white;border-radius:16px;padding:14px;width:min(100%,560px);color:#172820"><h3>Barcode / QR Camera Scanner</h3><label>Camera ရွေးရန်</label><select id="akCameraSelect" style="width:100%;padding:10px;margin:6px 0 10px"></select><video id="akBarcodeVideo" autoplay muted playsinline style="width:100%;border-radius:12px;background:#111;min-height:220px;object-fit:contain"></video><p id="akBarcodeStatus">Camera စတင်နေသည်...</p><small>QR · EAN · UPC · Code 128 · Code 39 · ITF စသည်</small><br><button type="button" id="akBarcodeClose">ပိတ်မည်</button></div>';
@@ -2285,7 +2285,7 @@ window.akPrintRawToDefault=async value=>{
   result=await api.printBluetooth({address:printer.address,data});
  }else if(printer.type==="usb"){
   if(!printer.deviceName||!Number.isInteger(Number(printer.vendorId))||!Number.isInteger(Number(printer.productId)))throw Error("USB Printer Profile မပြည့်စုံပါ။ USB Printer ကို ပြန်ရှာပြီး သိမ်းပါ။");
-  if(typeof api.printUsb!=="function")throw Error("USB OTG Print Plugin မရပါ။ AK Sale APK ကို Update လုပ်ပါ။");
+  if(typeof api.printUsb!=="function")throw Error("USB OTG Print Plugin မရပါ။ AAK POS APK ကို Update လုပ်ပါ။");
   result=await api.printUsb({deviceName:printer.deviceName,vendorId:Number(printer.vendorId),productId:Number(printer.productId),data});
  }else if(printer.type==="wifi"){
   const host=String(printer.host||"").trim(),port=Number(printer.port||9100);
@@ -2333,7 +2333,7 @@ $("printerType").onchange=printerTypeChanged;
 $("findUsbPrinters").onclick=async()=>{
  const button=$("findUsbPrinters");button.disabled=true;
  try{
-  const api=window.Capacitor?.Plugins?.AkPrinter;if(!api?.listUsbDevices)throw Error("USB OTG Print Plugin မရပါ။ AK Sale APK ကို Update လုပ်ပါ။");
+  const api=window.Capacitor?.Plugins?.AkPrinter;if(!api?.listUsbDevices)throw Error("USB OTG Print Plugin မရပါ။ AAK POS APK ကို Update လုပ်ပါ။");
   $("printerStatus").textContent="USB Printer စက်များ ရှာနေသည်...";
   const r=await api.listUsbDevices(),devices=Array.isArray(r.devices)?r.devices:[];
   $("printerUsbDevice").innerHTML='<option value="">USB Printer ရွေးပါ</option>'+devices.map(d=>'<option value="'+esc(d.deviceName)+'" data-vendor-id="'+Number(d.vendorId)+'" data-product-id="'+Number(d.productId)+'" data-device-id="'+Number(d.deviceId)+'">'+esc(d.name||d.product||"USB ESC/POS Printer")+'</option>').join("");
@@ -2461,7 +2461,7 @@ window.printSaleReceipt=async(id,preopenedWindow=null)=>{
   const paperWidthMm=c.paper==="58mm"?58:c.paper==="80mm"?80:c.paper==="A5"?148:c.paper==="A4"?210:c.width;
   const paperHeightMm=c.paper==="A5"?210:c.paper==="A4"?297:(c.height||297);
   const article=full.slice(full.indexOf("<article"),full.indexOf("</article>")+10),pages=Array.from({length:c.copies},()=>article).join('<div class="copy-break"></div>');const nativeHtml=full.replace(article,pages).replace("</body>",'<style>.copy-break{page-break-after:always;break-after:page}</style></body>');
-   await nativeApi.printHtml({html:nativeHtml,title:"AK Sale ဘောင်ချာ "+String(id).slice(-10),paperWidthMm,paperHeightMm,landscape:c.orientation==="landscape"});
+   await nativeApi.printHtml({html:nativeHtml,title:"AAK POS ဘောင်ချာ "+String(id).slice(-10),paperWidthMm,paperHeightMm,landscape:c.orientation==="landscape"});
   const auditWarning=await recordPrintAuditSafely("sale.receipt_print",{saleId:id,printer:printer?.name||"Android Print Service",printerType:"system",mode:"android-system-print",copies:c.copies,paper:c.paper});
   return {mode:"android-system",auditWarning};
  }
@@ -2487,7 +2487,7 @@ async function printRefundReceipt(refundId){
  if(nativeApi?.printHtml){
   const article=html.slice(html.indexOf("<article"),html.indexOf("</article>")+10),pages=Array.from({length:c.copies},()=>article).join('<div class="copy-break"></div>');
   const nativeHtml=html.replace(article,pages).replace("</body>",'<style>.copy-break{page-break-after:always;break-after:page}</style></body>');
-  await nativeApi.printHtml({html:nativeHtml,title:"AK Sale ပြန်အမ်းဘောင်ချာ "+String(refundId).slice(-8),paperWidthMm:c.paper==="58mm"?58:c.paper==="80mm"?80:c.paper==="A5"?148:c.paper==="A4"?210:c.width,paperHeightMm:c.paper==="A4"?297:c.paper==="A5"?210:(c.height||297),landscape:c.orientation==="landscape"});
+  await nativeApi.printHtml({html:nativeHtml,title:"AAK POS ပြန်အမ်းဘောင်ချာ "+String(refundId).slice(-8),paperWidthMm:c.paper==="58mm"?58:c.paper==="80mm"?80:c.paper==="A5"?148:c.paper==="A4"?210:c.width,paperHeightMm:c.paper==="A4"?297:c.paper==="A5"?210:(c.height||297),landscape:c.orientation==="landscape"});
  }else{
   const w=window.open("","_blank");if(!w)throw Error("Print စာမျက်နှာ မဖွင့်နိုင်ပါ။");
   const style=html.slice(html.indexOf("<style>"),html.indexOf("</style>")+8),article=html.slice(html.indexOf("<article"),html.indexOf("</article>")+10),pages=Array.from({length:c.copies},()=>article).join('<div class="copy-break"></div>');
@@ -2505,7 +2505,7 @@ function makeReceiptShareCanvas(sale){
  add("━━━━━━━━━━━━━━━━━━━━━━━━",28,false);add("စုစုပေါင်း: "+money(sale.subtotal??sale.total),30,false);if(sale.discount)add("လျှော့ဈေး: "+money(sale.discount),28,false);add("ကျသင့်ငွေ: "+money(sale.total),42,true);add("ပေးချေပြီး: "+money(sale.paid),30,false);add("ကျန်ငွေ: "+money(sale.due),34,true);add("ဝယ်ယူအားပေးမှုအတွက် ကျေးဇူးတင်ပါသည်။",30,true);
  canvas.width=width;canvas.height=pad*2+lines.reduce((n,l)=>n+l.size+24,0);const x=canvas.getContext("2d"),g=x.createLinearGradient(0,0,width,canvas.height);g.addColorStop(0,"#071a35");g.addColorStop(1,"#173b66");x.fillStyle=g;x.fillRect(0,0,width,canvas.height);x.strokeStyle="#c4ccd6";x.lineWidth=5;x.strokeRect(24,24,width-48,canvas.height-48);let y=pad+24;for(const l of lines){x.font=(l.bold?"700 ":"400 ")+l.size+'px "Noto Sans Myanmar",system-ui,sans-serif';x.fillStyle="#e0e5ec";x.textAlign="center";x.fillText(l.t,width/2,y);y+=l.size+24}return canvas;
 }
-window.shareSaleReceipt=async id=>{const sale=sales.find(x=>x.id===id);if(!sale)return;try{const canvas=makeReceiptShareCanvas(sale),blob=await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error("ဘောင်ချာပုံ ဖန်တီးမရပါ။")),"image/png")),file=new File([blob],"AK-Sale-Receipt-"+String(id).slice(-10)+".png",{type:"image/png"}),caption="AK Sale ဘောင်ချာ "+String(id).slice(-10)+" · "+money(sale.total),api=window.Capacitor?.isNativePlatform?.()&&window.Capacitor?.Plugins?.AkPrinter;if(api?.shareReceiptImage){const base64=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result).split(",")[1]);r.onerror=reject;r.readAsDataURL(blob)});await api.shareReceiptImage({data:base64,fileName:file.name,text:caption,title:"AK Sale ဘောင်ချာ",chooserTitle:"ဘောင်ချာ မျှဝေရန်"});return}if(navigator.canShare?.({files:[file]})){await navigator.share({files:[file],title:"AK Sale ဘောင်ချာ",text:caption});return}const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500)}catch(e){alert("ဘောင်ချာ မျှဝေမရပါ: "+errText(e))}};
+window.shareSaleReceipt=async id=>{const sale=sales.find(x=>x.id===id);if(!sale)return;try{const canvas=makeReceiptShareCanvas(sale),blob=await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error("ဘောင်ချာပုံ ဖန်တီးမရပါ။")),"image/png")),file=new File([blob],"AK-Sale-Receipt-"+String(id).slice(-10)+".png",{type:"image/png"}),caption="AAK POS ဘောင်ချာ "+String(id).slice(-10)+" · "+money(sale.total),api=window.Capacitor?.isNativePlatform?.()&&window.Capacitor?.Plugins?.AkPrinter;if(api?.shareReceiptImage){const base64=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result).split(",")[1]);r.onerror=reject;r.readAsDataURL(blob)});await api.shareReceiptImage({data:base64,fileName:file.name,text:caption,title:"AAK POS ဘောင်ချာ",chooserTitle:"ဘောင်ချာ မျှဝေရန်"});return}if(navigator.canShare?.({files:[file]})){await navigator.share({files:[file],title:"AAK POS ဘောင်ချာ",text:caption});return}const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500)}catch(e){alert("ဘောင်ချာ မျှဝေမရပါ: "+errText(e))}};
 $("printSelectedSale").onclick=()=>{const saleId=$("printSaleSelect").value,selected=Number($("printPrinterSelect").value),rows=printerRead();if(!saleId){$("printDeskStatus").textContent="ဘောင်ချာရွေးပါ။";return}if(!rows.length||!Number.isInteger(selected)||!rows[selected]){$("printDeskStatus").textContent="Printer ထည့်ပြီး ရွေးချယ်ပါ။";return}rows.forEach((p,i)=>p.default=i===selected);printerWrite(rows);window.printSaleReceipt(saleId).then(()=>$("printDeskStatus").textContent="ရွေးထားသော Printer သို့ Print ပို့ပြီးပါပြီ။ စာရွက်ထွက်လာကြောင်း စစ်ဆေးပါ။").catch(e=>$("printDeskStatus").textContent="Print မအောင်မြင်ပါ: "+errText(e))};
  $("previewReceipt").onclick=()=>{try{const c=receiptReadForm(),sample={id:"SAMPLE-001",createdAt:new Date(),productName:"နမူနာ ကုန်ပစ္စည်း",qty:2,price:5000,total:10000,paid:10000,due:0,customer:"နမူနာဖောက်သည်"},w=window.open("","_blank");if(!w)throw Error("Pop-up ခွင့်ပြုပါ။");w.document.open();w.document.write(receiptMarkup(sample,c));w.document.close()}catch(e){$("receiptSettingsStatus").textContent=errText(e)}};
 receiptLoadForm();
@@ -2554,7 +2554,7 @@ async function renderAdCampaigns(){
  });
 }
 async function makeSocialAd(){
- const name=adText("adName"),shop=adText("adShopName",adText("profileShopName","AK Sale ဆိုင်")),headline=adText("adHeadline","အထူးကမ်းလှမ်းမှု"),price=adText("adPrice"),offer=adText("adOffer"),description=adText("adDescription"),contact=adText("adContact"),address=adText("adAddress"),cta=adText("adCta","ယခုပင် ဆက်သွယ်ဝယ်ယူပါ"),valid=adText("adValidUntil");
+ const name=adText("adName"),shop=adText("adShopName",adText("profileShopName","AAK POS ဆိုင်")),headline=adText("adHeadline","အထူးကမ်းလှမ်းမှု"),price=adText("adPrice"),offer=adText("adOffer"),description=adText("adDescription"),contact=adText("adContact"),address=adText("adAddress"),cta=adText("adCta","ယခုပင် ဆက်သွယ်ဝယ်ယူပါ"),valid=adText("adValidUntil");
  if(!name)throw Error("ပစ္စည်း / ဝန်ဆောင်မှုအမည် ဖြည့်ပါ။");
  if(!shop)throw Error("ဆိုင်အမည် ဖြည့်ပါ။");
  const canvas=$("adCanvas"),ctx=canvas.getContext("2d");canvas.width=1080;canvas.height=1350;
@@ -2609,7 +2609,7 @@ $("shareAd").onclick=async()=>{
   const file=new File([blob],"AK-Sale-Advertisement.png",{type:"image/png"});
   if(navigator.canShare?.({files:[file]})){await navigator.share({files:[file],title:adText("adHeadline"),text:caption});return}
   const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000);
-  await shareTextPayload("AK Sale ကြော်ငြာစာသား",caption);
+  await shareTextPayload("AAK POS ကြော်ငြာစာသား",caption);
  }catch(e){if(e.name!=="AbortError")status(errText(e),"adStatus")}
 };
 $("printAd").onclick=async()=>{
@@ -2618,9 +2618,9 @@ $("printAd").onclick=async()=>{
   const copies=Math.max(1,Math.min(20,Number($("adCopies").value)||1)),canvas=$("adCanvas"),image=canvas.toDataURL("image/png");
   const details=[adText("adContact"),adText("adAddress"),adText("adValidUntil")?"နောက်ဆုံးရက်: "+adText("adValidUntil"):""].filter(Boolean).join(" · ");
   const page='<article class="flyer"><img src="'+image+'"><p>'+esc(details)+'</p></article>';
-  const html='<!doctype html><html lang="my"><meta charset="utf-8"><title>AK Sale Advertisement</title><style>@page{size:A4;margin:10mm}body{font-family:system-ui,"Noto Sans Myanmar",sans-serif;margin:0}.flyer{page-break-after:always;break-after:page;text-align:center}.flyer:last-child{page-break-after:auto;break-after:auto}.flyer img{width:100%;height:auto;max-height:265mm;object-fit:contain}.flyer p{font-size:10pt}</style>'+Array.from({length:copies},()=>page).join("")+'<script>window.onload=()=>setTimeout(()=>window.print(),300)<\/script></html>';
+  const html='<!doctype html><html lang="my"><meta charset="utf-8"><title>AAK POS Advertisement</title><style>@page{size:A4;margin:10mm}body{font-family:system-ui,"Noto Sans Myanmar",sans-serif;margin:0}.flyer{page-break-after:always;break-after:page;text-align:center}.flyer:last-child{page-break-after:auto;break-after:auto}.flyer img{width:100%;height:auto;max-height:265mm;object-fit:contain}.flyer p{font-size:10pt}</style>'+Array.from({length:copies},()=>page).join("")+'<script>window.onload=()=>setTimeout(()=>window.print(),300)<\/script></html>';
   const api=window.Capacitor?.isNativePlatform?.()&&window.Capacitor?.Plugins?.AkPrinter;
-  if(api?.printHtml){await api.printHtml({html,title:"AK Sale Advertisement"});return}
+  if(api?.printHtml){await api.printHtml({html,title:"AAK POS Advertisement"});return}
   const w=window.open("","_blank");if(!w)throw Error("Print စာမျက်နှာဖွင့်ရန် Browser ခွင့်ပြုချက်လိုသည်။");w.document.open();w.document.write(html);w.document.close();
  }catch(e){status(errText(e),"adStatus")}
 };
@@ -2674,7 +2674,7 @@ async function exportExcelWorkbook(){
   const api=window.Capacitor?.isNativePlatform?.()&&window.Capacitor?.Plugins?.AkPrinter;
   if(api?.shareFile){
    const reader=new FileReader();const data=await new Promise((resolve,reject)=>{reader.onload=()=>resolve(String(reader.result).split(",")[1]);reader.onerror=reject;reader.readAsDataURL(blob)});
-   await api.shareFile({data,fileName,mimeType:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",title:"AK Sale Excel စာရင်း"});
+   await api.shareFile({data,fileName,mimeType:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",title:"AAK POS Excel စာရင်း"});
    status("Excel .xlsx ဖိုင်ကို သိမ်းရန်/မျှဝေရန် ဖွင့်ထားပါသည်။");return;
   }
   const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=fileName;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);
@@ -2691,19 +2691,19 @@ async function shareTextPayload(title,body){
 $("reportPrint").onclick=async()=>{
  const detailRows=sales.slice().sort((a,b)=>new Date(b.createdAt?.toDate?.()||b.createdAt||0)-new Date(a.createdAt?.toDate?.()||a.createdAt||0)).map(s=>'<tr><td>'+esc(String(s.id||"").slice(-12))+'</td><td>'+esc(dateText(s.createdAt))+'</td><td>'+esc(s.productName||receiptItems(s).map(x=>x.name).join(", "))+'</td><td>'+money(s.total||0)+'</td><td>'+money(s.paid||0)+'</td><td>'+money(s.due||0)+'</td><td>'+esc(s.refunded?"ပြန်အမ်းပြီး":s.partiallyRefunded?"တစ်စိတ်တစ်ပိုင်းပြန်အမ်း":"")+'</td></tr>').join("");
  const stats=Array.from(document.querySelectorAll("#tab-reports .stat")).map(x=>'<div class="stat">'+x.innerHTML+'</div>').join("");
- const body='<h2>AK Sale အရောင်းစာရင်းချုပ်</h2><p>ထုတ်ယူသည့်နေ့: '+new Date().toLocaleString()+'</p><div class="stats">'+stats+'</div><h3>အရောင်းအသေးစိတ်</h3><table><thead><tr><th>ဘောင်ချာ</th><th>ရက်စွဲ</th><th>ပစ္စည်း</th><th>စုစုပေါင်း</th><th>ရရှိငွေ</th><th>ကျန်ငွေ</th><th>အခြေအနေ</th></tr></thead><tbody>'+detailRows+'</tbody></table>';
+ const body='<h2>AAK POS အရောင်းစာရင်းချုပ်</h2><p>ထုတ်ယူသည့်နေ့: '+new Date().toLocaleString()+'</p><div class="stats">'+stats+'</div><h3>အရောင်းအသေးစိတ်</h3><table><thead><tr><th>ဘောင်ချာ</th><th>ရက်စွဲ</th><th>ပစ္စည်း</th><th>စုစုပေါင်း</th><th>ရရှိငွေ</th><th>ကျန်ငွေ</th><th>အခြေအနေ</th></tr></thead><tbody>'+detailRows+'</tbody></table>';
  const copies=Math.max(1,Math.min(20,Number($("reportCopies")?.value)||1));
- const html='<!doctype html><html lang="my"><meta charset="utf-8"><title>AK Sale စာရင်းချုပ်</title><style>body{font:13px system-ui,"Noto Sans Myanmar",sans-serif;color:#14263c;padding:18px}.report-copy{page-break-after:always;break-after:page}.report-copy:last-child{page-break-after:auto;break-after:auto}h2{margin:0 0 12px}.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.stat{border:1px solid #aebdce;padding:10px}table{width:100%;border-collapse:collapse;margin-top:16px}th,td{border:1px solid #aebdce;padding:6px;text-align:left;font-size:11px}th{background:#edf2f8}</style>'+Array.from({length:copies},()=>'<section class="report-copy">'+body+'</section>').join("")+'</html>';
+ const html='<!doctype html><html lang="my"><meta charset="utf-8"><title>AAK POS စာရင်းချုပ်</title><style>body{font:13px system-ui,"Noto Sans Myanmar",sans-serif;color:#14263c;padding:18px}.report-copy{page-break-after:always;break-after:page}.report-copy:last-child{page-break-after:auto;break-after:auto}h2{margin:0 0 12px}.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.stat{border:1px solid #aebdce;padding:10px}table{width:100%;border-collapse:collapse;margin-top:16px}th,td{border:1px solid #aebdce;padding:6px;text-align:left;font-size:11px}th{background:#edf2f8}</style>'+Array.from({length:copies},()=>'<section class="report-copy">'+body+'</section>').join("")+'</html>';
  const api=window.Capacitor?.isNativePlatform?.()&&window.Capacitor?.Plugins?.AkPrinter;
- if(api?.printHtml){try{await api.printHtml({html,title:"AK Sale အရောင်းစာရင်းချုပ်"});return}catch(e){alert("Print မအောင်မြင်ပါ: "+errText(e));return}}
+ if(api?.printHtml){try{await api.printHtml({html,title:"AAK POS အရောင်းစာရင်းချုပ်"});return}catch(e){alert("Print မအောင်မြင်ပါ: "+errText(e));return}}
  const w=window.open("","_blank");if(!w){alert("Print စာမျက်နှာဖွင့်ရန် Browser ခွင့်ပြုချက်လိုသည်။");return}w.document.open();w.document.write(html);w.document.close()
 };
 $("exportExcel").onclick=()=>{try{exportExcelWorkbook()}catch(e){alert("Excel စာရင်းထုတ်မရပါ: "+errText(e))}};
-$("shareReport").onclick=()=>shareTextPayload("AK Sale စာရင်းချုပ်",["AK Sale စာရင်းချုပ်","အရောင်းစုစုပေါင်း: "+money(sales.reduce((a,x)=>a+Number(x.total||0),0)),"အဝယ်စုစုပေါင်း: "+money(purchases.filter(x=>!x.orderOnly).reduce((a,x)=>a+Number(x.total||0),0)),"အသုံးစရိတ်: "+money(expenses.reduce((a,x)=>a+Number(x.amount||0),0)),"အမြတ်ခန့်မှန်း: "+money(sales.reduce((a,x)=>a+Number(x.total||0)-Number(x.costTotal||0),0)-expenses.reduce((a,x)=>a+Number(x.amount||0),0)),"ရရန်အကြွေး: "+money(sales.reduce((a,x)=>a+Number(x.due||0),0)),"ပေးရန်ကျန်ငွေ: "+money(purchases.filter(x=>!x.orderOnly).reduce((a,x)=>a+Number(x.due||0),0))].join("\n"));
+$("shareReport").onclick=()=>shareTextPayload("AAK POS စာရင်းချုပ်",["AAK POS စာရင်းချုပ်","အရောင်းစုစုပေါင်း: "+money(sales.reduce((a,x)=>a+Number(x.total||0),0)),"အဝယ်စုစုပေါင်း: "+money(purchases.filter(x=>!x.orderOnly).reduce((a,x)=>a+Number(x.total||0),0)),"အသုံးစရိတ်: "+money(expenses.reduce((a,x)=>a+Number(x.amount||0),0)),"အမြတ်ခန့်မှန်း: "+money(sales.reduce((a,x)=>a+Number(x.total||0)-Number(x.costTotal||0),0)-expenses.reduce((a,x)=>a+Number(x.amount||0),0)),"ရရန်အကြွေး: "+money(sales.reduce((a,x)=>a+Number(x.due||0),0)),"ပေးရန်ကျန်ငွေ: "+money(purchases.filter(x=>!x.orderOnly).reduce((a,x)=>a+Number(x.due||0),0))].join("\n"));
 function shareTransactionLedger(kind){
  const rows=(kind==="sales"?sales:purchases.filter(x=>!x.orderOnly)).slice().sort((a,b)=>new Date(b.createdAt?.toDate?.()||b.createdAt||0)-new Date(a.createdAt?.toDate?.()||a.createdAt||0));
  if(!rows.length){alert(kind==="sales"?"အရောင်းစာရင်း မရှိသေးပါ။":"အဝယ်စာရင်း မရှိသေးပါ။");return}
- const heading=kind==="sales"?"AK Sale · အရောင်းမှတ်တမ်း အပြည့်အစုံ":"AK Sale · အဝယ်မှတ်တမ်း အပြည့်အစုံ";
+ const heading=kind==="sales"?"AAK POS · အရောင်းမှတ်တမ်း အပြည့်အစုံ":"AAK POS · အဝယ်မှတ်တမ်း အပြည့်အစုံ";
  const lines=[heading,"ဆိုင်: "+String(shopId||""),"မှတ်တမ်းအရေအတွက်: "+rows.length,"ထုတ်ယူသည့်နေ့: "+new Date().toLocaleString(),"--------------------------------"];
  rows.forEach((x,i)=>{
   const items=(Array.isArray(x.items)?x.items.map(z=>(z.name||z.productName||"ပစ္စည်း")+" × "+Number(z.qty||z.quantity||1)).join(", "):"");
@@ -2732,11 +2732,11 @@ $("exportCsv").onclick=async()=>{try{
  cashClosings.forEach(x=>rows.push(["CashClosing",x.dateKey||"","","","","","",Number(x.countedCash||0),"",Number(x.difference||0),x.dateKey||dateText(x.createdAt),x.note||""]));
  auditLogs.forEach(x=>rows.push(["Audit",x.action||"","","","","","","","","",dateText(x.createdAt),[x.actorEmail||x.actorUid||"",JSON.stringify(x.details||{})].filter(Boolean).join(" / ")]));
  const csvData=String.fromCharCode(65279)+rows.map(row=>row.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join(String.fromCharCode(13,10)),blobData=new Blob([csvData],{type:"text/csv;charset=utf-8"}),fileName="AK-Sale-"+new Date().toISOString().slice(0,10)+".csv",api=window.Capacitor?.isNativePlatform?.()&&window.Capacitor?.Plugins?.AkPrinter;
- if(api?.shareFile){const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||"").split(",")[1]||"");reader.onerror=()=>reject(Error("CSV ဖိုင်ဖတ်မရပါ။"));reader.readAsDataURL(blobData)});if(!data)throw Error("CSV Data မရှိပါ။");await api.shareFile({data,fileName,mimeType:"text/csv",title:"AK Sale CSV စာရင်း မျှဝေ/သိမ်းရန်"});status("CSV ဖိုင်ကို Share / Save လုပ်ရန် ဖွင့်ပြီးပါပြီ။","status");return}
+ if(api?.shareFile){const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||"").split(",")[1]||"");reader.onerror=()=>reject(Error("CSV ဖိုင်ဖတ်မရပါ။"));reader.readAsDataURL(blobData)});if(!data)throw Error("CSV Data မရှိပါ။");await api.shareFile({data,fileName,mimeType:"text/csv",title:"AAK POS CSV စာရင်း မျှဝေ/သိမ်းရန်"});status("CSV ဖိုင်ကို Share / Save လုပ်ရန် ဖွင့်ပြီးပါပြီ။","status");return}
  const downloadUrl=URL.createObjectURL(blobData),downloadLink=document.createElement("a");downloadLink.href=downloadUrl;downloadLink.download=fileName;document.body.appendChild(downloadLink);downloadLink.click();downloadLink.remove();setTimeout(()=>URL.revokeObjectURL(downloadUrl),10000);status("CSV ဖိုင်ထုတ်ပြီးပါပြီ။","status");
  }catch(e){alert("CSV Export မအောင်မြင်ပါ: "+errText(e))}
 };
 
-boot().catch(e=>{akRememberError(e,"startup");firebaseInitError=String(e?.message||e||"Unknown Firebase startup error");auth=null;db=null;$("googleLoginBtn").disabled=false;status("Firebase စတင်မရပါ: "+friendlyAuthError(e));console.error("AK Sale Firebase startup failed:",e);});
+boot().catch(e=>{akRememberError(e,"startup");firebaseInitError=String(e?.message||e||"Unknown Firebase startup error");auth=null;db=null;$("googleLoginBtn").disabled=false;status("Firebase စတင်မရပါ: "+friendlyAuthError(e));console.error("AAK POS Firebase startup failed:",e);});
 // Android APK uses bundled local assets; no PWA/service-worker runtime.
 </script></body></html>

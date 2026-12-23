@@ -143,6 +143,23 @@ test("verifies Merchant Code and active membership/license in one client request
   }finally{globalThis.fetch=originalFetch}
 });
 
+test("does not downgrade a Firestore permission denial into an offline-retry response", async () => {
+  const originalFetch=globalThis.fetch;let calls=0;
+  const code="A1B2C3D4E5F6",email="staff."+code.toLowerCase()+"@akstaff.app";
+  globalThis.fetch=async(url)=>{
+    calls++;
+    if(String(url).includes("accounts:lookup"))return new Response(JSON.stringify({users:[{localId:"staff-uid",email,emailVerified:true}]}),{status:200});
+    if(String(url).includes("/documents/shopMembers/staff-uid"))return new Response(JSON.stringify({error:{status:"PERMISSION_DENIED"}}),{status:403});
+    throw new Error("Unexpected request: "+url);
+  };
+  try{
+    const response=await worker.fetch(staffRequest("/staff/verify-login",{apiKey:"test-api-key",code},"Bearer "+testIdToken("password")),{});
+    assert.equal(response.status,403);
+    assert.equal((await response.json()).error,"merchant_membership_permission_denied");
+    assert.equal(calls,2);
+  }finally{globalThis.fetch=originalFetch}
+});
+
 test("rejects invalid Merchant Code or Google token before querying staff data", async () => {
   const originalFetch=globalThis.fetch;let calls=0;
   globalThis.fetch=async()=>{calls++;throw new Error("No Firebase calls expected");};

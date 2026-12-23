@@ -261,6 +261,7 @@ body[data-ak-theme="black-gold"] td{color:#e8edf3!important}
 </div>
 <p id="currencyHelp" class="muted">MMK/CNY ကို ဆိုင်၏ အခြေခံငွေကြေးအဖြစ် သတ်မှတ်မည်။ ကုန်ပစ္စည်း၊ အရောင်း သို့မဟုတ် အဝယ်စာရင်းရှိပြီးနောက် ငွေကြေးပြောင်းလဲခွင့်မရှိပါ။ ငွေလဲနှုန်းသည် live rate မဟုတ်ပါ။</p>
 <div class="row"><label><input id="profileStaffCanSeeCosts" type="checkbox"> ဝန်ထမ်း (Cashier/Employee) များကို ဝယ်ဈေးနှင့် အမြတ်စာရင်း ကြည့်ခွင့်ပေးမည်</label></div>
+<div class="row"><label><input id="profileStaffCanSeeStockList" type="checkbox"> ဝန်ထမ်း (Cashier/Employee) များကို ကုန်ပစ္စည်း/လက်ကျန်စာရင်း မီနူး ကြည့်ခွင့်ပေးမည်</label></div>
 <div class="row"><button id="saveShopProfile">ဆိုင်အချက်အလက် သိမ်းမည်</button></div><div id="shopProfileStatus" class="muted"></div>
 </section>
 <section id="tab-products" class="card">
@@ -961,9 +962,9 @@ function applyRoleUI(){
  const focOption=$("salePriceType").querySelector('option[value="foc"]');if(focOption)focOption.hidden=!manager;if(!manager&&$("salePriceType").value==="foc")$("salePriceType").value="retail";
  $("productCsvTools").classList.toggle("hidden",!manager);
  const salesUser=manager||cashier||staffRole==="employee";
- const allowed={products:true,sales:salesUser,purchases:manager,people:manager||cashier,expenses:manager,stocktake:manager,refunds:manager,payments:manager,cashclosing:manager,audit:manager,reports:manager,printer:manager,ads:manager,backup:staffRole==="owner",shopinfo:manager,staffManagement:staffRole==="owner"&&!isPlatformOwner(),branches:manager};
+ const allowed={products:manager||(["cashier","employee"].includes(staffRole)&&window.akShopProfile.staffCanSeeStockList===true),sales:salesUser,purchases:manager,people:manager||cashier,expenses:manager,stocktake:manager,refunds:manager,payments:manager,cashclosing:manager,audit:manager,reports:manager,printer:manager,ads:manager,backup:staffRole==="owner",shopinfo:manager,staffManagement:staffRole==="owner"&&!isPlatformOwner(),branches:manager};
  for(const [tab,ok] of Object.entries(allowed)){const b=document.querySelector('#tabs button[data-tab="'+tab+'"]');if(b)b.classList.toggle("hidden",!ok);const panel=$("tab-"+tab);if(panel)panel.classList.toggle("hidden",!ok||tab!=="products")}
- document.querySelectorAll("#tabs button").forEach(b=>{if(!b.classList.contains("hidden"))b.classList.toggle("active",b.dataset.tab==="products")});document.querySelectorAll("#tabs details.nav-group").forEach(g=>g.classList.toggle("hidden",![...g.querySelectorAll("button[data-tab]")].some(b=>!b.classList.contains("hidden"))));
+ const defaultTab=allowed.products?"products":"sales";document.querySelectorAll("#tabs button").forEach(b=>{if(!b.classList.contains("hidden"))b.classList.toggle("active",b.dataset.tab===defaultTab)});const defaultButton=document.querySelector('#tabs button[data-tab="'+defaultTab+'"]');if(defaultButton&&!defaultButton.classList.contains("hidden"))defaultButton.click();document.querySelectorAll("#tabs details.nav-group").forEach(g=>g.classList.toggle("hidden",![...g.querySelectorAll("button[data-tab]")].some(b=>!b.classList.contains("hidden"))));
  document.querySelectorAll("[data-open-tab]").forEach(q=>{const target=Array.from(document.querySelectorAll("#tabs button[data-tab]")).find(x=>x.dataset.tab===q.dataset.openTab);q.classList.toggle("hidden",!target||target.classList.contains("hidden"))});
  ["saveSale","savePurchase","savePerson","saveExpense","saveStocktake","saveRefund","saveCashClosing"].forEach(id=>{const b=$(id);if(b)b.disabled=(id==="saveSale"?! (salesUser):id==="savePerson"?! (manager||cashier):!manager)});
 }
@@ -1078,7 +1079,7 @@ async function loadShopProfile(){
   $("profileShopLogoPreview").classList.toggle("hidden",!window.akShopProfile.logoUrl);
   $("profileShopLogoHint").textContent=window.akShopProfile.logoUrl?"Firestore Cloud ထဲတွင် သိမ်းထားသည်။":(window.akShopProfile.logoPath?"Logo အဟောင်းကို ပြန်ရွေးပြီး သိမ်းပါ။":"Logo မတင်ရသေးပါ။");
   $("profileCurrency").value=code;
-  $("profileCnyRate").value=Number(window.akShopProfile.cnyToMmk||0)||"";$("profileStaffCanSeeCosts").checked=window.akShopProfile.staffCanSeeCosts===true;$("profileStaffCanSeeCosts").disabled=staffRole!=="owner";
+  $("profileCnyRate").value=Number(window.akShopProfile.cnyToMmk||0)||"";$("profileStaffCanSeeCosts").checked=window.akShopProfile.staffCanSeeCosts===true;$("profileStaffCanSeeCosts").disabled=staffRole!=="owner";$("profileStaffCanSeeStockList").checked=window.akShopProfile.staffCanSeeStockList===true;$("profileStaffCanSeeStockList").disabled=staffRole!=="owner";
   $("profileCurrency").disabled=!currencyEditable||historyLocked;
   $("profileCnyRate").disabled=!currencyEditable;
   $("currencyHelp").textContent=(historyLocked?"ကုန်ပစ္စည်း/အရောင်း/အဝယ်စာရင်း ရှိပြီးဖြစ်သောကြောင့် အခြေခံငွေကြေးကို ပြောင်းလဲ၍ မရပါ။ ":"")+
@@ -1100,7 +1101,7 @@ $("saveShopProfile").onclick=async()=>{
    currencyCode:currencyEditable?$("profileCurrency").value:currencyCode(),
    cnyToMmk:currencyEditable?Number($("profileCnyRate").value||0):Number(window.akShopProfile.cnyToMmk||0)
   };
-  if(currencyEditable)p.staffCanSeeCosts=$("profileStaffCanSeeCosts").checked;
+  if(currencyEditable){p.staffCanSeeCosts=$("profileStaffCanSeeCosts").checked;p.staffCanSeeStockList=$("profileStaffCanSeeStockList").checked;}
   if(p.shopName.length<2)throw Error("ဆိုင်အမည် အနည်းဆုံး ၂ လုံး ဖြည့်ပါ။");
   if(p.shopName.length>100||p.address.length>250||p.phone.length>40)throw Error("ဆိုင်အချက်အလက် အရှည်ကန့်သတ်ချက် ကျော်နေပါသည်။");
   if(!["MMK","CNY"].includes(p.currencyCode))throw Error("အခြေခံငွေကြေးကို MMK သို့မဟုတ် CNY ရွေးပါ။");
@@ -1118,7 +1119,7 @@ $("saveShopProfile").onclick=async()=>{
   p.updatedAt=firebase.firestore.FieldValue.serverTimestamp();p.updatedBy=user.uid;
   await col("settings").doc("shopProfile").set(p,{merge:true});
   window.akShopProfile={...window.akShopProfile,...p,logoUrl:p.logoDataUrl||""};await reloadAll();applyRoleUI();
-  try{await writeAudit("shop.profile.updated",{shopName:p.shopName,currencyCode:p.currencyCode,logoUpdated:!!logoFile,logoRemoved:shopLogoRemoveRequested,staffCanSeeCosts:currencyEditable?p.staffCanSeeCosts:window.akShopProfile.staffCanSeeCosts===true})}catch(auditError){console.warn("Shop profile saved; audit skipped:",auditError)}
+  try{await writeAudit("shop.profile.updated",{shopName:p.shopName,currencyCode:p.currencyCode,logoUpdated:!!logoFile,logoRemoved:shopLogoRemoveRequested,staffCanSeeCosts:currencyEditable?p.staffCanSeeCosts:window.akShopProfile.staffCanSeeCosts===true,staffCanSeeStockList:currencyEditable?p.staffCanSeeStockList:window.akShopProfile.staffCanSeeStockList===true})}catch(auditError){console.warn("Shop profile saved; audit skipped:",auditError)}
   applyShopTheme(p.themeId);shopLogoRemoveRequested=false;$("profileShopLogoFile").value="";
   $("profileShopLogoPreview").src=window.akShopProfile.logoUrl||"";
   $("profileShopLogoPreview").classList.toggle("hidden",!window.akShopProfile.logoUrl);

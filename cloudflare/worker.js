@@ -262,7 +262,7 @@ async function publicInvoicePage(url) {
     "<section class='meta'><div><b>ဘောင်ချာအမှတ်</b><br>"+invoiceEscape(String(x.saleId||"").slice(-12))+"<br><b>ရက်စွဲ</b><br>"+invoiceEscape(date)+"</div><div><b>ဖောက်သည်</b><br>"+invoiceEscape(x.customer||"လက်ငင်းဝယ်သူ")+"<br><b>ငွေပေးချေမှု</b><br>"+invoiceEscape(x.payment||"-")+" &nbsp; <span class='status'>"+paymentStatus+"</span></div></section>"+
     "<div style='overflow-x:auto'><table><thead><tr><th>ပစ္စည်းအမည်</th><th>အရေအတွက်</th><th>တစ်ခုဈေး</th><th class='amount'>စုစုပေါင်း</th></tr></thead><tbody>"+rows+"</tbody></table></div>"+
     "<section class='totals'><p><span>ပစ္စည်းစုစုပေါင်း</span><b>"+invoiceEscape(invoiceMoney(x.subtotal))+"</b></p><p><span>လျှော့ဈေး</span><b>"+invoiceEscape(invoiceMoney(x.discount))+"</b></p><p class='grand'><span>ကျသင့်ငွေ</span><b>"+invoiceEscape(invoiceMoney(x.total))+"</b></p><p><span>ပေးချေပြီး</span><b>"+invoiceEscape(invoiceMoney(paid))+"</b></p><p><span>ကျန်ငွေ</span><b>"+invoiceEscape(invoiceMoney(due))+"</b></p></section>"+
-    "<p class='note'>ဤဘောင်ချာသည် AAK POS မှ ထုတ်ပေးသော အွန်လိုင်းဖတ်ရှုရန်မိတ္တူဖြစ်သည်။</p></section></main><div class='actions'><button onclick='window.print()'>Print / PDF သိမ်းရန်</button><span>AK Sale Professional</span></div></body></html>";
+    "<p class='note'>ဤဘောင်ချာသည် AAK POS မှ ထုတ်ပေးသော အွန်လိုင်းဖတ်ရှုရန်မိတ္တူဖြစ်သည်။</p></section></main><div class='actions'><button onclick='window.print()'>Print / PDF သိမ်းရန်</button><span>AAK POS</span></div></body></html>";
   return new Response(html,{status:200,headers});
 }
 

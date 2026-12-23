@@ -4,7 +4,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     StartupUri="MainWindow.xaml">
     <Application.Resources>
-        <SolidColorBrush x:Key="AkNavyBrush" Color="#071A34" />
-        <SolidColorBrush x:Key="AkGoldBrush" Color="#D6A83A" />
+        <SolidColorBrush x:Key="AkNavyBrush" Color="#080A0E" />
+        <SolidColorBrush x:Key="AkGoldBrush" Color="#E0B94F" />
     </Application.Resources>
 </Application>

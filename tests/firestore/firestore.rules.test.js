@@ -702,6 +702,9 @@ describe('AK Sale Firestore security baseline', function () {
       await setDoc(doc(adminDb, 'shops', 'shop-a', 'pos', 'saleCosts', 'records', 's1'), {
         cost: 15000, profit: 5000,
       });
+      await setDoc(doc(adminDb, 'shops', 'shop-a', 'pos', 'settings', 'records', 'shopProfile'), {
+        staffCostVisible: false, staffStockListVisible: true,
+      });
     });
     const cashier = testEnv.authenticatedContext('cashier-a', {
       email: 'cashier-a@example.com', email_verified: true,
@@ -709,11 +712,22 @@ describe('AK Sale Firestore security baseline', function () {
     const manager = testEnv.authenticatedContext('manager-a', {
       email: 'manager-a@example.com', email_verified: true,
     }).firestore();
+    const owner = testEnv.authenticatedContext('shop-a', {
+      email: 'owner@example.com', email_verified: true,
+    }).firestore();
     await assertSucceeds(getDoc(doc(cashier, 'shops', 'shop-a', 'pos', 'products', 'records', 'p1')));
     await assertSucceeds(getDocs(collection(cashier, 'shops', 'shop-a', 'pos', 'products', 'records')));
     await assertSucceeds(getDoc(doc(cashier, 'shops', 'shop-a', 'pos', 'sales', 'records', 's1')));
     await assertFails(getDoc(doc(cashier, 'shops', 'shop-a', 'pos', 'productCosts', 'records', 'p1')));
     await assertFails(getDoc(doc(cashier, 'shops', 'shop-a', 'pos', 'saleCosts', 'records', 's1')));
+    await assertSucceeds(setDoc(doc(owner, 'shops', 'shop-a', 'pos', 'settings', 'records', 'shopProfile'), {
+      staffCostVisible: true, staffStockListVisible: false,
+    }, { merge: true }));
+    await assertSucceeds(getDoc(doc(cashier, 'shops', 'shop-a', 'pos', 'productCosts', 'records', 'p1')));
+    await assertFails(getDoc(doc(cashier, 'shops', 'shop-a', 'pos', 'saleCosts', 'records', 's1')));
+    await assertFails(setDoc(doc(manager, 'shops', 'shop-a', 'pos', 'settings', 'records', 'shopProfile'), {
+      staffCostVisible: false,
+    }, { merge: true }));
     await assertSucceeds(getDoc(doc(manager, 'shops', 'shop-a', 'pos', 'productCosts', 'records', 'p1')));
     await assertFails(setDoc(doc(manager, 'shops', 'shop-a', 'pos', 'products', 'records', 'p2'), {
       name: 'Saw', cost: 10000, retail: 14000,

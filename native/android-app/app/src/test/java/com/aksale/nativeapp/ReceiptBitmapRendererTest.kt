@@ -25,17 +25,25 @@ class ReceiptBitmapRendererTest {
 
     @Test fun renders58MillimeterReceiptTo384DotBitmap() {
         val bitmap = ReceiptBitmapRenderer.render(sample())
-        assertEquals(384, bitmap.width)
-        assertTrue(bitmap.height > 0)
-        assertEquals(Color.WHITE, bitmap.getPixel(0, 0))
-        assertTrue(hasDarkPixel(bitmap))
+        try {
+            assertEquals(384, bitmap.width)
+            assertTrue(bitmap.height > 0)
+            assertEquals(Color.WHITE, bitmap.getPixel(0, 0))
+            assertTrue(hasDarkPixel(bitmap))
+        } finally {
+            bitmap.recycle()
+        }
     }
 
     @Test fun renders80MillimeterReceiptTo576DotBitmap() {
         val bitmap = ReceiptBitmapRenderer.render(sample(), ReceiptWidth.MM_80)
-        assertEquals(576, bitmap.width)
-        assertTrue(bitmap.height > 0)
-        assertTrue(hasDarkPixel(bitmap))
+        try {
+            assertEquals(576, bitmap.width)
+            assertTrue(bitmap.height > 0)
+            assertTrue(hasDarkPixel(bitmap))
+        } finally {
+            bitmap.recycle()
+        }
     }
 
     private fun hasDarkPixel(bitmap: android.graphics.Bitmap): Boolean {

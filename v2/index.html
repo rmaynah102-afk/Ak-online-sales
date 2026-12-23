@@ -418,7 +418,7 @@ try{(function initAkLanguage(){
  observer.observe(document.body,{subtree:true,childList:true,characterData:true});
 })()}catch(languageInitError){console.warn("AK language module skipped; continuing app startup:",languageInitError)};
 const OWNER="painglin102@gmail.com", GATEWAY="https://ak-sale-backend.painglin102.workers.dev", PROJECT=window.AK_FIREBASE_PUBLIC_CONFIG;
-let auth,db,firebaseBootPromise=null,offlinePersistenceEnabled=false,firebaseInitError="",user,shopId="",staffRole="owner",staffCanPrint=false,products=[],sales=[],purchases=[],people=[],expenses=[],stocktakes=[],stockMovements=[],refunds=[],payments=[],cashClosings=[],auditLogs=[],adCampaigns=[],editingProduct=null,licenses=[],licensePageIndex=0,licensePageEnds=[];
+let auth,db,firebaseBootPromise=null,offlinePersistenceEnabled=false,firebaseInitError="",user,shopId="",staffRole="owner",staffCanPrint=false,staffCodeExpiryInterval=null,products=[],sales=[],purchases=[],people=[],expenses=[],stocktakes=[],stockMovements=[],refunds=[],payments=[],cashClosings=[],auditLogs=[],adCampaigns=[],editingProduct=null,licenses=[],licensePageIndex=0,licensePageEnds=[];
 const $=id=>document.getElementById(id);
 function setPcMode(enabled){
  document.body.classList.toggle("pc-mode",!!enabled);
@@ -669,7 +669,7 @@ async function boot(){
    }
    else if(email.endsWith("@akstaff.app")){
      const member=await verifyMerchantCodeStaff(u);
-     shopId=member.shopId;staffRole=member.role||"employee";staffCanPrint=member.canPrint===true;await loadShop()
+     shopId=member.shopId;staffRole=member.role||"employee";staffCanPrint=member.canPrint===true;watchMerchantCodeExpiry(member.staffExpiresAt);await loadShop()
     }else if((await db.collection("shopMembers").doc(u.uid).get()).exists){
      const memberSnap=await db.collection("shopMembers").doc(u.uid).get(),member=memberSnap.data()||{};
      const provider=(await u.getIdTokenResult(true)).claims?.firebase?.sign_in_provider;
@@ -797,7 +797,7 @@ async function verifyMerchantCodeStaff(authUser){
  const code=match[1].toUpperCase(),verifyKey="aak_staff_last_verified_"+authUser.uid;
  try{
   const result=await workerStaffPost("/staff/verify-login",{code},authUser);
-  if(result.uid!==authUser.uid||result.email!==email||!result.shopId||!["manager","cashier","employee"].includes(result.role))throw Error("Merchant Code အကောင့်အတည်ပြုချက် မကိုက်ညီပါ။");
+  if(result.uid!==authUser.uid||result.email!==email||!result.shopId||!["manager","cashier","employee"].includes(result.role)||!result.staffExpiresAt||new Date(result.staffExpiresAt)<=new Date())throw Error("Merchant Code အကောင့်အတည်ပြုချက် မကိုက်ညီပါ သို့မဟုတ် သက်တမ်းကုန်နေပါသည်။");
   try{
    await db.collection("shopMembers").doc(authUser.uid).get({source:"server"});
    await db.collection("licenses").doc(result.shopId).get({source:"server"});
@@ -810,14 +810,14 @@ async function verifyMerchantCodeStaff(authUser){
   const lastVerified=Number(localStorage.getItem(verifyKey)||0),offlineGraceMs=7*24*60*60*1000;
   if(!lastVerified||Date.now()-lastVerified>offlineGraceMs)throw Error("Offline Merchant Code အတည်ပြုသက်တမ်းကုန်နေပါသည်။ အင်တာနက်ချိတ်ပြီး တစ်ကြိမ် Verify လုပ်ပါ။");
   const memberSnap=await db.collection("shopMembers").doc(authUser.uid).get({source:"cache"});
-  const member=memberSnap.data()||{};
-  if(!memberSnap.exists||member.merchantStaff!==true||member.status!=="active"||String(member.email||"").trim().toLowerCase()!==email||!["manager","cashier","employee"].includes(member.role)||member.merchantCodeHash!==await merchantCodeSha256(code)){
+  const member=memberSnap.data()||{},staffExpiry=member.expiresAt?.toDate?.();
+  if(!memberSnap.exists||member.merchantStaff!==true||member.status!=="active"||!staffExpiry||staffExpiry<=new Date()||String(member.email||"").trim().toLowerCase()!==email||!["manager","cashier","employee"].includes(member.role)||member.merchantCodeHash!==await merchantCodeSha256(code)){
    throw Error("Offline Merchant Code အကောင့် Cache မမှန်ပါ သို့မဟုတ် ပိတ်ထားသည်။ အင်တာနက်ချိတ်ပြီး ပြန်စစ်ပါ။");
   }
   const licenseSnap=await db.collection("licenses").doc(String(member.shopId||"")).get({source:"cache"});
   const license=licenseSnap.data()||{},expiry=license.expiresAt?.toDate?.();
   if(!licenseSnap.exists||license.status!=="active"||!expiry||expiry<=new Date())throw Error("Offline ဆိုင် License သက်တမ်းမရှိတော့ပါ။ အင်တာနက်ချိတ်ပြီး ဆိုင်ရှင်ထံ ဆက်သွယ်ပါ။");
-  return {uid:authUser.uid,email,shopId:member.shopId,role:member.role,name:member.name||"",canPrint:member.canPrint===true,licenseExpiresAt:expiry.toISOString(),offline:true};
+  return {uid:authUser.uid,email,shopId:member.shopId,role:member.role,name:member.name||"",canPrint:member.canPrint===true,staffExpiresAt:staffExpiry.toISOString(),licenseExpiresAt:expiry.toISOString(),offline:true};
  }
 }
 $("googleLoginBtn").onclick=()=>googleSignIn($("googleLoginBtn"));
@@ -1082,6 +1082,17 @@ $("createMerchantStaffBtn").onclick=async()=>{
 const col=name=>db.collection("shops").doc(shopId).collection("pos").doc(name).collection("records");
 async function getRows(name){const ref=col(name),rows=[];let query=ref.limit(500),last=null;while(true){const snap=await (last?query.startAfter(last).get():query.get());rows.push(...snap.docs.map(d=>({id:d.id,...d.data()})));if(snap.size<500)break;last=snap.docs[snap.docs.length-1]}return rows}
 let shopLicenseExpiryInterval=null;
+function watchMerchantCodeExpiry(expiresAt){
+ if(staffCodeExpiryInterval)clearInterval(staffCodeExpiryInterval);
+ const expiry=new Date(expiresAt||"").getTime();
+ if(!Number.isFinite(expiry)||expiry<=Date.now())throw Error("ဝန်ထမ်း Merchant Code သက်တမ်းကုန်နေပါသည်။");
+ staffCodeExpiryInterval=setInterval(async()=>{
+  if(Date.now()<expiry)return;
+  clearInterval(staffCodeExpiryInterval);staffCodeExpiryInterval=null;
+  try{await auth.signOut()}catch(_){}
+  show("loginPanel");status("ဝန်ထမ်း Merchant Code သက်တမ်း ၃ ရက် ပြည့်သွားပါပြီ။ ဆိုင်ရှင်ထံ Code အသစ်တောင်းပါ။");
+ },5000);
+}
 function watchShopLicenseExpiry(expiresAt){
  if(shopLicenseExpiryInterval)clearInterval(shopLicenseExpiryInterval);
  const expiry=expiresAt instanceof Date?expiresAt.getTime():new Date(expiresAt).getTime();

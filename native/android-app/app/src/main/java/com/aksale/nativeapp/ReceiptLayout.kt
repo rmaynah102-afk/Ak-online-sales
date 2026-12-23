@@ -155,7 +155,7 @@ object ReceiptLayout {
             val joinsPrevious = previous != null && (
                 isMark || isVariationSelector || isEmojiModifier || cp == 0x200D ||
                     previousCodePoints.lastOrNull() == 0x200D ||
-                    previousCodePoints.contains(0x1039) ||
+                    previousCodePoints.lastOrNull() == 0x1039 ||
                     (isRegionalIndicator && regionalIndicatorCount % 2 == 1)
                 )
             if (joinsPrevious) {

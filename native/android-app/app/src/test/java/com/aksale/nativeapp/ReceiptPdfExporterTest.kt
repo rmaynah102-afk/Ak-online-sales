@@ -12,7 +12,7 @@ import org.robolectric.annotation.Config
 @Config(sdk = [34])
 class ReceiptPdfExporterTest {
     @Test fun exportsNonEmptyPdfWithValidHeader() {
-        val app = RuntimeEnvironment.getApplication<Application>()
+        val app = RuntimeEnvironment.getApplication()
         val data = ReceiptData(
             shopName = "AK Hardware",
             receiptNumber = "PDF-TEST-01",
@@ -39,7 +39,7 @@ class ReceiptPdfExporterTest {
 
     @Test(expected = IllegalArgumentException::class)
     fun rejectsPdfPathTraversal() {
-        val app = RuntimeEnvironment.getApplication<Application>()
+        val app = RuntimeEnvironment.getApplication()
         val data = ReceiptData(
             shopName = "AK",
             receiptNumber = "X",

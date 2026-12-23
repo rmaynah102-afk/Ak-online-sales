@@ -98,6 +98,103 @@ async function verifyShopOwner(request, body, origin) {
   // the active license check below still gates every staff operation.
   return { idToken, apiKey, shopId, uid:user.localId, email:String(user.email).toLowerCase() };
 }
+
+/**
+ * Spark-compatible Firestore REST transaction primitives.
+ *
+ * These calls use the signed-in Firebase user's ID token, not an Admin SDK
+ * credential or service account. Firestore Security Rules therefore remain
+ * the authorization boundary for every read and commit. A transaction token
+ * is never accepted from a client; it is created and held inside this Worker
+ * request only.
+ */
+const FIRESTORE_DOCUMENTS_URL = "https://firestore.googleapis.com/v1/projects/" +
+  PROJECT_ID + "/databases/(default)/documents";
+
+function requireFirebaseIdToken(idToken) {
+  const token = String(idToken || "").trim();
+  if (!token || token.length > 8192 || /\\s/.test(token)) {
+    throw new Error("A valid Firebase ID token is required.");
+  }
+  return token;
+}
+
+async function firestoreBeginTransaction(idToken) {
+  const token = requireFirebaseIdToken(idToken);
+  const response = await fetch(FIRESTORE_DOCUMENTS_URL + ":beginTransaction", {
+    method: "POST",
+    headers: {
+      Authorization: "Bearer " + token,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({ options: { readWrite: {} } })
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok || typeof payload.transaction !== "string" || !payload.transaction) {
+    throw new Error("Firestore transaction could not start (" + response.status + ").");
+  }
+  return payload.transaction;
+}
+
+async function firestoreReadInTransaction(path, idToken, transaction) {
+  const token = requireFirebaseIdToken(idToken);
+  const normalizedPath = String(path || "").replace(/^\\/+/, "");
+  const tx = String(transaction || "");
+  if (!normalizedPath || normalizedPath.includes("..") || !tx) {
+    throw new Error("Firestore transaction read path or transaction ID is invalid.");
+  }
+  const response = await fetch(
+    FIRESTORE_DOCUMENTS_URL + "/" + normalizedPath +
+      "?transaction=" + encodeURIComponent(tx),
+    { headers: { Authorization: "Bearer " + token } }
+  );
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok && response.status !== 404) {
+    throw new Error("Firestore transaction read failed (" + response.status + ").");
+  }
+  return { exists: response.ok, data: payload, status: response.status };
+}
+
+async function firestoreCommitTransaction(idToken, transaction, writes) {
+  const token = requireFirebaseIdToken(idToken);
+  const tx = String(transaction || "");
+  if (!tx || !Array.isArray(writes) || writes.length < 1 || writes.length > 500) {
+    throw new Error("Firestore transaction commit payload is invalid.");
+  }
+  const response = await fetch(FIRESTORE_DOCUMENTS_URL + ":commit", {
+    method: "POST",
+    headers: {
+      Authorization: "Bearer " + token,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({ transaction: tx, writes })
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const status = String(payload.error?.status || "UNKNOWN");
+    throw new Error("Firestore transaction commit failed (" + response.status + ", " + status + ").");
+  }
+  return payload;
+}
+
+async function firestoreRollbackTransaction(idToken, transaction) {
+  const token = requireFirebaseIdToken(idToken);
+  const tx = String(transaction || "");
+  if (!tx) return;
+  try {
+    await fetch(FIRESTORE_DOCUMENTS_URL + ":rollback", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer " + token,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ transaction: tx })
+    });
+  } catch {
+    // Firestore automatically expires abandoned transactions; rollback is best effort.
+  }
+}
+
 function firestoreDocUrl(path) {
   return "https://firestore.googleapis.com/v1/projects/"+PROJECT_ID+"/databases/(default)/documents/"+path;
 }
@@ -539,7 +636,7 @@ function json(data, status, origin) {
   });
 }
 
-export default {
+export { firestoreBeginTransaction, firestoreReadInTransaction, firestoreCommitTransaction, firestoreRollbackTransaction };\n\nexport default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const origin = request.headers.get("Origin");

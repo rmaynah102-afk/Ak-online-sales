@@ -517,20 +517,9 @@ private fun NativeLoginScreen(
                         Column {
                             Text(
                                 "AAK POS",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = AkGold,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                "AAK POS",
                                 style = MaterialTheme.typography.headlineSmall,
                                 color = AkNavy,
                                 fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                "AAK POS",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }

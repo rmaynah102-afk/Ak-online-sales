@@ -1046,7 +1046,7 @@ async function loadMerchantStaff(){
   const rows=Array.isArray(result.members)?result.members:[];
   $("merchantStaffRows").innerHTML=rows.map(m=>{
    const state=m.status==="active"?"အသုံးပြုနေ":"ပိတ်ထား",toggle=m.status==="active"?"suspended":"active";
-   return '<tr><td><b>'+esc(m.name||"ဝန်ထမ်း")+'</b><br><small>'+esc(m.uid)+'</small></td><td>'+esc(m.role||"")+'</td><td>'+esc(state)+'</td><td><button type="button" class="secondary" data-staff-print="'+esc(m.uid)+'">'+(m.canPrint===true?"ဖွင့်ထား":"ပိတ်ထား")+'</button></td><td><button type="button" class="'+(toggle==="suspended"?"danger":"secondary")+'" data-staff-status="'+esc(m.uid)+'" data-status="'+toggle+'">'+(toggle==="suspended"?"ပိတ်ရန်":"ပြန်ဖွင့်ရန်")+'</button></td></tr>';
+   return '<tr><td><b>'+esc(m.name||"ဝန်ထမ်း")+'</b><br><small>'+esc(m.uid)+'</small></td><td>'+esc(m.role||"")+'</td><td>'+esc(state)+'<br><small>သက်တမ်းကုန်မည့်ရက်: '+esc(m.expiresAt?new Date(m.expiresAt).toLocaleString():"မရှိ")+'</small></td><td><button type="button" class="secondary" data-staff-print="'+esc(m.uid)+'">'+(m.canPrint===true?"ဖွင့်ထား":"ပိတ်ထား")+'</button></td><td><button type="button" class="'+(toggle==="suspended"?"danger":"secondary")+'" data-staff-status="'+esc(m.uid)+'" data-status="'+toggle+'">'+(toggle==="suspended"?"ပိတ်ရန်":"ပြန်ဖွင့်ရန်")+'</button></td></tr>';
   }).join("")||'<tr><td colspan="5">Merchant Code ဝန်ထမ်း မရှိသေးပါ။</td></tr>';
   $("merchantStaffRows").querySelectorAll("[data-staff-status]").forEach(button=>button.onclick=async()=>{
    const next=button.dataset.status,uid=button.dataset.staffStatus;
@@ -1073,7 +1073,7 @@ $("createMerchantStaffBtn").onclick=async()=>{
   if(name.length<2||name.length>80)throw Error("ဝန်ထမ်းအမည် ၂ လုံးမှ ၈၀ လုံးအတွင်း ထည့်ပါ။");
   if(!["manager","cashier","employee"].includes(role))throw Error("ဝန်ထမ်းရာထူး မမှန်ပါ။");
   const result=await workerStaffPost("/staff/provision",{name,role});
-  $("merchantStaffStatus").textContent="အကောင့်ဖန်တီးပြီးပါပြီ။ Merchant Code: "+result.code+" · ဒီကုဒ်ကို ဝန်ထမ်းထံ တစ်ကြိမ်သာ ပေးပါ။";
+  $("merchantStaffStatus").textContent="အကောင့်ဖန်တီးပြီးပါပြီ။ Merchant Code: "+result.code+" · သက်တမ်း ၃ ရက် · ကုန်ဆုံးချိန်: "+new Date(result.expiresAt).toLocaleString()+" · ဒီကုဒ်ကို ဝန်ထမ်းထံ တစ်ကြိမ်သာ ပေးပါ။";
   try{await navigator.clipboard.writeText(result.code)}catch(_){}
   $("merchantStaffName").value="";await loadMerchantStaff();
  }catch(e){$("merchantStaffStatus").textContent="အကောင့်ဖန်တီးမရပါ: "+friendlyAuthError(e)}

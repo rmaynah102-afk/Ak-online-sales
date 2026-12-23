@@ -174,7 +174,7 @@ async function verifyInvoiceMember(request,body,origin) {
     const member=await firestoreGet("shopMembers/"+encodeURIComponent(uid),idToken);
     if(member.response.ok) {
       const fields=decodeFirestoreFields(member.data.fields||{});
-      if(fields.status!=="active"||!fields.shopId||!["owner","manager","cashier"].includes(fields.role))
+      if(fields.status!=="active"||!fields.shopId||!["owner","manager","cashier","employee"].includes(fields.role))
         return {response:json({ok:false,error:"invoice_permission_denied"},403,origin)};
       shopId=String(fields.shopId);role=String(fields.role);
     } else if(member.response.status!==404) {

@@ -1046,7 +1046,7 @@ async function loadMerchantStaff(){
   const rows=Array.isArray(result.members)?result.members:[];
   $("merchantStaffRows").innerHTML=rows.map(m=>{
    const state=m.status==="active"?"အသုံးပြုနေ":"ပိတ်ထား",toggle=m.status==="active"?"suspended":"active";
-   return '<tr><td><b>'+esc(m.name||"ဝန်ထမ်း")+'</b><br><small>'+esc(m.uid)+'</small></td><td>'+esc(m.role||"")+'</td><td>'+esc(state)+'<br><small>သက်တမ်းကုန်မည့်ရက်: '+esc(m.expiresAt?new Date(m.expiresAt).toLocaleString():"မရှိ")+'</small></td><td><button type="button" class="secondary" data-staff-print="'+esc(m.uid)+'">'+(m.canPrint===true?"ဖွင့်ထား":"ပိတ်ထား")+'</button></td><td><button type="button" class="'+(toggle==="suspended"?"danger":"secondary")+'" data-staff-status="'+esc(m.uid)+'" data-status="'+toggle+'">'+(toggle==="suspended"?"ပိတ်ရန်":"ပြန်ဖွင့်ရန်")+'</button></td></tr>';
+   return '<tr><td><b>'+esc(m.name||"ဝန်ထမ်း")+'</b><br><small>'+esc(m.uid)+'</small></td><td>'+esc(m.role||"")+'</td><td>'+esc(state)+'<br><small>သက်တမ်းကုန်မည့်ရက်: '+esc(m.expiresAt?new Date(m.expiresAt).toLocaleString():"မရှိ")+'</small></td><td><button type="button" class="secondary" data-staff-print="'+esc(m.uid)+'">'+(m.canPrint===true?"ဖွင့်ထား":"ပိတ်ထား")+'</button></td><td><button type="button" class="'+(toggle==="suspended"?"danger":"secondary")+'" data-staff-status="'+esc(m.uid)+'" data-status="'+toggle+'">'+(toggle==="suspended"?"ပိတ်ရန်":"ပြန်ဖွင့်ရန်")+'</button> <button type="button" class="danger" data-staff-revoke="'+esc(m.uid)+'">Code ပယ်ဖျက်ရန်</button></td></tr>';
   }).join("")||'<tr><td colspan="5">Merchant Code ဝန်ထမ်း မရှိသေးပါ။</td></tr>';
   $("merchantStaffRows").querySelectorAll("[data-staff-status]").forEach(button=>button.onclick=async()=>{
    const next=button.dataset.status,uid=button.dataset.staffStatus;
@@ -1054,6 +1054,14 @@ async function loadMerchantStaff(){
    button.disabled=true;
    try{await workerStaffPost("/staff/status",{memberUid:uid,status:next});await loadMerchantStaff();$("merchantStaffStatus").textContent="ဝန်ထမ်းအကောင့်အခြေအနေ ပြောင်းပြီးပါပြီ။"}
    catch(e){$("merchantStaffStatus").textContent="အကောင့်အခြေအနေ မပြောင်းနိုင်ပါ: "+friendlyAuthError(e)}
+   finally{button.disabled=false}
+  });
+  $("merchantStaffRows").querySelectorAll("[data-staff-revoke]").forEach(button=>button.onclick=async()=>{
+   const uid=button.dataset.staffRevoke;
+   if(!confirm("ဤဝန်ထမ်း၏ Merchant Code ကို အပြီးပယ်ဖျက်ပြီး Slot ကို ပြန်လွတ်ပေးမလား? ပြန်ဝင်ရန် Code အသစ်လိုအပ်မည်။"))return;
+   button.disabled=true;
+   try{await workerStaffPost("/staff/revoke",{memberUid:uid});await loadMerchantStaff();$("merchantStaffStatus").textContent="Merchant Code ကို ပယ်ဖျက်ပြီး Slot ပြန်လွတ်သွားပါပြီ။"}
+   catch(e){$("merchantStaffStatus").textContent="Code ပယ်ဖျက်မရပါ: "+friendlyAuthError(e)}
    finally{button.disabled=false}
   });
   $("merchantStaffRows").querySelectorAll("[data-staff-print]").forEach(button=>button.onclick=async()=>{

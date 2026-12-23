@@ -676,6 +676,14 @@ class NativeAuthRepository(context: Context) {
         var uploadedAdjustments = 0
         for (operation in queue) {
             if (operation.entityType == "stockAdjustment") {
+                // Staff may sync sales but cannot approve inventory count corrections.
+                // Leave those rows pending for an owner/manager session instead of
+                // allowing one restricted row to block every later sale in the queue.
+                if (session.role !in setOf(
+                        NativeShopRole.PLATFORM_OWNER,
+                        NativeShopRole.OWNER,
+                        NativeShopRole.MANAGER
+                    )) continue
                 try {
                     val payload = JSONObject(operation.payloadJson)
                     require(operation.shopId == session.shopId &&

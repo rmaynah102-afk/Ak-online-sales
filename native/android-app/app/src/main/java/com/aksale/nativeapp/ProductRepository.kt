@@ -718,18 +718,12 @@ class NativeAuthRepository(context: Context) {
                 val data = response.data as? Map<*, *>
                     ?: throw IllegalStateException("Sale Sync returned an invalid server response.")
                 check(data["ok"] == true) { "Sale Sync was not accepted by the server." }
-                val completedIds = buildSet {
-                    add(sale.id)
-                    lines.forEach { add(it.id) }
-                    payments.forEach { add(it.id) }
-                    movements.forEach { add(it.id) }
-                    ledger?.let { add(it.id) }
-                }
-                queue.filter {
-                    it.shopId == session.shopId &&
-                        it.entityType in setOf("sale", "saleLine", "payment", "stockMovement", "customerLedger") &&
-                        it.entityId in completedIds
-                }.forEach { database.syncOutbox().markSynced(it.operationId) }
+                val outbox = database.syncOutbox()
+                outbox.markEntitySynced(session.shopId, "sale", sale.id)
+                lines.forEach { outbox.markEntitySynced(session.shopId, "saleLine", it.id) }
+                payments.forEach { outbox.markEntitySynced(session.shopId, "payment", it.id) }
+                movements.forEach { outbox.markEntitySynced(session.shopId, "stockMovement", it.id) }
+                ledger?.let { outbox.markEntitySynced(session.shopId, "customerLedger", it.id) }
                 uploaded++
             } catch (error: Exception) {
                 database.syncOutbox().markRetry(

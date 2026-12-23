@@ -416,7 +416,7 @@ try{(function initAkLanguage(){
  observer.observe(document.body,{subtree:true,childList:true,characterData:true});
 })()}catch(languageInitError){console.warn("AK language module skipped; continuing app startup:",languageInitError)};
 const OWNER="painglin102@gmail.com", GATEWAY="https://ak-sale-backend.painglin102.workers.dev", PROJECT=window.AK_FIREBASE_PUBLIC_CONFIG;
-let auth,db,offlinePersistenceEnabled=false,firebaseInitError="",user,shopId="",staffRole="owner",,products=[],sales=[],purchases=[],people=[],expenses=[],stocktakes=[],stockMovements=[],refunds=[],payments=[],cashClosings=[],auditLogs=[],adCampaigns=[],editingProduct=null,licenses=[],licensePageIndex=0,licensePageEnds=[];
+let auth,db,offlinePersistenceEnabled=false,firebaseInitError="",user,shopId="",staffRole="owner",products=[],sales=[],purchases=[],people=[],expenses=[],stocktakes=[],stockMovements=[],refunds=[],payments=[],cashClosings=[],auditLogs=[],adCampaigns=[],editingProduct=null,licenses=[],licensePageIndex=0,licensePageEnds=[];
 const $=id=>document.getElementById(id);
 function setPcMode(enabled){
  document.body.classList.toggle("pc-mode",!!enabled);

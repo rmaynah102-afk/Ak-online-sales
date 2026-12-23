@@ -27,22 +27,21 @@ test("disables legacy password-based shop-owner provisioning", async () => {
   } finally { globalThis.fetch = originalFetch; }
 });
 
-test("accepts a verified email-password shop owner with an active direct license", async () => {
+test("rejects email-password shop owners from Merchant Code staff administration", async () => {
   const originalFetch = globalThis.fetch;
   const calls = [];
   globalThis.fetch = async (url) => {
     const u = String(url); calls.push(u);
     if (u.includes("accounts:lookup")) return new Response(JSON.stringify({ users: [{ email: "shop@example.com", localId: "shop-owner-uid", emailVerified: true }] }), { status: 200 });
-    if (u.includes("/documents/shopMembers/")) return new Response(JSON.stringify({ error: { status: "NOT_FOUND" } }), { status: 404 });
-    throw new Error("Unexpected Firebase request: " + u);
+    throw new Error("No further Firebase request expected");
   };
   try {
     const response = await worker.fetch(staffRequest("/staff/provision", {
       apiKey: "test-api-key", name: "", role: "cashier", password: "strong-pass-123"
     }, "Bearer " + testIdToken("password")), {});
-    assert.equal(response.status, 400);
-    assert.equal((await response.json()).error, "staff_name_required");
-    assert.equal(calls.length, 2);
+    assert.equal(response.status, 403);
+    assert.equal((await response.json()).error, "verified_shop_owner_required");
+    assert.equal(calls.length, 1);
   } finally { globalThis.fetch = originalFetch; }
 });
 

@@ -174,7 +174,21 @@ table{background:#0c1118!important}th{background:#242d39!important;color:#f0d99f
  const money=value=>(Number(value)||0).toLocaleString("en-US")+" ကျပ်";
  const setStatus=(id,msg)=>{const el=$(id);if(el)el.textContent=String(msg||"")};
  const safeError=e=>{const code=e?.code?String(e.code)+" · ":"";return code+String(e?.message||e||"Unknown error").replace(/^FirebaseError:\s*/,"")};
- async function call(name,data={}){if(!fx)throw Error("Firebase Functions မစတင်ရသေးပါ။");const result=await fx.httpsCallable(name)(data);return result.data||{}}
+ async function call(name,data={}){
+  if(!fx)throw Error("Firebase Functions မစတင်ရသေးပါ။");
+  try{const result=await fx.httpsCallable(name)(data);return result.data||{}}
+  catch(primaryError){
+   const networkFailure=primaryError instanceof TypeError||/failed to fetch|network request failed|unavailable/i.test(String(primaryError?.message||primaryError));
+   if(!networkFailure||!state.user)throw primaryError;
+   const token=await state.user.getIdToken(true);
+   const response=await fetch("https://ak-sale-backend.painglin102.workers.dev/call/"+encodeURIComponent(name),{
+    method:"POST",headers:{"Authorization":"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({data})
+   });
+   const payload=await response.json().catch(()=>({}));
+   if(!response.ok||payload.error)throw Error(String(payload.error?.message||payload.error||("Company API HTTP "+response.status)));
+   return payload.result||payload.data||{};
+  }
+ }
  function requireOwner(user){return !!user&&String(user.email||"").trim().toLowerCase()===OWNER&&user.emailVerified===true}
  function setVisible(yes){$("login").classList.toggle("hidden",yes);$("app").classList.toggle("hidden",!yes);$("logout").classList.toggle("hidden",!yes);$("accountBadge").textContent=yes?OWNER:""}
  function statusClass(value){const s=String(value||"").toLowerCase();if(s==="active"||s==="published"||s==="resolved")return "active";if(s==="suspended"||s==="rejected"||s==="closed")return "suspended";return "pending"}
@@ -223,7 +237,18 @@ table{background:#0c1118!important}th{background:#242d39!important;color:#f0d99f
   }catch(e){setStatus("globalStatus","ဆိုင်စာရင်းဖတ်မရပါ: "+safeError(e))}
  }
  function renderShops(rows){
-  $("shopRows").innerHTML=rows.map(x=>'<tr><td><b>'+esc(x.shopName||"ဆိုင်")+'</b><br>'+esc(x.email||"")+'<br><span class="muted">UID: '+esc(x.uid)+'</span></td><td>'+esc(x.plan||"—")+(x.trial?' · Trial':'')+'</td><td>'+esc(dateText(x.expiresAt))+'</td><td><span class="pill '+statusClass(x.status)+'">'+esc(x.status)+'</span></td><td><div class="actions"><button class="secondary" data-expiry="'+esc(x.uid)+'" data-email="'+esc(x.email)+'">သက်တမ်း</button>'+(x.status==="suspended"?'<button data-reactivate="'+esc(x.uid)+'">အကောင့်ပြန်ဖွင့်</button>':'<button class="danger" data-suspend="'+esc(x.uid)+'">အကောင့်ပိတ်</button>')+'<button class="secondary" data-copy="'+esc(x.uid)+'">UID ကူး</button></div></td></tr>').join("")||'<tr><td colspan="5">ဆိုင်အကောင့် မရှိသေးပါ။</td></tr>';
+  $("shopRows").innerHTML=rows.map(x=>'<tr><td><b>'+esc(x.shopName||"ဆိုင်")+'</b><br>'+esc(x.email||"")+'<br><span class="muted">UID: '+esc(x.uid)+'</span></td><td>'+esc(x.plan||"—")+(x.trial?' · Trial':'')+'</td><td>'+esc(dateText(x.expiresAt))+'</td><td><span class="pill '+statusClass(x.status)+'">'+esc(x.status)+'</span></td><td><div class="actions"><button class="secondary" data-edit-shop="'+esc(x.uid)+'" data-name="'+esc(x.shopName||"")+'" data-industry="'+esc(x.industryType||"general")+'">ပြင်ရန်</button><button class="secondary" data-expiry="'+esc(x.uid)+'" data-email="'+esc(x.email)+'">သက်တမ်း</button>'+(x.status==="suspended"?'<button data-reactivate="'+esc(x.uid)+'">အကောင့်ပြန်ဖွင့်</button>':x.status==="deleted"?'<span class="muted">မှတ်တမ်းသိမ်းထား</span>':'<button class="danger" data-suspend="'+esc(x.uid)+'">အကောင့်ပိတ်</button>')+(x.status!=="deleted"?'<button class="danger" data-delete-shop="'+esc(x.uid)+'" data-email="'+esc(x.email)+'">အကောင့်ဖျက်</button>':'')+'<button class="secondary" data-copy="'+esc(x.uid)+'">UID ကူး</button></div></td></tr>').join("")||'<tr><td colspan="5">ဆိုင်အကောင့် မရှိသေးပါ။</td></tr>';
+  $("shopRows").querySelectorAll("[data-edit-shop]").forEach(b=>b.onclick=async()=>{
+   const shopName=prompt("ဆိုင်အမည် ပြင်ရန်",b.dataset.name||"");if(shopName===null)return;
+   const industryType=prompt("လုပ်ငန်းအမျိုးအစား (hardware / electronics / general စသည်)",b.dataset.industry||"general");if(industryType===null)return;
+   try{await call("updateShopAccountProfile",{uid:b.dataset.editShop,shopName:shopName.trim(),industryType:industryType.trim().toLowerCase()});setStatus("globalStatus","ဆိုင်အချက်အလက် ပြင်ဆင်ပြီးပါပြီ။");await loadShops(true);await loadDashboard()}
+   catch(e){setStatus("globalStatus","ဆိုင်အချက်အလက် ပြင်မရပါ: "+safeError(e))}
+  });
+  $("shopRows").querySelectorAll("[data-delete-shop]").forEach(b=>b.onclick=async()=>{
+   if(!confirm("ဤဆိုင်အကောင့်ကို ဖျက်သိမ်းမလား? Login ကိုပိတ်မည်။ အရောင်း/အဝယ်မှတ်တမ်းများကို အပြီးမဖျက်ဘဲ သိမ်းထားမည်။"))return;
+   try{await call("deleteCompanyShopAccount",{uid:b.dataset.deleteShop});setStatus("globalStatus","ဆိုင်အကောင့်ကို ဖျက်သိမ်းပြီး Login ပိတ်ထားပါပြီ။ မှတ်တမ်းဟောင်းများ မဖျက်ထားပါ။");await loadShops(true);await loadDashboard()}
+   catch(e){setStatus("globalStatus","အကောင့်ဖျက်မရပါ: "+safeError(e))}
+  });
   $("shopRows").querySelectorAll("[data-expiry]").forEach(b=>b.onclick=async()=>{
    const defaultDate=new Date(Date.now()+30*86400000).toISOString().slice(0,10);
    const date=prompt("သက်တမ်းကုန်မည့်ရက် YYYY-MM-DD ထည့်ပါ",defaultDate);if(!date)return;

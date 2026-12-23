@@ -130,6 +130,59 @@ describe('AK Sale Firestore security baseline', function () {
     await assertFails(getDoc(doc(anonymous, 'publicInvoices', 'd'.repeat(64))));
   });
 
+  it('allows owners to control cashier and employee visibility of purchase cost and sale profit', async () => {
+    await seedLicense('shop-a');
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      const db = context.firestore();
+      await setDoc(doc(db, 'shopMembers', 'manager-a'), {
+        uid: 'manager-a', shopId: 'shop-a', role: 'manager', status: 'active',
+      });
+      await setDoc(doc(db, 'shopMembers', 'cashier-a'), {
+        uid: 'cashier-a', shopId: 'shop-a', role: 'cashier', status: 'active',
+      });
+      await setDoc(doc(db, 'shopMembers', 'employee-a'), {
+        uid: 'employee-a', shopId: 'shop-a', role: 'employee', status: 'active',
+      });
+      await setDoc(doc(db, 'shops/shop-a/pos/settings/records/shopProfile'), {
+        shopName: 'Test Shop', staffCanSeeCosts: false,
+      });
+      await setDoc(doc(db, 'shops/shop-a/pos/products/records/p1'), {
+        name: 'Wire', stock: 10, retail: 150, wholesale: 120,
+      });
+      await setDoc(doc(db, 'shops/shop-a/pos/productCosts/records/p1'), { cost: 100 });
+      await setDoc(doc(db, 'shops/shop-a/pos/saleCosts/records/s1'), { cost: 200, profit: 50 });
+    });
+
+    const managerDb = testEnv.authenticatedContext('manager-a', {
+      email: 'manager@example.com', email_verified: true,
+    }).firestore();
+    const cashierDb = testEnv.authenticatedContext('cashier-a', {
+      email: 'cashier@example.com', email_verified: true,
+    }).firestore();
+    const employeeDb = testEnv.authenticatedContext('employee-a', {
+      email: 'employee@example.com', email_verified: true,
+    }).firestore();
+    const ownerDb = testEnv.authenticatedContext('shop-a', {
+      email: 'shop-a@example.com', email_verified: true,
+    }).firestore();
+    const profile = doc(ownerDb, 'shops/shop-a/pos/settings/records/shopProfile');
+    const productCost = doc(cashierDb, 'shops/shop-a/pos/productCosts/records/p1');
+    const saleCost = doc(cashierDb, 'shops/shop-a/pos/saleCosts/records/s1');
+
+    await assertSucceeds(getDoc(doc(cashierDb, 'shops/shop-a/pos/products/records/p1')));
+    await assertFails(getDoc(productCost));
+    await assertFails(getDoc(saleCost));
+    await assertSucceeds(getDoc(doc(managerDb, 'shops/shop-a/pos/productCosts/records/p1')));
+
+    await assertSucceeds(updateDoc(profile, { staffCanSeeCosts: true }));
+    await assertSucceeds(getDoc(productCost));
+    await assertSucceeds(getDoc(saleCost));
+    await assertSucceeds(getDoc(doc(employeeDb, 'shops/shop-a/pos/productCosts/records/p1')));
+    await assertFails(updateDoc(doc(cashierDb, 'shops/shop-a/pos/settings/records/shopProfile'), {
+      staffCanSeeCosts: false,
+    }));
+  });
+
   it('allows an authenticated user to check their own missing staff membership', async () => {
     const db = testEnv.authenticatedContext('new-user', {
       email: 'new-user@example.com', email_verified: true,

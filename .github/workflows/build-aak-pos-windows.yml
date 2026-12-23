@@ -14,7 +14,8 @@ permissions:
 
 concurrency:
   group: aak-pos-windows-${{ github.ref }}
-  cancel-in-progress: true
+  # Do not cancel the self-contained desktop release while a newer source check is queued.
+  cancel-in-progress: false
 
 jobs:
   windows-desktop:

@@ -12,7 +12,7 @@ test("exposes Online Invoice Link from shared POS sales UI on Android and Window
   assert.ok(appHtml.includes('async function createOnlineInvoiceLink(saleId)'));
   assert.ok(appHtml.includes('GATEWAY+"/invoice/create"'));
   assert.ok(appHtml.includes('Online ဘောင်ချာ Link'));
-  assert.ok(appHtml.includes('ak-sale-backend.painglin102.workers.dev/invoice?token='));
+  assert.ok(appHtml.includes('ak-sale-backend\\.painglin102\\.workers\\.dev\\/invoice\\?token='));
 });
 
 function testIdToken(provider = "google.com") {

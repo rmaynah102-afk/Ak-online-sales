@@ -566,7 +566,9 @@ private fun NativeCatalogScreen(
         syncBusy = true
         try {
             val result = authRepository.syncProductCatalog(database, session)
-            message = "Cloud sync complete · uploaded " + result.uploaded + " · downloaded " + result.downloaded + " · SKU conflicts " + result.conflicts + " · pending " + result.pending
+            val syncedSales = authRepository.syncPendingSales(database, session)
+            val pendingAfterSales = database.syncOutbox().pendingCount(session.shopId)
+            message = "Cloud sync complete · products uploaded " + result.uploaded + " · downloaded " + result.downloaded + " · sales synced " + syncedSales + " · SKU conflicts " + result.conflicts + " · pending " + pendingAfterSales
         } catch (error: Exception) {
             message = "Cloud sync failed: " + (error.message ?: error.javaClass.simpleName)
         } finally {

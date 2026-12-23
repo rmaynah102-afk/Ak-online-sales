@@ -5,7 +5,7 @@ on:
     paths:
       - "v2/**"
       - "company/**"
-      - "native/**"
+      - "native/android-app/**"
       - "scripts/**"
       - "functions/**"
       - "firebase-config.js"

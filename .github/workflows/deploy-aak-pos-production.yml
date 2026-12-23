@@ -1,0 +1,65 @@
+name: Deploy AAK POS production gateway and Firestore rules
+
+on:
+  workflow_dispatch:
+    inputs:
+      deploy_production:
+        description: "Confirm deployment to the live AAK POS service"
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aak-pos-production-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: ${{ inputs.deploy_production == true }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-service-account.json
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Validate deployment credentials
+        env:
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::Missing CLOUDFLARE_API_TOKEN repository secret"; exit 1; }
+          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "::error::Missing CLOUDFLARE_ACCOUNT_ID repository variable"; exit 1; }
+          test -n "$FIREBASE_SERVICE_ACCOUNT_JSON" || { echo "::error::Missing FIREBASE_SERVICE_ACCOUNT_JSON repository secret"; exit 1; }
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT_JSON" > "$GOOGLE_APPLICATION_CREDENTIALS"
+          node -e "const x=require(process.env.GOOGLE_APPLICATION_CREDENTIALS); if(!x.project_id || x.project_id!=='ak-onlin-sales' || !x.client_email || !x.private_key) process.exit(1)"
+          test -s cloudflare/worker.js
+          test -s cloudflare/wrangler.toml
+          test -s firebase.json
+          test -s firestore.rules
+
+      - name: Run Cloudflare Worker regression tests
+        run: node --test cloudflare/worker.test.mjs
+
+      - name: Deploy Firestore security rules
+        run: npx --yes firebase-tools@latest deploy --only firestore:rules --project ak-onlin-sales --non-interactive
+
+      - name: Deploy AAK POS Cloudflare Worker
+        run: npx --yes wrangler@latest deploy --config cloudflare/wrangler.toml
+
+      - name: Verify live gateway health and public invoice route
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error https://ak-sale-backend.painglin102.workers.dev/health
+          code="$(curl --silent --output /tmp/invoice-check.html --write-out '%{http_code}' 'https://ak-sale-backend.painglin102.workers.dev/invoice')"
+          test "$code" = "404"
+          grep -q 'ဘောင်ချာ Link မမှန်ပါ' /tmp/invoice-check.html

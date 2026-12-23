@@ -50,9 +50,40 @@ class ReceiptLayoutTest {
         assertEquals(source, ReceiptLayout.wrap(source, 4).joinToString(""))
     }
 
+    @Test fun formatsCnyMinorUnitsAsYuan() {
+        assertEquals("1,234.56", ReceiptLayout.money(123456, "CNY"))
+        assertEquals("1,234", ReceiptLayout.money(1234, "MMK"))
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun rejectsTotalsThatDoNotReconcile() {
         ReceiptLayout.render(sample().copy(totalMinor = 3500))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsLineItemsThatDoNotMatchSubtotal() {
+        ReceiptLayout.render(sample().copy(subtotalMinor = 3400, totalMinor = 2900))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsIncorrectLineCalculation() {
+        val badLines = sample().lines.toMutableList()
+        badLines[0] = badLines[0].copy(lineTotalMinor = 2999)
+        ReceiptLayout.render(sample().copy(lines = badLines, subtotalMinor = 3499, totalMinor = 2999))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsPaymentChangeAndBalanceMismatch() {
+        ReceiptLayout.render(sample().copy(payments = listOf(ReceiptPayment("CASH", 2500))))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsChangeGreaterThanCashTender() {
+        ReceiptLayout.render(sample().copy(
+            payments = listOf(ReceiptPayment("BANK_TRANSFER", 3500)),
+            totalMinor = 3000,
+            changeMinor = 500
+        ))
     }
 
     @Test(expected = IllegalArgumentException::class)

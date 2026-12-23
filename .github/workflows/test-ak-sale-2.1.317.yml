@@ -507,7 +507,7 @@ jobs:
           for (const token of ['Color="#080A0E"', 'Color="#E0B94F"']) {
             if (!app.includes(token)) throw new Error('Windows native resource theme missing: ' + token);
           }
-          for (const token of ['AppName="AAK POS"', 'OutputBaseFilename=AAK-POS-Windows-Setup', 'PrivilegesRequired=lowest']) {
+          for (const token of ['#define AppName "AAK POS"', 'OutputBaseFilename=AAK-POS-Windows-Setup', 'PrivilegesRequired=lowest']) {
             if (!installer.includes(token)) throw new Error('Per-user Windows installer contract missing: ' + token);
           }
           console.log('Microsoft .NET 10 WPF, WebView2, bundled POS origin mapping, locked developer tools, black-gold theme and per-user installer checks passed.');

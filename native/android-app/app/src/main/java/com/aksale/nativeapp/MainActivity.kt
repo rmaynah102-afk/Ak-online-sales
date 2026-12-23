@@ -2,9 +2,13 @@ package com.aksale.nativeapp
 
 import android.app.Activity
 import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -1311,6 +1315,7 @@ private fun NativeReceiptPrintDialog(
     var printing by remember { mutableStateOf(false) }
     var printerHost by rememberSaveable(result.sale.id) { mutableStateOf("") }
     var printerPort by rememberSaveable(result.sale.id) { mutableStateOf("9100") }
+    var bluetoothMac by rememberSaveable(result.sale.id) { mutableStateOf("") }
     var receiptShopName by remember(session.shopId) { mutableStateOf(session.shopId) }
     val scope = rememberCoroutineScope()
     LaunchedEffect(session.shopId) {
@@ -1353,6 +1358,35 @@ private fun NativeReceiptPrintDialog(
         )
     }
     val previewRows = remember(receipt, width) { ReceiptLayout.render(receipt, width) }
+
+    suspend fun sendBluetoothReceipt() {
+        val bitmap = try {
+            ReceiptBitmapRenderer.render(receipt, width)
+        } catch (error: Exception) {
+            printing = false
+            onMessage("Receipt render failed: " + (error.message ?: error.javaClass.simpleName))
+            return
+        }
+        try {
+            val sent = EscPosBluetoothPrinter.print(context, bluetoothMac, bitmap)
+            onMessage("Bluetooth printer accepted " + sent + " bytes for " + result.sale.receiptNumber + ".")
+            onDismiss()
+        } catch (error: Exception) {
+            onMessage("Bluetooth print failed: " + (error.message ?: error.javaClass.simpleName))
+            printing = false
+        } finally {
+            if (!bitmap.isRecycled) bitmap.recycle()
+        }
+    }
+    val bluetoothPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) scope.launch { sendBluetoothReceipt() }
+        else {
+            printing = false
+            onMessage("Bluetooth permission was denied.")
+        }
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -1409,6 +1443,19 @@ private fun NativeReceiptPrintDialog(
                     "Wi-Fi ESC/POS printer must be reachable on the same local network.",
                     style = MaterialTheme.typography.bodySmall
                 )
+                OutlinedTextField(
+                    value = bluetoothMac,
+                    onValueChange = { bluetoothMac = it.trim().uppercase() },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Paired Bluetooth printer MAC") },
+                    placeholder = { Text("00:11:22:33:44:55") },
+                    singleLine = true,
+                    enabled = !printing
+                )
+                Text(
+                    "Pair the ESC/POS printer in Android Bluetooth settings first.",
+                    style = MaterialTheme.typography.bodySmall
+                )
             }
         },
         confirmButton = {
@@ -1429,6 +1476,21 @@ private fun NativeReceiptPrintDialog(
         },
         dismissButton = {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(
+                    enabled = !printing && bluetoothMac.matches(
+                        Regex("(?i)^[0-9A-F]{2}(:[0-9A-F]{2}){5}$")
+                    ),
+                    onClick = {
+                        printing = true
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                            context.checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
+                        ) {
+                            bluetoothPermissionLauncher.launch(android.Manifest.permission.BLUETOOTH_CONNECT)
+                        } else {
+                            scope.launch { sendBluetoothReceipt() }
+                        }
+                    }
+                ) { Text("Bluetooth Print") }
                 TextButton(
                     enabled = !printing && printerHost.isNotBlank() &&
                         (printerPort.toIntOrNull()?.let { it in 1..65535 } == true),

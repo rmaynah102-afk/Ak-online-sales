@@ -541,6 +541,7 @@ private fun NativeCatalogScreen(
     var showEditor by remember { mutableStateOf(false) }
     var showStaffManager by remember { mutableStateOf(false) }
     var showCheckout by remember { mutableStateOf(false) }
+    var receiptToPrint by remember { mutableStateOf<SaleCommitResult?>(null) }
     var syncBusy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("Cloud sync is ready to check account access.") }
     val scope = rememberCoroutineScope()
@@ -565,7 +566,9 @@ private fun NativeCatalogScreen(
         syncBusy = true
         try {
             val result = authRepository.syncProductCatalog(database, session)
-            message = "Cloud sync complete · uploaded " + result.uploaded + " · downloaded " + result.downloaded + " · SKU conflicts " + result.conflicts + " · pending " + result.pending
+            val syncedSales = authRepository.syncPendingSales(database, session)
+            val pendingAfterSales = database.syncOutbox().pendingCount(session.shopId)
+            message = "Cloud sync complete · products uploaded " + result.uploaded + " · downloaded " + result.downloaded + " · sales synced " + syncedSales + " · SKU conflicts " + result.conflicts + " · pending " + pendingAfterSales
         } catch (error: Exception) {
             message = "Cloud sync failed: " + (error.message ?: error.javaClass.simpleName)
         } finally {
@@ -681,9 +684,19 @@ private fun NativeCatalogScreen(
             session = session,
             onDismiss = { showCheckout = false },
             onSaved = { result ->
-                message = "Sale ${result.sale.receiptNumber} saved locally. Status: ${result.sale.status}. Sales cloud sync and printer are not connected yet."
+                message = "Sale ${result.sale.receiptNumber} saved locally. Status: ${result.sale.status}."
+                receiptToPrint = result
                 showCheckout = false
             }
+        )
+    }
+
+    receiptToPrint?.let { result ->
+        NativeReceiptPrintDialog(
+            session = session,
+            result = result,
+            onDismiss = { receiptToPrint = null },
+            onMessage = { message = it }
         )
     }
 
@@ -1281,4 +1294,96 @@ internal fun formatMilli(value: Long): String {
     val whole = value / 1000L
     val fraction = abs(value % 1000L).toString().padStart(3, '0').trimEnd('0')
     return if (fraction.isEmpty()) whole.toString() else "$whole.$fraction"
+}
+
+
+@Composable
+private fun NativeReceiptPrintDialog(
+    session: NativeShopSession,
+    result: SaleCommitResult,
+    onDismiss: () -> Unit,
+    onMessage: (String) -> Unit
+) {
+    val context = LocalContext.current
+    var width by remember(result.sale.id) { mutableStateOf(ReceiptWidth.MM_58) }
+    var printing by remember { mutableStateOf(false) }
+    val receipt = remember(result.sale.id) {
+        ReceiptData(
+            shopName = session.shopId,
+            receiptNumber = result.sale.receiptNumber,
+            dateText = java.text.SimpleDateFormat(
+                "yyyy-MM-dd HH:mm",
+                java.util.Locale.getDefault()
+            ).format(java.util.Date(result.sale.createdAtMillis)),
+            currencyCode = result.sale.currencyCode,
+            lines = result.lines.map {
+                ReceiptLine(it.nameSnapshot, it.quantityMilli, it.unitPriceMinor, it.lineTotalMinor)
+            },
+            subtotalMinor = result.sale.subtotalMinor,
+            discountMinor = result.sale.discountMinor,
+            totalMinor = result.sale.totalMinor,
+            payments = result.payments.map {
+                ReceiptPayment(it.tenderType, it.amountMinor, it.reference)
+            },
+            changeMinor = result.sale.changeMinor,
+            balanceDueMinor = result.sale.balanceDueMinor,
+            qrPayload = "AKSALE:${result.sale.shopId}:${result.sale.receiptNumber}",
+            footer = "Thank you"
+        )
+    }
+    val previewRows = remember(receipt, width) { ReceiptLayout.render(receipt, width) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Receipt · ${result.sale.receiptNumber}") },
+        text = {
+            Column(
+                Modifier.fillMaxWidth().heightIn(max = 440.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text("Paper width")
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = width == ReceiptWidth.MM_58,
+                        onClick = { width = ReceiptWidth.MM_58 },
+                        label = { Text("58mm") }
+                    )
+                    FilterChip(
+                        selected = width == ReceiptWidth.MM_80,
+                        onClick = { width = ReceiptWidth.MM_80 },
+                        label = { Text("80mm") }
+                    )
+                }
+                SelectionContainer {
+                    Text(
+                        previewRows.joinToString("\n") { it.trimEnd() },
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+                Text(
+                    "Choose Print to open Android's installed printer services.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                enabled = !printing,
+                onClick = {
+                    printing = true
+                    try {
+                        ReceiptPrintManager.print(context, receipt, width)
+                        onMessage("Android print dialog opened for ${result.sale.receiptNumber}.")
+                        onDismiss()
+                    } catch (error: Exception) {
+                        onMessage("Receipt print failed: " + (error.message ?: error.javaClass.simpleName))
+                        printing = false
+                    }
+                }
+            ) { Text(if (printing) "Opening…" else "Print receipt") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !printing) { Text("Close") }
+        }
+    )
 }

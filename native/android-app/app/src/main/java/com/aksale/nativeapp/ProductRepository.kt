@@ -19,6 +19,7 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.Source
 import com.google.firebase.firestore.SetOptions
+import com.google.firebase.functions.FirebaseFunctions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -611,6 +612,134 @@ class NativeAuthRepository(context: Context) {
             pending = pendingCount,
             pullSkippedForNewLocalChanges = skippedForNewLocalChanges
         )
+    }
+
+
+    /**
+     * Sends each offline sale through a trusted callable. The server validates
+     * shop membership and atomically checks/decrements cloud stock before
+     * accepting the sale. Repeated requests are safe via sale ID + fingerprint.
+     */
+    suspend fun syncPendingSales(
+        database: AkSaleDatabase,
+        session: NativeShopSession
+    ): Int {
+        val currentUser = requireAuth().currentUser
+            ?: throw IllegalStateException("Sign in before syncing sales.")
+        require(currentUser.uid == session.uid) { "The signed-in account changed. Sign in again." }
+        val verified = resolveSignedInUser(currentUser, null, allowOwnerProvisioning = false)
+        require(verified.shopId == session.shopId && verified.role == session.role) {
+            "Shop access changed. Sign in again before syncing sales."
+        }
+        val firebase = firebaseApp ?: throw IllegalStateException("Firebase is not initialized.")
+        val callable = FirebaseFunctions.getInstance(firebase, "us-central1")
+            .getHttpsCallable("syncNativeSale")
+        val queue = database.syncOutbox().pendingBatchForTypes(
+            session.shopId,
+            listOf("sale", "saleLine", "payment", "stockMovement", "customerLedger"),
+            1000
+        )
+        val saleOperations = queue.filter { it.entityType == "sale" }
+        var uploaded = 0
+        for (operation in saleOperations) {
+            require(operation.shopId == session.shopId && operation.entityId.isNotBlank()) {
+                "A queued sale belongs to another shop or has no ID."
+            }
+            val sale = database.sales().findSale(operation.entityId, session.shopId)
+                ?: throw IllegalStateException("A queued sale is missing from the local database.")
+            val lines = database.sales().linesForSale(sale.id, session.shopId)
+            val payments = database.sales().paymentsForSale(sale.id, session.shopId)
+            val movements = database.sales().movementsForSale(sale.id, session.shopId)
+            val ledger = database.sales().ledgerForSale(sale.id, session.shopId)
+            require(lines.isNotEmpty() && lines.size <= 300 && payments.size <= 30 &&
+                movements.size == lines.size) {
+                "Sale ${sale.receiptNumber} has incomplete or oversized local records."
+            }
+            val saleMap = mapOf(
+                "id" to sale.id,
+                "shopId" to sale.shopId,
+                "receiptNumber" to sale.receiptNumber,
+                "currencyCode" to sale.currencyCode,
+                "subtotalMinor" to sale.subtotalMinor,
+                "discountMinor" to sale.discountMinor,
+                "totalMinor" to sale.totalMinor,
+                "tenderedMinor" to sale.tenderedMinor,
+                "changeMinor" to sale.changeMinor,
+                "balanceDueMinor" to sale.balanceDueMinor,
+                "status" to sale.status,
+                "customerId" to sale.customerId,
+                "createdAtMillis" to sale.createdAtMillis,
+                "createdByUid" to sale.createdByUid,
+                "requestFingerprint" to sale.requestFingerprint
+            )
+            val lineMaps = lines.map { line ->
+                mapOf(
+                    "id" to line.id, "saleId" to line.saleId, "shopId" to line.shopId,
+                    "productId" to line.productId, "skuSnapshot" to line.skuSnapshot,
+                    "nameSnapshot" to line.nameSnapshot, "unit" to line.unit,
+                    "currencyCode" to line.currencyCode, "quantityMilli" to line.quantityMilli,
+                    "unitPriceMinor" to line.unitPriceMinor, "lineTotalMinor" to line.lineTotalMinor,
+                    "priceType" to line.priceType, "createdAtMillis" to line.createdAtMillis
+                )
+            }
+            val paymentMaps = payments.map { payment ->
+                mapOf(
+                    "id" to payment.id, "saleId" to payment.saleId, "shopId" to payment.shopId,
+                    "tenderType" to payment.tenderType, "amountMinor" to payment.amountMinor,
+                    "reference" to payment.reference, "createdAtMillis" to payment.createdAtMillis,
+                    "createdByUid" to payment.createdByUid
+                )
+            }
+            val movementMaps = movements.map { movement ->
+                mapOf(
+                    "id" to movement.id, "productId" to movement.productId,
+                    "quantityDeltaMilli" to movement.quantityDeltaMilli,
+                    "balanceAfterMilli" to movement.balanceAfterMilli,
+                    "reason" to movement.reason, "createdAtMillis" to movement.createdAtMillis
+                )
+            }
+            val ledgerMap = ledger?.let {
+                mapOf(
+                    "id" to it.id, "customerId" to it.customerId, "entryType" to it.entryType,
+                    "currencyCode" to it.currencyCode, "debitMinor" to it.debitMinor,
+                    "creditMinor" to it.creditMinor
+                )
+            }
+            try {
+                val response = callable.call(
+                    mapOf(
+                        "sale" to saleMap,
+                        "lines" to lineMaps,
+                        "payments" to paymentMaps,
+                        "stockMovements" to movementMaps,
+                        "customerLedgerEntry" to ledgerMap
+                    )
+                ).await()
+                val data = response.data as? Map<*, *>
+                    ?: throw IllegalStateException("Sale Sync returned an invalid server response.")
+                check(data["ok"] == true) { "Sale Sync was not accepted by the server." }
+                val completedIds = buildSet {
+                    add(sale.id)
+                    lines.forEach { add(it.id) }
+                    payments.forEach { add(it.id) }
+                    movements.forEach { add(it.id) }
+                    ledger?.let { add(it.id) }
+                }
+                queue.filter {
+                    it.shopId == session.shopId &&
+                        it.entityType in setOf("sale", "saleLine", "payment", "stockMovement", "customerLedger") &&
+                        it.entityId in completedIds
+                }.forEach { database.syncOutbox().markSynced(it.operationId) }
+                uploaded++
+            } catch (error: Exception) {
+                database.syncOutbox().markRetry(
+                    operation.operationId,
+                    error.message ?: error.javaClass.simpleName
+                )
+                throw error
+            }
+        }
+        return uploaded
     }
 
     private fun remoteNumberToMilli(value: Any?): Long {

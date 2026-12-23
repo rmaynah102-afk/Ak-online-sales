@@ -234,7 +234,7 @@ body[data-ak-theme="black-gold"] td{color:#e8edf3!important}
 <button id="createMerchantStaffBtn" type="button">Merchant Code အကောင့် ဖန်တီးမည်</button>
 <div id="merchantStaffStatus" class="muted" aria-live="polite"></div>
 <div class="row"><button id="refreshMerchantStaffBtn" class="secondary" type="button">ဝန်ထမ်းစာရင်း ပြန်ဖတ်ရန်</button></div>
-<div class="tablewrap"><table><thead><tr><th>ဝန်ထမ်း</th><th>Merchant Login</th><th>ရာထူး</th><th>အခြေအနေ</th><th>လုပ်ဆောင်ချက်</th></tr></thead><tbody id="merchantStaffRows"></tbody></table></div></div></section><section id="tab-branches" class="card hidden">
+<div class="tablewrap"><table><thead><tr><th>ဝန်ထမ်း</th><th>အကောင့် ID</th><th>ရာထူး</th><th>အခြေအနေ</th><th>လုပ်ဆောင်ချက်</th></tr></thead><tbody id="merchantStaffRows"></tbody></table></div></div></section><section id="tab-branches" class="card hidden">
 <h2>ဆိုင်ခွဲ ထိန်းချုပ်ရေးစင်တာ</h2>
 <p class="muted">ဆိုင်ခွဲ Code တစ်ခုစီဖြင့် အရောင်း၊ အဝယ်နှင့် ဘောင်ချာမှတ်တမ်းကို ခွဲခြားသတ်မှတ်မည်။ လက်ရှိကုန်ပစ္စည်းလက်ကျန်သည် ဆိုင်တစ်ဆိုင်လုံး၏ စုစုပေါင်းလက်ကျန်ဖြစ်ပြီး ဆိုင်ခွဲတစ်ခုချင်း၏ သီးခြားကုန်လက်ကျန် မဟုတ်သေးပါ။</p>
 <div class="grid">
@@ -627,7 +627,7 @@ async function claimOwnerInvite(u){
 async function loadLocalFirebaseScript(path){await new Promise((resolve,reject)=>{const x=document.createElement("script");if(path==="./vendor/firebase-app-compat.js")x.src="./vendor/firebase-app-compat.js";else x.src=path;x.onload=resolve;x.onerror=()=>reject(Error("Firebase SDK ဖိုင်ဖွင့်မရပါ: "+path));document.head.appendChild(x)});}
 function resetSignedOutState(){
  if(shopLicenseExpiryInterval){clearInterval(shopLicenseExpiryInterval);shopLicenseExpiryInterval=null}
- stopShopRealtimeSync();user=null;shopId="";staffRole="owner";
+ if(shopLicenseUnsub){try{shopLicenseUnsub()}catch(_){}shopLicenseUnsub=null}stopStaffMembershipGuard();stopShopRealtimeSync();user=null;shopId="";staffRole="owner";
  products=[];sales=[];purchases=[];people=[];expenses=[];stocktakes=[];stockMovements=[];refunds=[];payments=[];cashClosings=[];auditLogs=[];
  editingProduct=null;licenses=[];licensePageIndex=0;licensePageEnds=[];
  $("userBadge").textContent="";$("ownerControlBtn").classList.add("hidden");show("loginPanel");
@@ -983,19 +983,47 @@ $("createMerchantStaffBtn").onclick=async()=>{
 };
 const col=name=>db.collection("shops").doc(shopId).collection("pos").doc(name).collection("records");
 async function getRows(name){const ref=col(name),rows=[];let query=ref.limit(500),last=null;while(true){const snap=await (last?query.startAfter(last).get():query.get());rows.push(...snap.docs.map(d=>({id:d.id,...d.data()})));if(snap.size<500)break;last=snap.docs[snap.docs.length-1]}return rows}
-let shopLicenseExpiryInterval=null;
+let shopLicenseExpiryInterval=null,shopLicenseUnsub=null,staffMembershipUnsub=null;
+function lockShopSession(message){
+ if(shopLicenseExpiryInterval){clearInterval(shopLicenseExpiryInterval);shopLicenseExpiryInterval=null}
+ if(shopLicenseUnsub){try{shopLicenseUnsub()}catch(_){}shopLicenseUnsub=null}
+ stopStaffMembershipGuard();
+ try{auth?.signOut()}catch(_){}
+ show("loginPanel");status(message);
+}
 function watchShopLicenseExpiry(expiresAt){
- if(shopLicenseExpiryInterval)clearInterval(shopLicenseExpiryInterval);
- const expiry=expiresAt instanceof Date?expiresAt.getTime():new Date(expiresAt).getTime();
- if(!Number.isFinite(expiry))return;
- const check=async()=>{
-  if(Date.now()<expiry)return;
-  clearInterval(shopLicenseExpiryInterval);shopLicenseExpiryInterval=null;
-  try{await auth.signOut()}catch(_){}
-  show("loginPanel");status("ဆိုင်သက်တမ်းကုန်သွားပါပြီ။ စာရင်းများကို မဖျက်ထားပါ။ Owner ထံ သက်တမ်းတိုးရန် ဆက်သွယ်ပါ။");
- };
- shopLicenseExpiryInterval=setInterval(check,10000);
- check();
+ if(shopLicenseExpiryInterval){clearInterval(shopLicenseExpiryInterval);shopLicenseExpiryInterval=null}
+ if(shopLicenseUnsub){try{shopLicenseUnsub()}catch(_){}shopLicenseUnsub=null}
+ let currentExpiry=expiresAt instanceof Date?expiresAt.getTime():new Date(expiresAt).getTime(),locked=false;
+ if(!Number.isFinite(currentExpiry))return;
+ const check=()=>{if(!locked&&Date.now()>=currentExpiry){locked=true;lockShopSession("ဆိုင်အကောင့် သက်တမ်းကုန်သွားပါပြီ သို့မဟုတ် Owner က ပိတ်ထားပါသည်။ စာရင်းများကို မဖျက်ထားပါ။ Owner ထံ ဆက်သွယ်ပါ။")}};
+ shopLicenseUnsub=db.collection("licenses").doc(shopId).onSnapshot(snap=>{
+  const license=snap.data()||{},expiry=license.expiresAt?.toDate?.().getTime?.()||0;
+  if(!snap.exists||license.status!=="active"||!Number.isFinite(expiry)||expiry<=Date.now()){
+   if(!locked){locked=true;lockShopSession("ဆိုင်အကောင့်ကို Platform Owner က ပိတ်ထားသည် သို့မဟုတ် သက်တမ်းကုန်သွားပါပြီ။ စာရင်းများကို မဖျက်ထားပါ။")}
+   return;
+  }
+  currentExpiry=expiry;check();
+ },error=>{
+  if(["permission-denied","unauthenticated"].includes(error?.code)&&!locked){locked=true;lockShopSession("ဆိုင်အကောင့် အသုံးပြုခွင့် မရှိတော့ပါ။ Platform Owner ထံ ဆက်သွယ်ပါ။")}
+  else console.warn("License live status listener:",error?.code||error?.message||error);
+ });
+ shopLicenseExpiryInterval=setInterval(check,10000);check();
+}
+function stopStaffMembershipGuard(){if(staffMembershipUnsub){try{staffMembershipUnsub()}catch(_){}staffMembershipUnsub=null}}
+function startStaffMembershipGuard(){
+ stopStaffMembershipGuard();
+ if(!user||isPlatformOwner()||(staffRole==="owner"&&shopId===String(user.uid||"")))return;
+ staffMembershipUnsub=db.collection("shopMembers").doc(user.uid).onSnapshot(snap=>{
+  const member=snap.data()||{};
+  if(!snap.exists||member.status!=="active"||member.shopId!==shopId||member.role!==staffRole){
+   lockShopSession("ဝန်ထမ်း/ဆိုင်ရှင်အကောင့်ကို ဆိုင်ရှင်က ပိတ်ထားသည် သို့မဟုတ် ခွင့်ပြုချက်ပြောင်းထားသည်။ ပြန်ဝင်ရန် ဆိုင်ရှင်ထံ ဆက်သွယ်ပါ။");
+  }
+ },error=>{
+  if(["permission-denied","unauthenticated"].includes(error?.code)){
+   lockShopSession("ဝန်ထမ်းအကောင့် အသုံးပြုခွင့် ပိတ်ထားပါသည်။ ဆိုင်ရှင်ထံ ဆက်သွယ်ပါ။");
+  }else console.warn("Staff membership guard:",error?.code||error?.message||error);
+ });
 }
 window.akShopProfile={};
 async function loadShopProfile(){
@@ -1257,7 +1285,7 @@ async function loadShop(){
   watchShopLicenseExpiry(lic.data().expiresAt.toDate());
   $("ownerControlBtn").classList.add("hidden");
  }
- show("shopPanel");await loadShopProfile();$("userBadge").textContent=platformOwner?"Platform Owner · POS":staffRole==="owner"?"ဆိုင်ရှင်":("ဝန်ထမ်း · "+staffRole);
+ show("shopPanel");startStaffMembershipGuard();await loadShopProfile();$("userBadge").textContent=platformOwner?"Platform Owner · POS":staffRole==="owner"?"ဆိုင်ရှင်":("ဝန်ထမ်း · "+staffRole);
  printerRender();receiptLoadForm();applyRoleUI();
  if(staffRole==="owner"&&!platformOwner){await loadMerchantStaff();}
  await loadShopBranches();await reloadAll();startShopRealtimeSync();await syncPendingOfflineStocktakes();

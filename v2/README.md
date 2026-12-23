@@ -1,6 +1,6 @@
-# AK Sale POS 2.0
+# AAK POS 2.1.317
 
-Myanmar-first shop management system for AK Hardware & Electrical.
+Myanmar-first professional point-of-sale and shop management system.
 
 ## Account model
 

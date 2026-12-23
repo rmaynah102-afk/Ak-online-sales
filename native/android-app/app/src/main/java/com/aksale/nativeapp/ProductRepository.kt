@@ -500,9 +500,16 @@ class NativeAuthRepository(context: Context) {
                         "A queued record does not match the active shop."
                     }
                     when (operation.entityType) {
-                        "product" -> productRecords.document(operation.entityId)
-                            .set(payload.toFirestoreMap(), SetOptions.merge())
-                            .await()
+                        "product" -> {
+                            val productRef = productRecords.document(operation.entityId)
+                            val remoteBeforeWrite = productRef.get(Source.SERVER).await()
+                            val upload = payload.toFirestoreMap().toMutableMap()
+                            // Cloud stock is authoritative once a product exists. A stale
+                            // offline catalog edit must never restore stock already sold by
+                            // another device. New products still upload their opening stock.
+                            if (remoteBeforeWrite.exists) upload.remove("stock")
+                            productRef.set(upload, SetOptions.merge()).await()
+                        }
                         "productCost" -> {
                             require(canSyncCost) {
                                 "Only the shop owner or manager can sync purchase cost data."

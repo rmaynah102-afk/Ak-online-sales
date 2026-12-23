@@ -59,6 +59,7 @@ object EscPosBluetoothPrinter {
             }
             payload.size
         }
+    }
 
     private suspend fun connectWithTimeout(
         socket: android.bluetooth.BluetoothSocket,
@@ -82,6 +83,5 @@ object EscPosBluetoothPrinter {
                 worker.interrupt()
             }
         }
-    }
     }
 }

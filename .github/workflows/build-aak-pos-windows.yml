@@ -61,10 +61,10 @@ jobs:
         run: dotnet restore native/windows-app/AKSale.Native.Windows.csproj
 
       - name: Build AAK POS Windows desktop
-        run: dotnet build native/windows-app/AKSale.Native.Windows.csproj -c Release -p:Platform=x64 --no-restore
+        run: dotnet build native/windows-app/AKSale.Native.Windows.csproj -c Release --no-restore
 
       - name: Publish self-contained Windows x64 desktop
-        run: dotnet publish native/windows-app/AKSale.Native.Windows.csproj -c Release -r win-x64 --self-contained true -p:Platform=x64 -p:WindowsPackageType=None -p:WindowsAppSDKSelfContained=true -o native/windows-app/publish
+        run: dotnet publish native/windows-app/AKSale.Native.Windows.csproj -c Release -r win-x64 --self-contained true -o native/windows-app/publish
 
       - name: Build per-user AAK POS installer
         shell: pwsh

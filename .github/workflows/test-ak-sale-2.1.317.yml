@@ -54,20 +54,25 @@ jobs:
           node <<'NODE'
           const fs = require('node:fs');
           const html = fs.readFileSync('v2/index.html', 'utf8');
-          const section = html.match(/<section id="tab-staffManagement"[\s\S]*?<\/section>/)?.[0] || '';
-          if (!section || !section.includes('id="googleStaffRows"') || !section.includes('id="approveGoogleStaffBtn"')) throw new Error('Google-only staff control panel is missing');
+          const section = html.match(/<section id="tab-staffManagement"[\\s\\S]*?<\\/section>/)?.[0] || '';
+          if (!section || !section.includes('id="merchantStaffRows"') || !section.includes('id="createMerchantStaffBtn"')) throw new Error('Merchant Code staff control panel is missing');
           if (!html.includes('id="googleLoginBtn"') || !html.includes('useCredentialManager:true')) throw new Error('One Google Credential Manager login path is missing');
-          for (const legacy of ['id="loginType"','id="loginBtn"','id="ownerGoogleBtn"','id="shopGoogleBtn"','id="staffGoogleBtn"','signInWithEmailAndPassword','type="password"','createMerchantStaff']) {
+          if (!html.includes('id="merchantCode"') || !html.includes('id="merchantCodeLoginBtn"') ||
+              !html.includes('auth.signInWithEmailAndPassword(email,code)') || !html.includes('async function verifyMerchantCodeStaff')) {
+            throw new Error('Staff must be able to sign in using only the Merchant Code, without a Gmail field or password field.');
+          }
+          for (const legacy of ['id="loginType"','id="loginBtn"','id="ownerGoogleBtn"','id="shopGoogleBtn"','id="staffGoogleBtn"','type="password"','createMerchantStaff']) {
             if (html.includes(legacy)) throw new Error('Legacy login or staff provisioning still present: ' + legacy);
           }
-          if (!html.includes('async function claimGoogleStaffInvite') || !html.includes('async function loadGoogleStaff') ||
-              !html.includes('collection("shopInvites")') || !html.includes('collection("shopStaffSlots")') ||
-              !html.includes('maxlength="32"') || !html.includes('inviteCode,slotId,canPrint:false')) {
-            throw new Error('Google staff invitation and claim must use 128-bit one-time Firestore codes and reserved slots on Spark.');
+          if (!html.includes('workerStaffPost("/staff/provision"') || !html.includes('workerStaffPost("/staff/verify-login"') ||
+              !html.includes('workerStaffPost("/staff/list"') || !html.includes('workerStaffPost("/staff/status"') ||
+              !html.includes('data-staff-status') || !html.includes('data-staff-print') ||
+              !html.includes('merchantStaff!==true') && !html.includes('merchantStaff===true') ||
+              !html.includes('member.canPrint!==true')) {
+            throw new Error('Merchant Code provisioning, verification, status toggle and printer permission controls are incomplete.');
           }
-          if (!html.includes('merchantStaff===true') || !html.includes('data-remove-google-staff') ||
-              !html.includes('batch.delete(memberRef)') || !html.includes('batch.delete(db.collection("shopStaffSlots").doc(member.slotId))')) {
-            throw new Error('Legacy staff must be blocked and Google staff revocation must be owner-controlled.');
+          if (!html.includes('if(staffRole!=="owner"&&staffRole!=="manager"&&!staffCanPrint)')) {
+            throw new Error('Staff receipt printing must be guarded by owner-controlled print permission.');
           }
           const inviteStart = html.indexOf('async function createOwnerInvitesDirectly(');
           const inviteEnd = html.indexOf('$("createShopBtn").onclick=', inviteStart);
@@ -106,7 +111,7 @@ jobs:
               html.includes('firebase.storage()') || html.includes('loadProductPhotoStorage')) {
             throw new Error('Shop/receipt settings, product photos and restore must be Spark-compatible without Firebase Storage.');
           }
-          console.log('Spark-only owner invitations, Google staff, account edits, expiry, access toggles, branches, diagnostics, shop settings and product photos passed.');
+          console.log('Spark-only owner invitations, Merchant Code staff, account edits, expiry, access toggles, branches, diagnostics, shop settings and product photos passed.');
           NODE
       - name: Verify purchase order, stock receiving, CSV and logout repairs
         run: |

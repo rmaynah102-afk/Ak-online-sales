@@ -416,7 +416,7 @@ try{(function initAkLanguage(){
  observer.observe(document.body,{subtree:true,childList:true,characterData:true});
 })()}catch(languageInitError){console.warn("AK language module skipped; continuing app startup:",languageInitError)};
 const OWNER="painglin102@gmail.com", GATEWAY="https://ak-sale-backend.painglin102.workers.dev", PROJECT=window.AK_FIREBASE_PUBLIC_CONFIG;
-let auth,db,offlinePersistenceEnabled=false,firebaseInitError="",user,shopId="",staffRole="owner",pendingStaffInviteCode="",products=[],sales=[],purchases=[],people=[],expenses=[],stocktakes=[],stockMovements=[],refunds=[],payments=[],cashClosings=[],auditLogs=[],adCampaigns=[],editingProduct=null,licenses=[],licensePageIndex=0,licensePageEnds=[];
+let auth,db,offlinePersistenceEnabled=false,firebaseInitError="",user,shopId="",staffRole="owner",,products=[],sales=[],purchases=[],people=[],expenses=[],stocktakes=[],stockMovements=[],refunds=[],payments=[],cashClosings=[],auditLogs=[],adCampaigns=[],editingProduct=null,licenses=[],licensePageIndex=0,licensePageEnds=[];
 const $=id=>document.getElementById(id);
 function setPcMode(enabled){
  document.body.classList.toggle("pc-mode",!!enabled);
@@ -627,7 +627,7 @@ async function claimOwnerInvite(u){
 async function loadLocalFirebaseScript(path){await new Promise((resolve,reject)=>{const x=document.createElement("script");if(path==="./vendor/firebase-app-compat.js")x.src="./vendor/firebase-app-compat.js";else x.src=path;x.onload=resolve;x.onerror=()=>reject(Error("Firebase SDK ဖိုင်ဖွင့်မရပါ: "+path));document.head.appendChild(x)});}
 function resetSignedOutState(){
  if(shopLicenseExpiryInterval){clearInterval(shopLicenseExpiryInterval);shopLicenseExpiryInterval=null}
- stopShopRealtimeSync();user=null;shopId="";staffRole="owner";pendingStaffInviteCode="";
+ stopShopRealtimeSync();user=null;shopId="";staffRole="owner";
  products=[];sales=[];purchases=[];people=[];expenses=[];stocktakes=[];stockMovements=[];refunds=[];payments=[];cashClosings=[];auditLogs=[];
  editingProduct=null;licenses=[];licensePageIndex=0;licensePageEnds=[];
  $("userBadge").textContent="";$("ownerControlBtn").classList.add("hidden");show("loginPanel");
@@ -651,7 +651,7 @@ async function boot(){
   try{
    const email=String(u.email||"").trim().toLowerCase();
    if(email===OWNER){
-    pendingStaffInviteCode="";$("staffInviteCode").value="";
+    pendingStaffInviteCode="";
     const ownerAuthInfo=await u.getIdTokenResult(true);
     if(ownerAuthInfo?.claims?.firebase?.sign_in_provider!=="google.com"||u.emailVerified!==true){await auth.signOut();show("loginPanel");status("Platform Owner သည် အတည်ပြုပြီးသော Google Account ဖြင့်သာ ဝင်ရပါမည်။");return}
     staffRole="owner";shopId=u.uid;
@@ -1216,7 +1216,7 @@ function queueShopRealtimeReload(collectionName=""){
       await auth.signOut();resetSignedOutState();status("ဝန်ထမ်းခွင့်ပြုချက် ပြောင်းလဲသွားပါသည်။ ဆိုင်ရှင်ထံ အတည်ပြုချက်အသစ်ရယူပါ။");return;
      }
     }
-    if(staffRole==="owner"&&!isPlatformOwner())await loadGoogleStaff();
+    if(staffRole==="owner"&&!isPlatformOwner())await loadMerchantStaff();
    }
    const el=$("networkStatus");
    if(el&&navigator.onLine!==false)el.textContent="Online · အခြားဖုန်း/စက်မှ ပြင်ဆင်ချက်များ အလိုအလျောက် Sync ပြီးပါပြီ။";

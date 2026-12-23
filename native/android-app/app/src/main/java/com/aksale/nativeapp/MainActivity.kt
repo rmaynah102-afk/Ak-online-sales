@@ -2,9 +2,13 @@ package com.aksale.nativeapp
 
 import android.app.Activity
 import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -16,6 +20,11 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -27,6 +36,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
+import com.google.firebase.firestore.FirebaseFirestore
 import java.util.UUID
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -343,7 +354,7 @@ private fun NativeAppRoot(
         }
     }
 
-    MaterialTheme {
+    AkSaleTheme {
         when {
             checkingSession -> Surface(Modifier.fillMaxSize()) {
                 Column(
@@ -412,12 +423,12 @@ private fun NativeAppRoot(
                         }
                     }
                 },
-                onMerchantSignIn = { code, password ->
+                onMerchantSignIn = { code ->
                     scope.launch {
                         signingIn = true
-                        authMessage = "Checking Merchant Code, password and staff permission…"
+                        authMessage = "Checking Merchant Code and staff permission…"
                         try {
-                            session = authRepository.signInWithMerchantCode(code, password)
+                            session = authRepository.signInWithMerchantCode(code)
                             authMessage = "Verified Merchant Code staff access."
                         } catch (error: Exception) {
                             authMessage = error.message ?: "Merchant Code sign-in failed."
@@ -431,6 +442,31 @@ private fun NativeAppRoot(
     }
 }
 
+private val AkNavy = Color(0xFF123B63)
+private val AkBlue = Color(0xFF1E5B91)
+private val AkGold = Color(0xFFD6A73A)
+private val AkCanvas = Color(0xFFF2F6FA)
+
+@Composable
+private fun AkSaleTheme(content: @Composable () -> Unit) {
+    MaterialTheme(
+        colorScheme = lightColorScheme(
+            primary = AkBlue,
+            onPrimary = Color.White,
+            secondary = AkGold,
+            onSecondary = AkNavy,
+            background = AkCanvas,
+            onBackground = AkNavy,
+            surface = Color.White,
+            onSurface = AkNavy,
+            surfaceVariant = Color(0xFFE6EDF4),
+            onSurfaceVariant = Color(0xFF43576B),
+            error = Color(0xFFB3261E)
+        ),
+        content = content
+    )
+}
+
 @Composable
 private fun NativeLoginScreen(
     authRepository: NativeAuthRepository,
@@ -438,87 +474,175 @@ private fun NativeLoginScreen(
     busy: Boolean,
     onRestoreSession: () -> Unit,
     onGoogleSignIn: (Activity) -> Unit,
-    onMerchantSignIn: (String, String) -> Unit
+    onMerchantSignIn: (String) -> Unit
 ) {
     var code by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
     var message by remember(initialMessage) { mutableStateOf(initialMessage) }
     val context = LocalContext.current
     val activity = context as? Activity
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(22.dp),
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 28.dp),
             verticalArrangement = Arrangement.Center
         ) {
-            Text("AK Sale Professional", style = MaterialTheme.typography.headlineMedium)
-            Text("Native Android · Sign-in and shop authorization")
-            Spacer(Modifier.height(18.dp))
-            if (!authRepository.setupState.configured) {
-                Text(
-                    authRepository.setupState.message,
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodyMedium
-                )
-                Text(
-                    "ဒီ Preview Build မှာ Firebase App Registration တကယ်ချိတ်ဆက်ထားခြင်းမရှိသေးပါ။ Login အောင်မြင်သလို မပြဘဲ ပိတ်ထားသည်။",
-                    style = MaterialTheme.typography.bodySmall
-                )
-            } else {
-                Text("Google account (Owner / Shop Owner / invited staff)", style = MaterialTheme.typography.titleMedium)
-                Button(
-                    enabled = !busy && authRepository.googleSignInConfigured && activity != null,
-                    onClick = { activity?.let(onGoogleSignIn) },
-                    modifier = Modifier.fillMaxWidth()
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(26.dp),
+                colors = CardDefaults.cardColors(containerColor = Color.White),
+                elevation = CardDefaults.cardElevation(defaultElevation = 5.dp)
+            ) {
+                Column(
+                    Modifier.fillMaxWidth().padding(22.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Text("Continue with Google")
-                }
-                if (!authRepository.googleSignInConfigured) {
+                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier.size(62.dp),
+                            contentAlignment = androidx.compose.ui.Alignment.Center
+                        ) {
+                            Surface(
+                                modifier = Modifier.fillMaxSize(),
+                                shape = CircleShape,
+                                color = AkNavy
+                            ) {}
+                            Text(
+                                "AK",
+                                color = AkGold,
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                        }
+                        Spacer(Modifier.width(14.dp))
+                        Column {
+                            Text(
+                                "AAK POS",
+                                style = MaterialTheme.typography.headlineSmall,
+                                color = AkNavy,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                    HorizontalDivider(color = Color(0xFFE4EAF0))
                     Text(
-                        "Google OAuth Web Client ID and Firebase Android SHA certificate setup are required.",
+                        "အကောင့်ဝင်ရန်",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = AkNavy,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        "ဆိုင်ရှင်၊ ပလက်ဖောင်းပိုင်ရှင်နှင့် ဖိတ်ကြားထားသော ဝန်ထမ်းများ",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    if (!authRepository.setupState.configured) {
+                        Text(
+                            authRepository.setupState.message,
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                        Text(
+                            "Firebase ချိတ်ဆက်မှု မပြည့်စုံသေးသောကြောင့် Login ကို လုံခြုံရေးအရ ပိတ်ထားသည်။",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    } else {
+                        Button(
+                            enabled = !busy && authRepository.googleSignInConfigured && activity != null,
+                            onClick = { activity?.let(onGoogleSignIn) },
+                            modifier = Modifier.fillMaxWidth().height(54.dp),
+                            shape = RoundedCornerShape(16.dp)
+                        ) {
+                            Text("Google ဖြင့် ဝင်မည်", fontWeight = FontWeight.Bold)
+                        }
+                        if (!authRepository.googleSignInConfigured) {
+                            Text(
+                                "Google OAuth Web Client ID နှင့် Firebase SHA certificate ကို စစ်ဆေးရန်လိုသည်။",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
+                        if (authRepository.currentUserExists()) {
+                            OutlinedButton(
+                                enabled = !busy,
+                                onClick = onRestoreSession,
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(16.dp)
+                            ) {
+                                Text("သိမ်းထားသော Login ကို ပြန်စစ်မည်")
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                        ) {
+                            HorizontalDivider(Modifier.weight(1f), color = Color(0xFFE4EAF0))
+                            Text("  သို့မဟုတ်  ", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+                            HorizontalDivider(Modifier.weight(1f), color = Color(0xFFE4EAF0))
+                        }
+                        Text(
+                            "ဝန်ထမ်း Merchant Code Login",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = AkNavy,
+                            fontWeight = FontWeight.Bold
+                        )
+                        OutlinedTextField(
+                            value = code,
+                            onValueChange = { code = it.filter { ch -> ch.isLetterOrDigit() && ch.code < 128 }.uppercase().take(12) },
+                            label = { Text("Merchant Code (12 လုံး)") },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            enabled = !busy,
+                            shape = RoundedCornerShape(14.dp)
+                        )
+                        Button(
+                            enabled = !busy && code.length == 12 && code.all { it in '0'..'9' || it in 'A'..'F' },
+                            onClick = { onMerchantSignIn(code) },
+                            modifier = Modifier.fillMaxWidth().height(52.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = AkNavy)
+                        ) {
+                            Text("Merchant Code ဖြင့် ဝင်မည်", fontWeight = FontWeight.Bold)
+                        }
+                    }
+
+                    if (busy) {
+                        LinearProgressIndicator(
+                            Modifier.fillMaxWidth(),
+                            color = AkGold,
+                            trackColor = Color(0xFFE6EDF4)
+                        )
+                    }
+                    if (message.isNotBlank()) {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (message.contains("fail", true) ||
+                                message.contains("error", true) ||
+                                message.contains("No credentials", true) ||
+                                message.contains("မရ", true)
+                            ) Color(0xFFFFF0EF) else Color(0xFFEAF2F8)
+                        ) {
+                            Text(
+                                message,
+                                modifier = Modifier.padding(12.dp),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (message.contains("fail", true) ||
+                                    message.contains("error", true) ||
+                                    message.contains("No credentials", true)
+                                ) MaterialTheme.colorScheme.error else AkNavy
+                            )
+                        }
+                    }
+                    Text(
+                        "AAK POS  •  MMK  •  Offline-first",
+                        modifier = Modifier.fillMaxWidth(),
+                        textAlign = TextAlign.Center,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                if (authRepository.currentUserExists()) {
-                    OutlinedButton(
-                        enabled = !busy,
-                        onClick = onRestoreSession,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text("Retry saved session verification")
-                    }
-                }
-                HorizontalDivider(Modifier.padding(vertical = 16.dp))
-                Text("Merchant Code staff login", style = MaterialTheme.typography.titleMedium)
-                OutlinedTextField(
-                    value = code,
-                    onValueChange = { code = it.filter { ch -> ch.isLetterOrDigit() }.uppercase().take(12) },
-                    label = { Text("12-character Merchant Code") },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true
-                )
-                OutlinedTextField(
-                    value = password,
-                    onValueChange = { password = it },
-                    label = { Text("Staff password") },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation()
-                )
-                Button(
-                    enabled = !busy && authRepository.setupState.configured && code.length == 12 && password.length in 8..128,
-                    onClick = { onMerchantSignIn(code, password) },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Sign in with Merchant Code")
-                }
-            }
-            if (busy) {
-                LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 12.dp))
-            }
-            if (message.isNotBlank()) {
-                Text(message, modifier = Modifier.padding(top = 14.dp), style = MaterialTheme.typography.bodySmall)
             }
         }
     }
@@ -541,6 +665,7 @@ private fun NativeCatalogScreen(
     var showEditor by remember { mutableStateOf(false) }
     var showStaffManager by remember { mutableStateOf(false) }
     var showCheckout by remember { mutableStateOf(false) }
+    var receiptToPrint by remember { mutableStateOf<SaleCommitResult?>(null) }
     var syncBusy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("Cloud sync is ready to check account access.") }
     val scope = rememberCoroutineScope()
@@ -565,7 +690,9 @@ private fun NativeCatalogScreen(
         syncBusy = true
         try {
             val result = authRepository.syncProductCatalog(database, session)
-            message = "Cloud sync complete · uploaded " + result.uploaded + " · downloaded " + result.downloaded + " · SKU conflicts " + result.conflicts + " · pending " + result.pending
+            val inventorySync = authRepository.syncPendingInventory(database, session)
+            val pendingAfterSales = database.syncOutbox().pendingCount(session.shopId)
+            message = "Cloud sync complete · products uploaded " + result.uploaded + " · downloaded " + result.downloaded + " · stock adjustments synced " + inventorySync.second + " · sales synced " + inventorySync.first + " · SKU conflicts " + result.conflicts + " · pending " + pendingAfterSales
         } catch (error: Exception) {
             message = "Cloud sync failed: " + (error.message ?: error.javaClass.simpleName)
         } finally {
@@ -681,9 +808,19 @@ private fun NativeCatalogScreen(
             session = session,
             onDismiss = { showCheckout = false },
             onSaved = { result ->
-                message = "Sale ${result.sale.receiptNumber} saved locally. Status: ${result.sale.status}. Sales cloud sync and printer are not connected yet."
+                message = "Sale ${result.sale.receiptNumber} saved locally. Status: ${result.sale.status}."
+                receiptToPrint = result
                 showCheckout = false
             }
+        )
+    }
+
+    receiptToPrint?.let { result ->
+        NativeReceiptPrintDialog(
+            session = session,
+            result = result,
+            onDismiss = { receiptToPrint = null },
+            onMessage = { message = it }
         )
     }
 
@@ -969,7 +1106,6 @@ private fun NativeStaffManagerDialog(
     var busy by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf("") }
     var role by remember { mutableStateOf("cashier") }
-    var password by remember { mutableStateOf("") }
     var roleMenu by remember { mutableStateOf(false) }
     var newCode by remember { mutableStateOf<String?>(null) }
     var message by remember { mutableStateOf("ဝန်ထမ်းအများဆုံး ၃ ဦး၊ Role တစ်မျိုးစီတစ်ဦးသာ။") }
@@ -1004,7 +1140,7 @@ private fun NativeStaffManagerDialog(
                 verticalArrangement = Arrangement.spacedBy(9.dp)
             ) {
                 Text("ဝန်ထမ်းအကောင့်စီမံရန်", style = MaterialTheme.typography.titleLarge)
-                Text("Merchant Code + Password · အများဆုံး ၃ ဦး · Manager / Cashier / Employee")
+                Text("Merchant Code သာဖြင့် ဝင်မည် · အများဆုံး ၃ ဦး · Manager / Cashier / Employee")
                 if (newCode != null) {
                     ElevatedCard(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1012,7 +1148,7 @@ private fun NativeStaffManagerDialog(
                             SelectionContainer {
                                 Text(newCode!!, style = MaterialTheme.typography.headlineSmall)
                             }
-                            Text("ဒီ Code နဲ့ Password ကို ဝန်ထမ်းထံ လုံခြုံစွာ ပေးပါ။ App ထဲမှာ ပြန်သိမ်းမထားပါ။", style = MaterialTheme.typography.bodySmall)
+                            Text("ဤ Merchant Code သည် ဝင်ရောက်ခွင့်လျှို့ဝှက်ကုဒ်ဖြစ်သည်။ သက်ဆိုင်သူထံသာ ပေးပါ။", style = MaterialTheme.typography.bodySmall)
                             TextButton(onClick = { newCode = null }) { Text("Code ကို ဖျောက်ရန်") }
                         }
                     }
@@ -1044,25 +1180,16 @@ private fun NativeStaffManagerDialog(
                         }
                     }
                 }
-                OutlinedTextField(
-                    value = password,
-                    onValueChange = { password = it },
-                    label = { Text("ဝန်ထမ်း Login Password (8–128 characters)") },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation()
-                )
                 Button(
-                    enabled = !busy && name.trim().length >= 2 && password.length in 8..128,
+                    enabled = !busy && name.trim().length >= 2,
                     onClick = {
                         scope.launch {
                             busy = true
                             newCode = null
                             try {
-                                val created = authRepository.provisionMerchantStaff(name, role, password)
+                                val created = authRepository.provisionMerchantStaff(name, role)
                                 newCode = created.code
                                 name = ""
-                                password = ""
                                 message = "အကောင့်ဖွင့်ပြီးပါပြီ။ Code ကို အခုတစ်ကြိမ်သာ ပြထားသည်။"
                                 members = authRepository.listMerchantStaff()
                             } catch (error: Exception) {
@@ -1281,4 +1408,261 @@ internal fun formatMilli(value: Long): String {
     val whole = value / 1000L
     val fraction = abs(value % 1000L).toString().padStart(3, '0').trimEnd('0')
     return if (fraction.isEmpty()) whole.toString() else "$whole.$fraction"
+}
+
+
+@Composable
+private fun NativeReceiptPrintDialog(
+    session: NativeShopSession,
+    result: SaleCommitResult,
+    onDismiss: () -> Unit,
+    onMessage: (String) -> Unit
+) {
+    val context = LocalContext.current
+    var width by remember(result.sale.id) { mutableStateOf(ReceiptWidth.MM_58) }
+    var printing by remember { mutableStateOf(false) }
+    var printerHost by rememberSaveable(result.sale.id) { mutableStateOf("") }
+    var printerPort by rememberSaveable(result.sale.id) { mutableStateOf("9100") }
+    var bluetoothMac by rememberSaveable(result.sale.id) { mutableStateOf("") }
+    var copies by rememberSaveable(result.sale.id) { mutableStateOf("1") }
+    var cutAfter by rememberSaveable(result.sale.id) { mutableStateOf(false) }
+    var receiptShopName by remember(session.shopId) { mutableStateOf(session.shopId) }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(session.shopId) {
+        receiptShopName = try {
+            FirebaseFirestore.getInstance()
+                .collection("licenses")
+                .document(session.shopId)
+                .get()
+                .await()
+                .getString("shopName")
+                ?.trim()
+                ?.takeIf { it.isNotEmpty() }
+                ?: session.shopId
+        } catch (_: Exception) {
+            session.shopId
+        }
+    }
+    val receipt = remember(result.sale.id, receiptShopName) {
+        ReceiptData(
+            shopName = receiptShopName,
+            receiptNumber = result.sale.receiptNumber,
+            dateText = java.text.SimpleDateFormat(
+                "yyyy-MM-dd HH:mm",
+                java.util.Locale.getDefault()
+            ).format(java.util.Date(result.sale.createdAtMillis)),
+            currencyCode = result.sale.currencyCode,
+            lines = result.lines.map {
+                ReceiptLine(it.nameSnapshot, it.quantityMilli, it.unitPriceMinor, it.lineTotalMinor)
+            },
+            subtotalMinor = result.sale.subtotalMinor,
+            discountMinor = result.sale.discountMinor,
+            totalMinor = result.sale.totalMinor,
+            payments = result.payments.map {
+                ReceiptPayment(it.tenderType, it.amountMinor, it.reference)
+            },
+            changeMinor = result.sale.changeMinor,
+            balanceDueMinor = result.sale.balanceDueMinor,
+            qrPayload = "AKSALE:${result.sale.shopId}:${result.sale.receiptNumber}",
+            footer = "Thank you"
+        )
+    }
+    val previewRows = remember(receipt, width) { ReceiptLayout.render(receipt, width) }
+
+    suspend fun sendBluetoothReceipt() {
+        val bitmap = try {
+            ReceiptBitmapRenderer.render(receipt, width)
+        } catch (error: Exception) {
+            printing = false
+            onMessage("Receipt render failed: " + (error.message ?: error.javaClass.simpleName))
+            return
+        }
+        try {
+            val copyCount = copies.toIntOrNull()?.takeIf { it in 1..5 }
+                ?: throw IllegalArgumentException("Copies must be between 1 and 5.")
+            var sent = 0
+            repeat(copyCount) {
+                sent += EscPosBluetoothPrinter.print(
+                    context, bluetoothMac, bitmap, cutAfter = cutAfter
+                )
+            }
+            onMessage("Bluetooth printer accepted " + sent + " bytes across " + copyCount + " copies for " + result.sale.receiptNumber + ".")
+            onDismiss()
+        } catch (error: Exception) {
+            onMessage("Bluetooth print failed: " + (error.message ?: error.javaClass.simpleName))
+            printing = false
+        } finally {
+            if (!bitmap.isRecycled) bitmap.recycle()
+        }
+    }
+    val bluetoothPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) scope.launch { sendBluetoothReceipt() }
+        else {
+            printing = false
+            onMessage("Bluetooth permission was denied.")
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Receipt · ${result.sale.receiptNumber}") },
+        text = {
+            Column(
+                Modifier.fillMaxWidth().heightIn(max = 440.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text("Paper width")
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = width == ReceiptWidth.MM_58,
+                        onClick = { width = ReceiptWidth.MM_58 },
+                        label = { Text("58mm") }
+                    )
+                    FilterChip(
+                        selected = width == ReceiptWidth.MM_80,
+                        onClick = { width = ReceiptWidth.MM_80 },
+                        label = { Text("80mm") }
+                    )
+                }
+                SelectionContainer {
+                    Text(
+                        previewRows.joinToString("\n") { it.trimEnd() },
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+                Text(
+                    "Android system print service",
+                    style = MaterialTheme.typography.labelLarge
+                )
+                Text(
+                    "Use this for printers installed through Android Print Service.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+                OutlinedTextField(
+                    value = printerHost,
+                    onValueChange = { printerHost = it.trim() },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Wi-Fi printer IP / host") },
+                    singleLine = true,
+                    enabled = !printing
+                )
+                OutlinedTextField(
+                    value = printerPort,
+                    onValueChange = { printerPort = it.filter(Char::isDigit).take(5) },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("TCP port (usually 9100)") },
+                    singleLine = true,
+                    enabled = !printing
+                )
+                Text(
+                    "Wi-Fi ESC/POS printer must be reachable on the same local network.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+                OutlinedTextField(
+                    value = bluetoothMac,
+                    onValueChange = { bluetoothMac = it.trim().uppercase() },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Paired Bluetooth printer MAC") },
+                    placeholder = { Text("00:11:22:33:44:55") },
+                    singleLine = true,
+                    enabled = !printing
+                )
+                Text(
+                    "Pair the ESC/POS printer in Android Bluetooth settings first.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+                OutlinedTextField(
+                    value = copies,
+                    onValueChange = { copies = it.filter(Char::isDigit).take(1) },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Copies (1–5)") },
+                    singleLine = true,
+                    enabled = !printing
+                )
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Checkbox(checked = cutAfter, onCheckedChange = { cutAfter = it }, enabled = !printing)
+                    Text("Auto-cut after each copy")
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                enabled = !printing,
+                onClick = {
+                    printing = true
+                    try {
+                        ReceiptPrintManager.print(context, receipt, width)
+                        onMessage("Android print dialog opened for ${result.sale.receiptNumber}.")
+                        onDismiss()
+                    } catch (error: Exception) {
+                        onMessage("Receipt print failed: " + (error.message ?: error.javaClass.simpleName))
+                        printing = false
+                    }
+                }
+            ) { Text(if (printing) "Opening…" else "Print receipt") }
+        },
+        dismissButton = {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(
+                    enabled = !printing && copies.toIntOrNull()?.let { it in 1..5 } == true &&
+                        bluetoothMac.matches(Regex("(?i)^[0-9A-F]{2}(:[0-9A-F]{2}){5}$")),
+                    onClick = {
+                        printing = true
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                            context.checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
+                        ) {
+                            bluetoothPermissionLauncher.launch(android.Manifest.permission.BLUETOOTH_CONNECT)
+                        } else {
+                            scope.launch { sendBluetoothReceipt() }
+                        }
+                    }
+                ) { Text("Bluetooth Print") }
+                TextButton(
+                    enabled = !printing && copies.toIntOrNull()?.let { it in 1..5 } == true &&
+                        printerHost.isNotBlank() &&
+                        (printerPort.toIntOrNull()?.let { it in 1..65535 } == true),
+                    onClick = {
+                        val port = printerPort.toIntOrNull()
+                        if (port == null || port !in 1..65535 || printerHost.isBlank()) {
+                            onMessage("Enter a valid printer IP/host and TCP port.")
+                            return@TextButton
+                        }
+                        printing = true
+                        scope.launch {
+                            val bitmap = try {
+                                ReceiptBitmapRenderer.render(receipt, width)
+                            } catch (error: Exception) {
+                                printing = false
+                                onMessage("Receipt render failed: " + (error.message ?: error.javaClass.simpleName))
+                                return@launch
+                            }
+                            try {
+                                val copyCount = copies.toIntOrNull()?.takeIf { it in 1..5 }
+                                    ?: throw IllegalArgumentException("Copies must be between 1 and 5.")
+                                var sent = 0
+                                repeat(copyCount) {
+                                    sent += EscPosNetworkPrinter.print(
+                                        host = printerHost,
+                                        bitmap = bitmap,
+                                        port = port,
+                                        cutAfter = cutAfter
+                                    )
+                                }
+                                onMessage("Wi-Fi printer accepted " + sent + " bytes across " + copyCount + " copies for " + result.sale.receiptNumber + ".")
+                                onDismiss()
+                            } catch (error: Exception) {
+                                onMessage("Wi-Fi print failed: " + (error.message ?: error.javaClass.simpleName))
+                                printing = false
+                            } finally {
+                                if (!bitmap.isRecycled) bitmap.recycle()
+                            }
+                        }
+                    }
+                ) { Text("Wi-Fi Print") }
+                TextButton(onClick = onDismiss, enabled = !printing) { Text("Close") }
+            }
+        }
+    )
 }

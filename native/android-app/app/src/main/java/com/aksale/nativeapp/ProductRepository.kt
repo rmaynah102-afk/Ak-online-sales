@@ -8,7 +8,7 @@ import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.NoCredentialException
-import com.google.android.libraries.identity.googleid.GetGoogleIdOption
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseOptions
@@ -19,6 +19,7 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.Source
 import com.google.firebase.firestore.SetOptions
+import com.google.firebase.functions.FirebaseFunctions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -28,6 +29,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.UUID
 import kotlinx.coroutines.flow.Flow
 import kotlin.math.roundToLong
 
@@ -64,16 +66,39 @@ class ProductRepository(private val database: AkSaleDatabase) {
                 check(changed == 1) { "Product was not found in this shop." }
             }
 
+            val productPayload = JSONObject(product.toSyncPayload())
+            if (!isNew) productPayload.remove("stock")
             outbox.enqueue(
                 SyncOutboxEntity(
                     shopId = product.shopId,
                     entityType = "product",
                     entityId = product.id,
                     operationType = "UPSERT",
-                    payloadJson = product.toSyncPayload(),
+                    payloadJson = productPayload.toString(),
                     createdAtMillis = System.currentTimeMillis()
                 )
             )
+
+            if (!isNew && previous != null && previous.stockMilli != product.stockMilli) {
+                require(product.stockMilli >= 0L) { "Stock cannot be negative." }
+                val adjustmentId = UUID.randomUUID().toString()
+                outbox.enqueue(
+                    SyncOutboxEntity(
+                        shopId = product.shopId,
+                        entityType = "stockAdjustment",
+                        entityId = adjustmentId,
+                        operationType = "ADJUST",
+                        payloadJson = JSONObject()
+                            .put("id", adjustmentId)
+                            .put("shopId", product.shopId)
+                            .put("productId", product.id)
+                            .put("expectedStockMilli", previous.stockMilli)
+                            .put("newStockMilli", product.stockMilli)
+                            .put("createdAtMillis", System.currentTimeMillis())
+                            .toString()
+                    )
+                )
+            }
 
             if (syncCost && (isNew || previous?.costPriceMinor != product.costPriceMinor)) {
                 outbox.enqueue(
@@ -391,28 +416,30 @@ class NativeAuthRepository(context: Context) {
             "Google Web OAuth Client ID is missing. Register the Native Android package in Firebase and configure its OAuth client."
         }
 
-        // Returning users are offered their previously authorized Google account
-        // first. Only first-time users fall back to the full account picker.
-        val authorizedOption = GetGoogleIdOption.Builder()
-            .setFilterByAuthorizedAccounts(true)
-            .setServerClientId(webClientId)
-            .setAutoSelectEnabled(true)
+        // This is an explicit user-initiated sign-in button. GetSignInWithGoogleOption
+        // opens the account chooser even when Credential Manager has no saved
+        // authorized credential on this device. GetGoogleIdOption with
+        // filterByAuthorizedAccounts=true can return "No credentials available"
+        // for a first-time device and is not the correct first-choice button flow.
+        val googleOption = GetSignInWithGoogleOption.Builder(webClientId)
             .build()
-        val authorizedRequest = GetCredentialRequest.Builder()
-            .addCredentialOption(authorizedOption)
+        val request = GetCredentialRequest.Builder()
+            .addCredentialOption(googleOption)
             .build()
+
         val result = try {
-            credentialManager.getCredential(activity, authorizedRequest)
-        } catch (_: NoCredentialException) {
-            val allAccountsOption = GetGoogleIdOption.Builder()
-                .setFilterByAuthorizedAccounts(false)
-                .setServerClientId(webClientId)
-                .setAutoSelectEnabled(false)
-                .build()
-            val allAccountsRequest = GetCredentialRequest.Builder()
-                .addCredentialOption(allAccountsOption)
-                .build()
-            credentialManager.getCredential(activity, allAccountsRequest)
+            credentialManager.getCredential(activity, request)
+        } catch (error: Exception) {
+            val detail = error.message?.takeIf { it.isNotBlank() }
+            throw IllegalStateException(
+                when (error) {
+                    is NoCredentialException ->
+                        "Google account picker returned no credential. Check Google Play services, internet connection, and that a Google account is added to this phone."
+                    else -> "Google sign-in could not open the account picker" +
+                        (detail?.let { ": " + it } ?: ".")
+                },
+                error
+            )
         }
 
         val custom = result.credential as? CustomCredential
@@ -434,15 +461,14 @@ class NativeAuthRepository(context: Context) {
         }
     }
 
-    suspend fun signInWithMerchantCode(code: String, password: String): NativeShopSession {
+    suspend fun signInWithMerchantCode(code: String): NativeShopSession {
         val firebaseAuth = requireAuth()
         val normalizedCode = code.trim().uppercase()
         val email = NativeShopAccessPolicy.merchantEmailForCode(normalizedCode)
             ?: throw IllegalArgumentException("Merchant Code must contain exactly 12 hexadecimal characters.")
-        require(password.length in 8..128) { "Staff password length is invalid." }
 
         return try {
-            val user = firebaseAuth.signInWithEmailAndPassword(email, password).await().user
+            val user = firebaseAuth.signInWithEmailAndPassword(email, normalizedCode).await().user
                 ?: throw IllegalStateException("Firebase did not return a Merchant Code user.")
             verifyMerchantStaffSession(user, normalizedCode)
         } catch (error: Exception) {
@@ -499,9 +525,16 @@ class NativeAuthRepository(context: Context) {
                         "A queued record does not match the active shop."
                     }
                     when (operation.entityType) {
-                        "product" -> productRecords.document(operation.entityId)
-                            .set(payload.toFirestoreMap(), SetOptions.merge())
-                            .await()
+                        "product" -> {
+                            val productRef = productRecords.document(operation.entityId)
+                            val remoteBeforeWrite = productRef.get(Source.SERVER).await()
+                            val upload = payload.toFirestoreMap().toMutableMap()
+                            // Cloud stock is authoritative once a product exists. A stale
+                            // offline catalog edit must never restore stock already sold by
+                            // another device. New products still upload their opening stock.
+                            if (remoteBeforeWrite.exists()) upload.remove("stock")
+                            productRef.set(upload, SetOptions.merge()).await()
+                        }
                         "productCost" -> {
                             require(canSyncCost) {
                                 "Only the shop owner or manager can sync purchase cost data."
@@ -613,6 +646,167 @@ class NativeAuthRepository(context: Context) {
         )
     }
 
+
+
+    /**
+     * Sends each offline sale through a trusted callable. The server validates
+     * shop membership and atomically checks/decrements cloud stock before
+     * accepting the sale. Repeated requests are safe via sale ID + fingerprint.
+     */
+    suspend fun syncPendingInventory(
+        database: AkSaleDatabase,
+        session: NativeShopSession
+    ): Pair<Int, Int> {
+        val currentUser = requireAuth().currentUser
+            ?: throw IllegalStateException("Sign in before syncing sales.")
+        require(currentUser.uid == session.uid) { "The signed-in account changed. Sign in again." }
+        val verified = resolveSignedInUser(currentUser, null, allowOwnerProvisioning = false)
+        require(verified.shopId == session.shopId && verified.role == session.role) {
+            "Shop access changed. Sign in again before syncing sales."
+        }
+        val firebase = firebaseApp ?: throw IllegalStateException("Firebase is not initialized.")
+        val callable = FirebaseFunctions.getInstance(firebase, "us-central1")
+            .getHttpsCallable("syncNativeSale")
+        val queue = database.syncOutbox().pendingBatchForTypes(
+            session.shopId,
+            listOf("sale", "saleLine", "payment", "stockMovement", "customerLedger", "stockAdjustment"),
+            1000
+        )
+        val adjustmentCallable = FirebaseFunctions.getInstance(firebase, "us-central1")
+            .getHttpsCallable("syncNativeStockAdjustment")
+        var uploaded = 0
+        var uploadedAdjustments = 0
+        for (operation in queue) {
+            if (operation.entityType == "stockAdjustment") {
+                // Staff may sync sales but cannot approve inventory count corrections.
+                // Leave those rows pending for an owner/manager session instead of
+                // allowing one restricted row to block every later sale in the queue.
+                if (session.role !in setOf(
+                        NativeShopRole.PLATFORM_OWNER,
+                        NativeShopRole.OWNER,
+                        NativeShopRole.MANAGER
+                    )) continue
+                try {
+                    val payload = JSONObject(operation.payloadJson)
+                    require(operation.shopId == session.shopId &&
+                        payload.optString("id") == operation.entityId &&
+                        payload.optString("shopId") == session.shopId) {
+                        "A queued stock adjustment does not match the active shop."
+                    }
+                    val response = adjustmentCallable.call(
+                        mapOf("adjustment" to payload.toFirestoreMap())
+                    ).await()
+                    val data = response.data as? Map<*, *>
+                        ?: throw IllegalStateException("Stock adjustment returned an invalid server response.")
+                    check(data["ok"] == true) { "Stock adjustment was not accepted by the server." }
+                    database.syncOutbox().markSynced(operation.operationId)
+                    uploadedAdjustments++
+                } catch (error: Exception) {
+                    database.syncOutbox().markRetry(
+                        operation.operationId,
+                        error.message ?: error.javaClass.simpleName
+                    )
+                    throw error
+                }
+                continue
+            }
+            if (operation.entityType != "sale") continue
+            require(operation.shopId == session.shopId && operation.entityId.isNotBlank()) {
+                "A queued sale belongs to another shop or has no ID."
+            }
+            val sale = database.sales().findSale(operation.entityId, session.shopId)
+                ?: throw IllegalStateException("A queued sale is missing from the local database.")
+            val lines = database.sales().linesForSale(sale.id, session.shopId)
+            val payments = database.sales().paymentsForSale(sale.id, session.shopId)
+            val movements = database.sales().movementsForSale(sale.id, session.shopId)
+            val ledger = database.sales().ledgerForSale(sale.id, session.shopId)
+            require(lines.isNotEmpty() && lines.size <= 300 && payments.size <= 30 &&
+                movements.size == lines.size) {
+                "Sale ${sale.receiptNumber} has incomplete or oversized local records."
+            }
+            val saleMap = mapOf(
+                "id" to sale.id,
+                "shopId" to sale.shopId,
+                "receiptNumber" to sale.receiptNumber,
+                "currencyCode" to sale.currencyCode,
+                "subtotalMinor" to sale.subtotalMinor,
+                "discountMinor" to sale.discountMinor,
+                "totalMinor" to sale.totalMinor,
+                "tenderedMinor" to sale.tenderedMinor,
+                "changeMinor" to sale.changeMinor,
+                "balanceDueMinor" to sale.balanceDueMinor,
+                "status" to sale.status,
+                "customerId" to sale.customerId,
+                "createdAtMillis" to sale.createdAtMillis,
+                "createdByUid" to sale.createdByUid,
+                "requestFingerprint" to sale.requestFingerprint
+            )
+            val lineMaps = lines.map { line ->
+                mapOf(
+                    "id" to line.id, "saleId" to line.saleId, "shopId" to line.shopId,
+                    "productId" to line.productId, "skuSnapshot" to line.skuSnapshot,
+                    "nameSnapshot" to line.nameSnapshot, "unit" to line.unit,
+                    "currencyCode" to line.currencyCode, "quantityMilli" to line.quantityMilli,
+                    "unitPriceMinor" to line.unitPriceMinor, "lineTotalMinor" to line.lineTotalMinor,
+                    "priceType" to line.priceType, "createdAtMillis" to line.createdAtMillis
+                )
+            }
+            val paymentMaps = payments.map { payment ->
+                mapOf(
+                    "id" to payment.id, "saleId" to payment.saleId, "shopId" to payment.shopId,
+                    "tenderType" to payment.tenderType, "amountMinor" to payment.amountMinor,
+                    "reference" to payment.reference, "createdAtMillis" to payment.createdAtMillis,
+                    "createdByUid" to payment.createdByUid
+                )
+            }
+            val movementMaps = movements.map { movement ->
+                mapOf(
+                    "id" to movement.id, "productId" to movement.productId,
+                    "quantityDeltaMilli" to movement.quantityDeltaMilli,
+                    "balanceAfterMilli" to movement.balanceAfterMilli,
+                    "reason" to movement.reason, "createdAtMillis" to movement.createdAtMillis
+                )
+            }
+            val ledgerMap = ledger?.let {
+                mapOf(
+                    "id" to it.id, "customerId" to it.customerId, "entryType" to it.entryType,
+                    "currencyCode" to it.currencyCode, "debitMinor" to it.debitMinor,
+                    "creditMinor" to it.creditMinor
+                )
+            }
+            try {
+                val response = callable.call(
+                    mapOf(
+                        "sale" to saleMap,
+                        "lines" to lineMaps,
+                        "payments" to paymentMaps,
+                        "stockMovements" to movementMaps,
+                        "customerLedgerEntry" to ledgerMap
+                    )
+                ).await()
+                val data = response.data as? Map<*, *>
+                    ?: throw IllegalStateException("Sale Sync returned an invalid server response.")
+                check(data["ok"] == true) { "Sale Sync was not accepted by the server." }
+                database.withTransaction {
+                    val outbox = database.syncOutbox()
+                    outbox.markEntitySynced(session.shopId, "sale", sale.id)
+                    lines.forEach { outbox.markEntitySynced(session.shopId, "saleLine", it.id) }
+                    payments.forEach { outbox.markEntitySynced(session.shopId, "payment", it.id) }
+                    movements.forEach { outbox.markEntitySynced(session.shopId, "stockMovement", it.id) }
+                    ledger?.let { outbox.markEntitySynced(session.shopId, "customerLedger", it.id) }
+                }
+                uploaded++
+            } catch (error: Exception) {
+                database.syncOutbox().markRetry(
+                    operation.operationId,
+                    error.message ?: error.javaClass.simpleName
+                )
+                throw error
+            }
+        }
+        return uploaded to uploadedAdjustments
+    }
+
     private fun remoteNumberToMilli(value: Any?): Long {
         val number = (value as? Number)?.toDouble() ?: 0.0
         require(number.isFinite() && number >= 0.0) { "Cloud product contains an invalid quantity." }
@@ -631,16 +825,13 @@ class NativeAuthRepository(context: Context) {
 
     suspend fun provisionMerchantStaff(
         name: String,
-        role: String,
-        password: String
+        role: String
     ): ProvisionedMerchantStaff {
         require(role in setOf("manager", "cashier", "employee")) { "Select a supported staff role." }
         require(name.trim().length in 2..80) { "Staff name must contain 2 to 80 characters." }
-        require(password.length in 8..128) { "Staff password must contain 8 to 128 characters." }
         val response = workerPost("/staff/provision", JSONObject()
             .put("name", name.trim())
-            .put("role", role)
-            .put("password", password))
+            .put("role", role))
         return ProvisionedMerchantStaff(
             uid = response.getString("uid"),
             code = response.getString("code"),

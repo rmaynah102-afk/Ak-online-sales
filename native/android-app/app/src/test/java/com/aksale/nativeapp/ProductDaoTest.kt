@@ -256,11 +256,15 @@ class ProductRepositoryTest {
         assertEquals("UPSERT", pending[1].operationType)
         assertEquals(product.id, pending[0].entityId)
         assertEquals(updated.id, pending[1].entityId)
+        val initialPayload = org.json.JSONObject(pending[0].payloadJson)
+        assertEquals(2.5, initialPayload.getDouble("stock"), 0.000001)
         val payload = org.json.JSONObject(pending[1].payloadJson)
         assertEquals("Copper Cable 2", payload.getString("name"))
         assertEquals(product.id, payload.getString("id"))
         assertEquals("shop-a", payload.getString("shopId"))
-        assertEquals(2.5, payload.getDouble("stock"), 0.000001)
+        // Editing an existing product must not upload a possibly stale stock value;
+        // stock changes are synchronized as version-checked stock adjustments.
+        assertFalse(payload.has("stock"))
         assertEquals("MMK", payload.getString("currencyCode"))
         assertFalse(payload.has("imagePath"))
         assertFalse(payload.has("cost"))

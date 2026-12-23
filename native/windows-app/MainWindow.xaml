@@ -2,14 +2,22 @@
     x:Class="AKSale.Native.Windows.MainWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-       Title="AK Sale Professional — Native Windows Preview">
-    <Grid x:Name="RootGrid" Loaded="MainWindow_Loaded" Padding="24" RowSpacing="16" ColumnSpacing="18"
-          RowDefinitions="Auto,*" ColumnDefinitions="340,*">
-        <StackPanel Grid.Row="0" Grid.ColumnSpan="2" Spacing="4">
-            <TextBlock Text="AK Sale Professional" FontSize="28" FontWeight="SemiBold" />
-            <TextBlock Text="NATIVE WINDOWS · LOCAL PREVIEW ONLY"
-                       Foreground="{ThemeResource SystemAccentColor}" FontSize="12" />
-        </StackPanel>
+       Title="AAK POS">
+    <Grid x:Name="RootGrid" Loaded="MainWindow_Loaded" Padding="24" RowSpacing="18" ColumnSpacing="18"
+          Background="#F2F6FA" RowDefinitions="Auto,*" ColumnDefinitions="340,*">
+        <Grid Grid.Row="0" Grid.ColumnSpan="2" ColumnDefinitions="Auto,*" ColumnSpacing="14">
+            <Border Width="62" Height="62" CornerRadius="16" Background="{ThemeResource AkNavyBrush}">
+                <Grid>
+                    <TextBlock Text="AK" Foreground="{ThemeResource AkGoldBrush}"
+                               FontSize="27" FontWeight="Black" HorizontalAlignment="Center"
+                               VerticalAlignment="Center" />
+                </Grid>
+            </Border>
+            <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
+                <TextBlock Text="AAK POS" FontSize="28" FontWeight="Bold"
+                           Foreground="{ThemeResource AkNavyBrush}" />
+            </StackPanel>
+        </Grid>
 
         <StackPanel Grid.Row="1" Grid.Column="0" Spacing="10">
             <TextBlock Text="Product search" FontSize="18" FontWeight="SemiBold" />

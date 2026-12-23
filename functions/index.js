@@ -1635,7 +1635,7 @@ exports.loadShopWorkspace = functions.https.onCall(async (data,context)=>{
 exports.syncNativeSale = functions.https.onCall(async (data, context) => {
   const identity = await workspaceIdentity(context);
   await verifyWorkspaceMember(context, identity);
-  if (!workspaceCanWrite(identity.role, "sales")) {
+  if (!["owner", "manager", "cashier", "employee"].includes(identity.role)) {
     throw new functions.https.HttpsError("permission-denied", "ဤအကောင့်တွင် အရောင်း Sync ခွင့်မရှိပါ။");
   }
   const sale = data && data.sale;
@@ -1651,6 +1651,10 @@ exports.syncNativeSale = functions.https.onCall(async (data, context) => {
       !/^[A-Za-z0-9_-]{1,128}$/.test(String(sale.requestFingerprint || "")) &&
       !/^[a-f0-9]{64}$/i.test(String(sale.requestFingerprint || ""))) {
     throw new functions.https.HttpsError("invalid-argument", "Sale ID သို့မဟုတ် Shop ID မမှန်ပါ။");
+  }
+  const saleCreatorUid = context.auth.uid;
+  if (sale.createdByUid && String(sale.createdByUid) !== context.auth.uid) {
+    throw new functions.https.HttpsError("permission-denied", "အရောင်းဖန်တီးသူ UID သည် လက်ရှိဝင်ထားသောအကောင့်နှင့် မကိုက်ညီပါ။");
   }
   if (lines.length < 1 || lines.length > 300 || payments.length > 30) {
     throw new functions.https.HttpsError("resource-exhausted", "Sale items သို့မဟုတ် payments အရေအတွက် ကန့်သတ်ချက်ကျော်နေသည်။");
@@ -1676,8 +1680,10 @@ exports.syncNativeSale = functions.https.onCall(async (data, context) => {
       throw new functions.https.HttpsError("invalid-argument", "Sale line တစ်ခု၏ ဒေတာ မမှန်ပါ။");
     }
     qtyLineIds.add(productId);
+    const lineCreatedAtMillis = Number(line.createdAtMillis || sale.createdAtMillis);
     const expectedTotal = Math.round(qty * price / 1000);
-    if (!Number.isSafeInteger(expectedTotal) || expectedTotal !== total) {
+    if (!Number.isSafeInteger(lineCreatedAtMillis) || lineCreatedAtMillis <= 0 ||
+        !Number.isSafeInteger(expectedTotal) || expectedTotal !== total) {
       throw new functions.https.HttpsError("invalid-argument", "ပစ္စည်းတန်ဖိုး တွက်ချက်မှု မကိုက်ညီပါ။");
     }
     subtotal += total;
@@ -1687,7 +1693,7 @@ exports.syncNativeSale = functions.https.onCall(async (data, context) => {
       nameSnapshot: String(line.nameSnapshot || "").slice(0, 180),
       unit: String(line.unit || "ခု").slice(0, 30), currencyCode: currency,
       quantityMilli: qty, unitPriceMinor: price, lineTotalMinor: total,
-      priceType: String(line.priceType), createdAtMillis: Number(line.createdAtMillis || sale.createdAtMillis)
+      priceType: String(line.priceType), createdAtMillis: lineCreatedAtMillis
     };
   });
   const discount = Number(sale.discountMinor);
@@ -1705,17 +1711,21 @@ exports.syncNativeSale = functions.https.onCall(async (data, context) => {
   if (discount > 0 && ["cashier", "employee"].includes(identity.role)) {
     throw new functions.https.HttpsError("permission-denied", "Cashier/Employee သည် discount မပေးနိုင်ပါ။");
   }
+  const paymentIds = new Set();
   const normalizedPayments = payments.map(payment => {
     const amount = Number(payment.amountMinor);
-    if (!safeInt(amount) || amount <= 0 ||
+    const paymentId = String(payment.id || "");
+    const paymentTime = Number(payment.createdAtMillis || sale.createdAtMillis);
+    if (!/^[A-Za-z0-9_-]{1,128}$/.test(paymentId) || paymentIds.has(paymentId) ||
+        !safeInt(amount) || amount <= 0 || !Number.isSafeInteger(paymentTime) || paymentTime <= 0 ||
         !["CASH", "BANK_TRANSFER", "CARD", "MOBILE_WALLET", "OTHER"].includes(String(payment.tenderType || "").toUpperCase())) {
       throw new functions.https.HttpsError("invalid-argument", "Payment ဒေတာ မမှန်ပါ။");
     }
+    paymentIds.add(paymentId);
     return {
-      id: String(payment.id || ""), tenderType: String(payment.tenderType).toUpperCase(),
+      id: paymentId, tenderType: String(payment.tenderType).toUpperCase(),
       amountMinor: amount, reference: String(payment.reference || "").slice(0, 160),
-      createdAtMillis: Number(payment.createdAtMillis || sale.createdAtMillis),
-      createdByUid: String(payment.createdByUid || context.auth.uid)
+      createdAtMillis: paymentTime, createdByUid: saleCreatorUid
     };
   });
   const paidSum = normalizedPayments.reduce((sum, p) => sum + p.amountMinor, 0);
@@ -1726,6 +1736,52 @@ exports.syncNativeSale = functions.https.onCall(async (data, context) => {
   const movements = Array.isArray(data.stockMovements) ? data.stockMovements : [];
   if (movements.length !== normalizedLines.length) {
     throw new functions.https.HttpsError("invalid-argument", "Stock movement အရေအတွက် မကိုက်ညီပါ။");
+  }
+  const movementByProduct = new Map();
+  for (const movement of movements) {
+    const productId = String(movement.productId || "");
+    const movementId = String(movement.id || "");
+    const delta = Number(movement.quantityDeltaMilli);
+    const balanceAfter = Number(movement.balanceAfterMilli);
+    const movementTime = Number(movement.createdAtMillis || sale.createdAtMillis);
+    if (!/^[A-Za-z0-9_-]{1,128}$/.test(movementId) ||
+        !/^[A-Za-z0-9_-]{1,128}$/.test(productId) ||
+        !Number.isSafeInteger(delta) || delta >= 0 ||
+        !safeInt(balanceAfter) || !Number.isSafeInteger(movementTime) || movementTime <= 0 ||
+        movementByProduct.has(productId)) {
+      throw new functions.https.HttpsError("invalid-argument", "Stock movement ဒေတာ မမှန်ပါ။");
+    }
+    movementByProduct.set(productId, {
+      id: movementId, productId, quantityDeltaMilli: delta,
+      balanceAfterMilli: balanceAfter,
+      reason: String(movement.reason || "").slice(0, 160),
+      createdAtMillis: movementTime
+    });
+  }
+  for (const line of normalizedLines) {
+    const movement = movementByProduct.get(line.productId);
+    if (!movement || movement.quantityDeltaMilli !== -line.quantityMilli) {
+      throw new functions.https.HttpsError("invalid-argument", "Stock movement ပမာဏသည် အရောင်းလိုင်းနှင့် မကိုက်ညီပါ။");
+    }
+  }
+  let normalizedLedger = null;
+  if (ledgerEntry) {
+    const ledgerId = String(ledgerEntry.id || "");
+    if (!/^[A-Za-z0-9_-]{1,128}$/.test(ledgerId) ||
+        !sale.customerId || String(ledgerEntry.customerId || "") !== String(sale.customerId) ||
+        String(ledgerEntry.entryType || "").toUpperCase() !== "DEBIT" ||
+        String(ledgerEntry.currencyCode || "").toUpperCase() !== currency ||
+        Number(ledgerEntry.debitMinor) !== balance || Number(ledgerEntry.creditMinor) !== 0 ||
+        balance <= 0) {
+      throw new functions.https.HttpsError("invalid-argument", "Customer ledger entry သည် အရောင်းလက်ကျန်နှင့် မကိုက်ညီပါ။");
+    }
+    normalizedLedger = {
+      id: ledgerId, customerId: String(ledgerEntry.customerId),
+      entryType: "DEBIT", currencyCode: currency,
+      debitMinor: balance, creditMinor: 0
+    };
+  } else if (balance > 0) {
+    throw new functions.https.HttpsError("invalid-argument", "အကြွေးကျန်အတွက် Customer ledger entry လိုအပ်သည်။");
   }
   const productCollection = db.collection("shops").doc(identity.shopId).collection("pos").doc("products").collection("records");
   const salesCollection = db.collection("shops").doc(identity.shopId).collection("pos").doc("sales").collection("records");
@@ -1758,30 +1814,37 @@ exports.syncNativeSale = functions.https.onCall(async (data, context) => {
         throw new functions.https.HttpsError("permission-denied", "Wholesale/Custom ဈေးနှုန်းကို Owner သို့ Manager သာ သုံးနိုင်သည်။");
       }
       const currentStock = Number(product.stock || 0);
+      const currentStockMilli = Math.round(currentStock * 1000);
       const requiredQty = line.quantityMilli / 1000;
       const nextStock = currentStock - requiredQty;
-      if (!Number.isFinite(currentStock) || currentStock < requiredQty || nextStock < 0) {
-        throw new functions.https.HttpsError("failed-precondition", "Cloud stock မလုံလောက်ပါ။ အရောင်းကို မသိမ်းပါ။");
+      const movement = movementByProduct.get(line.productId);
+      if (!Number.isFinite(currentStock) || !Number.isSafeInteger(currentStockMilli) ||
+          Math.abs(currentStock * 1000 - currentStockMilli) > 0.000001 ||
+          currentStock < requiredQty || nextStock < 0 ||
+          !movement || movement.balanceAfterMilli !== currentStockMilli - line.quantityMilli) {
+        throw new functions.https.HttpsError("failed-precondition", "Cloud stock မလုံလောက်ပါ သို့မဟုတ် Stock movement မကိုက်ညီပါ။ အရောင်းကို မသိမ်းပါ။");
       }
       stockUpdates.push({ ref: snap.ref, stock: nextStock });
     }
+      const createdAtMillis = Number(sale.createdAtMillis);
+    const expectedStatus = balance === 0 ? "PAID" : (tendered === 0 ? "CREDIT" : "PARTIAL");
+    if (!Number.isSafeInteger(createdAtMillis) || createdAtMillis <= 0 ||
+        !String(sale.receiptNumber || "").trim() ||
+        String(sale.status || "").toUpperCase() !== expectedStatus) {
+      throw new functions.https.HttpsError("invalid-argument", "Sale status, receipt number သို့မဟုတ် timestamp မမှန်ပါ။");
+    }
     const saleRecord = {
-      id: saleId, shopId: identity.shopId, receiptNumber: String(sale.receiptNumber || "").slice(0, 100),
+      id: saleId, shopId: identity.shopId, receiptNumber: String(sale.receiptNumber).slice(0, 100),
       currencyCode: currency, subtotalMinor: subtotal, discountMinor: discount, totalMinor: total,
       tenderedMinor: tendered, changeMinor: change, balanceDueMinor: balance,
-      status: String(sale.status || ""), customerId: sale.customerId || null,
-      createdAtMillis: Number(sale.createdAtMillis), createdByUid: context.auth.uid,
+      status: expectedStatus, customerId: sale.customerId || null,
+      createdAtMillis, createdByUid: saleCreatorUid,
       requestFingerprint: String(sale.requestFingerprint), lines: normalizedLines,
-      payments: normalizedPayments, stockMovements: movements.map(m => ({
-        id: String(m.id || ""), productId: String(m.productId || ""),
-        quantityDeltaMilli: Number(m.quantityDeltaMilli), balanceAfterMilli: Number(m.balanceAfterMilli),
-        reason: String(m.reason || "").slice(0, 160), createdAtMillis: Number(m.createdAtMillis || sale.createdAtMillis)
-      })),
-      customerLedgerEntry: ledgerEntry ? {
-        id: String(ledgerEntry.id || ""), customerId: String(ledgerEntry.customerId || ""),
-        entryType: String(ledgerEntry.entryType || ""), currencyCode: currency,
-        debitMinor: Number(ledgerEntry.debitMinor || 0), creditMinor: Number(ledgerEntry.creditMinor || 0)
-      } : null,
+      payments: normalizedPayments, stockMovements: normalizedLines.map(line => {
+        const movement = movementByProduct.get(line.productId);
+        return movement;
+      }),
+      customerLedgerEntry: normalizedLedger,
       syncedAt: admin.firestore.FieldValue.serverTimestamp()
     };
     tx.create(saleRef, saleRecord);
@@ -1789,6 +1852,77 @@ exports.syncNativeSale = functions.https.onCall(async (data, context) => {
       tx.update(update.ref, { stock: update.stock, updatedAtMillis: Date.now() });
     }
     return { ok: true, alreadySynced: false, saleId };
+  });
+});
+
+
+/**
+ * Applies an explicit stock count correction only if the cloud quantity still
+ * equals the quantity the operator originally edited. This prevents stale
+ * offline product edits from restoring stock sold on another device.
+ */
+exports.syncNativeStockAdjustment = functions.https.onCall(async (data, context) => {
+  const identity = await workspaceIdentity(context);
+  await verifyWorkspaceMember(context, identity);
+  if (!["owner", "manager"].includes(identity.role)) {
+    throw new functions.https.HttpsError("permission-denied", "Stock ချိန်ညှိခွင့်ကို Owner သို့ Manager သာ ရရှိသည်။");
+  }
+  const adjustment = data && data.adjustment;
+  if (!adjustment || typeof adjustment !== "object") {
+    throw new functions.https.HttpsError("invalid-argument", "Stock adjustment ဒေတာ မမှန်ပါ။");
+  }
+  const id = String(adjustment.id || "");
+  const shopId = String(adjustment.shopId || "");
+  const productId = String(adjustment.productId || "");
+  const expectedStockMilli = Number(adjustment.expectedStockMilli);
+  const newStockMilli = Number(adjustment.newStockMilli);
+  const createdAtMillis = Number(adjustment.createdAtMillis);
+  if (!/^[A-Za-z0-9_-]{1,128}$/.test(id) ||
+      !/^[A-Za-z0-9_-]{1,128}$/.test(productId) ||
+      shopId !== identity.shopId ||
+      !Number.isSafeInteger(expectedStockMilli) || expectedStockMilli < 0 ||
+      !Number.isSafeInteger(newStockMilli) || newStockMilli < 0 ||
+      !Number.isSafeInteger(createdAtMillis) || createdAtMillis <= 0 ||
+      expectedStockMilli === newStockMilli) {
+    throw new functions.https.HttpsError("invalid-argument", "Stock adjustment အချက်အလက် မမှန်ပါ။");
+  }
+  const shop = db.collection("shops").doc(identity.shopId).collection("pos");
+  const productRef = shop.doc("products").collection("records").doc(productId);
+  const adjustmentRef = shop.doc("stockAdjustments").collection("records").doc(id);
+  return db.runTransaction(async tx => {
+    const prior = await tx.get(adjustmentRef);
+    if (prior.exists) {
+      const old = prior.data() || {};
+      if (old.productId !== productId || old.expectedStockMilli !== expectedStockMilli ||
+          old.newStockMilli !== newStockMilli) {
+        throw new functions.https.HttpsError("already-exists", "Stock adjustment ID ကို အခြားလုပ်ဆောင်မှုတွင် အသုံးပြုပြီးဖြစ်သည်။");
+      }
+      return { ok: true, alreadyApplied: true, adjustmentId: id };
+    }
+    const productSnap = await tx.get(productRef);
+    if (!productSnap.exists) {
+      throw new functions.https.HttpsError("failed-precondition", "Stock ချိန်ညှိမည့် ပစ္စည်းကို Cloud တွင် မတွေ့ပါ။");
+    }
+    const product = productSnap.data() || {};
+    const cloudStock = Number(product.stock || 0);
+    const cloudStockMilli = Math.round(cloudStock * 1000);
+    if (!Number.isFinite(cloudStock) || !Number.isSafeInteger(cloudStockMilli) ||
+        Math.abs(cloudStock * 1000 - cloudStockMilli) > 0.000001 ||
+        cloudStockMilli !== expectedStockMilli) {
+      throw new functions.https.HttpsError("aborted", "Cloud လက်ကျန်စာရင်း ပြောင်းလဲနေသည်။ ပစ္စည်းစာရင်းကို ပြန် Sync လုပ်ပြီးမှ ချိန်ညှိပါ။");
+    }
+    tx.update(productRef, {
+      stock: newStockMilli / 1000,
+      updatedAtMillis: Date.now()
+    });
+    tx.create(adjustmentRef, {
+      id, shopId: identity.shopId, productId,
+      expectedStockMilli, newStockMilli,
+      deltaMilli: newStockMilli - expectedStockMilli,
+      createdAtMillis, createdByUid: context.auth.uid,
+      syncedAt: admin.firestore.FieldValue.serverTimestamp()
+    });
+    return { ok: true, alreadyApplied: false, adjustmentId: id };
   });
 });
 

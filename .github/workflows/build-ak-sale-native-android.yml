@@ -1,7 +1,7 @@
 name: Build AK Sale Native Android Preview
 on:
   push:
-    branches: [fix/ak-sale-free-beta-50]
+    branches: [fix/ak-sale-free-beta-50, feat/native-receipt-core]
     paths:
       - "native/android-app/**"
       - ".github/workflows/build-ak-sale-native-android.yml"
@@ -122,7 +122,17 @@ jobs:
           fi
           echo "Android release keystore SHA-1 matches Firebase Google OAuth."
       - name: Test native Room database and numeric rules
-        run: gradle -p native/android-app testDebugUnitTest
+        run: gradle -p native/android-app testDebugUnitTest --info
+      - name: Upload Android unit test diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ak-sale-native-android-test-diagnostics
+          path: |
+            native/android-app/app/build/reports/tests/testDebugUnitTest/**
+            native/android-app/app/build/test-results/testDebugUnitTest/**
+          if-no-files-found: ignore
+          retention-days: 14
       - name: Build native Android debug APK
         run: gradle -p native/android-app assembleDebug
       - name: Generate SHA-256 checksum

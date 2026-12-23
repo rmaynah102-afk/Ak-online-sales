@@ -55,6 +55,15 @@ jobs:
           node <<'NODE'
           const fs = require('node:fs');
           const html = fs.readFileSync('v2/index.html', 'utf8');
+          const worker = fs.readFileSync('cloudflare/worker.js', 'utf8');
+          const rules = fs.readFileSync('firestore.rules', 'utf8');
+          const staffTests = fs.readFileSync('cloudflare/worker.test.mjs', 'utf8');
+          if (!worker.includes('merchant_code_expired') || !worker.includes('3*24*60*60*1000') ||
+              !worker.includes('staffExpiresAt') || !rules.includes("duration.value(3, 'd')") ||
+              !html.includes('watchMerchantCodeExpiry') || !html.includes('staffExpiry<=new Date()') ||
+              !staffTests.includes('rejects expired or legacy Merchant Codes')) {
+            throw new Error('Three-day Merchant Code expiry must be enforced by Worker, Firestore rules, online/offline app sessions, and regression tests.');
+          }
           const sectionStart = html.indexOf('<section id="tab-staffManagement"');
           const sectionEnd = html.indexOf('</section>', sectionStart);
           const section = sectionStart >= 0 && sectionEnd >= 0 ? html.slice(sectionStart, sectionEnd + 10) : '';

@@ -6,8 +6,8 @@
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#071a34",
-  "theme_color": "#071a34",
+  "background_color": "#080a0e",
+  "theme_color": "#080a0e",
   "lang": "my",
   "icons": [
     {
@@ -16,5 +16,9 @@
       "type": "image/svg+xml",
       "purpose": "any maskable"
     }
+  ],
+  "display_override": [
+    "window-controls-overlay",
+    "standalone"
   ]
 }

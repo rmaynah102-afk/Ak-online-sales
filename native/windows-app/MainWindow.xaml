@@ -14,11 +14,11 @@
                 </Grid>
             </Border>
             <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
-                <TextBlock Text="AK SALE" FontSize="12" FontWeight="Bold"
+                <TextBlock Text="AAK POS" FontSize="12" FontWeight="Bold"
                            Foreground="{ThemeResource AkGoldBrush}" />
-                <TextBlock Text="Professional" FontSize="28" FontWeight="Bold"
+                <TextBlock Text="AAK POS" FontSize="28" FontWeight="Bold"
                            Foreground="{ThemeResource AkNavyBrush}" />
-                <TextBlock Text="HARDWARE &amp; ELECTRICAL · NATIVE WINDOWS PREVIEW"
+                <TextBlock Text="AAK POS"
                            Foreground="{ThemeResource AkNavyBrush}" FontSize="11" />
             </StackPanel>
         </Grid>

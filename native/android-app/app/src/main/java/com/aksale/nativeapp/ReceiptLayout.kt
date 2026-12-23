@@ -98,7 +98,7 @@ object ReceiptLayout {
         if (text.isEmpty()) return listOf("")
         val result = mutableListOf<String>()
         var current = StringBuilder()
-        text.split(Regex("\\\\s+")).forEach { word ->
+        text.split(Regex("\\s+")).forEach { word ->
             if (word.codePointCount(0, word.length) > columns) {
                 if (current.isNotEmpty()) { result += current.toString(); current = StringBuilder() }
                 var chunk = StringBuilder()

@@ -369,7 +369,15 @@ service cloud.firestore {
               && request.resource.data.canPrint is bool)
           || (request.resource.data.status == 'suspended'
               && request.resource.data.revokedAt is timestamp
-              && request.resource.data.canPrint == resource.data.canPrint));
+              && request.resource.data.canPrint == resource.data.canPrint)
+          || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+              && resource.data.status == 'suspended'
+              && request.resource.data.status == 'active'
+              && activeShopLicense(resource.data.shopId)
+              && resource.data.slotId is string
+              && exists(/databases/$(database)/documents/shopStaffSlots/$(resource.data.slotId))
+              && get(/databases/$(database)/documents/shopStaffSlots/$(resource.data.slotId)).data.uid == memberUid
+              && get(/databases/$(database)/documents/shopStaffSlots/$(resource.data.slotId)).data.shopId == resource.data.shopId));
       allow delete: if request.auth != null
         && isPosShopOwner(resource.data.shopId);
     }

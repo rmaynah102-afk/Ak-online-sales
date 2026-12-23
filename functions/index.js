@@ -1652,6 +1652,16 @@ exports.syncNativeSale = functions.https.onCall(async (data, context) => {
       !/^[a-f0-9]{64}$/i.test(String(sale.requestFingerprint || ""))) {
     throw new functions.https.HttpsError("invalid-argument", "Sale ID သို့မဟုတ် Shop ID မမှန်ပါ။");
   }
+  const saleCreatorUid = String(sale.createdByUid || context.auth.uid);
+  if (saleCreatorUid !== context.auth.uid && saleCreatorUid !== identity.shopId) {
+    const creatorMember = await db.collection("shopMembers").doc(saleCreatorUid).get();
+    const creatorData = creatorMember.data() || {};
+    if (!creatorMember.exists || creatorData.shopId !== identity.shopId ||
+        creatorData.status !== "active" ||
+        !["owner", "manager", "cashier", "employee"].includes(String(creatorData.role || ""))) {
+      throw new functions.https.HttpsError("permission-denied", "အရောင်းဖန်တီးသူသည် ဤဆိုင်၏ အသက်ဝင်သောအဖွဲ့ဝင် မဟုတ်ပါ။");
+    }
+  }
   if (lines.length < 1 || lines.length > 300 || payments.length > 30) {
     throw new functions.https.HttpsError("resource-exhausted", "Sale items သို့မဟုတ် payments အရေအတွက် ကန့်သတ်ချက်ကျော်နေသည်။");
   }
@@ -1719,7 +1729,7 @@ exports.syncNativeSale = functions.https.onCall(async (data, context) => {
     return {
       id: paymentId, tenderType: String(payment.tenderType).toUpperCase(),
       amountMinor: amount, reference: String(payment.reference || "").slice(0, 160),
-      createdAtMillis: paymentTime, createdByUid: context.auth.uid
+      createdAtMillis: paymentTime, createdByUid: saleCreatorUid
     };
   });
   const paidSum = normalizedPayments.reduce((sum, p) => sum + p.amountMinor, 0);
@@ -1824,8 +1834,7 @@ exports.syncNativeSale = functions.https.onCall(async (data, context) => {
     const expectedStatus = balance === 0 ? "PAID" : (tendered === 0 ? "CREDIT" : "PARTIAL");
     if (!Number.isSafeInteger(createdAtMillis) || createdAtMillis <= 0 ||
         !String(sale.receiptNumber || "").trim() ||
-        String(sale.status || "").toUpperCase() !== expectedStatus ||
-        (sale.createdByUid && String(sale.createdByUid) !== context.auth.uid)) {
+        String(sale.status || "").toUpperCase() !== expectedStatus) {
       throw new functions.https.HttpsError("invalid-argument", "Sale status, receipt number သို့မဟုတ် timestamp မမှန်ပါ။");
     }
     const saleRecord = {
@@ -1833,7 +1842,7 @@ exports.syncNativeSale = functions.https.onCall(async (data, context) => {
       currencyCode: currency, subtotalMinor: subtotal, discountMinor: discount, totalMinor: total,
       tenderedMinor: tendered, changeMinor: change, balanceDueMinor: balance,
       status: expectedStatus, customerId: sale.customerId || null,
-      createdAtMillis, createdByUid: context.auth.uid,
+      createdAtMillis, createdByUid: saleCreatorUid,
       requestFingerprint: String(sale.requestFingerprint), lines: normalizedLines,
       payments: normalizedPayments, stockMovements: normalizedLines.map(line => {
         const movement = movementByProduct.get(line.productId);

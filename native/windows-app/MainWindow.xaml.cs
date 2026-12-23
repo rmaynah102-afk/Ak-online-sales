@@ -1,11 +1,11 @@
-using Microsoft.UI.Xaml;
 using Microsoft.Web.WebView2.Core;
 using System;
 using System.IO;
+using System.Windows;
 
 namespace AKSale.Native.Windows;
 
-public sealed partial class MainWindow : Window
+public partial class MainWindow : Window
 {
     private const string VirtualHost = "rmaynah102-afk.github.io";
     private const string AppUrl = "https://rmaynah102-afk.github.io/Ak-online-sales/v2/index.html";
@@ -16,7 +16,7 @@ public sealed partial class MainWindow : Window
         InitializeComponent();
     }
 
-    private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
+    private async void Window_Loaded(object sender, RoutedEventArgs e)
     {
         if (_started) return;
         _started = true;
@@ -28,12 +28,18 @@ public sealed partial class MainWindow : Window
             if (!File.Exists(appIndex))
                 throw new FileNotFoundException("Bundled AAK POS web application was not found.", appIndex);
 
-            await PosView.EnsureCoreWebView2Async();
+            var userData = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "AAK POS",
+                "WebView2");
+            Directory.CreateDirectory(userData);
+
+            var environment = await CoreWebView2Environment.CreateAsync(null, userData);
+            await PosView.EnsureCoreWebView2Async(environment);
             var core = PosView.CoreWebView2;
 
-            // Serve the bundled POS under its existing HTTPS origin. This keeps
-            // Firebase OAuth authorized-domain and Cloudflare CORS behavior aligned
-            // with the phone/browser application, without deploying or using paid hosting.
+            // Use the app's existing HTTPS origin so Firebase OAuth and Worker CORS
+            // remain consistent across Android, Windows and browser sessions.
             core.SetVirtualHostNameToFolderMapping(
                 VirtualHost,
                 contentRoot,
@@ -43,6 +49,7 @@ public sealed partial class MainWindow : Window
             core.Settings.AreDefaultContextMenusEnabled = true;
             core.Settings.IsStatusBarEnabled = true;
             core.Settings.IsZoomControlEnabled = true;
+            core.Settings.IsPrintEnabled = true;
 
             core.PermissionRequested += (_, args) =>
             {
@@ -59,7 +66,7 @@ public sealed partial class MainWindow : Window
                 }
                 else
                 {
-                    StatusText.Text = "AAK POS ကို ဖွင့်မရပါ။ Internet နှင့် bundled app ဖိုင်များကို စစ်ဆေးပါ။";
+                    StatusText.Text = "AAK POS ကို ဖွင့်မရပါ။ App ဖိုင်များနှင့် Internet ကို စစ်ဆေးပါ။";
                     LoadingPanel.Visibility = Visibility.Visible;
                 }
             };
@@ -68,7 +75,7 @@ public sealed partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            StatusText.Text = "စနစ်ဖွင့်မရပါ။ Microsoft Edge WebView2 Runtime တပ်ဆင်ထားကြောင်းနှင့် AAK POS ဖိုင်များ ပြည့်စုံကြောင်း စစ်ပါ။\n" + ex.Message;
+            StatusText.Text = "AAK POS မဖွင့်နိုင်ပါ။ Microsoft Edge WebView2 Runtime တပ်ဆင်ထားကြောင်းနှင့် App ဖိုင်များ ပြည့်စုံကြောင်း စစ်ပါ။\n" + ex.Message;
             LoadingPanel.Visibility = Visibility.Visible;
         }
     }

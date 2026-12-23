@@ -476,7 +476,7 @@ async function staffSetStatus(request,origin) {
   const path="projects/"+PROJECT_ID+"/databases/(default)/documents/shopMembers/"+uid;
   const commit=await fetch("https://firestore.googleapis.com/v1/projects/"+PROJECT_ID+"/databases/(default)/documents:commit",{
     method:"POST",headers:{"Authorization":"Bearer "+owner.idToken,"Content-Type":"application/json"},
-    body:JSON.stringify({writes:[{update:{name:path,fields:{status:{stringValue:status}}},updateMask:{fieldPaths:["status"]}}]})
+    body:JSON.stringify({writes:[{update:{name:path,fields:status==="suspended"?{status:{stringValue:status},revokedAt:{timestampValue:new Date().toISOString()}}:{status:{stringValue:status}}},updateMask:{fieldPaths:status==="suspended"?["status","revokedAt"]:["status"]}}]})
   });
   if(!commit.ok){const error=await commit.json().catch(()=>({}));return json({ok:false,error:String(error.error?.message||"staff_status_update_failed").slice(0,180)},400,origin)}
   return json({ok:true,status},200,origin);

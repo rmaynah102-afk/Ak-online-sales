@@ -4,7 +4,16 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 const source = await readFile(new URL("./worker.js", import.meta.url), "utf8");
+const appHtml = await readFile(new URL("../v2/index.html", import.meta.url), "utf8");
 const { default: worker } = await import("data:text/javascript;base64," + Buffer.from(source).toString("base64"));
+
+test("exposes Online Invoice Link from shared POS sales UI on Android and Windows", () => {
+  assert.ok(appHtml.includes('data-online-invoice='));
+  assert.ok(appHtml.includes('async function createOnlineInvoiceLink(saleId)'));
+  assert.ok(appHtml.includes('GATEWAY+"/invoice/create"'));
+  assert.ok(appHtml.includes('Online ဘောင်ချာ Link'));
+  assert.ok(appHtml.includes('ak-sale-backend.painglin102.workers.dev/invoice?token='));
+});
 
 function testIdToken(provider = "google.com") {
   const payload = Buffer.from(JSON.stringify({ firebase: { sign_in_provider: provider } })).toString("base64url");

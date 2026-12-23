@@ -498,6 +498,30 @@ jobs:
       - name: Run Cloudflare Worker authentication and provisioning tests
         run: node --test cloudflare/worker.test.mjs
 
+      - name: Verify AAK POS-only brand assets and page titles
+        run: |
+          node - <<'NODE'
+          const fs = require('fs');
+          const logo = fs.readFileSync('ak-logo.svg', 'utf8');
+          const app = fs.readFileSync('v2/index.html', 'utf8');
+          const company = fs.readFileSync('company/index.html', 'utf8');
+          const worker = fs.readFileSync('cloudflare/worker.js', 'utf8');
+          if (!logo.includes('>AAK</text>') || !logo.includes('>POS</text>') ||
+              logo.includes('>SALE</text>') || logo.includes('SMART SALES')) {
+            throw new Error('Launcher logo must say AAK POS only, without the old SALE tagline.');
+          }
+          if (!app.includes('AAK POS') || !company.includes('AAK POS') ||
+              !worker.includes('<div class="logo">AAK POS</div>')) {
+            throw new Error('AAK POS brand name must be consistent across app, company portal and download page.');
+          }
+          for (const source of [app, company, worker]) {
+            if (/AK POS & WHOLESALE COMPANY|Hardware & Electrical|AK Sale Professional/.test(source)) {
+              throw new Error('Obsolete AK Sale / Hardware & Electrical branding remains.');
+            }
+          }
+          console.log('AAK POS-only logo and page branding verified.');
+          NODE
+
       - name: Verify Galaxy-style POS navigation, search, FOC and committed-sale printing
         run: |
           node <<'NODE'

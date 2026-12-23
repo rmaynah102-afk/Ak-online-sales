@@ -294,6 +294,22 @@ jobs:
           done
           echo "Gradle build still blocked by Maven Central rate limiting after 3 attempts."
           exit 1
+      - name: Verify signed APK signature and package metadata
+        if: steps.signing.outputs.ready == 'true'
+        working-directory: android
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
+          test -x "$APKSIGNER"
+          test -x "$AAPT"
+          "$APKSIGNER" verify --verbose --print-certs "$APK"
+          BADGING="$("$AAPT" dump badging "$APK")"
+          printf '%s\n' "$BADGING" | grep -F "package: name='com.ak.hardware.sales'"
+          printf '%s\n' "$BADGING" | grep -F "versionName='2.1.317'"
+          sha256sum "$APK"
       - name: Upload signed release APK
         if: steps.signing.outputs.ready == 'true'
         uses: actions/upload-artifact@v4

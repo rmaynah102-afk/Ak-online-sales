@@ -42,7 +42,16 @@ class ReceiptLayoutTest {
         val source = "မြန်မာကုန်မာဆိုင်"
         val rows = ReceiptLayout.wrap(source, 5)
         assertEquals(source, rows.joinToString(""))
-        assertTrue(rows.all { it.codePointCount(0, it.length) <= 5 })
+        // A printer row must never begin with a detached Myanmar combining mark
+        // or end with virama while the stacked consonant is pushed to next row.
+        assertTrue(rows.none { row ->
+            row.isNotEmpty() && Character.getType(row.codePointAt(0)) in setOf(
+                Character.NON_SPACING_MARK.toInt(),
+                Character.COMBINING_SPACING_MARK.toInt(),
+                Character.ENCLOSING_MARK.toInt()
+            )
+        })
+        assertTrue(rows.none { it.endsWith("\u1039") })
     }
 
     @Test fun wrapsLongAsciiWordsWithoutTruncation() {

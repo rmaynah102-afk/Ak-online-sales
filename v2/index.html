@@ -981,6 +981,29 @@ $("createMerchantStaffBtn").onclick=async()=>{
  }catch(e){$("merchantStaffStatus").textContent="အကောင့်ဖန်တီးမရပါ: "+friendlyAuthError(e)}
  finally{button.disabled=false}
 };
+async function workerPost(path,payload={}){
+ if(!user)throw Error("ဆိုင်ရှင် Login မရှိပါ။");
+ const idToken=await user.getIdToken(true);
+ const response=await fetch(GATEWAY+path,{method:"POST",headers:{"Authorization":"Bearer "+idToken,"Content-Type":"application/json"},body:JSON.stringify({...payload,apiKey:PROJECT.apiKey})});
+ const data=await response.json().catch(()=>({}));
+ if(!response.ok||data.ok!==true)throw Error(data.error||("Worker request failed: "+response.status));
+ return data;
+}
+async function loadMerchantStaff(){
+ try{
+  const data=await workerPost("/staff/list"),rows=Array.isArray(data.members)?data.members:[];
+  $("merchantStaffRows").innerHTML=rows.map(m=>'<tr><td>'+esc(m.name||"")+'</td><td>ID · '+esc(String(m.uid||"").slice(-6))+'</td><td>'+esc(m.role||"")+'</td><td>'+esc(m.status||"")+'</td><td><button class="danger" data-revoke-merchant-staff="'+esc(m.uid)+'">အကောင့်ပိတ်မည်</button></td></tr>').join("")||'<tr><td colspan="5">ဝန်ထမ်း မရှိသေးပါ</td></tr>';
+  $("merchantStaffRows").querySelectorAll("[data-revoke-merchant-staff]").forEach(button=>button.onclick=async()=>{
+   if(!confirm("ဤဝန်ထမ်းအကောင့်ကို ပိတ်မည်လား? ဝင်ရောက်ခွင့်ကို ပိတ်ပြီး ဝန်ထမ်းနေရာကို ပြန်လွတ်ပေးမည်။"))return;
+   button.disabled=true;
+   try{await workerPost("/staff/revoke",{memberUid:button.dataset.revokeMerchantStaff});await loadMerchantStaff();$("merchantStaffStatus").textContent="ဝန်ထမ်းအကောင့်ကို ပိတ်ပြီးပါပြီ။"}
+   catch(e){$("merchantStaffStatus").textContent="အကောင့်ပိတ်မရပါ: "+friendlyAuthError(e)}
+   finally{button.disabled=false}
+  });
+  $("merchantStaffStatus").textContent="ဝန်ထမ်းစာရင်း "+rows.length+" ဦး · အများဆုံး "+Number(data.maxStaff||3)+" ဦး";
+ }catch(e){$("merchantStaffStatus").textContent="ဝန်ထမ်းစာရင်း ဖတ်မရပါ: "+friendlyAuthError(e)}
+}
+$("refreshMerchantStaffBtn").onclick=loadMerchantStaff;
 const col=name=>db.collection("shops").doc(shopId).collection("pos").doc(name).collection("records");
 async function getRows(name){const ref=col(name),rows=[];let query=ref.limit(500),last=null;while(true){const snap=await (last?query.startAfter(last).get():query.get());rows.push(...snap.docs.map(d=>({id:d.id,...d.data()})));if(snap.size<500)break;last=snap.docs[snap.docs.length-1]}return rows}
 let shopLicenseExpiryInterval=null,shopLicenseUnsub=null,staffMembershipUnsub=null;

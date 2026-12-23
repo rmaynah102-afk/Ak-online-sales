@@ -20,6 +20,11 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -349,7 +354,7 @@ private fun NativeAppRoot(
         }
     }
 
-    MaterialTheme {
+    AkSaleTheme {
         when {
             checkingSession -> Surface(Modifier.fillMaxSize()) {
                 Column(
@@ -437,6 +442,31 @@ private fun NativeAppRoot(
     }
 }
 
+private val AkNavy = Color(0xFF123B63)
+private val AkBlue = Color(0xFF1E5B91)
+private val AkGold = Color(0xFFD6A73A)
+private val AkCanvas = Color(0xFFF2F6FA)
+
+@Composable
+private fun AkSaleTheme(content: @Composable () -> Unit) {
+    MaterialTheme(
+        colorScheme = lightColorScheme(
+            primary = AkBlue,
+            onPrimary = Color.White,
+            secondary = AkGold,
+            onSecondary = AkNavy,
+            background = AkCanvas,
+            onBackground = AkNavy,
+            surface = Color.White,
+            onSurface = AkNavy,
+            surfaceVariant = Color(0xFFE6EDF4),
+            onSurfaceVariant = Color(0xFF43576B),
+            error = Color(0xFFB3261E)
+        ),
+        content = content
+    )
+}
+
 @Composable
 private fun NativeLoginScreen(
     authRepository: NativeAuthRepository,
@@ -454,77 +484,187 @@ private fun NativeLoginScreen(
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(22.dp),
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 28.dp),
             verticalArrangement = Arrangement.Center
         ) {
-            Text("AK Sale Professional", style = MaterialTheme.typography.headlineMedium)
-            Text("Native Android · Sign-in and shop authorization")
-            Spacer(Modifier.height(18.dp))
-            if (!authRepository.setupState.configured) {
-                Text(
-                    authRepository.setupState.message,
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodyMedium
-                )
-                Text(
-                    "ဒီ Preview Build မှာ Firebase App Registration တကယ်ချိတ်ဆက်ထားခြင်းမရှိသေးပါ။ Login အောင်မြင်သလို မပြဘဲ ပိတ်ထားသည်။",
-                    style = MaterialTheme.typography.bodySmall
-                )
-            } else {
-                Text("Google account (Owner / Shop Owner / invited staff)", style = MaterialTheme.typography.titleMedium)
-                Button(
-                    enabled = !busy && authRepository.googleSignInConfigured && activity != null,
-                    onClick = { activity?.let(onGoogleSignIn) },
-                    modifier = Modifier.fillMaxWidth()
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(26.dp),
+                colors = CardDefaults.cardColors(containerColor = Color.White),
+                elevation = CardDefaults.cardElevation(defaultElevation = 5.dp)
+            ) {
+                Column(
+                    Modifier.fillMaxWidth().padding(22.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Text("Continue with Google")
-                }
-                if (!authRepository.googleSignInConfigured) {
+                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier.size(62.dp),
+                            contentAlignment = androidx.compose.ui.Alignment.Center
+                        ) {
+                            Surface(
+                                modifier = Modifier.fillMaxSize(),
+                                shape = CircleShape,
+                                color = AkNavy
+                            ) {}
+                            Text(
+                                "AK",
+                                color = AkGold,
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                        }
+                        Spacer(Modifier.width(14.dp))
+                        Column {
+                            Text(
+                                "AK SALE",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = AkGold,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                "Professional",
+                                style = MaterialTheme.typography.headlineSmall,
+                                color = AkNavy,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                "ကုန်မာနှင့် လျှပ်စစ်ပစ္စည်း အရောင်းစနစ်",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    HorizontalDivider(color = Color(0xFFE4EAF0))
                     Text(
-                        "Google OAuth Web Client ID and Firebase Android SHA certificate setup are required.",
+                        "အကောင့်ဝင်ရန်",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = AkNavy,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        "ဆိုင်ရှင်၊ ပလက်ဖောင်းပိုင်ရှင်နှင့် ဖိတ်ကြားထားသော ဝန်ထမ်းများ",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    if (!authRepository.setupState.configured) {
+                        Text(
+                            authRepository.setupState.message,
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                        Text(
+                            "Firebase ချိတ်ဆက်မှု မပြည့်စုံသေးသောကြောင့် Login ကို လုံခြုံရေးအရ ပိတ်ထားသည်။",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    } else {
+                        Button(
+                            enabled = !busy && authRepository.googleSignInConfigured && activity != null,
+                            onClick = { activity?.let(onGoogleSignIn) },
+                            modifier = Modifier.fillMaxWidth().height(54.dp),
+                            shape = RoundedCornerShape(16.dp)
+                        ) {
+                            Text("Google ဖြင့် ဝင်မည်", fontWeight = FontWeight.Bold)
+                        }
+                        if (!authRepository.googleSignInConfigured) {
+                            Text(
+                                "Google OAuth Web Client ID နှင့် Firebase SHA certificate ကို စစ်ဆေးရန်လိုသည်။",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
+                        if (authRepository.currentUserExists()) {
+                            OutlinedButton(
+                                enabled = !busy,
+                                onClick = onRestoreSession,
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(16.dp)
+                            ) {
+                                Text("သိမ်းထားသော Login ကို ပြန်စစ်မည်")
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                        ) {
+                            HorizontalDivider(Modifier.weight(1f), color = Color(0xFFE4EAF0))
+                            Text("  သို့မဟုတ်  ", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+                            HorizontalDivider(Modifier.weight(1f), color = Color(0xFFE4EAF0))
+                        }
+                        Text(
+                            "ဝန်ထမ်း Merchant Code Login",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = AkNavy,
+                            fontWeight = FontWeight.Bold
+                        )
+                        OutlinedTextField(
+                            value = code,
+                            onValueChange = { code = it.filter { ch -> ch.isLetterOrDigit() && ch.code < 128 }.uppercase().take(12) },
+                            label = { Text("Merchant Code (12 လုံး)") },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            enabled = !busy,
+                            shape = RoundedCornerShape(14.dp)
+                        )
+                        OutlinedTextField(
+                            value = password,
+                            onValueChange = { password = it },
+                            label = { Text("ဝန်ထမ်း Password") },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            enabled = !busy,
+                            visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                            shape = RoundedCornerShape(14.dp)
+                        )
+                        Button(
+                            enabled = !busy && code.length == 12 && code.all { it in '0'..'9' || it in 'A'..'F' } && password.length in 8..128,
+                            onClick = { onMerchantSignIn(code, password) },
+                            modifier = Modifier.fillMaxWidth().height(52.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = AkNavy)
+                        ) {
+                            Text("Merchant Code ဖြင့် ဝင်မည်", fontWeight = FontWeight.Bold)
+                        }
+                    }
+
+                    if (busy) {
+                        LinearProgressIndicator(
+                            Modifier.fillMaxWidth(),
+                            color = AkGold,
+                            trackColor = Color(0xFFE6EDF4)
+                        )
+                    }
+                    if (message.isNotBlank()) {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (message.contains("fail", true) ||
+                                message.contains("error", true) ||
+                                message.contains("No credentials", true) ||
+                                message.contains("မရ", true)
+                            ) Color(0xFFFFF0EF) else Color(0xFFEAF2F8)
+                        ) {
+                            Text(
+                                message,
+                                modifier = Modifier.padding(12.dp),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (message.contains("fail", true) ||
+                                    message.contains("error", true) ||
+                                    message.contains("No credentials", true)
+                                ) MaterialTheme.colorScheme.error else AkNavy
+                            )
+                        }
+                    }
+                    Text(
+                        "AK SALE PROFESSIONAL  •  MMK  •  Offline-first POS",
+                        modifier = Modifier.fillMaxWidth(),
+                        textAlign = TextAlign.Center,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                if (authRepository.currentUserExists()) {
-                    OutlinedButton(
-                        enabled = !busy,
-                        onClick = onRestoreSession,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text("Retry saved session verification")
-                    }
-                }
-                HorizontalDivider(Modifier.padding(vertical = 16.dp))
-                Text("Merchant Code staff login", style = MaterialTheme.typography.titleMedium)
-                OutlinedTextField(
-                    value = code,
-                    onValueChange = { code = it.filter { ch -> ch.isLetterOrDigit() }.uppercase().take(12) },
-                    label = { Text("12-character Merchant Code") },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true
-                )
-                OutlinedTextField(
-                    value = password,
-                    onValueChange = { password = it },
-                    label = { Text("Staff password") },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation()
-                )
-                Button(
-                    enabled = !busy && authRepository.setupState.configured && code.length == 12 && password.length in 8..128,
-                    onClick = { onMerchantSignIn(code, password) },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Sign in with Merchant Code")
-                }
-            }
-            if (busy) {
-                LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 12.dp))
-            }
-            if (message.isNotBlank()) {
-                Text(message, modifier = Modifier.padding(top = 14.dp), style = MaterialTheme.typography.bodySmall)
             }
         }
     }

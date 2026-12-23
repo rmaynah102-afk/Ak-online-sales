@@ -1652,15 +1652,9 @@ exports.syncNativeSale = functions.https.onCall(async (data, context) => {
       !/^[a-f0-9]{64}$/i.test(String(sale.requestFingerprint || ""))) {
     throw new functions.https.HttpsError("invalid-argument", "Sale ID သို့မဟုတ် Shop ID မမှန်ပါ။");
   }
-  const saleCreatorUid = String(sale.createdByUid || context.auth.uid);
-  if (saleCreatorUid !== context.auth.uid && saleCreatorUid !== identity.shopId) {
-    const creatorMember = await db.collection("shopMembers").doc(saleCreatorUid).get();
-    const creatorData = creatorMember.data() || {};
-    if (!creatorMember.exists || creatorData.shopId !== identity.shopId ||
-        creatorData.status !== "active" ||
-        !["owner", "manager", "cashier", "employee"].includes(String(creatorData.role || ""))) {
-      throw new functions.https.HttpsError("permission-denied", "အရောင်းဖန်တီးသူသည် ဤဆိုင်၏ အသက်ဝင်သောအဖွဲ့ဝင် မဟုတ်ပါ။");
-    }
+  const saleCreatorUid = context.auth.uid;
+  if (sale.createdByUid && String(sale.createdByUid) !== context.auth.uid) {
+    throw new functions.https.HttpsError("permission-denied", "အရောင်းဖန်တီးသူ UID သည် လက်ရှိဝင်ထားသောအကောင့်နှင့် မကိုက်ညီပါ။");
   }
   if (lines.length < 1 || lines.length > 300 || payments.length > 30) {
     throw new functions.https.HttpsError("resource-exhausted", "Sale items သို့မဟုတ် payments အရေအတွက် ကန့်သတ်ချက်ကျော်နေသည်။");
@@ -1686,8 +1680,10 @@ exports.syncNativeSale = functions.https.onCall(async (data, context) => {
       throw new functions.https.HttpsError("invalid-argument", "Sale line တစ်ခု၏ ဒေတာ မမှန်ပါ။");
     }
     qtyLineIds.add(productId);
+    const lineCreatedAtMillis = Number(line.createdAtMillis || sale.createdAtMillis);
     const expectedTotal = Math.round(qty * price / 1000);
-    if (!Number.isSafeInteger(expectedTotal) || expectedTotal !== total) {
+    if (!Number.isSafeInteger(lineCreatedAtMillis) || lineCreatedAtMillis <= 0 ||
+        !Number.isSafeInteger(expectedTotal) || expectedTotal !== total) {
       throw new functions.https.HttpsError("invalid-argument", "ပစ္စည်းတန်ဖိုး တွက်ချက်မှု မကိုက်ညီပါ။");
     }
     subtotal += total;
@@ -1697,7 +1693,7 @@ exports.syncNativeSale = functions.https.onCall(async (data, context) => {
       nameSnapshot: String(line.nameSnapshot || "").slice(0, 180),
       unit: String(line.unit || "ခု").slice(0, 30), currencyCode: currency,
       quantityMilli: qty, unitPriceMinor: price, lineTotalMinor: total,
-      priceType: String(line.priceType), createdAtMillis: Number(line.createdAtMillis || sale.createdAtMillis)
+      priceType: String(line.priceType), createdAtMillis: lineCreatedAtMillis
     };
   });
   const discount = Number(sale.discountMinor);

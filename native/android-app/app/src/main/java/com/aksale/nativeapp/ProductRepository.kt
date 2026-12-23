@@ -29,6 +29,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.UUID
 import kotlinx.coroutines.flow.Flow
 import kotlin.math.roundToLong
 
@@ -530,7 +531,7 @@ class NativeAuthRepository(context: Context) {
                             // Cloud stock is authoritative once a product exists. A stale
                             // offline catalog edit must never restore stock already sold by
                             // another device. New products still upload their opening stock.
-                            if (remoteBeforeWrite.exists) upload.remove("stock")
+                            if (remoteBeforeWrite.exists()) upload.remove("stock")
                             productRef.set(upload, SetOptions.merge()).await()
                         }
                         "productCost" -> {

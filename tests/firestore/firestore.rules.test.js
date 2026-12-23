@@ -703,7 +703,7 @@ describe('AK Sale Firestore security baseline', function () {
         cost: 15000, profit: 5000,
       });
       await setDoc(doc(adminDb, 'shops', 'shop-a', 'pos', 'settings', 'records', 'shopProfile'), {
-        staffCostVisible: false, staffStockListVisible: true,
+        staffCostVisible: false, staffStockListVisible: true, currencyLocked: false,
       });
     });
     const cashier = testEnv.authenticatedContext('cashier-a', {

@@ -1,5 +1,5 @@
 /* AAK POS offline app shell. Firestore owns data synchronization; this worker only caches static app files. */
-const CACHE_NAME = "aak-pos-shell-v4";
+const CACHE_NAME = "aak-pos-shell-v5";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -24,7 +24,7 @@ self.addEventListener("install", event => {
   }).then(() => self.skipWaiting()));
 });
 self.addEventListener("activate", event => {
-  event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k.startsWith("ak-sale-shell-") && k !== CACHE_NAME).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => (k.startsWith("ak-sale-shell-") || k.startsWith("aak-pos-shell-")) && k !== CACHE_NAME).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 self.addEventListener("fetch", event => {
   const req = event.request;

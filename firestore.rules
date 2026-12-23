@@ -275,6 +275,7 @@ service cloud.firestore {
         && (collection != 'products' || validProductImageData(request.resource.data))
         && (collection != 'settings'
           || documentId != 'shopProfile'
+          || !('currencyLocked' in resource.data)
           || resource.data.currencyLocked != true
           || (request.resource.data.currencyLocked == true
             && request.resource.data.currencyCode == resource.data.currencyCode))

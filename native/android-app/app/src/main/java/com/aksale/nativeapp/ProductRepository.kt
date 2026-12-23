@@ -654,7 +654,7 @@ class NativeAuthRepository(context: Context) {
     suspend fun syncPendingInventory(
         database: AkSaleDatabase,
         session: NativeShopSession
-    ): Int {
+    ): Pair<Int, Int> {
         val currentUser = requireAuth().currentUser
             ?: throw IllegalStateException("Sign in before syncing sales.")
         require(currentUser.uid == session.uid) { "The signed-in account changed. Sign in again." }

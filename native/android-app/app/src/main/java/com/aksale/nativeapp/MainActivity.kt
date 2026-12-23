@@ -1316,6 +1316,8 @@ private fun NativeReceiptPrintDialog(
     var printerHost by rememberSaveable(result.sale.id) { mutableStateOf("") }
     var printerPort by rememberSaveable(result.sale.id) { mutableStateOf("9100") }
     var bluetoothMac by rememberSaveable(result.sale.id) { mutableStateOf("") }
+    var copies by rememberSaveable(result.sale.id) { mutableStateOf("1") }
+    var cutAfter by rememberSaveable(result.sale.id) { mutableStateOf(false) }
     var receiptShopName by remember(session.shopId) { mutableStateOf(session.shopId) }
     val scope = rememberCoroutineScope()
     LaunchedEffect(session.shopId) {
@@ -1368,8 +1370,15 @@ private fun NativeReceiptPrintDialog(
             return
         }
         try {
-            val sent = EscPosBluetoothPrinter.print(context, bluetoothMac, bitmap)
-            onMessage("Bluetooth printer accepted " + sent + " bytes for " + result.sale.receiptNumber + ".")
+            val copyCount = copies.toIntOrNull()?.takeIf { it in 1..5 }
+                ?: throw IllegalArgumentException("Copies must be between 1 and 5.")
+            var sent = 0
+            repeat(copyCount) {
+                sent += EscPosBluetoothPrinter.print(
+                    context, bluetoothMac, bitmap, cutAfter = cutAfter
+                )
+            }
+            onMessage("Bluetooth printer accepted " + sent + " bytes across " + copyCount + " copies for " + result.sale.receiptNumber + ".")
             onDismiss()
         } catch (error: Exception) {
             onMessage("Bluetooth print failed: " + (error.message ?: error.javaClass.simpleName))
@@ -1456,6 +1465,18 @@ private fun NativeReceiptPrintDialog(
                     "Pair the ESC/POS printer in Android Bluetooth settings first.",
                     style = MaterialTheme.typography.bodySmall
                 )
+                OutlinedTextField(
+                    value = copies,
+                    onValueChange = { copies = it.filter(Char::isDigit).take(1) },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Copies (1–5)") },
+                    singleLine = true,
+                    enabled = !printing
+                )
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Checkbox(checked = cutAfter, onCheckedChange = { cutAfter = it }, enabled = !printing)
+                    Text("Auto-cut after each copy")
+                }
             }
         },
         confirmButton = {
@@ -1477,9 +1498,8 @@ private fun NativeReceiptPrintDialog(
         dismissButton = {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(
-                    enabled = !printing && bluetoothMac.matches(
-                        Regex("(?i)^[0-9A-F]{2}(:[0-9A-F]{2}){5}$")
-                    ),
+                    enabled = !printing && copies.toIntOrNull()?.let { it in 1..5 } == true &&
+                        bluetoothMac.matches(Regex("(?i)^[0-9A-F]{2}(:[0-9A-F]{2}){5}$")),
                     onClick = {
                         printing = true
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
@@ -1492,7 +1512,8 @@ private fun NativeReceiptPrintDialog(
                     }
                 ) { Text("Bluetooth Print") }
                 TextButton(
-                    enabled = !printing && printerHost.isNotBlank() &&
+                    enabled = !printing && copies.toIntOrNull()?.let { it in 1..5 } == true &&
+                        printerHost.isNotBlank() &&
                         (printerPort.toIntOrNull()?.let { it in 1..65535 } == true),
                     onClick = {
                         val port = printerPort.toIntOrNull()
@@ -1510,12 +1531,18 @@ private fun NativeReceiptPrintDialog(
                                 return@launch
                             }
                             try {
-                                val sent = EscPosNetworkPrinter.print(
-                                    host = printerHost,
-                                    bitmap = bitmap,
-                                    port = port
-                                )
-                                onMessage("Wi-Fi printer accepted " + sent + " bytes for " + result.sale.receiptNumber + ".")
+                                val copyCount = copies.toIntOrNull()?.takeIf { it in 1..5 }
+                                    ?: throw IllegalArgumentException("Copies must be between 1 and 5.")
+                                var sent = 0
+                                repeat(copyCount) {
+                                    sent += EscPosNetworkPrinter.print(
+                                        host = printerHost,
+                                        bitmap = bitmap,
+                                        port = port,
+                                        cutAfter = cutAfter
+                                    )
+                                }
+                                onMessage("Wi-Fi printer accepted " + sent + " bytes across " + copyCount + " copies for " + result.sale.receiptNumber + ".")
                                 onDismiss()
                             } catch (error: Exception) {
                                 onMessage("Wi-Fi print failed: " + (error.message ?: error.javaClass.simpleName))

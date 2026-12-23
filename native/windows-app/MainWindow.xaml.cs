@@ -49,7 +49,6 @@ public partial class MainWindow : Window
             core.Settings.AreDefaultContextMenusEnabled = true;
             core.Settings.IsStatusBarEnabled = true;
             core.Settings.IsZoomControlEnabled = true;
-            core.Settings.IsPrintEnabled = true;
 
             core.PermissionRequested += (_, args) =>
             {

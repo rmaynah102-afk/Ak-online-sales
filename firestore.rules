@@ -288,6 +288,8 @@ service cloud.firestore {
           || (request.auth.uid == memberUid
             && resource.data.status == 'active'
             && activeShopLicense(resource.data.shopId))
+          || (request.auth.uid == memberUid
+            && resource.data.merchantStaff == true)
           || (isPosShopOwner(resource.data.shopId)));
       allow create: if (
         request.auth != null

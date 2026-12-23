@@ -8,7 +8,7 @@ on:
       - ".github/workflows/test-ak-sale-2.1.317.yml"
       - ".github/workflows/test-deploy-pos-v2-rules.yml"
   pull_request:
-    branches: [work/company-control-center-v1]
+    branches: [fix/ak-sale-free-beta-50, work/company-control-center-v1]
     paths:
       - "native/android-app/**"
       - ".github/workflows/build-ak-sale-native-android.yml"

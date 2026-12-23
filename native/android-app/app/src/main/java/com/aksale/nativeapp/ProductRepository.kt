@@ -462,15 +462,14 @@ class NativeAuthRepository(context: Context) {
         }
     }
 
-    suspend fun signInWithMerchantCode(code: String, password: String): NativeShopSession {
+    suspend fun signInWithMerchantCode(code: String): NativeShopSession {
         val firebaseAuth = requireAuth()
         val normalizedCode = code.trim().uppercase()
         val email = NativeShopAccessPolicy.merchantEmailForCode(normalizedCode)
             ?: throw IllegalArgumentException("Merchant Code must contain exactly 12 hexadecimal characters.")
-        require(password.length in 8..128) { "Staff password length is invalid." }
 
         return try {
-            val user = firebaseAuth.signInWithEmailAndPassword(email, password).await().user
+            val user = firebaseAuth.signInWithEmailAndPassword(email, normalizedCode).await().user
                 ?: throw IllegalStateException("Firebase did not return a Merchant Code user.")
             verifyMerchantStaffSession(user, normalizedCode)
         } catch (error: Exception) {
@@ -827,16 +826,13 @@ class NativeAuthRepository(context: Context) {
 
     suspend fun provisionMerchantStaff(
         name: String,
-        role: String,
-        password: String
+        role: String
     ): ProvisionedMerchantStaff {
         require(role in setOf("manager", "cashier", "employee")) { "Select a supported staff role." }
         require(name.trim().length in 2..80) { "Staff name must contain 2 to 80 characters." }
-        require(password.length in 8..128) { "Staff password must contain 8 to 128 characters." }
         val response = workerPost("/staff/provision", JSONObject()
             .put("name", name.trim())
-            .put("role", role)
-            .put("password", password))
+            .put("role", role))
         return ProvisionedMerchantStaff(
             uid = response.getString("uid"),
             code = response.getString("code"),

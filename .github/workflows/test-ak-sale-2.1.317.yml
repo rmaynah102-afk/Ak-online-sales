@@ -486,6 +486,32 @@ jobs:
           }
           console.log('Professional theme, shop logo permissions, cloud-saved receipt settings, sales/refund printing, audit reconciliation and safe backup/restore checks passed.');
           NODE
+      - name: Verify Microsoft Windows desktop shell and black-gold theme
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const project = fs.readFileSync('native/windows-app/AKSale.Native.Windows.csproj', 'utf8');
+          const app = fs.readFileSync('native/windows-app/App.xaml', 'utf8');
+          const window = fs.readFileSync('native/windows-app/MainWindow.xaml', 'utf8');
+          const code = fs.readFileSync('native/windows-app/MainWindow.xaml.cs', 'utf8');
+          const installer = fs.readFileSync('native/windows-app/installer/AAKPOS.iss', 'utf8');
+          for (const token of ['<TargetFramework>net10.0-windows</TargetFramework>', '<UseWPF>true</UseWPF>', 'Microsoft.Web.WebView2', '../../v2/**/*']) {
+            if (!project.includes(token)) throw new Error('Windows .NET/WebView2 project setting missing: ' + token);
+          }
+          for (const token of ['Title="AAK POS"', 'WindowState="Maximized"', 'MinWidth="1100"', 'Background="#080A0E"', 'Foreground="#E0B94F"']) {
+            if (!window.includes(token)) throw new Error('Windows shell layout/theme contract missing: ' + token);
+          }
+          for (const token of ['SetVirtualHostNameToFolderMapping', 'CoreWebView2HostResourceAccessKind.Allow', 'AreDevToolsEnabled = false', 'PosView.Source = new Uri(AppUrl)', 'AAK POS']) {
+            if (!code.includes(token)) throw new Error('Windows WebView2 security/load integration missing: ' + token);
+          }
+          for (const token of ['Color="#080A0E"', 'Color="#E0B94F"']) {
+            if (!app.includes(token)) throw new Error('Windows native resource theme missing: ' + token);
+          }
+          for (const token of ['AppName="AAK POS"', 'OutputBaseFilename=AAK-POS-Windows-Setup', 'PrivilegesRequired=lowest']) {
+            if (!installer.includes(token)) throw new Error('Per-user Windows installer contract missing: ' + token);
+          }
+          console.log('Microsoft .NET 10 WPF, WebView2, bundled POS origin mapping, locked developer tools, black-gold theme and per-user installer checks passed.');
+          NODE
       - name: Install isolated Firestore test dependencies
         run: npm --prefix tests/firestore install
       - name: Run Firestore Security Rules emulator tests

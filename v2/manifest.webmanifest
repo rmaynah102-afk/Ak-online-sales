@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "AK Sale Professional",
-  "short_name": "AK Sale",
-  "description": "AK Sale POS for hardware and electrical shops",
+  "name": "AAK POS",
+  "short_name": "AAK POS",
+  "description": "AAK POS",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

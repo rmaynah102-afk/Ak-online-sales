@@ -34,15 +34,27 @@ jobs:
       - name: Install bundled POS dependencies
         run: npm install --no-audit --no-fund
 
-      - name: Bundle local barcode scanner for offline use
+      - name: Bundle local scanner, Firebase SDK, QR and spreadsheet libraries
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          $source = "node_modules/@zxing/library/umd/index.min.js"
-          if (-not (Test-Path $source)) { throw "ZXing browser bundle was not installed: $source" }
-          New-Item -ItemType Directory -Force -Path "v2/vendor" | Out-Null
-          Copy-Item $source "v2/vendor/zxing.min.js" -Force
-          if (-not (Test-Path "v2/vendor/xlsx.full.min.js")) { throw "Bundled spreadsheet engine is missing." }
+          $vendor = "v2/vendor"
+          New-Item -ItemType Directory -Force -Path $vendor | Out-Null
+          $zxing = "node_modules/@zxing/library/umd/index.min.js"
+          if (-not (Test-Path $zxing)) { throw "ZXing browser bundle was not installed: $zxing" }
+          Copy-Item $zxing "$vendor/zxing.min.js" -Force
+          $firebaseBase = "https://www.gstatic.com/firebasejs/10.12.2"
+          foreach ($name in @("firebase-app-compat.js", "firebase-auth-compat.js", "firebase-firestore-compat.js")) {
+            & curl.exe -fsSL "$firebaseBase/$name" -o "$vendor/$name"
+            if ($LASTEXITCODE -ne 0 -or -not (Test-Path "$vendor/$name")) { throw "Firebase SDK download failed: $name" }
+          }
+          & curl.exe -fsSL "https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" -o "$vendor/qrcode.min.js"
+          if ($LASTEXITCODE -ne 0) { throw "QR library download failed." }
+          & curl.exe -fsSL "https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js" -o "$vendor/xlsx.full.min.js"
+          if ($LASTEXITCODE -ne 0) { throw "Spreadsheet library download failed." }
+          foreach ($name in @("zxing.min.js", "firebase-app-compat.js", "firebase-auth-compat.js", "firebase-firestore-compat.js", "qrcode.min.js", "xlsx.full.min.js")) {
+            if (-not (Test-Path "$vendor/$name") -or (Get-Item "$vendor/$name").Length -lt 1000) { throw "Required local POS library is missing or incomplete: $name" }
+          }
           if (-not (Test-Path "v2/firebase-config.js")) { throw "Firebase public client config is missing." }
 
       - name: Restore AAK POS Windows desktop

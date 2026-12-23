@@ -1,18 +1,18 @@
 package com.aksale.nativeapp
 
-import android.app.Application
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [35])
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 class ReceiptPdfExporterTest {
     @Test fun exportsNonEmptyPdfWithValidHeader() {
-        val app = RuntimeEnvironment.getApplication()
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
         val data = ReceiptData(
             shopName = "AK Hardware",
             receiptNumber = "PDF-TEST-01",
@@ -39,7 +39,7 @@ class ReceiptPdfExporterTest {
 
     @Test(expected = IllegalArgumentException::class)
     fun rejectsPdfPathTraversal() {
-        val app = RuntimeEnvironment.getApplication()
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
         val data = ReceiptData(
             shopName = "AK",
             receiptNumber = "X",

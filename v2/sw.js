@@ -1,5 +1,5 @@
-/* AK Sale offline app shell. Firestore owns data synchronization; this worker only caches static app files. */
-const CACHE_NAME = "ak-sale-shell-v3";
+/* AAK POS offline app shell. Firestore owns data synchronization; this worker only caches static app files. */
+const CACHE_NAME = "aak-pos-shell-v4";
 const APP_SHELL = [
   "./",
   "./index.html",

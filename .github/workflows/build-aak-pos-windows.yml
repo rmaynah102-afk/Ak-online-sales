@@ -1,0 +1,89 @@
+name: Build AAK POS Windows Desktop
+on:
+  push:
+    branches: [feat/aak-pos-317-full-system]
+    paths:
+      - "native/windows-app/**"
+      - "v2/**"
+      - "package.json"
+      - ".github/workflows/build-aak-pos-windows.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aak-pos-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows-desktop:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install bundled POS dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Bundle local barcode scanner for offline use
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $source = "node_modules/@zxing/library/umd/index.min.js"
+          if (-not (Test-Path $source)) { throw "ZXing browser bundle was not installed: $source" }
+          New-Item -ItemType Directory -Force -Path "v2/vendor" | Out-Null
+          Copy-Item $source "v2/vendor/zxing.min.js" -Force
+          if (-not (Test-Path "v2/vendor/xlsx.full.min.js")) { throw "Bundled spreadsheet engine is missing." }
+          if (-not (Test-Path "v2/firebase-config.js")) { throw "Firebase public client config is missing." }
+
+      - name: Restore AAK POS Windows desktop
+        run: dotnet restore native/windows-app/AKSale.Native.Windows.csproj
+
+      - name: Build AAK POS Windows desktop
+        run: dotnet build native/windows-app/AKSale.Native.Windows.csproj -c Release -p:Platform=x64 --no-restore
+
+      - name: Publish self-contained Windows x64 desktop
+        run: dotnet publish native/windows-app/AKSale.Native.Windows.csproj -c Release -r win-x64 --self-contained true -p:Platform=x64 -p:WindowsPackageType=None -p:WindowsAppSDKSelfContained=true -o native/windows-app/publish
+
+      - name: Build per-user AAK POS installer
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          choco install innosetup --no-progress -y
+          $compiler = (Get-Command ISCC.exe -ErrorAction SilentlyContinue).Source
+          if (-not $compiler) {
+            $candidate = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+            if (Test-Path $candidate) { $compiler = $candidate }
+          }
+          if (-not $compiler) { throw "Inno Setup compiler was not found." }
+          & $compiler "native/windows-app/installer/AAKPOS.iss"
+          if ($LASTEXITCODE -ne 0) { throw "AAK POS Windows installer build failed." }
+
+      - name: Generate SHA-256 checksums and archive
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          Get-ChildItem native/windows-app/publish -File -Recurse |
+            Get-FileHash -Algorithm SHA256 |
+            ForEach-Object { "$($_.Hash.ToLower())  $($_.Path)" } |
+            Set-Content native/windows-app/publish/SHA256SUMS.txt
+          Compress-Archive -Path native/windows-app/publish -DestinationPath native/windows-app/AAK-POS-Windows-Desktop.zip -Force
+          Write-Host "::notice::Windows binaries and installer are unsigned unless a code-signing certificate is configured."
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AAK-POS-Windows-Desktop-2.1.317
+          path: |
+            native/windows-app/publish/**
+            native/windows-app/AAK-POS-Windows-Desktop.zip
+          if-no-files-found: error
+          retention-days: 30

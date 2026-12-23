@@ -423,12 +423,12 @@ private fun NativeAppRoot(
                         }
                     }
                 },
-                onMerchantSignIn = { code, password ->
+                onMerchantSignIn = { code ->
                     scope.launch {
                         signingIn = true
-                        authMessage = "Checking Merchant Code, password and staff permission…"
+                        authMessage = "Checking Merchant Code and staff permission…"
                         try {
-                            session = authRepository.signInWithMerchantCode(code, password)
+                            session = authRepository.signInWithMerchantCode(code)
                             authMessage = "Verified Merchant Code staff access."
                         } catch (error: Exception) {
                             authMessage = error.message ?: "Merchant Code sign-in failed."
@@ -474,10 +474,9 @@ private fun NativeLoginScreen(
     busy: Boolean,
     onRestoreSession: () -> Unit,
     onGoogleSignIn: (Activity) -> Unit,
-    onMerchantSignIn: (String, String) -> Unit
+    onMerchantSignIn: (String) -> Unit
 ) {
     var code by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
     var message by remember(initialMessage) { mutableStateOf(initialMessage) }
     val context = LocalContext.current
     val activity = context as? Activity
@@ -608,18 +607,8 @@ private fun NativeLoginScreen(
                             enabled = !busy,
                             shape = RoundedCornerShape(14.dp)
                         )
-                        OutlinedTextField(
-                            value = password,
-                            onValueChange = { password = it },
-                            label = { Text("ဝန်ထမ်း Password") },
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true,
-                            enabled = !busy,
-                            visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
-                            shape = RoundedCornerShape(14.dp)
-                        )
                         Button(
-                            enabled = !busy && code.length == 12 && code.all { it in '0'..'9' || it in 'A'..'F' } && password.length in 8..128,
+                            enabled = !busy && code.length == 12 && code.all { it in '0'..'9' || it in 'A'..'F' },
                             onClick = { onMerchantSignIn(code, password) },
                             modifier = Modifier.fillMaxWidth().height(52.dp),
                             shape = RoundedCornerShape(14.dp),
@@ -1163,7 +1152,7 @@ private fun NativeStaffManagerDialog(
                 verticalArrangement = Arrangement.spacedBy(9.dp)
             ) {
                 Text("ဝန်ထမ်းအကောင့်စီမံရန်", style = MaterialTheme.typography.titleLarge)
-                Text("Merchant Code + Password · အများဆုံး ၃ ဦး · Manager / Cashier / Employee")
+                Text("Merchant Code သာဖြင့် ဝင်မည် · အများဆုံး ၃ ဦး · Manager / Cashier / Employee")
                 if (newCode != null) {
                     ElevatedCard(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1171,7 +1160,7 @@ private fun NativeStaffManagerDialog(
                             SelectionContainer {
                                 Text(newCode!!, style = MaterialTheme.typography.headlineSmall)
                             }
-                            Text("ဒီ Code နဲ့ Password ကို ဝန်ထမ်းထံ လုံခြုံစွာ ပေးပါ။ App ထဲမှာ ပြန်သိမ်းမထားပါ။", style = MaterialTheme.typography.bodySmall)
+                            Text("ဤ Merchant Code သည် ဝင်ရောက်ခွင့်လျှို့ဝှက်ကုဒ်ဖြစ်သည်။ သက်ဆိုင်သူထံသာ ပေးပါ။", style = MaterialTheme.typography.bodySmall)
                             TextButton(onClick = { newCode = null }) { Text("Code ကို ဖျောက်ရန်") }
                         }
                     }
@@ -1203,25 +1192,16 @@ private fun NativeStaffManagerDialog(
                         }
                     }
                 }
-                OutlinedTextField(
-                    value = password,
-                    onValueChange = { password = it },
-                    label = { Text("ဝန်ထမ်း Login Password (8–128 characters)") },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation()
-                )
                 Button(
-                    enabled = !busy && name.trim().length >= 2 && password.length in 8..128,
+                    enabled = !busy && name.trim().length >= 2,
                     onClick = {
                         scope.launch {
                             busy = true
                             newCode = null
                             try {
-                                val created = authRepository.provisionMerchantStaff(name, role, password)
+                                val created = authRepository.provisionMerchantStaff(name, role)
                                 newCode = created.code
                                 name = ""
-                                password = ""
                                 message = "အကောင့်ဖွင့်ပြီးပါပြီ။ Code ကို အခုတစ်ကြိမ်သာ ပြထားသည်။"
                                 members = authRepository.listMerchantStaff()
                             } catch (error: Exception) {

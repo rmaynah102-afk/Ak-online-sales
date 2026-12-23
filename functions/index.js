@@ -2455,6 +2455,55 @@ exports.publishShopMemberRealtimeRevision = functions.firestore
 
 // Edit only non-identity shop profile fields from the Platform Owner APK.
 // Primary Gmail / UID / custom claims are immutable here to protect Google login.
+
+
+// Owner-only account deletion is a reversible-data-safe archive: disable login and
+// revoke the license while retaining the tenant's business records for audit/recovery.
+exports.deleteCompanyShopAccount = functions.https.onCall(async (data, context) => {
+  const actor = requireAdmin(context);
+  const uid = String(data.uid || "").trim();
+  if (!uid || uid.length > 128 || uid === context.auth.uid) {
+    throw new functions.https.HttpsError("invalid-argument", "ဖျက်မည့်ဆိုင်အကောင့် ID မမှန်ပါ။");
+  }
+  const account = await admin.auth().getUser(uid);
+  if (String(account.email || "").trim().toLowerCase() === OWNER_EMAIL || account.customClaims?.platformAdmin === true) {
+    throw new functions.https.HttpsError("permission-denied", "Platform Owner အကောင့်ကို ဖျက်၍မရပါ။");
+  }
+  const licenseRef = db.collection("licenses").doc(uid);
+  const capacityRef = db.collection("platformMeta").doc("shopCapacity");
+  let previousStatus = "unknown";
+  await db.runTransaction(async tx => {
+    const [licenseSnap, activeSnap] = await Promise.all([
+      tx.get(licenseRef), tx.get(db.collection("licenses").where("status", "==", "active"))
+    ]);
+    if (!licenseSnap.exists) throw new functions.https.HttpsError("not-found", "ဆိုင် License မတွေ့ပါ။");
+    const current = licenseSnap.data() || {};
+    previousStatus = String(current.status || "unknown");
+    if (previousStatus === "deleted") return;
+    const now = Date.now();
+    const activeCount = activeSnap.docs.filter(doc => {
+      if (doc.id === uid) return false;
+      const item = doc.data() || {};
+      return item.expiresAt && typeof item.expiresAt.toMillis === "function" && item.expiresAt.toMillis() > now;
+    }).length;
+    tx.update(licenseRef, {
+      status: "deleted", deletedAt: admin.firestore.FieldValue.serverTimestamp(),
+      deletedBy: actor, previousStatus, updatedAt: admin.firestore.FieldValue.serverTimestamp()
+    });
+    tx.set(capacityRef, {
+      activeShopCount: activeCount, limit: MAX_ACTIVE_SHOPS,
+      updatedAt: admin.firestore.FieldValue.serverTimestamp(), lastDeletedUid: uid
+    }, { merge: true });
+  });
+  await admin.auth().updateUser(uid, { disabled: true });
+  await db.collection("platformAuditLogs").add({
+    action: "company_shop_account_deleted", targetUid: uid, targetEmail: account.email || "",
+    previousStatus, actor, businessDataRetained: true,
+    createdAt: admin.firestore.FieldValue.serverTimestamp()
+  });
+  return { ok: true, uid, status: "deleted", businessDataRetained: true };
+});
+
 exports.updateShopAccountProfile = functions.https.onCall(async (data, context) => {
   const actor = requireAdmin(context);
   const uid = String(data.uid || "").trim();

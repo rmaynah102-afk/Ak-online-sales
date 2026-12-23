@@ -782,12 +782,38 @@ async function workerStaffPost(path,payload={},authUser=user){
  if(!response.ok||data.ok!==true)throw Error(String(data.error||"Worker request failed")+" ("+response.status+")");
  return data;
 }
+async function merchantCodeSha256(code){
+ const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(String(code||"").toUpperCase()));
+ return Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");
+}
 async function verifyMerchantCodeStaff(authUser){
- const email=String(authUser?.email||"").trim().toLowerCase(),match=email.match(/^staff\\.([a-f0-9]{12})@akstaff\\.app$/);
+ const email=String(authUser?.email||"").trim().toLowerCase(),match=email.match(/^staff\.([a-f0-9]{12})@akstaff\.app$/);
  if(!match)throw Error("Merchant Code account ပုံစံ မမှန်ပါ။");
- const result=await workerStaffPost("/staff/verify-login",{code:match[1].toUpperCase()},authUser);
- if(result.uid!==authUser.uid||result.email!==email||!result.shopId||!["manager","cashier","employee"].includes(result.role))throw Error("Merchant Code အကောင့်အတည်ပြုချက် မကိုက်ညီပါ။");
- return result;
+ const code=match[1].toUpperCase(),verifyKey="aak_staff_last_verified_"+authUser.uid;
+ try{
+  const result=await workerStaffPost("/staff/verify-login",{code},authUser);
+  if(result.uid!==authUser.uid||result.email!==email||!result.shopId||!["manager","cashier","employee"].includes(result.role))throw Error("Merchant Code အကောင့်အတည်ပြုချက် မကိုက်ညီပါ။");
+  try{
+   await db.collection("shopMembers").doc(authUser.uid).get({source:"server"});
+   await db.collection("licenses").doc(result.shopId).get({source:"server"});
+   localStorage.setItem(verifyKey,String(Date.now()));
+  }catch(cacheError){console.warn("Merchant Code offline cache could not refresh:",cacheError?.code||cacheError?.message||cacheError)}
+  return result;
+ }catch(error){
+  const networkUnavailable=navigator.onLine===false||error instanceof TypeError||/\(503\)/.test(String(error?.message||""));
+  if(!networkUnavailable)throw error;
+  const lastVerified=Number(localStorage.getItem(verifyKey)||0),offlineGraceMs=7*24*60*60*1000;
+  if(!lastVerified||Date.now()-lastVerified>offlineGraceMs)throw Error("Offline Merchant Code အတည်ပြုသက်တမ်းကုန်နေပါသည်။ အင်တာနက်ချိတ်ပြီး တစ်ကြိမ် Verify လုပ်ပါ။");
+  const memberSnap=await db.collection("shopMembers").doc(authUser.uid).get({source:"cache"});
+  const member=memberSnap.data()||{};
+  if(!memberSnap.exists||member.merchantStaff!==true||member.status!=="active"||String(member.email||"").trim().toLowerCase()!==email||!["manager","cashier","employee"].includes(member.role)||member.merchantCodeHash!==await merchantCodeSha256(code)){
+   throw Error("Offline Merchant Code အကောင့် Cache မမှန်ပါ သို့မဟုတ် ပိတ်ထားသည်။ အင်တာနက်ချိတ်ပြီး ပြန်စစ်ပါ။");
+  }
+  const licenseSnap=await db.collection("licenses").doc(String(member.shopId||"")).get({source:"cache"});
+  const license=licenseSnap.data()||{},expiry=license.expiresAt?.toDate?.();
+  if(!licenseSnap.exists||license.status!=="active"||!expiry||expiry<=new Date())throw Error("Offline ဆိုင် License သက်တမ်းမရှိတော့ပါ။ အင်တာနက်ချိတ်ပြီး ဆိုင်ရှင်ထံ ဆက်သွယ်ပါ။");
+  return {uid:authUser.uid,email,shopId:member.shopId,role:member.role,name:member.name||"",canPrint:member.canPrint===true,licenseExpiresAt:expiry.toISOString(),offline:true};
+ }
 }
 $("googleLoginBtn").onclick=()=>googleSignIn($("googleLoginBtn"));
 $("merchantCodeLoginBtn").onclick=()=>merchantCodeLogin($("merchantCodeLoginBtn"));

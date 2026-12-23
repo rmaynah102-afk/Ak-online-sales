@@ -6,6 +6,7 @@ on:
       - "native/windows-app/**"
       - "v2/**"
       - "package.json"
+      - ".github/workflows/test-ak-sale-2.1.317.yml"
       - ".github/workflows/build-aak-pos-windows.yml"
   workflow_dispatch:
 

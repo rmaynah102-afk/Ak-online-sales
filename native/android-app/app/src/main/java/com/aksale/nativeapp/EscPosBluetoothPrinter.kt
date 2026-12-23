@@ -9,6 +9,10 @@ import android.graphics.Bitmap
 import android.os.Build
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 import java.io.IOException
 import java.util.UUID
 
@@ -45,7 +49,7 @@ object EscPosBluetoothPrinter {
             val device = adapter.getRemoteDevice(macAddress.uppercase())
             val socket = device.createRfcommSocketToServiceRecord(SPP_UUID)
             try {
-                socket.connect()
+                connectWithTimeout(socket, connectTimeoutMs)
                 socket.outputStream.use { output ->
                     output.write(payload)
                     output.flush()
@@ -55,5 +59,29 @@ object EscPosBluetoothPrinter {
             }
             payload.size
         }
+
+    private suspend fun connectWithTimeout(
+        socket: android.bluetooth.BluetoothSocket,
+        timeoutMs: Int
+    ) = withTimeout(timeoutMs.toLong()) {
+        suspendCancellableCoroutine<Unit> { continuation ->
+            val worker = Thread {
+                try {
+                    socket.connect()
+                    if (continuation.isActive) continuation.resume(Unit)
+                } catch (error: Exception) {
+                    if (continuation.isActive) continuation.resumeWithException(error)
+                }
+            }.apply {
+                name = "ak-sale-bluetooth-connect"
+                isDaemon = true
+                start()
+            }
+            continuation.invokeOnCancellation {
+                try { socket.close() } catch (_: IOException) { }
+                worker.interrupt()
+            }
+        }
+    }
     }
 }

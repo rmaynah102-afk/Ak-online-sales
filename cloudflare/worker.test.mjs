@@ -4,12 +4,72 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 const source = await readFile(new URL("./worker.js", import.meta.url), "utf8");
-const { default: worker } = await import("data:text/javascript;base64," + Buffer.from(source).toString("base64"));
+const { default: worker, firestoreBeginTransaction, firestoreReadInTransaction, firestoreCommitTransaction, firestoreRollbackTransaction } = await import("data:text/javascript;base64," + Buffer.from(source).toString("base64"));
 
 function testIdToken(provider = "google.com") {
   const payload = Buffer.from(JSON.stringify({ firebase: { sign_in_provider: provider } })).toString("base64url");
   return "header." + payload + ".signature";
 }
+
+
+test("uses Firebase ID token for Spark Firestore transaction begin, read and commit", async () => {
+  const originalFetch = globalThis.fetch;
+  const calls = [];
+  const idToken = "firebase-user-id-token";
+  const transaction = "opaque-transaction-token";
+  globalThis.fetch = async (url, options = {}) => {
+    calls.push({ url: String(url), options });
+    if (String(url).endsWith(":beginTransaction")) return new Response(JSON.stringify({ transaction }), { status: 200 });
+    if (String(url).includes("/shops/shop-a/pos/products/records/p1?transaction=")) {
+      return new Response(JSON.stringify({ name: "p1", fields: { stock: { integerValue: "5" } } }), { status: 200 });
+    }
+    if (String(url).endsWith(":commit")) return new Response(JSON.stringify({ writeResults: [{}] }), { status: 200 });
+    throw new Error("Unexpected Firestore request: " + url);
+  };
+  try {
+    const tx = await firestoreBeginTransaction(idToken);
+    assert.equal(tx, transaction);
+    const read = await firestoreReadInTransaction("shops/shop-a/pos/products/records/p1", idToken, tx);
+    assert.equal(read.exists, true);
+    assert.equal(read.data.fields.stock.integerValue, "5");
+    const writes = [{ update: {
+      name: "projects/ak-onlin-sales/databases/(default)/documents/shops/shop-a/pos/products/records/p1",
+      fields: { stock: { integerValue: "4" } }
+    } }];
+    const committed = await firestoreCommitTransaction(idToken, tx, writes);
+    assert.equal(committed.writeResults.length, 1);
+    assert.equal(calls.length, 3);
+    for (const call of calls) {
+      assert.equal(new Headers(call.options.headers).get("Authorization"), "Bearer " + idToken);
+    }
+    assert.deepEqual(JSON.parse(calls[0].options.body), { options: { readWrite: {} } });
+    assert.equal(new URL(calls[1].url).searchParams.get("transaction"), transaction);
+    assert.deepEqual(JSON.parse(calls[2].options.body), { transaction, writes });
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test("rejects malformed Spark transaction arguments before network access", async () => {
+  const originalFetch = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = async () => { calls++; throw new Error("No request expected"); };
+  try {
+    await assert.rejects(() => firestoreBeginTransaction(""), /valid Firebase ID token/);
+    await assert.rejects(() => firestoreReadInTransaction("../licenses/shop-a", "valid-token", "tx"), /path or transaction ID/);
+    await assert.rejects(() => firestoreCommitTransaction("valid-token", "tx", []), /commit payload/);
+    await firestoreRollbackTransaction("valid-token", "");
+    assert.equal(calls, 0);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test("treats a missing transaction document as a normal not-found result", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify({ error: { status: "NOT_FOUND" } }), { status: 404 });
+  try {
+    const result = await firestoreReadInTransaction("shops/shop-a/pos/products/records/missing", "valid-token", "tx");
+    assert.equal(result.exists, false);
+    assert.equal(result.status, 404);
+  } finally { globalThis.fetch = originalFetch; }
+});
 
 test("disables legacy password-based shop-owner provisioning", async () => {
   const originalFetch = globalThis.fetch;

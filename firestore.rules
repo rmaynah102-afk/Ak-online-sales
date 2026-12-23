@@ -124,7 +124,6 @@ service cloud.firestore {
         || (collection == 'settings' && hasShopMemberRole(shopId, ['manager','cashier','employee']))
         || (collection == 'expenses' && hasShopMemberRole(shopId, ['manager']))
         || (collection == 'adCampaigns' && hasShopMemberRole(shopId, ['manager']))
-        || (collection in ['productCosts','saleCosts'] && (hasShopMemberRole(shopId, ['manager']) || staffCanViewCosts(shopId)))
         || (collection in ['stocktakes','stockMovements','refunds','cashClosings','auditLogs','supportReports'] && hasShopMemberRole(shopId, ['manager']));
     }
 
@@ -271,6 +270,19 @@ service cloud.firestore {
         && ((collection != 'products' && collection != 'sales')
           || posRecordHasNoCostFields(request.resource.data));
       allow delete: if canDeletePosCollection(shopId, collection);
+    }
+
+    // Cost collections are isolated from shopProfile rule evaluation to avoid recursive get().
+    match /shops/{shopId}/pos/productCosts/records/{documentId} {
+      allow read: if isPosShopOwner(shopId)
+        || hasShopMemberRole(shopId, ['manager'])
+        || staffCanViewCosts(shopId);
+    }
+
+    match /shops/{shopId}/pos/saleCosts/records/{documentId} {
+      allow read: if isPosShopOwner(shopId)
+        || hasShopMemberRole(shopId, ['manager'])
+        || staffCanViewCosts(shopId);
     }
 
     // Client can subscribe to revision metadata only. All workspace records are read/written

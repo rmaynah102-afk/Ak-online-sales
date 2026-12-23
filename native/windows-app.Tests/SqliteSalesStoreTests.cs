@@ -126,7 +126,8 @@ public sealed class SqliteSalesStoreTests : IAsyncLifetime
         Assert.Equal("DEBIT", result.CustomerLedgerEntry.EntryType);
         Assert.Equal(60, result.CustomerLedgerEntry.DebitMinor);
         Assert.Equal(0, result.CustomerLedgerEntry.CreditMinor);
-        Assert.Equal(5, (await _products.PendingOutboxAsync("shop-a")).Count);
+        // One product-create operation was already pending before checkout; the sale adds five atomic operations.
+        Assert.Equal(6, (await _products.PendingOutboxAsync("shop-a")).Count);
     }
 
     [Fact]

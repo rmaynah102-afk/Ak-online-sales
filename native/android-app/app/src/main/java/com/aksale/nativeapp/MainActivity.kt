@@ -1117,7 +1117,6 @@ private fun NativeStaffManagerDialog(
     var busy by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf("") }
     var role by remember { mutableStateOf("cashier") }
-    var password by remember { mutableStateOf("") }
     var roleMenu by remember { mutableStateOf(false) }
     var newCode by remember { mutableStateOf<String?>(null) }
     var message by remember { mutableStateOf("ဝန်ထမ်းအများဆုံး ၃ ဦး၊ Role တစ်မျိုးစီတစ်ဦးသာ။") }

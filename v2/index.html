@@ -66,7 +66,7 @@ th{background:linear-gradient(180deg,#e8edf2,#cbd5df);color:#183451}
 @media(min-width:761px){#shopPanel>#tabs{transform:none!important}.menu-toggle{display:none!important}}
 @media(max-width:760px){header{flex-wrap:wrap}#networkStatus{order:10;flex:1 1 100%;max-width:none!important}#checkUpdateBtn,#reportIssueBtn{font-size:11px!important;padding:5px 7px!important;min-height:32px!important}}
 
-/* AK Sale Professional blue + gold shop theme */
+/* AAK POS blue + gold shop theme */
 :root{--ak-gold:#c39a42;--ak-gold-light:#f5e5b8;--ak-navy:#071b36;--ak-blue:#173d68}
 body{background:radial-gradient(ellipse at 50% -12%,#f8f4e9 0%,#c6d0dc 16%,#18385e 42%,#06172d 78%) fixed}
 header{background:linear-gradient(120deg,#06172e 0%,#12385f 58%,#1a426b 100%);color:#f8efcf;border-bottom:3px solid var(--ak-gold)}
@@ -470,7 +470,7 @@ async function makeShopLogoDataUrl(file){
  }finally{image.close?.()}
 }
 function applyShopTheme(themeId){
- // AK Sale Professional uses one consistent black-and-gold theme.
+ // AAK POS uses one consistent black-and-gold theme.
  const theme="black-gold";
  document.body.dataset.akTheme=theme;
  return theme;
@@ -2367,7 +2367,7 @@ async function buildReceiptEscPos(s,paper="80mm"){
  const push=(text,size=20,bold=false,align="left")=>lines.push({text:String(text??""),size:Math.round(size*scale),bold,align});
  const wrap=(text,size,bold=false)=>{ctx.font=(bold?"bold ":"")+Math.round(size*scale)+"px 'Noto Sans Myanmar',Arial,sans-serif";const parts=typeof Intl.Segmenter==="function"?Array.from(new Intl.Segmenter("my",{granularity:"grapheme"}).segment(String(text??"")),x=>x.segment):Array.from(String(text??""));let line="";for(const p of parts){if(line&&ctx.measureText(line+p).width>contentWidth){push(line,size,bold);line=p}else line+=p}if(line)push(line,size,bold)};
  const date=s.createdAt?.toDate?s.createdAt.toDate():new Date(s.createdAt||Date.now()),items=receiptItems(s);
- wrap(cfg.shopName||"AK Hardware & Electrical",27,true);if(cfg.address)wrap(cfg.address,16);if(cfg.phone)wrap("ဖုန်း: "+cfg.phone,16);push("--------------------------------",17,false,"center");
+ wrap(cfg.shopName||"AAK POS",27,true);if(cfg.address)wrap(cfg.address,16);if(cfg.phone)wrap("ဖုန်း: "+cfg.phone,16);push("--------------------------------",17,false,"center");
  wrap(s.receiptTitle||"အရောင်းဘောင်ချာ",20,true);wrap("ဘောင်ချာ: "+String(s.id||"").slice(-10),18,true);wrap("ရက်စွဲ: "+date.toLocaleString(),16);wrap("ဆိုင်ခွဲ: "+(s.branchName||"ပင်မဆိုင်"),16);wrap("ဖောက်သည်: "+(s.customer||"လက်ငင်း"),16);wrap("Cashier: "+(s.cashier||user?.displayName||user?.email||staffRole),16);
  push("--------------------------------",17,false,"center");items.forEach(it=>{wrap((it.name||it.productName||"ပစ္စည်း")+(it.isFoc?" (FOC)":""),18,true);wrap(Number(it.qty||0)+" "+(it.unit||"ခု")+" × "+money(it.price||0)+" = "+money(it.total??(Number(it.qty||0)*Number(it.price||0))),17)});
  push("--------------------------------",17,false,"center");wrap("စုစုပေါင်း: "+money(s.subtotal??s.total),18);if(s.discount)wrap("လျှော့ဈေး: "+money(s.discount),17);wrap("ကျသင့်ငွေ: "+money(s.total),20,true);wrap("ပေးချေပြီး: "+money(s.paid),18);wrap("ကျန်ငွေ: "+money(s.due),18,true);const referenceEquivalent=moneyEquivalent(s.total);if(referenceEquivalent)wrap("အခြားငွေကြေးညွှန်းတန်ဖိုး: "+referenceEquivalent+" (manual rate)",15);push(s.receiptFooter||cfg.footer||"ကျေးဇူးတင်ပါသည်",18,true,"center");

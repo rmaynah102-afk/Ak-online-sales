@@ -1,4 +1,4 @@
-# AK Software POS Company Control Center
+# AAK POS · Company Control Center
 
 This is the separate owner-only web portal at `/company/`.
 

@@ -222,7 +222,7 @@ service cloud.firestore {
         && request.resource.data.address.size() <= 250
         && request.resource.data.phone is string
         && request.resource.data.phone.size() <= 40
-        && request.resource.data.status in ['active','suspended']
+        && request.resource.data.status in ['active','suspended','deleted']
         && (branchId != 'MAIN' || request.resource.data.status == 'active')
         && request.resource.data.updatedAt == request.time
         && request.resource.data.updatedBy == request.auth.uid;

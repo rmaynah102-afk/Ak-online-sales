@@ -144,7 +144,7 @@ describe('AK Sale Firestore security baseline', function () {
         uid: 'employee-a', shopId: 'shop-a', role: 'employee', status: 'active',
       });
       await setDoc(doc(db, 'shops/shop-a/pos/settings/records/shopProfile'), {
-        shopName: 'Test Shop', staffCanSeeCosts: false,
+        shopName: 'Test Shop', staffCanSeeCosts: false, staffCanSeeStockList: false,
       });
       await setDoc(doc(db, 'shops/shop-a/pos/products/records/p1'), {
         name: 'Wire', stock: 10, retail: 150, wholesale: 120,
@@ -174,12 +174,15 @@ describe('AK Sale Firestore security baseline', function () {
     await assertFails(getDoc(saleCost));
     await assertSucceeds(getDoc(doc(managerDb, 'shops/shop-a/pos/productCosts/records/p1')));
 
-    await assertSucceeds(updateDoc(profile, { staffCanSeeCosts: true }));
+    await assertSucceeds(updateDoc(profile, { staffCanSeeCosts: true, staffCanSeeStockList: true }));
     await assertSucceeds(getDoc(productCost));
     await assertSucceeds(getDoc(saleCost));
     await assertSucceeds(getDoc(doc(employeeDb, 'shops/shop-a/pos/productCosts/records/p1')));
     await assertFails(updateDoc(doc(cashierDb, 'shops/shop-a/pos/settings/records/shopProfile'), {
       staffCanSeeCosts: false,
+    }));
+    await assertFails(updateDoc(doc(managerDb, 'shops/shop-a/pos/settings/records/shopProfile'), {
+      staffCanSeeStockList: false,
     }));
   });
 

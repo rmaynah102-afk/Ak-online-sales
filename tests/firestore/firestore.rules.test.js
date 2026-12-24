@@ -736,7 +736,7 @@ describe('AK Sale Firestore security baseline', function () {
     await assertFails(setDoc(doc(db, 'shops', 'shop-a', 'pos', 'settings', 'records', 'main'), { currency: 'MMK' }));
   });
 
-  it('keeps product and sale costs in manager-only collections while allowing cashier list queries', async () => {
+  it('keeps product and sale costs hidden unless the owner explicitly enables staff cost visibility', async () => {
     await seedLicense('shop-a');
     await seedMember('cashier-a', 'shop-a', 'cashier');
     await seedMember('manager-a', 'shop-a', 'manager');
@@ -770,10 +770,16 @@ describe('AK Sale Firestore security baseline', function () {
     await assertSucceeds(getDoc(doc(cashier, 'shops', 'shop-a', 'pos', 'sales', 'records', 's1')));
     await assertFails(getDoc(doc(cashier, 'shops', 'shop-a', 'pos', 'productCosts', 'records', 'p1')));
     await assertFails(getDoc(doc(cashier, 'shops', 'shop-a', 'pos', 'saleCosts', 'records', 's1')));
+    await assertFails(setDoc(doc(cashier, 'shops', 'shop-a', 'pos', 'saleCosts', 'records', 's2'), { cost: 15000, profit: 5000 }));
     await assertSucceeds(setDoc(doc(owner, 'shops', 'shop-a', 'pos', 'settings', 'records', 'shopProfile'), {
       staffCostVisible: true, staffStockListVisible: false,
     }, { merge: true }));
     await assertSucceeds(getDoc(doc(cashier, 'shops', 'shop-a', 'pos', 'productCosts', 'records', 'p1')));
+    await assertSucceeds(getDoc(doc(cashier, 'shops', 'shop-a', 'pos', 'saleCosts', 'records', 's1')));
+    await assertSucceeds(setDoc(doc(cashier, 'shops', 'shop-a', 'pos', 'saleCosts', 'records', 's2'), { cost: 15000, profit: 5000 }));
+    await assertSucceeds(setDoc(doc(owner, 'shops', 'shop-a', 'pos', 'settings', 'records', 'shopProfile'), {
+      staffCostVisible: false,
+    }, { merge: true }));
     await assertFails(getDoc(doc(cashier, 'shops', 'shop-a', 'pos', 'saleCosts', 'records', 's1')));
     await assertFails(setDoc(doc(manager, 'shops', 'shop-a', 'pos', 'settings', 'records', 'shopProfile'), {
       staffCostVisible: false,

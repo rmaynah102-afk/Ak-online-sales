@@ -1435,7 +1435,7 @@ async function loadShop(){
  await loadShopBranches();await reloadAll();startShopRealtimeSync();await syncPendingOfflineStocktakes();
 }
 async function getRecentRows(name,limit=500){const snap=await col(name).orderBy("createdAt","desc").limit(limit).get();return snap.docs.map(d=>({id:d.id,...d.data()}))}
-function applyPendingStocktakeOverlay(){const pending=stocktakes.filter(x=>x.syncStatus==="pending"&&x.productId&&Number.isFinite(Number(x.actualStock))).sort((a,b)=>{const time=x=>x.createdAt?.toDate?.().getTime?.()||new Date(x.createdAt||0).getTime();return time(a)-time(b)}),latest=new Map();for(const x of pending)latest.set(x.productId,Number(x.actualStock));if(latest.size)products=products.map(p=>latest.has(p.id)?({...p,stock:latest.get(p.id)}):p)}
+function applyPendingStocktakeOverlay(){const pending=stocktakes.filter(x=>x.syncStatus==="pending"&&x.productId&&Number.isFinite(Number(x.actualStock))).sort((a,b)=>{const time=x=>x.clientCreatedAt?.toDate?.().getTime?.()||new Date(x.clientCreatedAt||x.createdAt||0).getTime();return time(a)-time(b)}),latest=new Map();for(const x of pending)latest.set(x.productId,Number(x.actualStock));if(latest.size)products=products.map(p=>latest.has(p.id)?({...p,stock:latest.get(p.id)}):p)}
 async function reloadAll(){
  const manager=staffRole==="owner"||staffRole==="manager",cashier=staffRole==="cashier",salesUser=manager||cashier||staffRole==="employee",canViewCost=manager||window.akShopProfile.staffCostVisible===true;
  const [productRows,saleRows,purchaseRows,peopleRows,expenseRows,paymentRows]=await Promise.all([
@@ -2093,13 +2093,13 @@ $("saveStocktake").onclick=async()=>{
   const cached=await stocktakeRef.get({source:"cache"}).catch(()=>null);
   if(!cached?.exists||cached.data()?.idempotencyKey!==stocktakeFingerprint){
    const batch=db.batch();
-   batch.set(stocktakeRef,{idempotencyKey:stocktakeFingerprint,productId,productName:p.name||"",previousStock:previous,actualStock:actual,difference,note,syncStatus:"pending",createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid});
+   batch.set(stocktakeRef,{idempotencyKey:stocktakeFingerprint,productId,productName:p.name||"",previousStock:previous,actualStock:actual,difference,note,syncStatus:"pending",clientCreatedAt:new Date(),createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid});
    batch.set(movementRef,{productId,productName:p.name||"",type:"STOCKTAKE",quantity:difference,reason:note||"Stocktake adjustment",offlineQueued:navigator.onLine===false,createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid,referenceId:operationId});
    batch.set(auditRef,{action:"stocktake.adjust",actorUid:user.uid,actorEmail:user.email||"",details:{productId,productName:p.name,previousStock:previous,actualStock:actual,difference,note},createdAt:firebase.firestore.FieldValue.serverTimestamp()});
    await batch.commit();
   }
   localStorage.removeItem(pendingStocktakeKey);
-  stocktakes=stocktakes.filter(x=>x.id!==operationId);stocktakes.unshift({id:operationId,idempotencyKey:stocktakeFingerprint,productId,productName:p.name||"",previousStock:previous,actualStock:actual,difference,note,syncStatus:"pending",createdAt:new Date(),createdBy:user.uid});
+  stocktakes=stocktakes.filter(x=>x.id!==operationId);stocktakes.unshift({id:operationId,idempotencyKey:stocktakeFingerprint,productId,productName:p.name||"",previousStock:previous,actualStock:actual,difference,note,syncStatus:"pending",clientCreatedAt:new Date(),createdAt:new Date(),createdBy:user.uid});
   products=products.map(x=>x.id===productId?({...x,stock:actual}):x);
   $("stocktakeActual").value="0";$("stocktakeNote").value="";renderAll();renderAuditCenter();
   if(navigator.onLine!==false){await syncPendingOfflineStocktakes();await reloadAll();$("stocktakeStatus").textContent="Stocktake သိမ်းပြီး Cloud Sync လုပ်ပြီးပါပြီ။"}

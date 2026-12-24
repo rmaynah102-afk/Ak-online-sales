@@ -151,8 +151,7 @@ service cloud.firestore {
         || (collection == 'expenses' && hasShopMemberRole(shopId, ['manager']))
         || (collection == 'adCampaigns' && hasShopMemberRole(shopId, ['manager']))
         || (collection in ['productCosts','saleCosts','stocktakes','stockMovements','refunds','cashClosings'] && hasShopMemberRole(shopId, ['manager']))
-        || (collection == 'auditLogs' && hasShopMemberRole(shopId, ['manager','cashier','employee']))
-
+        || (collection == 'auditLogs' && hasShopMemberRole(shopId, ['manager','cashier','employee']));
     }
 
     function canUpdateProduct(shopId) {

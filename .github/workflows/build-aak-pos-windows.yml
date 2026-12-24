@@ -37,18 +37,6 @@ jobs:
       - name: Install bundled POS dependencies
         run: npm install --no-audit --no-fund
 
-      - name: Apply the same quotation and discount module used by Android APK
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = "Stop"
-          New-Item -ItemType Directory -Force -Path "www" | Out-Null
-          Copy-Item "v2/index.html" "www/index.html" -Force
-          node "scripts/patch-ak-apk-quotation.js"
-          if ($LASTEXITCODE -ne 0) { throw "Shared quotation/discount patch failed." }
-          if (-not (Select-String -Path "www/index.html" -SimpleMatch "AK_APK_QUOTATION_V1" -Quiet)) { throw "Quotation module marker missing after patch." }
-          if (-not (Select-String -Path "www/index.html" -SimpleMatch "saleDiscount" -Quiet)) { throw "Sale discount module missing after patch." }
-          Copy-Item "www/index.html" "v2/index.html" -Force
-
       - name: Bundle local scanner, Firebase SDK, QR and spreadsheet libraries
         shell: pwsh
         run: |

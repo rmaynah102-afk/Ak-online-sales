@@ -649,7 +649,8 @@ service cloud.firestore {
           && request.auth.token.email_verified == true
           && request.auth.token.firebase.sign_in_provider == 'google.com'
           && request.auth.token.email == email
-          && resource.data.email == email)
+          && (!exists(/databases/$(database)/documents/pendingOwnerInvites/$(email))
+            || resource.data.email == email))
         || (request.auth != null
           && request.auth.token.email_verified == true
           && request.auth.token.firebase.sign_in_provider == 'google.com'
@@ -754,6 +755,15 @@ service cloud.firestore {
         || (exists(/databases/$(database)/documents/shopMembers/$(request.auth.uid))
           && get(/databases/$(database)/documents/shopMembers/$(request.auth.uid)).data.shopId == userId
           && get(/databases/$(database)/documents/shopMembers/$(request.auth.uid)).data.status == 'active'
+          && resource.data.status == 'active'
+          && resource.data.expiresAt is timestamp
+          && resource.data.expiresAt > request.time)
+        // Trusted shopId claims are server-issued; allow a Google shop owner to read
+        // their own active license before loading the POS workspace.
+        || (request.auth.token.email_verified == true
+          && request.auth.token.firebase.sign_in_provider == 'google.com'
+          && request.auth.token.shopId == userId
+          && request.auth.token.shopRole in ['owner','manager','cashier','employee']
           && resource.data.status == 'active'
           && resource.data.expiresAt is timestamp
           && resource.data.expiresAt > request.time)

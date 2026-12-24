@@ -124,6 +124,7 @@ service cloud.firestore {
       return isPosShopOwner(shopId)
         || (collection == 'products' && hasShopMemberRole(shopId, ['manager','cashier','employee']))
         || (collection == 'sales' && hasShopMemberRole(shopId, ['manager','cashier','employee']))
+        || (collection == 'quotations' && hasShopMemberRole(shopId, ['manager','cashier']))
         || (collection == 'purchases' && hasShopMemberRole(shopId, ['manager']))
         || (collection == 'people' && hasShopMemberRole(shopId, ['manager','cashier']))
         || (collection == 'payments' && hasShopMemberRole(shopId, ['manager','cashier']))
@@ -155,6 +156,7 @@ service cloud.firestore {
       return isPosShopOwner(shopId)
         || (collection == 'products' && hasShopMemberRole(shopId, ['manager']))
         || (collection == 'sales' && hasShopMemberRole(shopId, ['manager','cashier','employee']))
+        || (collection == 'quotations' && hasShopMemberRole(shopId, ['manager','cashier']))
         || (collection == 'purchases' && hasShopMemberRole(shopId, ['manager']))
         || (collection == 'people' && hasShopMemberRole(shopId, ['manager','cashier']))
         || (collection == 'payments' && hasShopMemberRole(shopId, ['manager']))
@@ -181,6 +183,7 @@ service cloud.firestore {
         || (collection != 'products' && (
           isPosShopOwner(shopId)
           || (collection == 'sales' && hasShopMemberRole(shopId, ['manager']))
+          || (collection == 'quotations' && hasShopMemberRole(shopId, ['manager','cashier']))
           || (collection == 'purchases' && hasShopMemberRole(shopId, ['manager']))
           || (collection == 'people' && hasShopMemberRole(shopId, ['manager','cashier']))
           || (collection == 'payments' && hasShopMemberRole(shopId, ['manager']))

@@ -2251,6 +2251,7 @@ function makeBackupSnapshot(label="manual",history={}){
 }
 async function downloadBackupFile(label="manual"){
  const history=await loadFullHistory(),data=makeBackupSnapshot(label,history),serialized=JSON.stringify(data,null,2),blob=new Blob([serialized],{type:"application/json"}),fileName="ak-sale-backup-"+(label==="before-restore"?"before-restore-":"")+new Date().toISOString().slice(0,10)+".json";
+ if(blob.size>20*1024*1024)throw Error("Backup ဖိုင် 20MB ကျော်နေသည်။ အဟောင်းမှတ်တမ်းများကို သီးခြားခွဲသိမ်းရန်လိုသည်။");
  const api=window.Capacitor?.isNativePlatform?.()&&window.Capacitor?.Plugins?.AkPrinter;
  if(api?.shareFile){
   const reader=new FileReader(),base64=await new Promise((resolve,reject)=>{reader.onload=()=>resolve(String(reader.result||"").split(",")[1]||"");reader.onerror=()=>reject(Error("Backup ဖိုင်ဖတ်မရပါ။"));reader.readAsDataURL(blob)});

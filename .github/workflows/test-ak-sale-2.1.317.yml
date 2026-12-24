@@ -17,6 +17,22 @@ on:
       - ".github/workflows/build-ak-sale-pos-v2-apk.yml"
       - ".github/workflows/build-aak-pos-windows.yml"
       - ".github/workflows/test-ak-sale-2.1.317.yml"
+  pull_request:
+    branches: [feat/aak-pos-317-full-system]
+    paths:
+      - "v2/**"
+      - "company/**"
+      - "native/android-app/**"
+      - "scripts/**"
+      - "functions/**"
+      - "firebase-config.js"
+      - "cloudflare/**"
+      - "firestore.rules"
+      - "storage.rules"
+      - "tests/firestore/**"
+      - ".github/workflows/test-ak-sale-2.1.317.yml"
+      - ".github/workflows/build-ak-sale-pos-v2-apk.yml"
+      - ".github/workflows/build-aak-pos-windows.yml"
   workflow_dispatch:
 permissions:
   contents: read

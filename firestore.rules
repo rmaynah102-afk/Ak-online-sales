@@ -132,7 +132,8 @@ service cloud.firestore {
         || (collection == 'expenses' && hasShopMemberRole(shopId, ['manager']))
         || (collection == 'adCampaigns' && hasShopMemberRole(shopId, ['manager']))
         || (collection == 'productCosts' && canReadProductCosts(shopId))
-        || (collection in ['saleCosts','stocktakes','stockMovements','refunds','cashClosings','auditLogs','supportReports'] && hasShopMemberRole(shopId, ['manager']));
+        || (collection == 'saleCosts' && canReadProductCosts(shopId))
+        || (collection in ['stocktakes','stockMovements','refunds','cashClosings','auditLogs','supportReports'] && hasShopMemberRole(shopId, ['manager']));
     }
 
     function cashierSaleDiscountIsZero(shopId, data) {
@@ -163,7 +164,8 @@ service cloud.firestore {
         || (collection == 'settings' && hasShopMemberRole(shopId, ['manager']))
         || (collection == 'expenses' && hasShopMemberRole(shopId, ['manager']))
         || (collection == 'adCampaigns' && hasShopMemberRole(shopId, ['manager']))
-        || (collection in ['productCosts','saleCosts','stocktakes','stockMovements','refunds','cashClosings'] && hasShopMemberRole(shopId, ['manager']))
+        || (collection == 'saleCosts' && canReadProductCosts(shopId))
+        || (collection in ['productCosts','stocktakes','stockMovements','refunds','cashClosings'] && hasShopMemberRole(shopId, ['manager']))
         || (collection == 'auditLogs' && hasShopMemberRole(shopId, ['manager','cashier','employee']));
     }
 

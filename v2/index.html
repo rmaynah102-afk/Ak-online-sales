@@ -1435,6 +1435,7 @@ async function loadShop(){
  await loadShopBranches();await reloadAll();startShopRealtimeSync();await syncPendingOfflineStocktakes();
 }
 async function getRecentRows(name,limit=500){const snap=await col(name).orderBy("createdAt","desc").limit(limit).get();return snap.docs.map(d=>({id:d.id,...d.data()}))}
+function applyPendingStocktakeOverlay(){const pending=stocktakes.filter(x=>x.syncStatus==="pending"&&x.productId&&Number.isFinite(Number(x.actualStock))).sort((a,b)=>{const time=x=>x.createdAt?.toDate?.().getTime?.()||new Date(x.createdAt||0).getTime();return time(a)-time(b)}),latest=new Map();for(const x of pending)latest.set(x.productId,Number(x.actualStock));if(latest.size)products=products.map(p=>latest.has(p.id)?({...p,stock:latest.get(p.id)}):p)}
 async function reloadAll(){
  const manager=staffRole==="owner"||staffRole==="manager",cashier=staffRole==="cashier",salesUser=manager||cashier||staffRole==="employee",canViewCost=manager||window.akShopProfile.staffCostVisible===true;
  const [productRows,saleRows,purchaseRows,peopleRows,expenseRows,paymentRows]=await Promise.all([
@@ -1454,6 +1455,7 @@ async function reloadAll(){
   const costMap=new Map(costs.filter(x=>x.cost!==null&&x.cost!==undefined&&Number.isFinite(Number(x.cost))).map(x=>[x.id,Number(x.cost)])),saleCostMap=new Map(saleCostRows.map(x=>[x.id,x]));
   products=products.map(p=>({...p,cost:costMap.get(p.id)||0,costKnown:costMap.has(p.id)}));
   sales=sales.map(x=>{const sc=saleCostMap.get(x.id),ok=!!sc&&typeof sc.cost==="number"&&Number.isFinite(sc.cost)&&typeof sc.profit==="number"&&Number.isFinite(sc.profit);return {...x,cost:ok?sc.cost:0,profit:ok?sc.profit:0,costRecorded:ok}});
+  applyPendingStocktakeOverlay();
  }else{
   stocktakes=[];stockMovements=[];refunds=[];cashClosings=[];auditLogs=[];adCampaigns=[];
   products=products.map(p=>({...p,cost:0,costKnown:false}));sales=sales.map(x=>({...x,cost:0,profit:0,costRecorded:false}));
@@ -2059,17 +2061,22 @@ async function writeAudit(action,details={}){
 async function syncPendingOfflineStocktakes(){
  if(navigator.onLine===false||!user||!(staffRole==="owner"||staffRole==="manager"))return;
  try{
-  const pending=await col("stocktakes").where("syncStatus","==","pending").limit(50).get();
-  for(const doc of pending.docs){
-   const ref=doc.ref,queued=doc.data(),productRef=col("products").doc(queued.productId);
-   await db.runTransaction(async tx=>{
-    const [qSnap,pSnap]=await Promise.all([tx.get(ref),tx.get(productRef)]);
-    if(!qSnap.exists||qSnap.data().syncStatus!=="pending")return;
-    if(!pSnap.exists)throw Error("Stocktake ပစ္စည်းမတွေ့ပါ: "+queued.productId);
-    const delta=Number(qSnap.data().difference||0);
-    tx.update(productRef,{stock:firebase.firestore.FieldValue.increment(delta)});
-    tx.update(ref,{syncStatus:"synced",syncedAt:firebase.firestore.FieldValue.serverTimestamp()});
-   });
+  let pendingCount=50;
+  while(pendingCount===50){
+   const pending=await col("stocktakes").where("syncStatus","==","pending").limit(50).get();
+   pendingCount=pending.size;
+   for(const doc of pending.docs){
+    const ref=doc.ref,queued=doc.data(),productRef=col("products").doc(queued.productId);
+    await db.runTransaction(async tx=>{
+     const [qSnap,pSnap]=await Promise.all([tx.get(ref),tx.get(productRef)]);
+     if(!qSnap.exists||qSnap.data().syncStatus!=="pending")return;
+     if(!pSnap.exists)throw Error("Stocktake ပစ္စည်းမတွေ့ပါ: "+queued.productId);
+     const delta=Number(qSnap.data().difference||0);
+     if(!Number.isFinite(delta))throw Error("Stocktake delta မမှန်ပါ။");
+     tx.update(productRef,{stock:firebase.firestore.FieldValue.increment(delta)});
+     tx.update(ref,{syncStatus:"synced",syncedAt:firebase.firestore.FieldValue.serverTimestamp()});
+    });
+   }
   }
  }catch(e){console.warn("Offline stocktake sync pending:",e?.message||e)}
 }
@@ -2080,14 +2087,21 @@ $("saveStocktake").onclick=async()=>{
   const productId=$("stocktakeProduct").value,actual=Number($("stocktakeActual").value),note=$("stocktakeNote").value.trim();
   if(!productId||!Number.isFinite(actual)||actual<0||Math.abs(actual*1000-Math.round(actual*1000))>1e-7)throw Error("ပစ္စည်းနှင့် အမှန်တကယ်အရေအတွက်ကို 0.001 ယူနစ်အဆင့်အထိ မှန်ကန်စွာဖြည့်ပါ။");
   const p=products.find(x=>x.id===productId);if(!p)throw Error("ပစ္စည်း Cache မရှိပါ။ အင်တာနက်ရှိချိန် ပစ္စည်းစာရင်းကို အရင်ဖွင့်ပါ။");
-  const previous=Number(p.stock||0),difference=actual-previous,operationId=db.collection("_ids").doc().id;
-  const stocktakeRef=col("stocktakes").doc(operationId),movementRef=col("stockMovements").doc(operationId),auditRef=col("auditLogs").doc(operationId);
-  const batch=db.batch();
-  batch.set(stocktakeRef,{productId,productName:p.name||"",previousStock:previous,actualStock:actual,difference,note,syncStatus:"pending",createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid});
-  batch.set(movementRef,{productId,productName:p.name||"",type:"STOCKTAKE",quantity:difference,reason:note||"Stocktake adjustment",offlineQueued:navigator.onLine===false,createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid,referenceId:operationId});
-  batch.set(auditRef,{action:"stocktake.adjust",actorUid:user.uid,actorEmail:user.email||"",details:{productId,productName:p.name,previousStock:previous,actualStock:actual,difference,note},createdAt:firebase.firestore.FieldValue.serverTimestamp()});
-  await batch.commit();
-  $("stocktakeActual").value="0";$("stocktakeNote").value="";
+  const previous=Number(p.stock||0),difference=actual-previous,stocktakeFingerprint=JSON.stringify({productId,actual,note}),pendingStocktakeKey="ak_pos_pending_stocktake_"+shopId+"_"+productId;let pendingStocktake=null;try{pendingStocktake=JSON.parse(localStorage.getItem(pendingStocktakeKey)||"null")}catch(_){}
+  const pendingId=pendingStocktake?.fingerprint===stocktakeFingerprint&&/^[A-Za-z0-9_-]{10,128}$/.test(String(pendingStocktake.id||""))?String(pendingStocktake.id):"",operationId=pendingId||db.collection("_ids").doc().id,stocktakeRef=col("stocktakes").doc(operationId),movementRef=col("stockMovements").doc(operationId),auditRef=col("auditLogs").doc(operationId);
+  localStorage.setItem(pendingStocktakeKey,JSON.stringify({id:operationId,fingerprint:stocktakeFingerprint,createdAt:Date.now()}));
+  const cached=await stocktakeRef.get({source:"cache"}).catch(()=>null);
+  if(!cached?.exists||cached.data()?.idempotencyKey!==stocktakeFingerprint){
+   const batch=db.batch();
+   batch.set(stocktakeRef,{idempotencyKey:stocktakeFingerprint,productId,productName:p.name||"",previousStock:previous,actualStock:actual,difference,note,syncStatus:"pending",createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid});
+   batch.set(movementRef,{productId,productName:p.name||"",type:"STOCKTAKE",quantity:difference,reason:note||"Stocktake adjustment",offlineQueued:navigator.onLine===false,createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid,referenceId:operationId});
+   batch.set(auditRef,{action:"stocktake.adjust",actorUid:user.uid,actorEmail:user.email||"",details:{productId,productName:p.name,previousStock:previous,actualStock:actual,difference,note},createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+   await batch.commit();
+  }
+  localStorage.removeItem(pendingStocktakeKey);
+  stocktakes=stocktakes.filter(x=>x.id!==operationId);stocktakes.unshift({id:operationId,idempotencyKey:stocktakeFingerprint,productId,productName:p.name||"",previousStock:previous,actualStock:actual,difference,note,syncStatus:"pending",createdAt:new Date(),createdBy:user.uid});
+  products=products.map(x=>x.id===productId?({...x,stock:actual}):x);
+  $("stocktakeActual").value="0";$("stocktakeNote").value="";renderAll();renderAuditCenter();
   if(navigator.onLine!==false){await syncPendingOfflineStocktakes();await reloadAll();$("stocktakeStatus").textContent="Stocktake သိမ်းပြီး Cloud Sync လုပ်ပြီးပါပြီ။"}
   else $("stocktakeStatus").textContent="Offline တွင် သိမ်းပြီးပါပြီ။ အင်တာနက်ပြန်ရလျှင် လက်ကျန်ကို အလိုအလျောက် Sync လုပ်မည်။";
  }catch(e){$("stocktakeStatus").textContent="Stocktake မအောင်မြင်ပါ: "+errText(e)}
@@ -2251,7 +2265,7 @@ async function loadFullHistory(){
  const [st,sm,rf,cc,al,ads,cloudQuotes]=await Promise.all([
   getRows("stocktakes"),getRows("stockMovements"),getRows("refunds"),getRows("cashClosings"),getRows("auditLogs"),getRows("adCampaigns"),getRows("quotations")
  ]);
- stocktakes=st;stockMovements=sm;refunds=rf;cashClosings=cc;auditLogs=al;adCampaigns=ads;
+ stocktakes=st;stockMovements=sm;refunds=rf;cashClosings=cc;auditLogs=al;adCampaigns=ads;applyPendingStocktakeOverlay();
  const localQuotes=typeof window.akQuoteRead==="function"?window.akQuoteRead():[];
  const quoteMap=new Map();for(const q of [...cloudQuotes,...localQuotes])if(q?.id)quoteMap.set(String(q.id),q);
  renderAuditCenter();renderAdCampaigns();

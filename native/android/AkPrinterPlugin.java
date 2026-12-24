@@ -559,8 +559,8 @@ public class AkPrinterPlugin extends Plugin {
         final byte[] bytes;
         try {
             bytes = Base64.decode(encoded, Base64.DEFAULT);
-            if (bytes.length == 0 || bytes.length > 20 * 1024 * 1024) {
-                call.reject("ဖိုင်အရွယ်အစား မမှန်ပါ။ 20MB အောက်ထားပါ။");
+            if (bytes.length == 0 || bytes.length > 50 * 1024 * 1024) {
+                call.reject("ဖိုင်အရွယ်အစား မမှန်ပါ။ 50MB အောက်ထားပါ။");
                 return;
             }
         } catch (IllegalArgumentException e) {

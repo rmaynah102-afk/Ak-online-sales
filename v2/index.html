@@ -2387,6 +2387,15 @@ window.akWindowsPrintRaw=async(printer,data)=>new Promise((resolve,reject)=>{
  const timer=setTimeout(()=>finish(reject,Error("Windows Printer အဖြေမရပါ။ IP၊ Port နှင့် Network ကို စစ်ပါ။")),9000);
  webview.postMessage({type:"aak-pos-print-raw",id,printer:{type:printer.type,host:printer.host,port:Number(printer.port||9100)},data});
 });
+window.akWindowsPrintHtml=async(html,paperWidthMm,paperHeightMm)=>new Promise((resolve,reject)=>{
+  const webview=window.chrome?.webview;if(!webview?.postMessage)throw Error("Windows Native Printer Bridge မတွေ့ပါ။");
+  const id="aak-html-print-"+Date.now()+"-"+Math.random().toString(36).slice(2);
+  const finish=(fn,value)=>{clearTimeout(timer);webview.removeEventListener("message",onMessage);fn(value)};
+  const onMessage=event=>{const result=event.data;if(result?.type!=="aak-pos-print-result"||result.id!==id)return;result.ok?finish(resolve,result):finish(reject,Error(result.error||"Windows Printer Print မအောင်မြင်ပါ။"))};
+  webview.addEventListener("message",onMessage);
+  const timer=setTimeout(()=>finish(reject,Error("Windows Printer အဖြေမရပါ။ Default Printer နှင့် ချိတ်ဆက်မှုကို စစ်ပါ။")),30000);
+  webview.postMessage({type:"aak-pos-print-html",id,html,paperWidthMm,paperHeightMm});
+});
 window.akPrintRawToDefault=async value=>{
  const rows=printerRead(),printer=rows.find(p=>p.default)||rows[0];
  if(!printer)throw Error("Default Printer မရှိပါ။ Printer Menu မှာ Printer သိမ်းပါ။");
@@ -2596,6 +2605,19 @@ window.printSaleReceipt=async(id,preopenedWindow=null)=>{
   const auditWarning=await recordPrintAuditSafely("sale.receipt_print",{saleId:id,printer:printer?.name||"Android Print Service",printerType:"system",mode:"android-system-print",copies:c.copies,paper:c.paper});
   return {mode:"android-system",auditWarning};
  }
+ if(window.chrome?.webview?.postMessage){
+  if(preopenedWindow&&!preopenedWindow.closed)preopenedWindow.close();
+  const article=full.slice(full.indexOf("<article"),full.indexOf("</article>")+10);
+  const pages=Array.from({length:c.copies},()=>article).join('<div class="copy-break"></div>');
+  const nativeHtml=full.replace(article,pages).replace("</body>",'<style>.copy-break{page-break-after:always;break-after:page}</style></body>');
+  const paperWidthMm=c.paper==="58mm"?58:c.paper==="80mm"?80:c.paper==="A5"?148:c.paper==="A4"?210:Number(c.width)||80;
+  const paperHeightMm=c.paper==="A5"?210:c.paper==="A4"?297:(Number(c.height)||250);
+  await window.akWindowsPrintHtml(nativeHtml,paperWidthMm,paperHeightMm);
+  const auditWarning=await recordPrintAuditSafely("sale.receipt_print",{saleId:id,printer:printer?.name||"Windows Default Printer",printerType:printer?.type||"system",mode:"windows-native-system-print",copies:c.copies,paper:c.paper});
+  status("ဘောင်ချာကို Windows Printer သို့ တိုက်ရိုက်ပို့ပြီးပါပြီ။ စာရွက်ထွက်လာကြောင်း စစ်ဆေးပါ။"+(auditWarning?" "+auditWarning:""),"printerStatus");
+  return {mode:"windows-native-system",printer:printer?.name||"Windows Default Printer",auditWarning};
+ }
+ if(window.Capacitor?.isNativePlatform?.())throw Error("Android Native Printer Bridge မတွေ့ပါ။ APK Printer Plugin ကို ပြန် Build/Install လုပ်ရန်လိုသည်။");
  const w=preopenedWindow&&!preopenedWindow.closed?preopenedWindow:window.open("","_blank");
  if(!w)throw Error("Print စာမျက်နှာ မဖွင့်နိုင်ပါ။ Pop-up ခွင့်ပြုပါ သို့မဟုတ် Printer Menu မှ ပြန်ထုတ်ပါ။");
  const style=full.slice(full.indexOf("<style>"),full.indexOf("</style>")+8),article=full.slice(full.indexOf("<article"),full.indexOf("</article>")+10),tail=full.slice(full.indexOf("</article>")+10,full.indexOf("</body>")),pages=Array.from({length:c.copies},()=>article).join('<div class="copy-break"></div>');

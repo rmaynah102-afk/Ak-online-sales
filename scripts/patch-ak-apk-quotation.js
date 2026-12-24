@@ -2,7 +2,7 @@
 const fs=require('fs'),path=require('path');
 const file=path.resolve(__dirname,'..','www','index.html');
 if(!fs.existsSync(file))throw Error('APK www/index.html missing');
-let h=fs.readFileSync(file,'utf8');
+let h=fs.readFileSync(file,'utf8').replace(/\r\n/g,'\n');
 const marker='AK_APK_QUOTATION_V1';
 if(h.includes(marker)){console.log('Quotation patch already applied');process.exit(0)}
 function rep(a,b,label){const n=h.split(a).length-1;if(n!==1)throw Error(label+' expected one match, found '+n);h=h.replace(a,b)}

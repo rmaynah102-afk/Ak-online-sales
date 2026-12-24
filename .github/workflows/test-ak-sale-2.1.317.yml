@@ -649,8 +649,9 @@ jobs:
           assert.ok(native.includes('StartDocPrinter') && native.includes('WritePrinter') && native.includes('EndDocPrinter'), 'Windows RAW spooler job lifecycle is incomplete');
           assert.ok(native.includes('SendRawToWindowsPrinter(queueName ?? "", data)'), 'Bluetooth/USB queue dispatch is missing');
           assert.ok(native.includes('transport == "bluetooth" || transport == "usb"'), 'Windows Bluetooth/USB transport dispatch is missing');
-          assert.ok(html.includes('printer:{type:printer.type,name:printer.name,host:printer.host,port:Number(printer.port||9100)}'), 'Windows printer queue name is not sent to native bridge');
-          assert.ok(html.includes('windowsQueue') && html.includes('Windows Printer queue အမည်'), 'Windows queue profile setup guidance is missing');
+          assert.ok(native.includes('SendRawToSerialPort(queueName!, baudRate, data)') && native.includes('IsWindowsComPort'), 'Windows Bluetooth serial COM port path is missing');
+          assert.ok(html.includes('printer:{type:printer.type,name:printer.name,host:printer.host,port:Number(printer.port||9100),baudRate:Number(printer.baudRate||9600)}'), 'Windows printer queue/COM baud settings are not sent to native bridge');
+          assert.ok(html.includes('id="printerBaudRate"') && html.includes('windowsQueue') && html.includes('Bluetooth COM port'), 'Windows COM port profile setup guidance is missing');
           assert.ok(html.includes('mode:"windows-"+printer.type+"-escpos"'), 'Windows Bluetooth/USB receipt route is missing');
           assert.ok(!native.includes('currently supports Wi-Fi/LAN RAW TCP only'), 'Old Windows Bluetooth/USB unsupported limitation remains');
           console.log('Windows Wi-Fi TCP and installed Bluetooth/USB RAW printer queue paths are wired.');

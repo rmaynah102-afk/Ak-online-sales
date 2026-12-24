@@ -2938,10 +2938,10 @@ function excelCell(v){if(typeof v==="number")return '<Cell><Data ss:Type="Number
 function excelSheet(name,rows){return '<Worksheet ss:Name="'+xmlEscape(name)+'"><Table>'+rows.map(row=>'<Row>'+row.map(excelCell).join("")+'</Row>').join("")+'</Table></Worksheet>'}
 async function exportExcelWorkbook(){
  try{
-  await loadFullHistory();
+  const history=await loadFullHistory();
   const XLSX=window.XLSX;if(!XLSX?.utils?.book_new)throw Error("Excel Engine မရသေးပါ။ အင်တာနက်ပြန်ချိတ်ပြီး App ကို ပြန်ဖွင့်ပါ။");
   status("Excel Workbook ပြင်ဆင်နေသည်။");
-  const stockHistory=await getRows("stockMovements");
+  const stockHistory=history.stockMovements;
   const productRows=[["Product Name","Category","Unit","SKU / Barcode","Stock","Cost","Retail","Wholesale","Low Stock Alert"],...products.map(p=>[p.name,p.category,p.unit||"ခု",p.sku||"",Number(p.stock||0),p.costKnown===false?"":Number(p.cost||0),Number(p.retail||0),Number(p.wholesale||0),Number(p.alert||0)])];
   const saleRows=[["Date","Receipt ID","Product","Quantity","Unit Price","Line Total","Receipt Total","Paid","Due","Customer","Phone","Payment Method","Cashier","Refunded"],...sales.flatMap(x=>receiptItems(x).map((it,i)=>[dateText(x.createdAt),x.id,it.name||it.productName||x.productName,Number(it.qty||0),Number(it.price||0),Number(it.total??(Number(it.qty||0)*Number(it.price||0))),i===0?Number(x.total||0):"",i===0?Number(x.paid||0):"",i===0?Number(x.due||0):"",i===0?(x.customer||""):"",i===0?(x.customerPhone||""):"",i===0?(x.paidMethod||x.payment||""):"",i===0?(x.cashier||""):"",i===0?(x.refunded?"Yes":"No"):""]))];
   const purchaseRows=[["Date","Purchase ID","Product","Quantity","Unit","Unit Cost","Total","Paid","Due","Supplier","Phone","Branch"],...purchases.filter(x=>!x.orderOnly).map(x=>[dateText(x.createdAt),x.id,x.productName,Number(x.qty||0),x.unit||"ခု",x.costKnown===false?"":Number(x.cost||0),x.total??"",x.paid??"",x.due??"",x.supplier||"",x.supplierPhone||"",x.branchId||"MAIN"])];
@@ -2963,6 +2963,7 @@ async function exportExcelWorkbook(){
   const cashRows=[["Date","Opening Cash","Cash Received","Digital Received","Cash Spent","Digital Spent","Refunds","Expected Cash","Counted Cash","Difference","Note"],...cashClosings.map(x=>[x.dateKey||dateText(x.createdAt),Number(x.openingCash||0),Number(x.cashReceived??x.received??0),Number(x.digitalReceived||0),Number(x.cashSpent||0),Number(x.digitalSpent||0),Number(x.refundPayouts||0),Number(x.expectedCash||0),Number(x.countedCash||0),Number(x.difference||0),x.note||""])];
   const auditRows=[["Date","Action","User ID","Email","Details"],...auditLogs.map(x=>[dateText(x.createdAt),x.action||"",x.actorUid||"",x.actorEmail||"",JSON.stringify(x.details||{})])];
   const adRows=[["Date","Headline","Product","Price","Offer","Description","Contact","Valid Until","Status"],...adCampaigns.map(x=>[dateText(x.createdAt),x.headline||"",x.name||"",x.price??"",x.offer||"",x.description||"",x.contact||"",x.validUntil||"",x.status||"draft"])];
+  const quotationRows=[["Date","Quotation ID","Customer","Phone","Items","Subtotal","Discount","Total","Status"],...history.quotations.map(x=>[dateText(x.createdAt),x.id||"",x.customer||"",x.phone||"",Array.isArray(x.items)?x.items.map(it=>(it.name||it.productName||"")+" × "+it.qty).join("; "):"",Number(x.subtotal||0),Number(x.discount||0),Number(x.total||0),x.status||""])],branchRows=[["Branch ID","Branch Code","Branch Name","Status","Created"],...shopBranches.map(x=>[x.id||"",x.code||"",x.name||"",x.status||"",dateText(x.createdAt)])];
   const activeReportSales=sales.filter(x=>!x.refunded),missingReportCosts=activeReportSales.filter(x=>x.costRecorded!==true),reportProfit=missingReportCosts.length?"INCOMPLETE: "+missingReportCosts.length+" sale(s) missing cost records":activeReportSales.reduce((a,x)=>a+Number(x.profit||0),0)-expenses.reduce((a,x)=>a+Number(x.amount||0),0),reportRows=[["Category","Amount ("+currencyLabel()+")"],["Sales",activeReportSales.reduce((a,x)=>a+Number(x.total||0),0)],["Refunds",refunds.reduce((a,x)=>a+Number(x.amount||0),0)],["Purchases",purchases.filter(x=>!x.orderOnly).reduce((a,x)=>a+Number(x.total||0),0)],["Expenses",expenses.reduce((a,x)=>a+Number(x.amount||0),0)],["Customer Receivables",activeReportSales.reduce((a,x)=>a+Number(x.due||0),0)],["Supplier Payables",purchases.filter(x=>!x.orderOnly).reduce((a,x)=>a+Number(x.due||0),0)],["Estimated Profit",reportProfit],["Sales Missing Cost Records",missingReportCosts.length]];
   const wb=XLSX.utils.book_new();
   const addSheet=(name,rows)=>{
@@ -2976,12 +2977,14 @@ async function exportExcelWorkbook(){
   addSheet("Stock Ledger",movementRows);addSheet("Customers",[["Customer","Phone","Invoices","Total Sales","Paid","Balance Due"],...customerSummary]);
   addSheet("Customer Invoices",customerDetails);addSheet("Suppliers",[["Supplier","Phone","Purchases","Total Purchases","Paid","Balance Payable"],...supplierSummary]);
   addSheet("Payments",paymentRows);addSheet("Refunds",refundRows);addSheet("Contacts",contactRows);addSheet("Expenses",expenseRows);
-  addSheet("Stock Counts",stocktakeRows);addSheet("Cash Closing",cashRows);addSheet("Audit Log",auditRows);addSheet("Ad Drafts",adRows);addSheet("Summary",reportRows);
+  addSheet("Stock Counts",stocktakeRows);addSheet("Cash Closing",cashRows);addSheet("Audit Log",auditRows);addSheet("Ad Drafts",adRows);addSheet("Quotations",quotationRows);addSheet("Branches",branchRows);addSheet("Summary",reportRows);
   const output=XLSX.write(wb,{bookType:"xlsx",type:"array",compression:true});
   const blob=new Blob([output],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
   const fileName="AK-Sale-စာရင်း-"+new Date().toISOString().slice(0,10)+".xlsx";
   const api=window.Capacitor?.isNativePlatform?.()&&window.Capacitor?.Plugins?.AkPrinter;
+  if(window.Capacitor?.isNativePlatform?.()&&!api?.shareFile)throw Error("Android File Share Bridge မတွေ့ပါ။ APK Native Plugin ကို ပြန် Build/Install လုပ်ရန်လိုသည်။");
   if(api?.shareFile){
+   if(blob.size>50*1024*1024)throw Error("Excel ဖိုင် 50MB ကျော်နေသည်။ ရက်စွဲအလိုက် ခွဲထုတ်ရန်လိုသည်။");
    const reader=new FileReader();const data=await new Promise((resolve,reject)=>{reader.onload=()=>resolve(String(reader.result).split(",")[1]);reader.onerror=reject;reader.readAsDataURL(blob)});
    await api.shareFile({data,fileName,mimeType:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",title:"AAK POS Excel စာရင်း"});
    status("Excel .xlsx ဖိုင်ကို သိမ်းရန်/မျှဝေရန် ဖွင့်ထားပါသည်။");return;

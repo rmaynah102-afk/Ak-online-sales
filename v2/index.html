@@ -2335,10 +2335,26 @@ function akPrintBytesToBase64(value){
  for(let offset=0;offset<bytes.length;offset+=0x8000)binary+=String.fromCharCode(...bytes.subarray(offset,Math.min(offset+0x8000,bytes.length)));
  return btoa(binary);
 }
+window.akWindowsPrintRaw=async(printer,data)=>new Promise((resolve,reject)=>{
+ const webview=window.chrome?.webview;if(!webview?.postMessage)throw Error("Windows Printer Bridge မတွေ့ပါ။ AAK POS Windows App ကို Update လုပ်ပါ။");
+ const id="aak-print-"+Date.now()+"-"+Math.random().toString(36).slice(2);
+ const finish=(fn,value)=>{clearTimeout(timer);webview.removeEventListener("message",onMessage);fn(value)};
+ const onMessage=event=>{const result=event.data;if(result?.type!=="aak-pos-print-result"||result.id!==id)return;result.ok?finish(resolve,result):finish(reject,Error(result.error||"Windows Printer Print မအောင်မြင်ပါ။"))};
+ webview.addEventListener("message",onMessage);
+ const timer=setTimeout(()=>finish(reject,Error("Windows Printer အဖြေမရပါ။ IP၊ Port နှင့် Network ကို စစ်ပါ။")),9000);
+ webview.postMessage({type:"aak-pos-print-raw",id,printer:{type:printer.type,host:printer.host,port:Number(printer.port||9100)},data});
+});
 window.akPrintRawToDefault=async value=>{
  const rows=printerRead(),printer=rows.find(p=>p.default)||rows[0];
  if(!printer)throw Error("Default Printer မရှိပါ။ Printer Menu မှာ Printer သိမ်းပါ။");
- if(!window.Capacitor?.isNativePlatform?.())throw Error("Bluetooth/Wi-Fi တိုက်ရိုက် Print သည် Android APK တွင်သာ ရနိုင်သည်။");
+ if(!window.Capacitor?.isNativePlatform?.()){
+  if(printer.type==="wifi"&&window.chrome?.webview?.postMessage){
+   const result=await window.akWindowsPrintRaw(printer,akPrintBytesToBase64(value));
+   if(result?.ok!==true)throw Error("Windows Printer က Print လက်ခံကြောင်း အတည်မပြုနိုင်ပါ။");
+   return result;
+  }
+  throw Error("Windows တွင် လက်ရှိ Wi-Fi/LAN RAW TCP Printer ကိုသာ တိုက်ရိုက်ပံ့ပိုးထားသည်။ Bluetooth/USB အတွက် Windows Printer Bridge ထပ်လိုအပ်သည်။");
+ }
  const api=window.Capacitor?.Plugins?.AkPrinter;
  if(!api)throw Error("AK Printer Android Plugin မတွေ့ပါ။ APK ကို ပြန် Build လုပ်ရန်လိုသည်။");
  const data=akPrintBytesToBase64(value);

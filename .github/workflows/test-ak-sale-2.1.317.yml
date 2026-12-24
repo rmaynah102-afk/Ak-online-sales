@@ -673,6 +673,8 @@ jobs:
           assert.ok(html.includes('activeReportSales=sales.filter(x=>!x.refunded)'), 'Excel summary must exclude fully refunded sales');
           assert.ok(html.includes('Sales Missing Cost Records'), 'Excel export must report incomplete profit coverage');
           assert.ok(html.includes('refundMismatches=refunds.filter'), 'Audit centre must reconcile refunds to original sales');
+          assert.ok(html.includes('expectedPayout=Number(sale.refundAmount??sale.paid??0)'), 'Refund audit must distinguish actual payout from unpaid receivable');
+          assert.ok(html.includes('expectedCancelledDue=Number(sale.refundCancelledDue??sale.due??0)'), 'Refund audit must reconcile cancelled customer debt');
           assert.ok((html.match(/cancelledDue:Number\(sale\.due\|\|0\)/g)||[]).length>=2, 'Online and offline refund records must preserve the cancelled customer receivable');
           assert.ok((html.match(/refundCancelledDue:Number\(sale\.due\|\|0\)/g)||[]).length>=2, 'Online and offline sale records must preserve the cancelled receivable for audit');
           assert.ok(html.includes('purchaseMismatches=purchases.filter'), 'Audit centre must reconcile purchase totals');

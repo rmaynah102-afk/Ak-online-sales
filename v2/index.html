@@ -594,6 +594,37 @@ if("serviceWorker" in navigator && location.protocol==="https:" && !window.Capac
  window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").then(()=>status("Offline အသုံးပြုရန် App ကို သိမ်းဆည်းပြီးပါပြီ။")).catch(e=>console.warn("AK offline shell cache:",e)));
 }
 function show(id){$("loginPanel").classList.toggle("hidden",id!=="loginPanel");$("ownerPanel").classList.toggle("hidden",id!=="ownerPanel");$("shopPanel").classList.toggle("hidden",id!=="shopPanel");}
+async function claimSecondaryOwnerInvite(u){
+ const email=String(u?.email||"").trim().toLowerCase();
+ const googleProvider=(u?.providerData||[]).some(p=>p.providerId==="google.com");
+ if(!u||u.emailVerified!==true||!googleProvider||!email||email===OWNER)throw Error("ဒုတိယဆိုင်ရှင်သည် အတည်ပြုပြီးသော Google Gmail ဖြင့်သာ ဝင်ရပါမည်။");
+ const inviteRef=db.collection("pendingOwnerInvites").doc(email),memberRef=db.collection("shopMembers").doc(u.uid);
+ return await db.runTransaction(async tx=>{
+  const inviteSnap=await tx.get(inviteRef);
+  if(!inviteSnap.exists)throw Error("ဤ Gmail အတွက် ဒုတိယဆိုင်ရှင် ဖိတ်ကြားချက် မရှိပါ။");
+  const invite=inviteSnap.data()||{},shop=String(invite.shopId||"");
+  if(invite.email!==email||invite.secondaryOwner!==true||invite.platformOwnerApproved!==true||invite.createdByPlatformOwner!==OWNER||!shop)
+   throw Error("ဒုတိယဆိုင်ရှင် ဖိတ်ကြားချက်ကို အဓိကဆိုင်ရှင်က အရင်အတည်ပြုရန်လိုသည်။");
+  if(!invite.expiresAt||invite.expiresAt.toDate()<=new Date())throw Error("ဒုတိယဆိုင်ရှင် ဖိတ်ကြားချက် သက်တမ်းကုန်နေသည်။");
+  const licenseRef=db.collection("licenses").doc(shop);
+  const [licenseSnap,memberSnap]=await Promise.all([tx.get(licenseRef),tx.get(memberRef)]);
+  const license=licenseSnap.data()||{};
+  if(!licenseSnap.exists||license.status!=="active"||!license.expiresAt||license.expiresAt.toDate()<=new Date())
+   throw Error("မူလဆိုင် License သက်တမ်းမရှိတော့ပါ။ Platform Owner ထံ ဆက်သွယ်ပါ။");
+  if(memberSnap.exists){
+   const member=memberSnap.data()||{};
+   if(member.shopId!==shop||member.role!=="owner"||member.status!=="active"||member.email!==email||member.secondaryOwner!==true)
+    throw Error("ဤ Gmail သည် အခြားဆိုင်အကောင့်နှင့် ချိတ်ထားပြီးဖြစ်သည်။");
+   if(invite.status==="pending-secondary")tx.update(inviteRef,{status:"claimed-secondary",claimedUid:u.uid,claimedAt:firebase.firestore.FieldValue.serverTimestamp()});
+   else if(invite.status!=="claimed-secondary"||invite.claimedUid!==u.uid)throw Error("ဒုတိယဆိုင်ရှင် ဖိတ်ကြားချက်ကို ပိတ်ထားသည်။");
+   return {ok:true,status:"active",shopId:shop,role:"owner"};
+  }
+  if(invite.status!=="pending-secondary")throw Error("ဒုတိယဆိုင်ရှင် ဖိတ်ကြားချက်ကို အသုံးပြုပြီးဖြစ်သည် သို့မဟုတ် ပိတ်ထားသည်။");
+  tx.set(memberRef,{shopId:shop,role:"owner",status:"active",email,createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:shop,merchantStaff:false,secondaryOwner:true});
+  tx.update(inviteRef,{status:"claimed-secondary",claimedUid:u.uid,claimedAt:firebase.firestore.FieldValue.serverTimestamp()});
+  return {ok:true,status:"active",shopId:shop,role:"owner"};
+ });
+}
 async function claimOwnerInvite(u){
  const email=String(u?.email||"").trim().toLowerCase();
  const googleProvider=(u?.providerData||[]).some(p=>p.providerId==="google.com");
@@ -698,8 +729,11 @@ async function boot(){
         effectiveShopId=u.uid;effectiveRole="owner";
        }else{
         const primaryInvite=await db.collection("pendingOwnerInvites").doc(email).get();
-        if(primaryInvite.exists){const ownerClaim=await claimOwnerInvite(u);effectiveShopId=ownerClaim.shopId;effectiveRole=ownerClaim.role}
-        else{
+        if(primaryInvite.exists){
+         const inviteData=primaryInvite.data()||{};
+         const ownerClaim=inviteData.status==="pending-secondary"?await claimSecondaryOwnerInvite(u):await claimOwnerInvite(u);
+         effectiveShopId=ownerClaim.shopId;effectiveRole=ownerClaim.role;
+        }else{
          throw Error("ဤ Google Gmail အတွက် Platform Owner ခွင့်ပြုထားသော ဆိုင်ရှင် သို့မဟုတ် ဝန်ထမ်းဖိတ်ကြားချက် မရှိပါ။");
         }
        }

@@ -248,7 +248,7 @@ jobs:
             'value="system"',
             'id="printerUsbDevice"',
             'id="salesPrinterPanel"',
-            'const requestedTab=b.dataset.tab,activeTab=requestedTab==="printer"?"sales":requestedTab',
+            'const requestedTab=b.dataset.tab,activeTab=requestedTab',
             'window.printSaleReceipt(saleRef.id,salePrintWindow)',
             'id="findUsbPrinters"',
             'listUsbDevices',
@@ -283,6 +283,8 @@ jobs:
           const direct = receipt.indexOf('["bluetooth","wifi","usb"].includes(printer.type)');
           const system = receipt.indexOf('nativeApi?.printHtml');
           if (direct < 0 || system < direct) throw new Error('Hardware printers must be attempted before Android System Print.');
+          const tabHandler = html.slice(html.indexOf('$("tabs").onclick='), html.indexOf('$("shopPanel").addEventListener("click"'));
+          if (!tabHandler.includes('const requestedTab=b.dataset.tab,activeTab=requestedTab') || !tabHandler.includes('tab!==activeTab') || !tabHandler.includes('scrollIntoView')) throw new Error('Printer Settings must open its own visible menu panel and scroll into view.');
           if (!receipt.includes('Array.from({length:c.copies}')) throw new Error('Receipt copies must be honored by the native System Print fallback.');
           console.log('Direct Bluetooth SPP, Wi-Fi RAW TCP 9100, USB OTG bulk ESC/POS, Myanmar raster receipt and print fallback order checks passed.');
           NODE

@@ -2114,6 +2114,9 @@ $("saveRefund").onclick=async()=>{
   const saleId=$("refundSale").value,reason=$("refundReason").value.trim(),method=$("refundPaymentMethod").value;
   if(!saleId)throw Error("ပြန်အမ်းမည့် ဘောင်ချာကို ရွေးပါ။");
   if(!confirm("ရွေးထားသော ဘောင်ချာတစ်စောင်လုံးကို ပြန်အမ်းပြီး ပစ္စည်းအားလုံး၏ လက်ကျန်သို့ ပြန်ပေါင်းမည်။ ဆက်လုပ်မလား?"))return;
+  const pendingRefundKey="ak_pos_pending_refund_"+shopId+"_"+saleId;let pendingRefund=null;try{pendingRefund=JSON.parse(localStorage.getItem(pendingRefundKey)||"null")}catch(_){}
+  if(pendingRefund?.requiresOnlineCheck&&isOffline)throw Error("ယခင် Refund သိမ်းမှု အခြေအနေ မသေချာသေးပါ။ Internet ချိတ်ပြီး ပြန်စစ်ပါ။");
+  localStorage.setItem(pendingRefundKey,JSON.stringify({saleId,requiresOnlineCheck:!isOffline,createdAt:Date.now()}));
   const saleRef=col("sales").doc(saleId),refundRef=col("refunds").doc(saleId),auditRef=col("auditLogs").doc();
   if(isOffline){
    const [sSnap,rSnap]=await Promise.all([saleRef.get(),refundRef.get()]);
@@ -2125,12 +2128,12 @@ $("saveRefund").onclick=async()=>{
    const refs=[...grouped.keys()].map(id=>({id,ref:col("products").doc(id)}));
    const snaps=await Promise.all(refs.map(x=>x.ref.get()));
    const batch=db.batch();
-   snaps.forEach((snap,i)=>{const x=refs[i];if(!snap.exists)throw Error("ပြန်အမ်းမည့်ပစ္စည်း Cache မရှိပါ: "+x.id);const qty=grouped.get(x.id),name=items.find(y=>y.productId===x.id)?.name||snap.data().name||"";batch.update(x.ref,{stock:Number(snap.data().stock||0)+qty});batch.set(col("stockMovements").doc(saleId+"_"+x.id+"_refund"),{productId:x.id,productName:name,type:"REFUND_IN",quantity:qty,reason:reason||"Full sale refund (offline queued)",offlineQueued:true,createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid,referenceId:saleId});});
+   snaps.forEach((snap,i)=>{const x=refs[i];if(!snap.exists)throw Error("ပြန်အမ်းမည့်ပစ္စည်း Cache မရှိပါ: "+x.id);const qty=grouped.get(x.id),name=items.find(y=>y.productId===x.id)?.name||snap.data().name||"";batch.update(x.ref,{stock:firebase.firestore.FieldValue.increment(qty)});batch.set(col("stockMovements").doc(saleId+"_"+x.id+"_refund"),{productId:x.id,productName:name,type:"REFUND_IN",quantity:qty,reason:reason||"Full sale refund (offline queued)",offlineQueued:true,createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid,referenceId:saleId});});
    batch.update(saleRef,{refunded:true,refundedAt:firebase.firestore.FieldValue.serverTimestamp(),refundReason:reason,offlineQueued:true});
    batch.set(refundRef,{saleId,items,amount:Number(sale.paid||0),total:Number(sale.total||0),reason,method,offlineQueued:true,createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid});
    batch.set(auditRef,{action:"sale.refund.full",actorUid:user.uid,actorEmail:user.email||"",details:{saleId,items:items.map(x=>({productId:x.productId,qty:x.qty})),amount:Number(sale.paid||0),total:Number(sale.total||0),cancelledDue:Number(sale.due||0),method,reason},offlineQueued:true,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
    await batch.commit();
-  }else await db.runTransaction(async tx=>{
+  }else{try{await db.runTransaction(async tx=>{
    const sSnap=await tx.get(saleRef),rSnap=await tx.get(refundRef);
    if(!sSnap.exists)throw Error("အရောင်းဘောင်ချာ မတွေ့ပါ။");
    if(rSnap.exists||sSnap.data().refunded)throw Error("ဤဘောင်ချာကို ပြန်အမ်းပြီးဖြစ်သည်။");
@@ -2145,7 +2148,8 @@ $("saveRefund").onclick=async()=>{
    tx.update(saleRef,{refunded:true,refundedAt:firebase.firestore.FieldValue.serverTimestamp(),refundReason:reason});
    tx.set(refundRef,{saleId,items,amount:Number(sale.paid||0),total:Number(sale.total||0),reason,method,createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid});
    tx.set(auditRef,{action:"sale.refund.full",actorUid:user.uid,actorEmail:user.email||"",details:{saleId,items:items.map(x=>({productId:x.productId,qty:x.qty})),amount:Number(sale.paid||0),total:Number(sale.total||0),cancelledDue:Number(sale.due||0),method,reason},createdAt:firebase.firestore.FieldValue.serverTimestamp()});
-  });
+  });}catch(error){localStorage.setItem(pendingRefundKey,JSON.stringify({saleId,requiresOnlineCheck:true,createdAt:Date.now()}));throw error}}
+  localStorage.removeItem(pendingRefundKey);
   $("refundReason").value="";await reloadAll();$("refundStatus").textContent=isOffline?"Offline တွင် Refund ကို သိမ်းထားပါပြီ။ Internet ပြန်ရလျှင် Cloud သို့ Sync လုပ်မည်။":"ဘောင်ချာအပြည့် ပြန်အမ်းပြီး ပစ္စည်းအားလုံး၏ လက်ကျန်သို့ ပြန်ပေါင်းပြီးပါပြီ။";
  }catch(e){$("refundStatus").textContent="Refund မအောင်မြင်ပါ: "+errText(e)}
  finally{button.disabled=false}

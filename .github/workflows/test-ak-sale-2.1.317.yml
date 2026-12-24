@@ -612,3 +612,23 @@ jobs:
           if (!functions.slice(start, end).includes('const themeId = "black-gold"')) throw new Error('Server profile must normalize to black-gold.');
           console.log('POS menu routing, FOC permission, searchable items, sale-save fallback and direct ESC/POS checks passed.');
           NODE
+      - name: Verify refund receipt actions target actual refund records
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const assert = require('node:assert/strict');
+          const html = fs.readFileSync('v2/index.html', 'utf8');
+          const movementStart = html.indexOf('$("stockMovementRows").innerHTML=');
+          const movementEnd = html.indexOf('$("debtSale").innerHTML=', movementStart);
+          const refundStart = html.indexOf('$("refundRows").innerHTML=');
+          const refundEnd = html.indexOf('$("cashClosingRows").innerHTML=', refundStart);
+          assert.ok(movementStart >= 0 && movementEnd > movementStart, 'Stock movement renderer is missing');
+          assert.ok(refundStart >= 0 && refundEnd > refundStart, 'Refund renderer is missing');
+          const movementRenderer = html.slice(movementStart, movementEnd);
+          const refundRenderer = html.slice(refundStart, refundEnd);
+          assert.ok(!movementRenderer.includes('data-print-refund'), 'Stock movement rows must not expose an invalid refund print action');
+          assert.ok(refundRenderer.includes('data-print-refund="\'+esc(x.id)+\'"'), 'Refund print action must use the refund record ID');
+          assert.ok(html.includes('await printRefundReceipt(b.dataset.printRefund)'), 'Refund print click handler must call the refund receipt printer');
+          assert.ok(html.includes('const refund=refunds.find(x=>x.id===String(refundId))'), 'Refund printer must resolve a real refund record');
+          console.log('Refund receipt actions are bound to refund records and the correct delegated click handler.');
+          NODE

@@ -1,6 +1,8 @@
 name: Deploy Firebase Firestore rules, indexes and Storage rules
 
 on:
+  push:
+    branches: [fix/printer-ui-actions-2.1.317]
   workflow_dispatch:
     inputs:
       deploy_production:

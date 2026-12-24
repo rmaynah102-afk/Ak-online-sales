@@ -1445,7 +1445,7 @@ async function reloadAll(){
  products=productRows;sales=saleRows;purchases=purchaseRows;people=peopleRows;expenses=expenseRows;payments=paymentRows;
  if(manager||canViewCost){
   const [costs,saleCostRows,st,sm,rf,cc,al,ads]=await Promise.all([
-   canViewCost?getRows("productCosts"):Promise.resolve([]),manager?getRows("saleCosts"):Promise.resolve([]),
+   canViewCost?getRows("productCosts"):Promise.resolve([]),canViewCost?getRows("saleCosts"):Promise.resolve([]),
    manager?getRecentRows("stocktakes"):Promise.resolve([]),manager?getRecentRows("stockMovements"):Promise.resolve([]),
    manager?getRecentRows("refunds"):Promise.resolve([]),manager?getRecentRows("cashClosings"):Promise.resolve([]),
    manager?getRecentRows("auditLogs"):Promise.resolve([]),manager?getRecentRows("adCampaigns",100):Promise.resolve([])
@@ -1902,7 +1902,7 @@ $("saveSale").onclick=async()=>{
  const button=$("saveSale");if(button.disabled)return;button.disabled=true;
  let salePrintWindow=null,reloadWarning="";
  try{
-  const selectedPrinter=printerRead().find(p=>p.default)||printerRead()[0];
+  const selectedPrinter=printerRead().find(p=>p.default)||printerRead()[0],canRecordCost=staffRole==="owner"||staffRole==="manager"||window.akShopProfile.staffCostVisible===true;
   const nativeDirect=(window.Capacitor?.isNativePlatform?.()||window.chrome?.webview?.postMessage)&&selectedPrinter&&["bluetooth","wifi","usb"].includes(selectedPrinter.type)&&["58mm","80mm"].includes($("receiptPaper").value);
   if(!nativeDirect)salePrintWindow=window.open("","_blank");
   if(!saleCart.length)throw Error("အရောင်းခြင်းတောင်းထဲ ပစ္စည်းထည့်ပါ။");
@@ -1914,12 +1914,12 @@ $("saveSale").onclick=async()=>{
   const writeSale=(tx,costTotal,profitTotal,productsNow)=>{
    const grouped=new Map();items.forEach(item=>grouped.set(item.productId,(grouped.get(item.productId)||0)+item.qty));grouped.forEach((qty,productId)=>{const ref=col("products").doc(productId),p=productsNow.get(productId);tx.update(ref,{stock:p.stock-qty});const item=items.find(x=>x.productId===productId),movement=col("stockMovements").doc();tx.set(movement,{productId,productName:item.name,type:"SALE_OUT",quantity:-qty,branchId,reason:"Sale",createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid,referenceId:saleRef.id})});
    tx.set(saleRef,{productId:items.length===1?items[0].productId:"multi",productName:items.map(x=>x.name).join(", "),branchId,branchName,items,qty:qtyTotal,price:subtotal/Math.max(1,qtyTotal),subtotal,discount,discountType,discountValue:discountInfo.value,total,paid,initialPaid:paid,due:total-paid,customer:$("saleCustomer").value.trim(),customerPhone:$("saleCustomerPhone").value.trim(),cashier:user?.displayName||user?.email||staffRole,createdBy:user.uid,payment:payType,paidMethod,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
-   if(staffRole==="owner"||staffRole==="manager")tx.set(saleCostRef,{cost:costTotal,profit:profitTotal});
+   if(canRecordCost)tx.set(saleCostRef,{cost:costTotal,profit:profitTotal});
    tx.set(auditRef,{action:"sale.create",details:{items:items.map(x=>({productId:x.productId,quantity:x.qty,price:x.price,isFoc:!!x.isFoc})),quantity:qtyTotal,discount,branchId,customer:$("saleCustomer").value.trim()},actorUid:user.uid,actorEmail:user.email||"",createdAt:firebase.firestore.FieldValue.serverTimestamp()});
   };
   try{
    await db.runTransaction(async tx=>{
-    const snaps=await Promise.all(refs.map(x=>tx.get(x.productRef))),costSnaps=(staffRole==="owner"||staffRole==="manager")?await Promise.all(refs.map(x=>tx.get(x.costRef))):[];
+    const snaps=await Promise.all(refs.map(x=>tx.get(x.productRef))),costSnaps=canRecordCost?await Promise.all(refs.map(x=>tx.get(x.costRef))):[];
     const map=new Map(),groupedQty=new Map();snaps.forEach((snap,i)=>{if(!snap.exists)throw Error("ပစ္စည်းမတွေ့ပါ: "+items[i].name);const id=items[i].productId,stock=Number(snap.data().stock||0);groupedQty.set(id,(groupedQty.get(id)||0)+items[i].qty);map.set(id,{stock})});for(const [id,qty] of groupedQty){const p=products.find(x=>x.id===id),stock=map.get(id)?.stock??0;if(qty>stock)throw Error((p?.name||id)+" လက်ကျန်မလုံလောက်ပါ။ လိုအပ် "+qty+" / လက်ကျန် "+stock);}
     let costTotal=0,profitTotal=0;items.forEach((item,i)=>{const cost=Number(costSnaps[i]?.data()?.cost||0);costTotal+=cost*item.qty;profitTotal+=(item.price-cost)*item.qty});profitTotal-=discount;
     writeSale(tx,costTotal,profitTotal,map);
@@ -1932,7 +1932,7 @@ $("saveSale").onclick=async()=>{
    const batch=db.batch();
    const grouped=new Map();items.forEach(item=>grouped.set(item.productId,(grouped.get(item.productId)||0)+item.qty));grouped.forEach((qty,productId)=>{const item=items.find(x=>x.productId===productId);batch.update(col("products").doc(productId),{stock:firebase.firestore.FieldValue.increment(-qty)});batch.set(col("stockMovements").doc(),{productId,productName:item.name,type:"SALE_OUT",quantity:-qty,branchId,reason:"Sale (offline queued)",offlineQueued:true,createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid,referenceId:saleRef.id})});
    batch.set(saleRef,{productId:items.length===1?items[0].productId:"multi",productName:items.map(x=>x.name).join(", "),branchId,branchName,items,qty:qtyTotal,price:subtotal/Math.max(1,qtyTotal),subtotal,discount,discountType,discountValue:discountInfo.value,total,paid,initialPaid:paid,due:total-paid,customer:$("saleCustomer").value.trim(),customerPhone:$("saleCustomerPhone").value.trim(),cashier:user?.displayName||user?.email||staffRole,createdBy:user.uid,payment:payType,paidMethod,offlineQueued:true,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
-   if(staffRole==="owner"||staffRole==="manager")batch.set(saleCostRef,{cost:costTotal,profit:profitTotal,offlineQueued:true});
+   if(canRecordCost)batch.set(saleCostRef,{cost:costTotal,profit:profitTotal,offlineQueued:true});
    batch.set(auditRef,{action:"sale.create",details:{items:items.map(x=>({productId:x.productId,quantity:x.qty,price:x.price,isFoc:!!x.isFoc})),quantity:qtyTotal,discount,branchId,customer:$("saleCustomer").value.trim()},actorUid:user.uid,actorEmail:user.email||"",offlineQueued:true,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
    await batch.commit();
   }

@@ -1265,7 +1265,7 @@ async function loadShopBranches(){
  try{
   const branchRef=db.collection("shops").doc(shopId).collection("branches");
   let snap=await branchRef.orderBy("code").get();
-  if(!snap.docs.some(d=>d.id==="MAIN")){
+  if(!snap.docs.some(d=>d.id==="MAIN")&&(staffRole==="owner"||staffRole==="manager")){
    await branchRef.doc("MAIN").set({
     code:"MAIN",name:"ပင်မဆိုင်",address:"",phone:"",status:"active",isPrimary:true,
     createdAt:firebase.firestore.FieldValue.serverTimestamp(),
@@ -2167,7 +2167,7 @@ let menuTouchStart=null;
 document.addEventListener("touchstart",e=>{if(e.touches?.length)menuTouchStart={x:e.touches[0].clientX,y:e.touches[0].clientY}},{passive:true});
 document.addEventListener("touchend",e=>{if(!menuTouchStart||!e.changedTouches?.length)return;const dx=e.changedTouches[0].clientX-menuTouchStart.x,dy=e.changedTouches[0].clientY-menuTouchStart.y;if(Math.abs(dy)<70){if(menuTouchStart.x<28&&dx>65)openShopMenu();else if($("shopPanel")?.classList.contains("menu-open")&&dx< -65)closeShopMenu()}menuTouchStart=null},{passive:true});
 $("salesRefundShortcut").onclick=()=>{const b=$("tabs").querySelector('button[data-tab="refunds"]');if(b)b.click()};
-$("tabs").onclick=e=>{const b=e.target.closest("button[data-tab]");if(!b||b.classList.contains("hidden"))return;const requestedTab=b.dataset.tab,activeTab=requestedTab==="printer"?"sales":requestedTab;const group=b.closest("details.nav-group");if(group){document.querySelectorAll("#tabs details.nav-group").forEach(x=>{if(x!==group)x.open=false});group.open=true}document.querySelectorAll("#tabs button").forEach(x=>x.classList.toggle("active",x===b));document.querySelectorAll("#shopPanel > section[id^='tab-']").forEach(panel=>{const tab=panel.id.slice(4),navButton=Array.from(document.querySelectorAll("#tabs button[data-tab]")).find(x=>x.dataset.tab===tab);panel.classList.toggle("hidden",tab!==activeTab||!navButton||navButton.classList.contains("hidden"))});closeShopMenu();if(requestedTab==="printer")$("salesPrinterPanel")?.scrollIntoView({behavior:"smooth",block:"start"})};
+$("tabs").onclick=e=>{const b=e.target.closest("button[data-tab]");if(!b||b.classList.contains("hidden"))return;const requestedTab=b.dataset.tab,activeTab=requestedTab;const group=b.closest("details.nav-group");if(group){document.querySelectorAll("#tabs details.nav-group").forEach(x=>{if(x!==group)x.open=false});group.open=true}document.querySelectorAll("#tabs button").forEach(x=>x.classList.toggle("active",x===b));document.querySelectorAll("#shopPanel > section[id^='tab-']").forEach(panel=>{const tab=panel.id.slice(4),navButton=Array.from(document.querySelectorAll("#tabs button[data-tab]")).find(x=>x.dataset.tab===tab);panel.classList.toggle("hidden",tab!==activeTab||!navButton||navButton.classList.contains("hidden"))});closeShopMenu();if(requestedTab==="printer")$("tab-printer")?.scrollIntoView({behavior:"smooth",block:"start"})};
 $("shopPanel").addEventListener("click",e=>{const quick=e.target.closest("[data-open-tab]");if(!quick||quick.classList.contains("hidden"))return;const target=Array.from(document.querySelectorAll("#tabs button[data-tab]")).find(x=>x.dataset.tab===quick.dataset.openTab);if(target&&!target.classList.contains("hidden"))target.click()});
 function backupSerialize(value){
  if(value&&typeof value.toDate==="function")return value.toDate().toISOString();
@@ -2529,6 +2529,13 @@ window.printSaleReceipt=async(id,preopenedWindow=null)=>{
  if(staffRole!=="owner"&&staffRole!=="manager"&&!staffCanPrint)throw Error("Printer အသုံးပြုခွင့်ကို ဆိုင်ရှင်က မဖွင့်ပေးရသေးပါ။");
  const sale=sales.find(x=>x.id===id);if(!sale)throw Error("သိမ်းထားသော ဘောင်ချာကို မတွေ့ပါ။ စာရင်းကို ပြန် Refresh လုပ်ပြီး ပြန်ထုတ်ပါ။");
  const c=receiptReadForm(),printer=printerRead().find(x=>x.default)||printerRead()[0];
+ if(printer?.type==="wifi"&&window.chrome?.webview?.postMessage&&["58mm","80mm"].includes(c.paper)){
+  if(preopenedWindow&&!preopenedWindow.closed)preopenedWindow.close();
+  for(let copy=0;copy<c.copies;copy++)await window.akPrintRawToDefault(await buildReceiptEscPos(sale,c.paper));
+  const auditWarning=await recordPrintAuditSafely("sale.receipt_print",{saleId:id,printer:printer.name,printerType:"wifi",mode:"windows-wifi-escpos",copies:c.copies,paper:c.paper});
+  status("ဘောင်ချာကို Windows Wi-Fi Printer သို့ တိုက်ရိုက်ပို့ပြီးပါပြီ။ စက္ကူထွက်လာကြောင်း စစ်ဆေးပါ။"+(auditWarning?" "+auditWarning:""),"printerStatus");
+  return {mode:"windows-wifi-escpos",printer:printer.name,auditWarning};
+ }
  if(printer&&["bluetooth","wifi","usb"].includes(printer.type)&&window.Capacitor?.isNativePlatform?.()&&["58mm","80mm"].includes(c.paper)){
   for(let copy=0;copy<c.copies;copy++)await window.akPrintRawToDefault(await buildReceiptEscPos({...sale,id},c.paper));
   const auditWarning=await recordPrintAuditSafely("sale.receipt_print",{saleId:id,printer:printer.name,printerType:printer.type,mode:"direct-escpos",copies:c.copies,paper:c.paper});

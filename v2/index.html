@@ -1230,7 +1230,7 @@ function renderBranchRows(){
   const buys=purchases.filter(x=>!x.orderOnly&&String(x.branchId||"MAIN")===b.id);
   const saleTotal=rows.reduce((n,x)=>n+Number(x.total||0),0);
   const purchaseTotal=buys.reduce((n,x)=>n+Number(x.total||0),0);
-  return '<tr><td>'+esc(b.code)+'</td><td>'+esc(b.name)+'<div class="muted">'+esc(b.address||"")+' · '+esc(b.phone||"")+'</div></td><td>'+esc(b.status)+'</td><td>'+money(saleTotal)+'</td><td>'+money(purchaseTotal)+'</td><td><button class="secondary" data-branch-edit="'+esc(b.id)+'">ပြင်ရန်</button>'+(b.isPrimary?'':' <button class="danger" data-branch-status="'+esc(b.id)+'" data-status="'+(b.status==="active"?"suspended":"active")+'">'+(b.status==="active"?"ပိတ်ရန်":"ပြန်ဖွင့်ရန်")+'</button>')+'</td></tr>';
+  return '<tr><td>'+esc(b.code)+'</td><td>'+esc(b.name)+'<div class="muted">'+esc(b.address||"")+' · '+esc(b.phone||"")+'</div></td><td>'+esc(b.id!=="MAIN"&&b.expiresAt&&(new Date(b.expiresAt.toDate?.()||b.expiresAt).getTime()<=Date.now())?"သက်တမ်းကုန်":b.status)+(b.id!=="MAIN"&&b.expiresAt?'<div class="muted">ကုန်ဆုံး: '+esc(new Date(b.expiresAt.toDate?.()||b.expiresAt).toLocaleDateString())+'</div>':"")+'</td><td>'+money(saleTotal)+'</td><td>'+money(purchaseTotal)+'</td><td><button class="secondary" data-branch-edit="'+esc(b.id)+'">ပြင်ရန်</button>'+(b.isPrimary?'':' <button class="danger" data-branch-status="'+esc(b.id)+'" data-status="'+(b.status==="active"?"suspended":"active")+'">'+(b.status==="active"?"ပိတ်ရန်":"ပြန်ဖွင့်ရန်")+'</button>')+'</td></tr>';
  }).join("")||'<tr><td colspan="6">ဆိုင်ခွဲစာရင်းမရှိသေးပါ။</td></tr>';
  body.querySelectorAll("[data-branch-edit]").forEach(button=>button.onclick=()=>{
   const b=shopBranches.find(x=>x.id===button.dataset.branchEdit);if(!b)return;

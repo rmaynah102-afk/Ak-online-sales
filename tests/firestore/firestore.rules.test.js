@@ -343,6 +343,26 @@ describe('AK Sale Firestore security baseline', function () {
     await assertFails(batch.commit());
   });
 
+  it('allows a Google shop owner with server-issued shop claims to read the active shop license', async () => {
+    await seedLicense('shop-a');
+    const owner = testEnv.authenticatedContext('owner-user-uid', {
+      email: 'owner@example.com', email_verified: true,
+      firebase: { sign_in_provider: 'google.com' },
+      shopId: 'shop-a', shopRole: 'owner',
+    }).firestore();
+    await assertSucceeds(getDoc(doc(owner, 'licenses', 'shop-a')));
+    await assertFails(getDoc(doc(owner, 'licenses', 'shop-b')));
+  });
+
+  it('allows a Google user to check their own missing owner invitation without exposing other invitations', async () => {
+    const user = testEnv.authenticatedContext('new-owner-uid', {
+      email: 'new-owner@example.com', email_verified: true,
+      firebase: { sign_in_provider: 'google.com' },
+    }).firestore();
+    await assertSucceeds(getDoc(doc(user, 'pendingOwnerInvites', 'new-owner@example.com')));
+    await assertFails(getDoc(doc(user, 'pendingOwnerInvites', 'other-owner@example.com')));
+  });
+
   it('allows the verified Platform Owner to invite one shop Gmail without a second owner Gmail', async () => {
     const ownerDb = testEnv.authenticatedContext('platform-owner-uid', {
       email: 'painglin102@gmail.com', email_verified: true,

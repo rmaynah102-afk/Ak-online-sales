@@ -2649,7 +2649,8 @@ async function printRefundReceipt(refundId){
   await nativeApi.printHtml({html:nativeHtml,title:"AAK POS ပြန်အမ်းဘောင်ချာ "+String(refundId).slice(-8),paperWidthMm:c.paper==="58mm"?58:c.paper==="80mm"?80:c.paper==="A5"?148:c.paper==="A4"?210:c.width,paperHeightMm:c.paper==="A4"?297:c.paper==="A5"?210:(c.height||297),landscape:c.orientation==="landscape"});
  }else if(window.Capacitor?.isNativePlatform?.())throw Error("Android Native Printer Bridge မတွေ့ပါ။ APK Printer Plugin ကို ပြန် Build/Install လုပ်ရန်လိုသည်။");
  else if(window.chrome?.webview?.postMessage){
-  await window.akWindowsPrintHtml(html,c.paper==="58mm"?58:c.paper==="80mm"?80:c.paper==="A5"?148:c.paper==="A4"?210:c.width,c.paper==="A4"?297:c.paper==="A5"?210:(c.height||250));
+  const article=html.slice(html.indexOf("<article"),html.indexOf("</article>")+10),pages=Array.from({length:c.copies},()=>article).join('<div class="copy-break"></div>'),nativeHtml=html.replace(article,pages).replace("</body>",'<style>.copy-break{page-break-after:always;break-after:page}</style></body>');
+  await window.akWindowsPrintHtml(nativeHtml,c.paper==="58mm"?58:c.paper==="80mm"?80:c.paper==="A5"?148:c.paper==="A4"?210:c.width,c.paper==="A4"?297:c.paper==="A5"?210:(c.height||250));
  }else{
   const w=window.open("","_blank");if(!w)throw Error("Print စာမျက်နှာ မဖွင့်နိုင်ပါ။");
   const style=html.slice(html.indexOf("<style>"),html.indexOf("</style>")+8),article=html.slice(html.indexOf("<article"),html.indexOf("</article>")+10),pages=Array.from({length:c.copies},()=>article).join('<div class="copy-break"></div>');
@@ -2730,7 +2731,8 @@ $("printerTestPrint").onclick=async()=>{
     await nativeApi.printHtml({html,title:"AAK POS Printer Test",paperWidthMm:c.paper==="58mm"?58:c.paper==="80mm"?80:c.width,paperHeightMm:c.paper==="A5"?210:c.paper==="A4"?297:(c.height||297),landscape:c.orientation==="landscape"});
     statusBox.textContent="Android System Print ဖွင့်ပြီးပါပြီ။ Printer ကိုရွေးပြီး Print ကိုနှိပ်ပါ။";
    }else if(window.chrome?.webview?.postMessage){
-    await window.akWindowsPrintHtml(html,c.paper==="58mm"?58:c.paper==="80mm"?80:c.paper==="A5"?148:c.paper==="A4"?210:c.width,c.paper==="A4"?297:c.paper==="A5"?210:(c.height||250));
+    const article=html.slice(html.indexOf("<article"),html.indexOf("</article>")+10),pages=Array.from({length:c.copies},()=>article).join('<div class="copy-break"></div>'),nativeHtml=html.replace(article,pages).replace("</body>",'<style>.copy-break{page-break-after:always;break-after:page}</style></body>');
+    await window.akWindowsPrintHtml(nativeHtml,c.paper==="58mm"?58:c.paper==="80mm"?80:c.paper==="A5"?148:c.paper==="A4"?210:c.width,c.paper==="A4"?297:c.paper==="A5"?210:(c.height||250));
     statusBox.textContent="Windows Native Printer သို့ Test Print ပို့ပြီးပါပြီ။ စာရွက်ထွက်လာကြောင်း စစ်ပါ။";
    }else{
     const w=window.open("","_blank");if(!w)throw Error("Print စာမျက်နှာ မဖွင့်နိုင်ပါ။ Browser Pop-up ခွင့်ပြုပါ။");

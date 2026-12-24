@@ -2018,7 +2018,7 @@ $("savePurchase").onclick=async()=>{
     const p=productSnap.data();
     tx.update(productRef,{stock:Number(p.stock||0)+qty});
     if(cost!==null)tx.set(costRef,{cost});
-    tx.set(purchaseRef,{idempotencyKey:purchaseFingerprint,branchId,productId:selectedId,productName:p.name,unit:p.unit||"ခု",qty,...(cost===null?{}:{cost}),total,paid,due:total===null?null:total-paid,costKnown:cost!==null,supplier,supplierPhone,paidMethod:$("buyPaymentMethod").value,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+    tx.set(purchaseRef,{idempotencyKey:purchaseFingerprint,branchId,productId:selectedId,productName:p.name,unit:p.unit||"ခု",qty,...(cost===null?{}:{cost}),total,paid,initialPaid:paid,due:total===null?null:total-paid,costKnown:cost!==null,supplier,supplierPhone,paidMethod:$("buyPaymentMethod").value,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
     tx.set(col("stockMovements").doc(purchaseRef.id),{productId:selectedId,productName:p.name,type:"PURCHASE_IN",quantity:qty,branchId,reason:"Purchase",createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid,referenceId:purchaseRef.id});
     tx.set(auditRef,{action:"purchase.create",details:{productId:selectedId,quantity:qty,unitCost:cost,total,paid,due:total-paid,supplier},actorUid:user.uid,actorEmail:user.email||"",createdAt:firebase.firestore.FieldValue.serverTimestamp()});
    });
@@ -2035,7 +2035,7 @@ $("savePurchase").onclick=async()=>{
    const batch=db.batch();
    batch.update(productRef,{stock:firebase.firestore.FieldValue.increment(qty)});
    if(cost!==null)batch.set(costRef,{cost,offlineQueued:true});
-   batch.set(purchaseRef,{idempotencyKey:purchaseFingerprint,branchId,productId:selectedId,productName:p.name,unit:p.unit||"ခု",qty,...(cost===null?{}:{cost}),total,paid,due:total===null?null:total-paid,costKnown:cost!==null,supplier,supplierPhone,paidMethod:$("buyPaymentMethod").value,offlineQueued:true,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+   batch.set(purchaseRef,{idempotencyKey:purchaseFingerprint,branchId,productId:selectedId,productName:p.name,unit:p.unit||"ခု",qty,...(cost===null?{}:{cost}),total,paid,initialPaid:paid,due:total===null?null:total-paid,costKnown:cost!==null,supplier,supplierPhone,paidMethod:$("buyPaymentMethod").value,offlineQueued:true,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
    batch.set(col("stockMovements").doc(purchaseRef.id),{productId:selectedId,productName:p.name,type:"PURCHASE_IN",quantity:qty,branchId,reason:"Purchase (offline queued)",offlineQueued:true,createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid,referenceId:purchaseRef.id});
    batch.set(auditRef,{action:"purchase.create",details:{productId:selectedId,quantity:qty,unitCost:cost,total,paid,due:total-paid,supplier},actorUid:user.uid,actorEmail:user.email||"",offlineQueued:true,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
    await batch.commit();
@@ -2156,10 +2156,12 @@ $("saveRefund").onclick=async()=>{
 };
 function updateCashPreview(){
  const now=new Date(),today=now.toDateString(),isToday=x=>new Date(x?.createdAt?.toDate?.()||x?.createdAt||0).toDateString()===today,isDigital=m=>["kpay","wavepay","mmqr","bank"].includes(String(m||"cash").toLowerCase()),sum=(rows,fn)=>rows.filter(isToday).reduce((a,x)=>a+Number(fn(x)||0),0);
- const cashSales=sum(sales,x=>!isDigital(x.payment==="partial"?(x.paidMethod||"cash"):x.payment)?(x.initialPaid??x.paid??0):0),digitalSales=sum(sales,x=>isDigital(x.payment==="partial"?(x.paidMethod||"cash"):x.payment)?(x.initialPaid??x.paid??0):0);
+ const customerDebtBySale=new Map(),supplierDebtByPurchase=new Map();payments.forEach(p=>{if(p.type==="customer-debt"&&p.saleId)customerDebtBySale.set(p.saleId,(customerDebtBySale.get(p.saleId)||0)+Number(p.amount||0));if(p.type==="supplier-debt"&&p.purchaseId)supplierDebtByPurchase.set(p.purchaseId,(supplierDebtByPurchase.get(p.purchaseId)||0)+Number(p.amount||0))});
+ const initialSalePaid=x=>x.initialPaid!==undefined?Number(x.initialPaid||0):Math.max(0,Number(x.paid||0)-(customerDebtBySale.get(x.id)||0)),initialPurchasePaid=x=>x.initialPaid!==undefined?Number(x.initialPaid||0):Math.max(0,Number(x.paid||0)-(supplierDebtByPurchase.get(x.id)||0));
+ const cashSales=sum(sales,x=>!isDigital(x.payment==="partial"?(x.paidMethod||"cash"):x.payment)?initialSalePaid(x):0),digitalSales=sum(sales,x=>isDigital(x.payment==="partial"?(x.paidMethod||"cash"):x.payment)?initialSalePaid(x):0);
  const cashDebt=sum(payments,x=>x.type==="customer-debt"&&!isDigital(x.method)?x.amount:0),digitalDebt=sum(payments,x=>x.type==="customer-debt"&&isDigital(x.method)?x.amount:0);
  const cashSupplier=sum(payments,x=>x.type==="supplier-debt"&&!isDigital(x.method)?x.amount:0),digitalSupplier=sum(payments,x=>x.type==="supplier-debt"&&isDigital(x.method)?x.amount:0);
- const cashPurchases=sum(purchases,x=>!x.orderOnly&&!isDigital(x.paidMethod)?x.paid:0),digitalPurchases=sum(purchases,x=>!x.orderOnly&&isDigital(x.paidMethod)?x.paid:0);
+ const cashPurchases=sum(purchases,x=>!x.orderOnly&&!isDigital(x.paidMethod)?initialPurchasePaid(x):0),digitalPurchases=sum(purchases,x=>!x.orderOnly&&isDigital(x.paidMethod)?initialPurchasePaid(x):0);
  const cashExpenses=sum(expenses,x=>!isDigital(x.paymentMethod)?x.amount:0),digitalExpenses=sum(expenses,x=>isDigital(x.paymentMethod)?x.amount:0),cashRefunds=sum(refunds,x=>!isDigital(x.method)?x.amount:0),digitalRefunds=sum(refunds,x=>isDigital(x.method)?x.amount:0),refundPayouts=cashRefunds+digitalRefunds;
  const cashReceived=cashSales+cashDebt,digitalReceived=digitalSales+digitalDebt,cashSpent=cashSupplier+cashPurchases+cashExpenses,digitalSpent=digitalSupplier+digitalPurchases+digitalExpenses,opening=Number($("cashOpening")?.value||0),counted=Number($("cashCounted")?.value||0),expected=opening+cashReceived-cashSpent-cashRefunds;
  $("cashReceived").textContent=money(cashReceived);$("digitalReceived").textContent=money(digitalReceived);$("cashExpenses").textContent=money(cashSpent+cashRefunds);$("digitalExpenses").textContent=money(digitalSpent+digitalRefunds);$("cashExpected").textContent=money(expected);$("cashDifference").textContent=money(counted-expected);

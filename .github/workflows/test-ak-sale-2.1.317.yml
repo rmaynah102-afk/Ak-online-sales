@@ -638,3 +638,39 @@ jobs:
           assert.ok(refundPrint.includes('if(nativeApi?.printHtml)'), 'Android system printing must use the native printer bridge');
           console.log('Refund receipt actions target refund records and Android print never falls back to a browser window.');
           NODE
+      - name: Verify Windows Bluetooth and USB RAW printer queue bridge
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const assert = require('node:assert/strict');
+          const native = fs.readFileSync('native/windows-app/MainWindow.xaml.cs', 'utf8');
+          const html = fs.readFileSync('v2/index.html', 'utf8');
+          assert.ok(native.includes('DllImport("winspool.drv"'), 'Windows RAW spooler P/Invoke declarations are missing');
+          assert.ok(native.includes('StartDocPrinter') && native.includes('WritePrinter') && native.includes('EndDocPrinter'), 'Windows RAW spooler job lifecycle is incomplete');
+          assert.ok(native.includes('SendRawToWindowsPrinter(queueName ?? "", data)'), 'Bluetooth/USB queue dispatch is missing');
+          assert.ok(native.includes('transport == "bluetooth" || transport == "usb"'), 'Windows Bluetooth/USB transport dispatch is missing');
+          assert.ok(html.includes('printer:{type:printer.type,name:printer.name,host:printer.host,port:Number(printer.port||9100)}'), 'Windows printer queue name is not sent to native bridge');
+          assert.ok(html.includes('windowsQueue') && html.includes('Windows Printer queue အမည်'), 'Windows queue profile setup guidance is missing');
+          assert.ok(html.includes('mode:"windows-"+printer.type+"-escpos"'), 'Windows Bluetooth/USB receipt route is missing');
+          assert.ok(!native.includes('currently supports Wi-Fi/LAN RAW TCP only'), 'Old Windows Bluetooth/USB unsupported limitation remains');
+          console.log('Windows Wi-Fi TCP and installed Bluetooth/USB RAW printer queue paths are wired.');
+          NODE
+      - name: Verify accounting reconciliation and refund receipt correctness
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const assert = require('node:assert/strict');
+          const html = fs.readFileSync('v2/index.html', 'utf8');
+          assert.ok(html.includes('costRecorded:saleCostMap.has(x.id)'), 'Sales must track whether a cost snapshot exists');
+          assert.ok(html.includes('missingCostSales=activeSales.filter(x=>x.costRecorded!==true)'), 'Profit summary must detect missing cost snapshots');
+          assert.ok(html.includes('activeReportSales=sales.filter(x=>!x.refunded)'), 'Excel summary must exclude fully refunded sales');
+          assert.ok(html.includes('Sales Missing Cost Records'), 'Excel export must report incomplete profit coverage');
+          assert.ok(html.includes('refundMismatches=refunds.filter'), 'Audit centre must reconcile refunds to original sales');
+          assert.ok(html.includes('purchaseMismatches=purchases.filter'), 'Audit centre must reconcile purchase totals');
+          assert.ok(html.includes('profitText=missing.length?'), 'Viber report must not fabricate profit when cost snapshots are missing');
+          assert.ok(html.includes('refundAmount:amount,refundCancelledDue:'), 'Refund receipt must separate cash payout from cancelled receivable');
+          assert.ok(html.includes('ပယ်ဖျက်လိုက်သော အကြွေး'), 'Refund receipt must display cancelled unpaid balance');
+          assert.ok(html.includes('amount:Number(sale.paid||0),total:Number(sale.total||0),cancelledDue:Number(sale.due||0)'), 'Refund audit amount must match actual payout, not full invoice value');
+          assert.ok(html.includes('const saved=await writeAudit(action,details);if(saved!==true)'), 'Print history must report audit-write failure');
+          console.log('Profit coverage, sales/purchase/refund reconciliation, Viber/Excel totals and refund receipt math are guarded.');
+          NODE

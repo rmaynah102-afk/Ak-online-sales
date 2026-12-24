@@ -408,7 +408,7 @@ describe('AK Sale Firestore security baseline', function () {
     const branch=doc(manager,'shops','shop-a','branches','BR01');
     await assertSucceeds(setDoc(branch,{
       code:'BR01',name:'Branch One',address:'Mandalay',phone:'09',status:'active',
-      isPrimary:false,createdAt:serverTimestamp(),updatedAt:serverTimestamp(),createdBy:'manager-a'
+      isPrimary:false,expiresAt:futureTimestamp(10),createdAt:serverTimestamp(),updatedAt:serverTimestamp(),createdBy:'manager-a'
     }));
     await assertSucceeds(setDoc(branch,{name:'Branch Updated',address:'Yangon',phone:'09',updatedAt:serverTimestamp(),updatedBy:'manager-a'},{merge:true}));
     const cashier=testEnv.authenticatedContext('cashier-a',{email:'cashier-a@akstaff.app',email_verified:true}).firestore();
@@ -416,6 +416,22 @@ describe('AK Sale Firestore security baseline', function () {
     await assertFails(setDoc(doc(cashier,'shops','shop-a','branches','BR02'),{
       code:'BR02',name:'No Access',address:'',phone:'',status:'active',isPrimary:false,
       createdAt:serverTimestamp(),updatedAt:serverTimestamp(),createdBy:'cashier-a'
+    }));
+  });
+
+  it('rejects sales assigned to an expired shop branch', async () => {
+    await seedLicense('shop-a');
+    await testEnv.withSecurityRulesDisabled(async context => {
+      await setDoc(doc(context.firestore(),'shopMembers','manager-a'),{shopId:'shop-a',role:'manager',status:'active',merchantStaff:true});
+      await setDoc(doc(context.firestore(),'shops','shop-a','branches','OLD'),{
+        code:'OLD',name:'Expired Branch',address:'',phone:'',status:'active',isPrimary:false,
+        expiresAt:Timestamp.fromMillis(Date.now()-60_000),
+        createdAt:Timestamp.now(),updatedAt:Timestamp.now(),createdBy:'manager-a'
+      });
+    });
+    const manager=testEnv.authenticatedContext('manager-a',{email:'manager-a@akstaff.app',email_verified:true}).firestore();
+    await assertFails(setDoc(doc(manager,'shops','shop-a','pos','sales','records','sale-expired-branch'),{
+      branchId:'OLD',total:100,createdAt:serverTimestamp()
     }));
   });
 

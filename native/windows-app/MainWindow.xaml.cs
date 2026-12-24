@@ -65,7 +65,7 @@ public partial class MainWindow : Window
 
     [DllImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool GetCommState(IntPtr file, out DCB dcb);
+    private static extern bool GetCommState(IntPtr file, ref DCB dcb);
 
     [DllImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
@@ -104,9 +104,9 @@ public partial class MainWindow : Window
             throw new Win32Exception(Marshal.GetLastWin32Error(), "Bluetooth COM port could not be opened: " + portName);
         try
         {
-            if (!GetCommState(handle, out var dcb))
+            var dcb = new DCB { DCBlength = (uint)Marshal.SizeOf<DCB>() };
+            if (!GetCommState(handle, ref dcb))
                 throw new Win32Exception(Marshal.GetLastWin32Error(), "Could not read Bluetooth COM port settings.");
-            dcb.DCBlength = (uint)Marshal.SizeOf<DCB>();
             dcb.BaudRate = (uint)baudRate;
             dcb.ByteSize = 8;
             dcb.Parity = 0;

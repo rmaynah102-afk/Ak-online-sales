@@ -2174,8 +2174,10 @@ $("saveDebtPayment").onclick=async()=>{
   const isOffline=navigator.onLine===false;
   const saleId=$("debtSale").value,amount=Number($("debtPaymentAmount").value),note=$("debtPaymentNote").value.trim(),method=$("debtPaymentMethod").value;
   if(!saleId||!Number.isFinite(amount)||amount<=0)throw Error("ဘောင်ချာနှင့် ဆပ်ငွေပမာဏကို မှန်ကန်စွာဖြည့်ပါ။");
-  const saleRef=col("sales").doc(saleId),paymentRef=col("payments").doc(),auditRef=col("auditLogs").doc();
+  const paymentFingerprint=JSON.stringify({saleId,amount,note,method}),pendingPaymentKey="ak_pos_pending_customer_payment_"+shopId+"_"+saleId;let pendingPayment=null;try{pendingPayment=JSON.parse(localStorage.getItem(pendingPaymentKey)||"null")}catch(_){}if(pendingPayment?.requiresOnlineCheck){if(isOffline)throw Error("ယခင်အကြွေးဆပ်ငွေ သိမ်းမှု မသေချာသေးပါ။ Internet ချိတ်ပြီး ပြန်စစ်ပါ။");const prior=await col("payments").doc(String(pendingPayment.id||"")).get();if(!prior.exists||prior.data().idempotencyKey!==paymentFingerprint){localStorage.removeItem(pendingPaymentKey);pendingPayment=null}}const pendingId=pendingPayment?.fingerprint===paymentFingerprint?String(pendingPayment.id||""):"",paymentRef=pendingId?col("payments").doc(pendingId):col("payments").doc(),saleRef=col("sales").doc(saleId),auditRef=col("auditLogs").doc(paymentRef.id);localStorage.setItem(pendingPaymentKey,JSON.stringify({id:paymentRef.id,fingerprint:paymentFingerprint,requiresOnlineCheck:pendingPayment?.fingerprint===paymentFingerprint&&pendingPayment.requiresOnlineCheck===true,createdAt:Date.now()}));let paymentAlreadySaved=false;
   if(isOffline){
+   const cachedPayment=await paymentRef.get({source:"cache"}).catch(()=>null);if(cachedPayment?.exists&&cachedPayment.data()?.idempotencyKey===paymentFingerprint)paymentAlreadySaved=true;
+   if(!paymentAlreadySaved){
    const saleSnap=await saleRef.get();
    if(!saleSnap.exists)throw Error("Offline အကြွေးဆပ်ရန် ဘောင်ချာ Cache မရှိပါ။");
    const sale=saleSnap.data(),due=Number(sale.due||0),paid=Number(sale.paid||0);
@@ -2183,20 +2185,22 @@ $("saveDebtPayment").onclick=async()=>{
    if(amount>due)throw Error("ဆပ်ငွေသည် ကျန်အကြွေးထက် မများရပါ။ ကျန်အကြွေး: "+money(due));
    const batch=db.batch();
    batch.update(saleRef,{paid:firebase.firestore.FieldValue.increment(amount),due:firebase.firestore.FieldValue.increment(-amount),lastPaymentAt:firebase.firestore.FieldValue.serverTimestamp(),offlineQueued:true});
-   batch.set(paymentRef,{saleId,customer:sale.customer||"",productName:sale.productName||"",amount,note,method,type:"customer-debt",offlineQueued:true,createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid});
+   batch.set(paymentRef,{idempotencyKey:paymentFingerprint,saleId,customer:sale.customer||"",productName:sale.productName||"",amount,note,method,type:"customer-debt",offlineQueued:true,createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid});
    batch.set(auditRef,{action:"customer.debt.payment",actorUid:user.uid,actorEmail:user.email||"",details:{saleId,amount,note,remainingDue:Math.max(0,due-amount)},offlineQueued:true,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
    await batch.commit();
-  }else await db.runTransaction(async tx=>{
-   const saleSnap=await tx.get(saleRef),paymentSnap=await tx.get(paymentRef);
+   }
+  }else{try{await db.runTransaction(async tx=>{
+   const paymentSnap=await tx.get(paymentRef);if(paymentSnap.exists){if(paymentSnap.data().idempotencyKey===paymentFingerprint){paymentAlreadySaved=true;return}throw Error("ဤဆပ်ငွေမှတ်တမ်း ID ကို အသုံးပြုပြီးဖြစ်သည်။")}
+   const saleSnap=await tx.get(saleRef);
    if(!saleSnap.exists)throw Error("ဘောင်ချာမတွေ့ပါ။");
-   if(paymentSnap.exists)throw Error("ဤဆပ်ငွေမှတ်တမ်းကို သိမ်းပြီးဖြစ်သည်။");
    const sale=saleSnap.data(),due=Number(sale.due||0),paid=Number(sale.paid||0);
    if(sale.refunded)throw Error("ပြန်အမ်းပြီးသော ဘောင်ချာတွင် အကြွေးဆပ်ငွေ မလက်ခံနိုင်ပါ။");
    if(amount>due)throw Error("ဆပ်ငွေသည် ကျန်အကြွေးထက် မများရပါ။ ကျန်အကြွေး: "+money(due));
    tx.update(saleRef,{paid:paid+amount,due:Math.max(0,due-amount),lastPaymentAt:firebase.firestore.FieldValue.serverTimestamp()});
-   tx.set(paymentRef,{saleId,customer:sale.customer||"",productName:sale.productName||"",amount,note,method,type:"customer-debt",createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid});
+   tx.set(paymentRef,{idempotencyKey:paymentFingerprint,saleId,customer:sale.customer||"",productName:sale.productName||"",amount,note,method,type:"customer-debt",createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid});
    tx.set(auditRef,{action:"customer.debt.payment",actorUid:user.uid,actorEmail:user.email||"",details:{saleId,amount,note,remainingDue:Math.max(0,due-amount)},createdAt:firebase.firestore.FieldValue.serverTimestamp()});
-  });
+  })}catch(error){localStorage.setItem(pendingPaymentKey,JSON.stringify({id:paymentRef.id,fingerprint:paymentFingerprint,requiresOnlineCheck:true,createdAt:Date.now()}));throw error}}
+  localStorage.removeItem(pendingPaymentKey);
   $("debtPaymentAmount").value="";$("debtPaymentNote").value="";await reloadAll();$("debtPaymentStatus").textContent=isOffline?"Offline တွင် အကြွေးဆပ်ငွေ သိမ်းထားပါပြီ။ Internet ပြန်ရလျှင် Cloud သို့ Sync လုပ်မည်။":"အကြွေးဆပ်ငွေ သိမ်းပြီး ကျန်အကြွေးကို လျှော့ပြီးပါပြီ။";
  }catch(e){$("debtPaymentStatus").textContent="အကြွေးဆပ်ငွေ သိမ်းမရပါ: "+errText(e)}
  finally{button.disabled=false}

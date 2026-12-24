@@ -663,6 +663,8 @@ jobs:
           const assert = require('node:assert/strict');
           const html = fs.readFileSync('v2/index.html', 'utf8');
           assert.ok(html.includes('costRecorded:saleCostMap.has(x.id)'), 'Sales must track whether a cost snapshot exists');
+          assert.ok(html.includes('canRecordCost=staffRole==="owner"||staffRole==="manager"||window.akShopProfile.staffCostVisible===true'), 'Sales must snapshot cost when the owner explicitly enables staff cost visibility');
+          assert.ok(html.includes('canViewCost?getRows("saleCosts"):Promise.resolve([])'), 'Cost-visible staff must load sale cost snapshots');
           assert.ok(html.includes('missingCostSales=activeSales.filter(x=>x.costRecorded!==true)'), 'Profit summary must detect missing cost snapshots');
           assert.ok(html.includes('activeReportSales=sales.filter(x=>!x.refunded)'), 'Excel summary must exclude fully refunded sales');
           assert.ok(html.includes('Sales Missing Cost Records'), 'Excel export must report incomplete profit coverage');

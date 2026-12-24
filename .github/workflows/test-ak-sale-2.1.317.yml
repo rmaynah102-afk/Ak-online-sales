@@ -197,7 +197,7 @@ jobs:
           const receiveStart = html.indexOf('async function receivePurchaseOrder(');
           const receiveEnd = html.indexOf('$("savePurchaseOrder").onclick=', receiveStart);
           if (receiveStart < 0 || !html.slice(receiveStart, receiveEnd).includes('navigator.onLine===false')) throw new Error('Receiving a purchase order must remain online-transaction-only to prevent duplicate stock.');
-          if (!html.includes('sum(purchases,x=>!x.orderOnly&&!isDigital(x.paidMethod)?x.paid:0)') || !html.includes('sum(purchases,x=>!x.orderOnly&&isDigital(x.paidMethod)?x.paid:0)')) throw new Error('Pending orders must be excluded from both cash and digital purchase totals.');
+          if (!html.includes('sum(purchases,x=>!x.orderOnly&&!isDigital(x.paidMethod)?initialPurchasePaid(x):0)') || !html.includes('sum(purchases,x=>!x.orderOnly&&isDigital(x.paidMethod)?initialPurchasePaid(x):0)')) throw new Error('Pending orders must be excluded from both cash and digital purchase totals while later supplier payments are counted separately.');
           for (const token of ['id="salePaidMethod"','id="buyPaymentMethod"','id="debtPaymentMethod"','id="supplierPaymentMethod"','id="expensePaymentMethod"','paidMethod','digitalReceived','digitalExpenses','cashReceived:totals.cashReceived','id="refundPaymentMethod"','method,offlineQueued:true','cashRefunds=sum(refunds,x=>!isDigital(x.method)?x.amount:0)','digitalRefunds=sum(refunds,x=>isDigital(x.method)?x.amount:0)','cashRefunds:totals.cashRefunds','digitalRefunds:totals.digitalRefunds','refundPayouts:totals.refundPayouts','$("refundRows").innerHTML=refunds.map(x=>']) {
             if (!html.includes(token)) throw new Error('Missing cash/digital reconciliation field: ' + token);
           }

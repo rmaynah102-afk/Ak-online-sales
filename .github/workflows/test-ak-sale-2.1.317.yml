@@ -668,6 +668,7 @@ jobs:
           assert.ok(html.includes('costsComplete=canRecordCost&&costSnaps.length===refs.length'), 'Sale cost snapshots must require every product cost record');
           assert.ok(html.includes('if(canRecordCost&&recordCost)tx.set(saleCostRef'), 'Incomplete cost data must not be stored as a zero-cost sale');
           assert.ok(html.includes('costKnown=x.costKnown!==false'), 'Backup restore must preserve missing product cost status');
+          assert.ok(html.includes('costRecorded=x.costRecorded!==false&&x.cost!==undefined&&x.profit!==undefined'), 'Backup restore must not turn missing sale cost snapshots into zero-cost records');
           assert.ok(html.includes('missingCostSales=activeSales.filter(x=>x.costRecorded!==true)'), 'Profit summary must detect missing cost snapshots');
           assert.ok(html.includes('activeReportSales=sales.filter(x=>!x.refunded)'), 'Excel summary must exclude fully refunded sales');
           assert.ok(html.includes('Sales Missing Cost Records'), 'Excel export must report incomplete profit coverage');

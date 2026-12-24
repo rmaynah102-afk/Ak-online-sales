@@ -2318,7 +2318,7 @@ $("restoreData").onclick=async()=>{
    for(const raw of (d[key]||[])){
     const x=backupRestoreDates({...raw}),id=String(x.id||db.collection("_ids").doc().id);delete x.id;
     if(key==="products"){const cost=Number(x.cost||0);delete x.cost;await put(col("products").doc(id),x);await put(col("productCosts").doc(id),{cost})}
-    else if(key==="sales"){const cost=Number(x.cost||0),profit=Number(x.profit||0);delete x.cost;delete x.profit;await put(col("sales").doc(id),x);await put(col("saleCosts").doc(id),{cost,profit})}
+    else if(key==="sales"){const cost=Number(x.cost||0),profit=Number(x.profit||0);delete x.cost;delete x.profit;delete x.costRecorded;await put(col("sales").doc(id),x);await put(col("saleCosts").doc(id),{cost,profit})}
     else if(key==="branches"){await put(db.collection("shops").doc(shopId).collection("branches").doc(id),x)}else await put(col(key).doc(id),x);
    }
   }

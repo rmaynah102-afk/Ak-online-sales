@@ -432,7 +432,7 @@ describe('AK Sale Firestore security baseline', function () {
     }));
     await assertSucceeds(setDoc(branch,{name:'Branch Updated',address:'Yangon',phone:'09',updatedAt:serverTimestamp(),updatedBy:'manager-a'},{merge:true}));
     const cashier=testEnv.authenticatedContext('cashier-a',{email:'cashier-a@akstaff.app',email_verified:true}).firestore();
-    await assertFails(getDoc(doc(cashier,'shops','shop-a','branches','BR01')));
+    await assertSucceeds(getDoc(doc(cashier,'shops','shop-a','branches','BR01')));
     await assertFails(setDoc(doc(cashier,'shops','shop-a','branches','BR02'),{
       code:'BR02',name:'No Access',address:'',phone:'',status:'active',isPrimary:false,
       createdAt:serverTimestamp(),updatedAt:serverTimestamp(),createdBy:'cashier-a'

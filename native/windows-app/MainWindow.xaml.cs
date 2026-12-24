@@ -30,6 +30,115 @@ public partial class MainWindow : Window
         [MarshalAs(UnmanagedType.LPWStr)] public string pDatatype;
     }
 
+    [StructLayout(LayoutKind.Sequential)]
+    private struct DCB
+    {
+        public uint DCBlength;
+        public uint BaudRate;
+        public uint Flags;
+        public ushort wReserved;
+        public ushort XonLim;
+        public ushort XoffLim;
+        public byte ByteSize;
+        public byte Parity;
+        public byte StopBits;
+        public byte XonChar;
+        public byte XoffChar;
+        public byte ErrorChar;
+        public byte EofChar;
+        public byte EvtChar;
+        public ushort wReserved1;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct COMMTIMEOUTS
+    {
+        public uint ReadIntervalTimeout;
+        public uint ReadTotalTimeoutMultiplier;
+        public uint ReadTotalTimeoutConstant;
+        public uint WriteTotalTimeoutMultiplier;
+        public uint WriteTotalTimeoutConstant;
+    }
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern IntPtr CreateFile(string fileName, uint desiredAccess, uint shareMode, IntPtr securityAttributes, uint creationDisposition, uint flagsAndAttributes, IntPtr templateFile);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetCommState(IntPtr file, out DCB dcb);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetCommState(IntPtr file, ref DCB dcb);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetCommTimeouts(IntPtr file, ref COMMTIMEOUTS timeouts);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool WriteFile(IntPtr file, IntPtr bytes, uint count, out uint written, IntPtr overlapped);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool FlushFileBuffers(IntPtr file);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool CloseHandle(IntPtr handle);
+
+    private static bool IsWindowsComPort(string name)
+    {
+        if (!name.StartsWith("COM", StringComparison.OrdinalIgnoreCase)) return false;
+        return int.TryParse(name.Substring(3), out var number) && number > 0 && number <= 256;
+    }
+
+    private static void SendRawToSerialPort(string portName, int baudRate, byte[] data)
+    {
+        if (!IsWindowsComPort(portName))
+            throw new InvalidOperationException("Bluetooth serial printer must use a Windows COM port such as COM5.");
+        if (baudRate is not (9600 or 19200 or 38400 or 57600 or 115200))
+            throw new InvalidOperationException("Bluetooth COM baud rate is not supported.");
+        var handle = CreateFile("\\\\.\\" + portName.ToUpperInvariant(), 0x40000000, 0, IntPtr.Zero, 3, 0, IntPtr.Zero);
+        if (handle == new IntPtr(-1))
+            throw new Win32Exception(Marshal.GetLastWin32Error(), "Bluetooth COM port could not be opened: " + portName);
+        try
+        {
+            if (!GetCommState(handle, out var dcb))
+                throw new Win32Exception(Marshal.GetLastWin32Error(), "Could not read Bluetooth COM port settings.");
+            dcb.DCBlength = (uint)Marshal.SizeOf<DCB>();
+            dcb.BaudRate = (uint)baudRate;
+            dcb.ByteSize = 8;
+            dcb.Parity = 0;
+            dcb.StopBits = 0;
+            dcb.Flags = 0x1011; // Binary, DTR enabled, RTS enabled; no software/hardware flow control.
+            if (!SetCommState(handle, ref dcb))
+                throw new Win32Exception(Marshal.GetLastWin32Error(), "Could not configure Bluetooth COM port baud rate.");
+            var timeouts = new COMMTIMEOUTS { WriteTotalTimeoutMultiplier = 10, WriteTotalTimeoutConstant = 5000 };
+            if (!SetCommTimeouts(handle, ref timeouts))
+                throw new Win32Exception(Marshal.GetLastWin32Error(), "Could not configure Bluetooth COM port timeouts.");
+            var buffer = Marshal.AllocHGlobal(data.Length);
+            try
+            {
+                Marshal.Copy(data, 0, buffer, data.Length);
+                if (!WriteFile(handle, buffer, (uint)data.Length, out var written, IntPtr.Zero))
+                    throw new Win32Exception(Marshal.GetLastWin32Error(), "Could not send ESC/POS bytes to Bluetooth COM port.");
+                if (written != data.Length)
+                    throw new IOException("Bluetooth COM port accepted only " + written + " of " + data.Length + " receipt bytes.");
+                if (!FlushFileBuffers(handle))
+                    throw new Win32Exception(Marshal.GetLastWin32Error(), "Could not flush Bluetooth COM printer data.");
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(buffer);
+            }
+        }
+        finally
+        {
+            CloseHandle(handle);
+        }
+    }
+
     [DllImport("winspool.drv", EntryPoint = "OpenPrinterW", SetLastError = true, CharSet = CharSet.Unicode)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool OpenPrinter(string printerName, out IntPtr printerHandle, IntPtr defaults);
@@ -235,6 +344,13 @@ public partial class MainWindow : Window
                     if (transport == "bluetooth" || transport == "usb")
                     {
                         var queueName = printer.TryGetProperty("name", out var nameElement) ? nameElement.GetString() : null;
+                        if (transport == "bluetooth" && IsWindowsComPort(queueName ?? ""))
+                        {
+                            var baudRate = printer.TryGetProperty("baudRate", out var baudElement) ? baudElement.GetInt32() : 9600;
+                            SendRawToSerialPort(queueName!, baudRate, data);
+                            core.PostWebMessageAsJson(JsonSerializer.Serialize(new { type = "aak-pos-print-result", id = requestId, ok = true, transport = "windows-bluetooth-com" }));
+                            return;
+                        }
                         SendRawToWindowsPrinter(queueName ?? "", data);
                         core.PostWebMessageAsJson(JsonSerializer.Serialize(new { type = "aak-pos-print-result", id = requestId, ok = true, transport = "windows-spooler-" + transport }));
                         return;

@@ -1453,7 +1453,7 @@ async function reloadAll(){
   stocktakes=st;stockMovements=sm;refunds=rf;cashClosings=cc;auditLogs=al;adCampaigns=ads;
   const costMap=new Map(costs.filter(x=>x.cost!==null&&x.cost!==undefined&&Number.isFinite(Number(x.cost))).map(x=>[x.id,Number(x.cost)])),saleCostMap=new Map(saleCostRows.map(x=>[x.id,x]));
   products=products.map(p=>({...p,cost:costMap.get(p.id)||0,costKnown:costMap.has(p.id)}));
-  sales=sales.map(x=>({...x,cost:saleCostMap.get(x.id)?.cost||0,profit:saleCostMap.get(x.id)?.profit||0,costRecorded:saleCostMap.has(x.id)}));
+  sales=sales.map(x=>{const sc=saleCostMap.get(x.id),ok=!!sc&&typeof sc.cost==="number"&&Number.isFinite(sc.cost)&&typeof sc.profit==="number"&&Number.isFinite(sc.profit);return {...x,cost:ok?sc.cost:0,profit:ok?sc.profit:0,costRecorded:ok}});
  }else{
   stocktakes=[];stockMovements=[];refunds=[];cashClosings=[];auditLogs=[];adCampaigns=[];
   products=products.map(p=>({...p,cost:0,costKnown:false}));sales=sales.map(x=>({...x,cost:0,profit:0,costRecorded:false}));

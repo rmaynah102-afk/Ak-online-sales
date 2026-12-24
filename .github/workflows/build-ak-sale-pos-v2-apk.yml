@@ -65,18 +65,22 @@ jobs:
         run: npm install
       - name: Apply compatible npm security updates
         run: npm audit fix
-      - name: Report npm dependency security advisories
-        continue-on-error: true
+      - name: Report and enforce npm dependency security advisories
         run: |
           npm audit --json > npm-audit.json || true
           node - <<'NODE'
           const fs = require('node:fs');
           const report = JSON.parse(fs.readFileSync('npm-audit.json', 'utf8'));
+          const counts = report.metadata?.vulnerabilities || {};
           const items = Object.entries(report.vulnerabilities || {}).map(([name, item]) => ({
             name, severity: item.severity, direct: item.isDirect,
             range: item.range, fixAvailable: item.fixAvailable
           }));
-          console.log(JSON.stringify({ counts: report.metadata?.vulnerabilities, packages: items }, null, 2));
+          console.log(JSON.stringify({ counts, packages: items }, null, 2));
+          if ((counts.high || 0) + (counts.critical || 0) > 0) {
+            console.error('High or critical npm vulnerabilities remain after npm audit fix.');
+            process.exit(1);
+          }
           NODE
       - name: Prepare clean v2 web bundle
         run: |

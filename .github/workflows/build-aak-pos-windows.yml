@@ -37,6 +37,17 @@ jobs:
       - name: Install bundled POS dependencies
         run: npm install --no-audit --no-fund
 
+      - name: Apply the Android quotation patch to the shared Windows bundle
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force -Path "www" | Out-Null
+          Copy-Item "v2/index.html" "www/index.html" -Force
+          node "scripts/patch-ak-apk-quotation.js"
+          if ($LASTEXITCODE -ne 0) { throw "Quotation patch failed." }
+          if (-not (Select-String -Path "www/index.html" -SimpleMatch "AK_APK_QUOTATION_V1" -Quiet)) { throw "Quotation UI missing after patch." }
+          Copy-Item "www/index.html" "v2/index.html" -Force
+
       - name: Bundle local scanner, Firebase SDK, QR and spreadsheet libraries
         shell: pwsh
         run: |

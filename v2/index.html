@@ -1446,7 +1446,7 @@ async function reloadAll(){
  products=productRows;sales=saleRows;purchases=purchaseRows;people=peopleRows;expenses=expenseRows;payments=paymentRows;
  if(manager||canViewCost){
   const [costs,saleCostRows,st,sm,rf,cc,al,ads]=await Promise.all([
-   canViewCost?getRows("productCosts"):Promise.resolve([]),canViewCost?getRows("saleCosts"):Promise.resolve([]),
+   canViewCost?getRows("productCosts"):Promise.resolve([]),manager?getRows("saleCosts"):Promise.resolve([]),
    manager?getRecentRows("stocktakes"):Promise.resolve([]),manager?getRecentRows("stockMovements"):Promise.resolve([]),
    manager?getRecentRows("refunds"):Promise.resolve([]),manager?getRecentRows("cashClosings"):Promise.resolve([]),
    manager?getRecentRows("auditLogs"):Promise.resolve([]),manager?getRecentRows("adCampaigns",100):Promise.resolve([])
@@ -1905,7 +1905,7 @@ $("saveSale").onclick=async()=>{
  const wasOnlineAtSaleStart=navigator.onLine!==false;
  let salePrintWindow=null,reloadWarning="";
  try{
-  const selectedPrinter=printerRead().find(p=>p.default)||printerRead()[0],canRecordCost=staffRole==="owner"||staffRole==="manager"||window.akShopProfile.staffCostVisible===true;
+  const selectedPrinter=printerRead().find(p=>p.default)||printerRead()[0],canRecordCost=staffRole==="owner"||staffRole==="manager";
   const nativeDirect=(window.Capacitor?.isNativePlatform?.()||window.chrome?.webview?.postMessage)&&selectedPrinter&&["bluetooth","wifi","usb"].includes(selectedPrinter.type)&&["58mm","80mm"].includes($("receiptPaper").value);
   if(!nativeDirect)salePrintWindow=window.open("","_blank");
   if(!saleCart.length)throw Error("အရောင်းခြင်းတောင်းထဲ ပစ္စည်းထည့်ပါ။");

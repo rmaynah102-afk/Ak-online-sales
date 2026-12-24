@@ -676,6 +676,10 @@ jobs:
           assert.ok(html.includes('purchaseMismatches=purchases.filter'), 'Audit centre must reconcile purchase totals');
           assert.ok(html.includes('profitText=missing.length?'), 'Viber report must not fabricate profit when cost snapshots are missing');
           assert.ok(html.includes('refundAmount:amount,refundCancelledDue:'), 'Refund receipt must separate cash payout from cancelled receivable');
+          assert.ok(html.includes('customerDebtBySale=new Map(),supplierDebtByPurchase=new Map()'), 'Cash closing must separate initial sales/purchase payments from later debt collections');
+          assert.ok(html.includes('initialSalePaid=x=>x.initialPaid!==undefined'), 'Legacy sales must subtract later customer debt payments from initial cash received');
+          assert.ok(html.includes('initialPurchasePaid=x=>x.initialPaid!==undefined'), 'Legacy purchases must subtract later supplier payments from initial purchase outflow');
+          assert.ok(html.includes('initialPaid:paid'), 'New purchases must snapshot initial supplier payment');
           assert.ok(html.includes('ပယ်ဖျက်လိုက်သော အကြွေး'), 'Refund receipt must display cancelled unpaid balance');
           assert.ok(html.includes('amount:Number(sale.paid||0),total:Number(sale.total||0),cancelledDue:Number(sale.due||0)'), 'Refund audit amount must match actual payout, not full invoice value');
           assert.ok(html.includes('const saved=await writeAudit(action,details);if(saved!==true)'), 'Print history must report audit-write failure');

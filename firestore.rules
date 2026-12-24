@@ -209,7 +209,7 @@ service cloud.firestore {
     }
 
     match /shops/{shopId}/branches/{branchId} {
-      allow read: if isPosShopOwner(shopId) || hasShopMemberRole(shopId, ['manager']);
+      allow read: if isPosShopOwner(shopId) || hasShopMemberRole(shopId, ['manager','cashier','employee']);
       allow create: if (isPosShopOwner(shopId) || hasShopMemberRole(shopId, ['manager']))
         && request.resource.data.keys().hasOnly(['code','name','address','phone','status','isPrimary','expiresAt','createdAt','updatedAt','createdBy'])
         && request.resource.data.code == branchId

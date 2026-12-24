@@ -1420,10 +1420,18 @@ describe("Sale discount authorization", () => {
   });
 
   it('allows an invited secondary owner to claim a linked owner membership atomically', async () => {
-    const { doc, setDoc, Timestamp, serverTimestamp, writeBatch } = require('firebase/firestore');
+    const { initializeTestEnvironment, assertSucceeds, assertFails } = require('@firebase/rules-unit-testing');
+    const { doc, setDoc, getDoc, Timestamp, serverTimestamp, writeBatch } = require('firebase/firestore');
+    const fs = require('node:fs');
+    const path = require('node:path');
+    const env = await initializeTestEnvironment({
+      projectId: 'demo-ak-sale-secondary-owner-claim-fixed',
+      firestore: { rules: fs.readFileSync(path.join(__dirname, '../../firestore.rules'), 'utf8') }
+    });
+    try {
     const shopId = 'secondary-primary-shop';
     const email = 'secondary.owner@example.com';
-    await testEnv.withSecurityRulesDisabled(async ctx => {
+    await env.withSecurityRulesDisabled(async ctx => {
       const admin = ctx.firestore();
       await setDoc(doc(admin, 'licenses', shopId), {
         uid: shopId, email: 'primary.owner@example.com', status: 'active',
@@ -1437,7 +1445,7 @@ describe("Sale discount authorization", () => {
         expiresAt: futureTimestamp(20), invitedBy: 'painglin102@gmail.com'
       });
     });
-    const secondaryDb = testEnv.authenticatedContext('secondary-owner-uid', {
+    const secondaryDb = env.authenticatedContext('secondary-owner-uid', {
       email, email_verified: true, firebase: { sign_in_provider: 'google.com' }
     }).firestore();
     const batch = writeBatch(secondaryDb);
@@ -1451,11 +1459,21 @@ describe("Sale discount authorization", () => {
     await assertSucceeds(batch.commit());
     await assertSucceeds(getDoc(doc(secondaryDb, 'shopMembers', 'secondary-owner-uid')));
     await assertSucceeds(getDoc(doc(secondaryDb, 'shops', shopId, 'pos', 'settings', 'records', 'shopProfile')));
+    } finally { await env.cleanup(); }
   });
 
   it('allows active cashiers and employees to read branch selectors but not manage branches', async () => {
+    const { initializeTestEnvironment, assertSucceeds, assertFails } = require('@firebase/rules-unit-testing');
+    const { doc, setDoc, getDocs, collection, Timestamp, serverTimestamp } = require('firebase/firestore');
+    const fs = require('node:fs');
+    const path = require('node:path');
+    const env = await initializeTestEnvironment({
+      projectId: 'demo-ak-sale-branch-staff-read',
+      firestore: { rules: fs.readFileSync(path.join(__dirname, '../../firestore.rules'), 'utf8') }
+    });
+    try {
     const shopId = 'branch-read-shop';
-    await testEnv.withSecurityRulesDisabled(async ctx => {
+    await env.withSecurityRulesDisabled(async ctx => {
       const admin = ctx.firestore();
       await setDoc(doc(admin, 'licenses', shopId), {
         uid: shopId, status: 'active', expiresAt: futureTimestamp(30)
@@ -1470,7 +1488,7 @@ describe("Sale discount authorization", () => {
       }
     });
     for (const [uid, role] of [['branch-cashier','cashier'],['branch-employee','employee']]) {
-      const db = testEnv.authenticatedContext(uid, {
+      const db = env.authenticatedContext(uid, {
         email: uid+'@example.com', email_verified: true, shopId, shopRole: role,
         firebase: { sign_in_provider: 'password' }
       }).firestore();
@@ -1481,6 +1499,7 @@ describe("Sale discount authorization", () => {
         updatedAt: serverTimestamp(), createdBy: uid
       }));
     }
+    } finally { await env.cleanup(); }
   });
 
 });

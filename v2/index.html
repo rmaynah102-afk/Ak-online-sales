@@ -2140,8 +2140,8 @@ $("saveRefund").onclick=async()=>{
    const snaps=await Promise.all(refs.map(x=>x.ref.get()));
    const batch=db.batch();
    snaps.forEach((snap,i)=>{const x=refs[i];if(!snap.exists)throw Error("ပြန်အမ်းမည့်ပစ္စည်း Cache မရှိပါ: "+x.id);const qty=grouped.get(x.id),name=items.find(y=>y.productId===x.id)?.name||snap.data().name||"";batch.update(x.ref,{stock:firebase.firestore.FieldValue.increment(qty)});batch.set(col("stockMovements").doc(saleId+"_"+x.id+"_refund"),{productId:x.id,productName:name,type:"REFUND_IN",quantity:qty,reason:reason||"Full sale refund (offline queued)",offlineQueued:true,createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid,referenceId:saleId});});
-   batch.update(saleRef,{refunded:true,refundedAt:firebase.firestore.FieldValue.serverTimestamp(),refundReason:reason,offlineQueued:true});
-   batch.set(refundRef,{saleId,items,amount:Number(sale.paid||0),total:Number(sale.total||0),reason,method,offlineQueued:true,createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid});
+   batch.update(saleRef,{refunded:true,refundedAt:firebase.firestore.FieldValue.serverTimestamp(),refundReason:reason,refundAmount:Number(sale.paid||0),refundCancelledDue:Number(sale.due||0),refundMethod:method,offlineQueued:true});
+   batch.set(refundRef,{saleId,items,amount:Number(sale.paid||0),total:Number(sale.total||0),cancelledDue:Number(sale.due||0),reason,method,offlineQueued:true,createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid});
    batch.set(auditRef,{action:"sale.refund.full",actorUid:user.uid,actorEmail:user.email||"",details:{saleId,items:items.map(x=>({productId:x.productId,qty:x.qty})),amount:Number(sale.paid||0),total:Number(sale.total||0),cancelledDue:Number(sale.due||0),method,reason},offlineQueued:true,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
    await batch.commit();}
   }else{try{await db.runTransaction(async tx=>{
@@ -2157,8 +2157,8 @@ $("saveRefund").onclick=async()=>{
    const restored=[];
    snaps.forEach((snap,i)=>{const x=productRefs[i];if(!snap.exists)throw Error("ပြန်အမ်းမည့်ပစ္စည်း မတွေ့ပါ: "+x.id);const qty=grouped.get(x.id),p=snap.data();restored.push({id:x.id,ref:x.ref,name:items.find(y=>y.productId===x.id)?.name||p.name||"",qty,stock:Number(p.stock||0)})});
    restored.forEach(x=>{tx.update(x.ref,{stock:x.stock+x.qty});tx.set(col("stockMovements").doc(saleId+"_"+x.id+"_refund"),{productId:x.id,productName:x.name,type:"REFUND_IN",quantity:x.qty,reason:reason||"Full sale refund",createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid,referenceId:saleId})});
-   tx.update(saleRef,{refunded:true,refundedAt:firebase.firestore.FieldValue.serverTimestamp(),refundReason:reason});
-   tx.set(refundRef,{saleId,items,amount:Number(sale.paid||0),total:Number(sale.total||0),reason,method,createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid});
+   tx.update(saleRef,{refunded:true,refundedAt:firebase.firestore.FieldValue.serverTimestamp(),refundReason:reason,refundAmount:Number(sale.paid||0),refundCancelledDue:Number(sale.due||0),refundMethod:method});
+   tx.set(refundRef,{saleId,items,amount:Number(sale.paid||0),total:Number(sale.total||0),cancelledDue:Number(sale.due||0),reason,method,createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid});
    tx.set(auditRef,{action:"sale.refund.full",actorUid:user.uid,actorEmail:user.email||"",details:{saleId,items:items.map(x=>({productId:x.productId,qty:x.qty})),amount:Number(sale.paid||0),total:Number(sale.total||0),cancelledDue:Number(sale.due||0),method,reason},createdAt:firebase.firestore.FieldValue.serverTimestamp()});
   });}catch(error){localStorage.setItem(pendingRefundKey,JSON.stringify({saleId,requiresOnlineCheck:true,createdAt:Date.now()}));throw error}}
   localStorage.removeItem(pendingRefundKey);

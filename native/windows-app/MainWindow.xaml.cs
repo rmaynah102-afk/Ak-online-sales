@@ -7,6 +7,7 @@ using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Threading.Tasks;
 using System.Windows;
+using Microsoft.Win32;
 
 namespace AKSale.Native.Windows;
 
@@ -146,7 +147,37 @@ public partial class MainWindow : Window
             core.Settings.IsStatusBarEnabled = true;
             core.Settings.IsZoomControlEnabled = true;
 
-            // Windows native RAW ESC/POS bridge for LAN/Wi-Fi printers (TCP 9100).
+            // Route exported POS backups, CSV and Excel files through a native Save dialog.
+            core.DownloadStarting += (_, args) =>
+            {
+                try
+                {
+                    var suggestedName = Path.GetFileName(args.ResultFilePath);
+                    if (string.IsNullOrWhiteSpace(suggestedName)) suggestedName = "AAK-POS-export.json";
+                    var dialog = new SaveFileDialog
+                    {
+                        FileName = suggestedName,
+                        InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+                        Filter = "POS data and backup files|*.json;*.csv;*.xlsx|All files|*.*",
+                        AddExtension = true,
+                        OverwritePrompt = true
+                    };
+                    if (dialog.ShowDialog(this) == true)
+                    {
+                        args.ResultFilePath = dialog.FileName;
+                        args.Handled = true;
+                    }
+                    else args.Cancel = true;
+                }
+                catch (Exception downloadError)
+                {
+                    args.Cancel = true;
+                    StatusText.Text = "ဖိုင်သိမ်းဆည်းမရပါ။ " + downloadError.Message;
+                    LoadingPanel.Visibility = Visibility.Visible;
+                }
+            };
+
+            // Windows native RAW ESC/POS bridge for Wi-Fi/LAN TCP 9100 and installed Bluetooth/USB queues.
             core.WebMessageReceived += async (_, args) =>
             {
                 string? requestId = null;

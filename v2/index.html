@@ -1996,33 +1996,46 @@ $("savePurchaseOrder").onclick=async()=>{
 };
 $("savePurchase").onclick=async()=>{
  const button=$("savePurchase");if(button.disabled)return;button.disabled=true;
+ const wasOnlineAtPurchaseStart=navigator.onLine!==false;
  try{
   const branchId=$("purchaseBranch").value||"MAIN",selectedId=$("buyProduct").value,qty=Number($("buyQty").value),costRaw=$("buyCost").value.trim(),cost=costRaw===""?null:Number(costRaw),supplier=$("buySupplier").value.trim(),supplierPhone=$("buySupplierPhone").value.trim(),paid=Number($("buyPaid").value||0),total=cost===null?null:qty*cost;
   if(!selectedId||!Number.isFinite(qty)||qty<=0||Math.abs(qty*1000-Math.round(qty*1000))>1e-7||(cost!==null&&(!Number.isFinite(cost)||cost<0))||!Number.isFinite(paid)||paid<0||(cost===null&&paid>0)||(cost!==null&&paid>total))throw Error("အဝယ်အချက်အလက် သို့မဟုတ် ပေးချေငွေ မမှန်ပါ");
-  const purchaseRef=col("purchases").doc(),productRef=col("products").doc(selectedId),costRef=col("productCosts").doc(selectedId),auditRef=col("auditLogs").doc(purchaseRef.id);
+  const purchaseFingerprint=JSON.stringify({branchId,productId:selectedId,qty,cost,paid,supplier,supplierPhone,paidMethod:$("buyPaymentMethod").value}),pendingPurchaseKey="ak_pos_pending_purchase_"+shopId;let pendingPurchase=null;try{pendingPurchase=JSON.parse(localStorage.getItem(pendingPurchaseKey)||"null")}catch(_){}
+  const pendingId=pendingPurchase?.fingerprint===purchaseFingerprint&&/^[A-Za-z0-9_-]{10,128}$/.test(String(pendingPurchase.id||""))?String(pendingPurchase.id):"",purchaseRef=pendingId?col("purchases").doc(pendingId):col("purchases").doc();
+  localStorage.setItem(pendingPurchaseKey,JSON.stringify({id:purchaseRef.id,fingerprint:purchaseFingerprint,createdAt:Date.now()}));
+  const productRef=col("products").doc(selectedId),costRef=col("productCosts").doc(selectedId),auditRef=col("auditLogs").doc(purchaseRef.id);let purchaseAlreadySaved=false;
   try{
+   if(!wasOnlineAtPurchaseStart)throw Error("OFFLINE_QUEUE");
    await db.runTransaction(async tx=>{
+    const existingPurchase=await tx.get(purchaseRef);if(existingPurchase.exists){if(existingPurchase.data().idempotencyKey===purchaseFingerprint){purchaseAlreadySaved=true;return}throw Error("ဤအဝယ် ID ကို အခြားစာရင်းတွင် အသုံးပြုပြီးဖြစ်သည်။")}
     const productSnap=await tx.get(productRef);
     if(!productSnap.exists)throw Error("ပစ္စည်းမတွေ့ပါ");
     const p=productSnap.data();
     tx.update(productRef,{stock:Number(p.stock||0)+qty});
     if(cost!==null)tx.set(costRef,{cost});
-    tx.set(purchaseRef,{branchId,productId:selectedId,productName:p.name,unit:p.unit||"ခု",qty,...(cost===null?{}:{cost}),total,paid,due:total===null?null:total-paid,costKnown:cost!==null,supplier,supplierPhone,paidMethod:$("buyPaymentMethod").value,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+    tx.set(purchaseRef,{idempotencyKey:purchaseFingerprint,branchId,productId:selectedId,productName:p.name,unit:p.unit||"ခု",qty,...(cost===null?{}:{cost}),total,paid,due:total===null?null:total-paid,costKnown:cost!==null,supplier,supplierPhone,paidMethod:$("buyPaymentMethod").value,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
     tx.set(col("stockMovements").doc(purchaseRef.id),{productId:selectedId,productName:p.name,type:"PURCHASE_IN",quantity:qty,branchId,reason:"Purchase",createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid,referenceId:purchaseRef.id});
     tx.set(auditRef,{action:"purchase.create",details:{productId:selectedId,quantity:qty,unitCost:cost,total,paid,due:total-paid,supplier},actorUid:user.uid,actorEmail:user.email||"",createdAt:firebase.firestore.FieldValue.serverTimestamp()});
    });
   }catch(txError){
-   if(navigator.onLine!==false)throw txError;
+   if(!purchaseAlreadySaved){
+    if(wasOnlineAtPurchaseStart||navigator.onLine!==false)throw txError;
+    const cachedPurchase=await purchaseRef.get({source:"cache"}).catch(()=>null);
+    if(cachedPurchase?.exists&&cachedPurchase.data()?.idempotencyKey===purchaseFingerprint)purchaseAlreadySaved=true;
+   }
+   if(!purchaseAlreadySaved){
    const p=products.find(x=>x.id===selectedId);
    if(!p)throw Error("Offline အဝယ်အတွက် ဒီပစ္စည်း၏ Cache မရှိပါ။ အင်တာနက်ရှိစဉ် ပစ္စည်းစာရင်းကို အရင်ဖွင့်ပါ။");
    const batch=db.batch();
-   batch.update(productRef,{stock:firebase.firestore.FieldValue.increment(qty)});
+   batch.update(productRef,{stock:Number(p.stock||0)+qty});
    if(cost!==null)batch.set(costRef,{cost,offlineQueued:true});
-   batch.set(purchaseRef,{branchId,productId:selectedId,productName:p.name,unit:p.unit||"ခု",qty,...(cost===null?{}:{cost}),total,paid,due:total===null?null:total-paid,costKnown:cost!==null,supplier,supplierPhone,paidMethod:$("buyPaymentMethod").value,offlineQueued:true,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+   batch.set(purchaseRef,{idempotencyKey:purchaseFingerprint,branchId,productId:selectedId,productName:p.name,unit:p.unit||"ခု",qty,...(cost===null?{}:{cost}),total,paid,due:total===null?null:total-paid,costKnown:cost!==null,supplier,supplierPhone,paidMethod:$("buyPaymentMethod").value,offlineQueued:true,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
    batch.set(col("stockMovements").doc(purchaseRef.id),{productId:selectedId,productName:p.name,type:"PURCHASE_IN",quantity:qty,branchId,reason:"Purchase (offline queued)",offlineQueued:true,createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid,referenceId:purchaseRef.id});
    batch.set(auditRef,{action:"purchase.create",details:{productId:selectedId,quantity:qty,unitCost:cost,total,paid,due:total-paid,supplier},actorUid:user.uid,actorEmail:user.email||"",offlineQueued:true,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
    await batch.commit();
+   }
   }
+  localStorage.removeItem(pendingPurchaseKey);
   await reloadAll();
  }catch(e){alert(errText(e))}
  finally{button.disabled=false}

@@ -3034,7 +3034,7 @@ $("shareAllSales").onclick=()=>shareTransactionLedger("sales").catch(e=>alert("�
 $("shareAllPurchases").onclick=()=>shareTransactionLedger("purchases").catch(e=>alert("အဝယ်စာရင်း မျှဝေမရပါ: "+errText(e)));
 
 $("exportCsv").onclick=async()=>{try{
- await loadFullHistory();
+ const history=await loadFullHistory();
  const rows=[["Type","Name","Category","SKU","Qty","Price","Cost","Total","Paid","Due","Date","Contact","Refunded"]];
  products.forEach(x=>rows.push(["Product",x.name||"",x.category||"",x.sku||"",Number(x.stock||0),Number(x.retail||0),x.costKnown===false?"":(x.cost??""),"","","","",""]));
  sales.forEach(x=>rows.push(["Sale",x.productName||"","","",Number(x.qty||0),Number(x.price||0),"",Number(x.total||0),Number(x.paid||0),Number(x.due||0),dateText(x.createdAt),[x.customer||"",x.customerPhone||""].filter(Boolean).join(" / "),x.refunded?"Yes":"No"]));
@@ -3044,10 +3044,14 @@ $("exportCsv").onclick=async()=>{try{
  payments.forEach(x=>rows.push(["Payment",x.customer||x.supplier||"",x.type||"",x.saleId||x.purchaseId||"","","","",Number(x.amount||0),"","",dateText(x.createdAt),x.note||""]));
  refunds.forEach(x=>rows.push(["Refund",x.saleId||x.id||"","","","","","",Number(x.amount||0),"","",dateText(x.createdAt),x.reason||""]));
  stocktakes.forEach(x=>rows.push(["Stocktake",x.productName||x.productId||"","",x.productId||"",Number(x.difference||0),"","","","","",dateText(x.createdAt),x.note||""]));
+ stockMovements.forEach(x=>rows.push(["StockMovement",x.productName||x.productId||"","",x.productId||"",Number(x.quantity||0),"","","","","",dateText(x.createdAt),[x.type||"",x.referenceId||"",x.reason||""].filter(Boolean).join(" / ")]));
  cashClosings.forEach(x=>rows.push(["CashClosing",x.dateKey||"","","","","","",Number(x.countedCash||0),"",Number(x.difference||0),x.dateKey||dateText(x.createdAt),x.note||""]));
+ adCampaigns.forEach(x=>rows.push(["AdCampaign",x.headline||x.name||"",x.offer||"",x.contact||"",0,Number(x.price||0),"","","","","",x.status||"draft"]));
+ (history.quotations||[]).forEach(x=>rows.push(["Quotation",x.customer||"",x.status||"",x.id||"",Array.isArray(x.items)?x.items.length:0,"","",Number(x.total||0),"","",dateText(x.createdAt),x.phone||""]));
+ shopBranches.forEach(x=>rows.push(["Branch",x.name||"",x.status||"",x.id||"",0,"","","","","",dateText(x.createdAt),x.code||""]));
  auditLogs.forEach(x=>rows.push(["Audit",x.action||"","","","","","","","","",dateText(x.createdAt),[x.actorEmail||x.actorUid||"",JSON.stringify(x.details||{})].filter(Boolean).join(" / ")]));
  const csvData=String.fromCharCode(65279)+rows.map(row=>row.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join(String.fromCharCode(13,10)),blobData=new Blob([csvData],{type:"text/csv;charset=utf-8"}),fileName="AK-Sale-"+new Date().toISOString().slice(0,10)+".csv",api=window.Capacitor?.isNativePlatform?.()&&window.Capacitor?.Plugins?.AkPrinter;
- if(api?.shareFile){const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||"").split(",")[1]||"");reader.onerror=()=>reject(Error("CSV ဖိုင်ဖတ်မရပါ။"));reader.readAsDataURL(blobData)});if(!data)throw Error("CSV Data မရှိပါ။");await api.shareFile({data,fileName,mimeType:"text/csv",title:"AAK POS CSV စာရင်း မျှဝေ/သိမ်းရန်"});status("CSV ဖိုင်ကို Share / Save လုပ်ရန် ဖွင့်ပြီးပါပြီ။","status");return}
+ if(window.Capacitor?.isNativePlatform?.()&&!api?.shareFile)throw Error("Android File Share Bridge မတွေ့ပါ။ APK Native Plugin ကို ပြန် Build/Install လုပ်ရန်လိုသည်。");if(blobData.size>50*1024*1024)throw Error("CSV ဖိုင် 50MB ကျော်နေသည်။ ရက်စွဲအလိုက် ခွဲထုတ်ရန်လိုသည်။");if(api?.shareFile){const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||"").split(",")[1]||"");reader.onerror=()=>reject(Error("CSV ဖိုင်ဖတ်မရပါ။"));reader.readAsDataURL(blobData)});if(!data)throw Error("CSV Data မရှိပါ။");await api.shareFile({data,fileName,mimeType:"text/csv",title:"AAK POS CSV စာရင်း မျှဝေ/သိမ်းရန်"});status("CSV ဖိုင်ကို Share / Save လုပ်ရန် ဖွင့်ပြီးပါပြီ။","status");return}
  const downloadUrl=URL.createObjectURL(blobData),downloadLink=document.createElement("a");downloadLink.href=downloadUrl;downloadLink.download=fileName;document.body.appendChild(downloadLink);downloadLink.click();downloadLink.remove();setTimeout(()=>URL.revokeObjectURL(downloadUrl),10000);status("CSV ဖိုင်ထုတ်ပြီးပါပြီ။","status");
  }catch(e){alert("CSV Export မအောင်မြင်ပါ: "+errText(e))}
 };

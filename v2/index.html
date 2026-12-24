@@ -1451,12 +1451,12 @@ async function reloadAll(){
    manager?getRecentRows("auditLogs"):Promise.resolve([]),manager?getRecentRows("adCampaigns",100):Promise.resolve([])
   ]);
   stocktakes=st;stockMovements=sm;refunds=rf;cashClosings=cc;auditLogs=al;adCampaigns=ads;
-  const costMap=new Map(costs.map(x=>[x.id,x.cost||0])),saleCostMap=new Map(saleCostRows.map(x=>[x.id,x]));
-  products=products.map(p=>({...p,cost:costMap.get(p.id)||0}));
+  const costMap=new Map(costs.filter(x=>x.cost!==null&&x.cost!==undefined&&Number.isFinite(Number(x.cost))).map(x=>[x.id,Number(x.cost)])),saleCostMap=new Map(saleCostRows.map(x=>[x.id,x]));
+  products=products.map(p=>({...p,cost:costMap.get(p.id)||0,costKnown:costMap.has(p.id)}));
   sales=sales.map(x=>({...x,cost:saleCostMap.get(x.id)?.cost||0,profit:saleCostMap.get(x.id)?.profit||0,costRecorded:saleCostMap.has(x.id)}));
  }else{
   stocktakes=[];stockMovements=[];refunds=[];cashClosings=[];auditLogs=[];adCampaigns=[];
-  products=products.map(p=>({...p,cost:0}));sales=sales.map(x=>({...x,cost:0,profit:0,costRecorded:false}));
+  products=products.map(p=>({...p,cost:0,costKnown:false}));sales=sales.map(x=>({...x,cost:0,profit:0,costRecorded:false}));
  }
  renderAll();renderBranchRows();renderAdCampaigns();
 }
@@ -1911,28 +1911,28 @@ $("saveSale").onclick=async()=>{
   const paid=payType==="credit"?0:payType==="partial"?Math.min(total,Math.max(0,Number($("salePaid").value)||0)):total,paidMethod=payType==="partial"?$("salePaidMethod").value:payType;
   const saleRef=col("sales").doc(),saleCostRef=col("saleCosts").doc(saleRef.id),auditRef=col("auditLogs").doc(saleRef.id);
   const refs=items.map(x=>({item:x,productRef:col("products").doc(x.productId),costRef:col("productCosts").doc(x.productId)}));
-  const writeSale=(tx,costTotal,profitTotal,productsNow)=>{
+  const writeSale=(tx,costTotal,profitTotal,productsNow,recordCost)=>{
    const grouped=new Map();items.forEach(item=>grouped.set(item.productId,(grouped.get(item.productId)||0)+item.qty));grouped.forEach((qty,productId)=>{const ref=col("products").doc(productId),p=productsNow.get(productId);tx.update(ref,{stock:p.stock-qty});const item=items.find(x=>x.productId===productId),movement=col("stockMovements").doc();tx.set(movement,{productId,productName:item.name,type:"SALE_OUT",quantity:-qty,branchId,reason:"Sale",createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid,referenceId:saleRef.id})});
    tx.set(saleRef,{productId:items.length===1?items[0].productId:"multi",productName:items.map(x=>x.name).join(", "),branchId,branchName,items,qty:qtyTotal,price:subtotal/Math.max(1,qtyTotal),subtotal,discount,discountType,discountValue:discountInfo.value,total,paid,initialPaid:paid,due:total-paid,customer:$("saleCustomer").value.trim(),customerPhone:$("saleCustomerPhone").value.trim(),cashier:user?.displayName||user?.email||staffRole,createdBy:user.uid,payment:payType,paidMethod,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
-   if(canRecordCost)tx.set(saleCostRef,{cost:costTotal,profit:profitTotal});
+   if(canRecordCost&&recordCost)tx.set(saleCostRef,{cost:costTotal,profit:profitTotal});
    tx.set(auditRef,{action:"sale.create",details:{items:items.map(x=>({productId:x.productId,quantity:x.qty,price:x.price,isFoc:!!x.isFoc})),quantity:qtyTotal,discount,branchId,customer:$("saleCustomer").value.trim()},actorUid:user.uid,actorEmail:user.email||"",createdAt:firebase.firestore.FieldValue.serverTimestamp()});
   };
   try{
    await db.runTransaction(async tx=>{
     const snaps=await Promise.all(refs.map(x=>tx.get(x.productRef))),costSnaps=canRecordCost?await Promise.all(refs.map(x=>tx.get(x.costRef))):[];
     const map=new Map(),groupedQty=new Map();snaps.forEach((snap,i)=>{if(!snap.exists)throw Error("ပစ္စည်းမတွေ့ပါ: "+items[i].name);const id=items[i].productId,stock=Number(snap.data().stock||0);groupedQty.set(id,(groupedQty.get(id)||0)+items[i].qty);map.set(id,{stock})});for(const [id,qty] of groupedQty){const p=products.find(x=>x.id===id),stock=map.get(id)?.stock??0;if(qty>stock)throw Error((p?.name||id)+" လက်ကျန်မလုံလောက်ပါ။ လိုအပ် "+qty+" / လက်ကျန် "+stock);}
-    let costTotal=0,profitTotal=0;items.forEach((item,i)=>{const cost=Number(costSnaps[i]?.data()?.cost||0);costTotal+=cost*item.qty;profitTotal+=(item.price-cost)*item.qty});profitTotal-=discount;
-    writeSale(tx,costTotal,profitTotal,map);
+    const costsComplete=canRecordCost&&costSnaps.length===refs.length&&costSnaps.every(s=>s.exists&&typeof s.data()?.cost==="number"&&Number.isFinite(s.data().cost)&&s.data().cost>=0);let costTotal=0,profitTotal=0;if(costsComplete){items.forEach((item,i)=>{const cost=costSnaps[i].data().cost;costTotal+=cost*item.qty;profitTotal+=(item.price-cost)*item.qty});profitTotal-=discount}
+    writeSale(tx,costTotal,profitTotal,map,costsComplete);
    });
   }catch(txError){
    if(navigator.onLine!==false)throw txError;
-   const map=new Map(),groupedQty=new Map();let costTotal=0,profitTotal=0;
-   for(const item of items){const p=products.find(x=>x.id===item.productId);if(!p)throw Error("Offline အရောင်းအတွက် ပစ္စည်း Cache မရှိပါ: "+item.name);map.set(item.productId,{stock:Number(p.stock||0)});groupedQty.set(item.productId,(groupedQty.get(item.productId)||0)+item.qty);costTotal+=Number(p.cost||0)*item.qty;profitTotal+=(item.price-Number(p.cost||0))*item.qty}profitTotal-=discount;
+   const map=new Map(),groupedQty=new Map();let costTotal=0,profitTotal=0,costsComplete=canRecordCost&&items.every(item=>products.find(x=>x.id===item.productId)?.costKnown===true);
+   for(const item of items){const p=products.find(x=>x.id===item.productId);if(!p)throw Error("Offline အရောင်းအတွက် ပစ္စည်း Cache မရှိပါ: "+item.name);map.set(item.productId,{stock:Number(p.stock||0)});groupedQty.set(item.productId,(groupedQty.get(item.productId)||0)+item.qty);if(costsComplete){const cost=Number(p.cost||0);costTotal+=cost*item.qty;profitTotal+=(item.price-cost)*item.qty}}if(costsComplete)profitTotal-=discount;
    for(const [id,qty] of groupedQty){const p=products.find(x=>x.id===id),stock=map.get(id)?.stock||0;if(qty>stock)throw Error((p?.name||id)+" လက်ကျန်မလုံလောက်ပါ: လိုအပ် "+qty+" / လက်ကျန် "+stock)}
    const batch=db.batch();
    const grouped=new Map();items.forEach(item=>grouped.set(item.productId,(grouped.get(item.productId)||0)+item.qty));grouped.forEach((qty,productId)=>{const item=items.find(x=>x.productId===productId);batch.update(col("products").doc(productId),{stock:firebase.firestore.FieldValue.increment(-qty)});batch.set(col("stockMovements").doc(),{productId,productName:item.name,type:"SALE_OUT",quantity:-qty,branchId,reason:"Sale (offline queued)",offlineQueued:true,createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid,referenceId:saleRef.id})});
    batch.set(saleRef,{productId:items.length===1?items[0].productId:"multi",productName:items.map(x=>x.name).join(", "),branchId,branchName,items,qty:qtyTotal,price:subtotal/Math.max(1,qtyTotal),subtotal,discount,discountType,discountValue:discountInfo.value,total,paid,initialPaid:paid,due:total-paid,customer:$("saleCustomer").value.trim(),customerPhone:$("saleCustomerPhone").value.trim(),cashier:user?.displayName||user?.email||staffRole,createdBy:user.uid,payment:payType,paidMethod,offlineQueued:true,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
-   if(canRecordCost)batch.set(saleCostRef,{cost:costTotal,profit:profitTotal,offlineQueued:true});
+   if(canRecordCost&&costsComplete)batch.set(saleCostRef,{cost:costTotal,profit:profitTotal,offlineQueued:true});
    batch.set(auditRef,{action:"sale.create",details:{items:items.map(x=>({productId:x.productId,quantity:x.qty,price:x.price,isFoc:!!x.isFoc})),quantity:qtyTotal,discount,branchId,customer:$("saleCustomer").value.trim()},actorUid:user.uid,actorEmail:user.email||"",offlineQueued:true,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
    await batch.commit();
   }
@@ -2319,7 +2319,7 @@ $("restoreData").onclick=async()=>{
   for(const key of keys){
    for(const raw of (d[key]||[])){
     const x=backupRestoreDates({...raw}),id=String(x.id||db.collection("_ids").doc().id);delete x.id;
-    if(key==="products"){const cost=Number(x.cost||0);delete x.cost;await put(col("products").doc(id),x);await put(col("productCosts").doc(id),{cost})}
+    if(key==="products"){const cost=Number(x.cost||0),costKnown=x.costKnown!==false&&x.cost!==undefined&&x.cost!==null;delete x.cost;delete x.costKnown;await put(col("products").doc(id),x);if(costKnown)await put(col("productCosts").doc(id),{productId:id,cost})}
     else if(key==="sales"){const cost=Number(x.cost||0),profit=Number(x.profit||0);delete x.cost;delete x.profit;delete x.costRecorded;await put(col("sales").doc(id),x);await put(col("saleCosts").doc(id),{cost,profit})}
     else if(key==="branches"){await put(db.collection("shops").doc(shopId).collection("branches").doc(id),x)}else await put(col(key).doc(id),x);
    }

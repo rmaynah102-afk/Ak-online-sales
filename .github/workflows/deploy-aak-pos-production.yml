@@ -1,4 +1,4 @@
-name: Deploy Firebase Firestore and Storage security rules
+name: Deploy Firebase Firestore rules, indexes and Storage rules
 
 on:
   workflow_dispatch:
@@ -40,6 +40,8 @@ jobs:
           node -e "const x=require(process.env.GOOGLE_APPLICATION_CREDENTIALS); if(x.project_id!=='ak-onlin-sales' || !x.client_email || !x.private_key) process.exit(1)"
           test -s firebase.json
           test -s firestore.rules
+          test -s firestore.indexes.json
+          node -e "JSON.parse(require('fs').readFileSync('firestore.indexes.json','utf8'))"
           test -s storage.rules
 
       - name: Install isolated Firestore rules test dependencies
@@ -52,4 +54,4 @@ jobs:
             "./tests/firestore/node_modules/.bin/mocha tests/firestore/firestore.rules.test.js"
 
       - name: Deploy Firestore and Firebase Storage security rules
-        run: npx --yes firebase-tools@latest deploy --only firestore:rules,storage --project ak-onlin-sales --non-interactive
+        run: npx --yes firebase-tools@latest deploy --only firestore:rules,firestore:indexes,storage --project ak-onlin-sales --non-interactive

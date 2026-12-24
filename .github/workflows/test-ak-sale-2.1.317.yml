@@ -693,6 +693,9 @@ jobs:
           assert.ok(html.includes('stocktakeFingerprint'), 'Stocktake retries must reuse stable operation IDs');
           assert.ok(html.includes('pendingRefundKey="ak_pos_pending_refund_"+shopId+"_"+saleId'), 'Refund retries must retain their pending operation state');
           assert.ok(html.includes('pendingRefund?.requiresOnlineCheck&&isOffline'), 'Ambiguous online refunds must be verified before offline retry');
+          assert.ok(html.includes('pendingPaymentKey="ak_pos_pending_customer_payment_"+shopId+"_"+saleId'), 'Customer debt payment retries must reuse stable operation IDs');
+          assert.ok(html.includes('pendingPaymentKey="ak_pos_pending_supplier_payment_"+shopId+"_"+purchaseId'), 'Supplier payment retries must reuse stable operation IDs');
+          assert.ok(html.includes('idempotencyKey:paymentFingerprint'), 'Debt payment documents must carry idempotency fingerprints');
           assert.ok(html.includes('doc(saleId+"_"+x.id+"_refund")'), 'Refund stock movements must have deterministic IDs');
           assert.ok(html.includes('while(pendingCount===50)'), 'Pending stocktakes must sync all pages, not only the first 50');
           console.log('Profit coverage, reconciliation, refund math and idempotent offline sale/purchase/stocktake paths are guarded.');

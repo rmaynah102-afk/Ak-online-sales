@@ -6,6 +6,9 @@ on:
     paths:
       - "native/windows-app/**"
       - "v2/**"
+      - "scripts/**"
+      - "firestore.rules"
+      - "tests/firestore/**"
       - "package.json"
       - ".github/workflows/test-ak-sale-2.1.317.yml"
       - ".github/workflows/build-aak-pos-windows.yml"
@@ -46,6 +49,8 @@ jobs:
           node "scripts/patch-ak-apk-quotation.js"
           if ($LASTEXITCODE -ne 0) { throw "Quotation patch failed." }
           if (-not (Select-String -Path "www/index.html" -SimpleMatch "AK_APK_QUOTATION_V1" -Quiet)) { throw "Quotation UI missing after patch." }
+          if (-not (Select-String -Path "v2/index.html" -SimpleMatch "akWindowsPrintRaw" -Quiet)) { throw "Windows Wi-Fi printer bridge is missing from POS source." }
+          if (-not (Select-String -Path "native/windows-app/MainWindow.xaml.cs" -SimpleMatch "aak-pos-print-raw" -Quiet)) { throw "Windows native print receiver is missing." }
           Copy-Item "www/index.html" "v2/index.html" -Force
 
       - name: Bundle local scanner, Firebase SDK, QR and spreadsheet libraries

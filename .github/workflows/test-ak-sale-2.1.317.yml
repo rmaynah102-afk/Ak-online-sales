@@ -678,7 +678,16 @@ jobs:
           assert.ok(html.includes('ပယ်ဖျက်လိုက်သော အကြွေး'), 'Refund receipt must display cancelled unpaid balance');
           assert.ok(html.includes('amount:Number(sale.paid||0),total:Number(sale.total||0),cancelledDue:Number(sale.due||0)'), 'Refund audit amount must match actual payout, not full invoice value');
           assert.ok(html.includes('const saved=await writeAudit(action,details);if(saved!==true)'), 'Print history must report audit-write failure');
-          console.log('Profit coverage, sales/purchase/refund reconciliation, Viber/Excel totals and refund receipt math are guarded.');
+          assert.ok(html.includes('pendingSaleKey="ak_pos_pending_sale_"+shopId'), 'Sale retries must reuse a stable operation ID');
+          assert.ok(html.includes('idempotencyKey:saleFingerprint'), 'Sale documents must carry an idempotency fingerprint');
+          assert.ok(html.includes('pendingPurchaseKey="ak_pos_pending_purchase_"+shopId'), 'Purchase retries must reuse a stable operation ID');
+          assert.ok(html.includes('idempotencyKey:purchaseFingerprint'), 'Purchase documents must carry an idempotency fingerprint');
+          assert.ok(html.includes('requiresOnlineCheck:true'), 'Ambiguous online commits must be verified online before offline retry');
+          assert.ok(html.includes('doc(saleRef.id+"_"+productId)'), 'Sale stock movements must have deterministic IDs');
+          assert.ok(html.includes('function applyPendingStocktakeOverlay()'), 'Pending offline stocktakes must overlay cached product quantities');
+          assert.ok(html.includes('stocktakeFingerprint'), 'Stocktake retries must reuse stable operation IDs');
+          assert.ok(html.includes('while(pendingCount===50)'), 'Pending stocktakes must sync all pages, not only the first 50');
+          console.log('Profit coverage, reconciliation, refund math and idempotent offline sale/purchase/stocktake paths are guarded.');
           NODE
       - name: Verify complete POS history backup, restore and native file export
         run: |

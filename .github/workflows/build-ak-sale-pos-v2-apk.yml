@@ -63,6 +63,19 @@ jobs:
           "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-36" "build-tools;36.0.0"
       - name: Install dependencies
         run: npm install
+      - name: Report npm dependency security advisories
+        continue-on-error: true
+        run: |
+          npm audit --json > npm-audit.json || true
+          node - <<'NODE'
+          const fs = require('node:fs');
+          const report = JSON.parse(fs.readFileSync('npm-audit.json', 'utf8'));
+          const items = Object.entries(report.vulnerabilities || {}).map(([name, item]) => ({
+            name, severity: item.severity, direct: item.isDirect,
+            range: item.range, fixAvailable: item.fixAvailable
+          }));
+          console.log(JSON.stringify({ counts: report.metadata?.vulnerabilities, packages: items }, null, 2));
+          NODE
       - name: Prepare clean v2 web bundle
         run: |
           mkdir -p www

@@ -1911,8 +1911,9 @@ $("saveSale").onclick=async()=>{
   if(discount>0&&!(staffRole==="owner"||staffRole==="manager"))throw Error("လျှော့ဈေးထည့်ခွင့်သည် ဆိုင်ရှင် / မန်နေဂျာတွင်သာ ရှိသည်။");
   const paid=payType==="credit"?0:payType==="partial"?Math.min(total,Math.max(0,Number($("salePaid").value)||0)):total,paidMethod=payType==="partial"?$("salePaidMethod").value:payType;
   const saleFingerprint=JSON.stringify({branchId,items:items.map(x=>({productId:x.productId,qty:x.qty,price:x.price,isFoc:!!x.isFoc})),subtotal,discount,total,paid,payType,paidMethod,customer:$("saleCustomer").value.trim(),customerPhone:$("saleCustomerPhone").value.trim()}),pendingSaleKey="ak_pos_pending_sale_"+shopId;let pendingSale=null;try{pendingSale=JSON.parse(localStorage.getItem(pendingSaleKey)||"null")}catch(_){}
+  if(pendingSale?.requiresOnlineCheck&&(!wasOnlineAtSaleStart||pendingSale.fingerprint!==saleFingerprint))throw Error("ယခင်အရောင်းသိမ်းမှု အောင်မြင်/မအောင်မြင် မသေချာသေးပါ။ Internet ချိတ်ပြီး အရောင်းအချက်အလက်မပြောင်းဘဲ ထပ်စစ်ဆေးပါ။");
   const pendingId=pendingSale?.fingerprint===saleFingerprint&&/^[A-Za-z0-9_-]{10,128}$/.test(String(pendingSale.id||""))?String(pendingSale.id):"",saleRef=pendingId?col("sales").doc(pendingId):col("sales").doc();
-  localStorage.setItem(pendingSaleKey,JSON.stringify({id:saleRef.id,fingerprint:saleFingerprint,createdAt:Date.now()}));
+  localStorage.setItem(pendingSaleKey,JSON.stringify({id:saleRef.id,fingerprint:saleFingerprint,createdAt:Date.now(),requiresOnlineCheck:pendingSale?.fingerprint===saleFingerprint&&pendingSale.requiresOnlineCheck===true}));
   const saleCostRef=col("saleCosts").doc(saleRef.id),auditRef=col("auditLogs").doc(saleRef.id),refs=items.map(x=>({item:x,productRef:col("products").doc(x.productId),costRef:col("productCosts").doc(x.productId)}));
   let saleAlreadySaved=false;
   const writeSale=(tx,costTotal,profitTotal,productsNow,recordCost)=>{
@@ -1932,7 +1933,8 @@ $("saveSale").onclick=async()=>{
    });
   }catch(txError){
    if(!saleAlreadySaved){
-    if(wasOnlineAtSaleStart||navigator.onLine!==false)throw txError;
+    if(wasOnlineAtSaleStart){localStorage.setItem(pendingSaleKey,JSON.stringify({id:saleRef.id,fingerprint:saleFingerprint,createdAt:Date.now(),requiresOnlineCheck:true}));throw txError}
+    if(navigator.onLine!==false)throw txError;
     const cachedSale=await saleRef.get({source:"cache"}).catch(()=>null);
     if(cachedSale?.exists&&cachedSale.data()?.idempotencyKey===saleFingerprint)saleAlreadySaved=true;
    }
@@ -1941,7 +1943,7 @@ $("saveSale").onclick=async()=>{
    for(const item of items){const p=products.find(x=>x.id===item.productId);if(!p)throw Error("Offline အရောင်းအတွက် ပစ္စည်း Cache မရှိပါ: "+item.name);map.set(item.productId,{stock:Number(p.stock||0)});groupedQty.set(item.productId,(groupedQty.get(item.productId)||0)+item.qty);if(costsComplete){const cost=Number(p.cost||0);costTotal+=cost*item.qty;profitTotal+=(item.price-cost)*item.qty}}if(costsComplete)profitTotal-=discount;
    for(const [id,qty] of groupedQty){const p=products.find(x=>x.id===id),stock=map.get(id)?.stock||0;if(qty>stock)throw Error((p?.name||id)+" လက်ကျန်မလုံလောက်ပါ: လိုအပ် "+qty+" / လက်ကျန် "+stock)}
    const batch=db.batch();
-   const grouped=new Map();items.forEach(item=>grouped.set(item.productId,(grouped.get(item.productId)||0)+item.qty));grouped.forEach((qty,productId)=>{const item=items.find(x=>x.productId===productId);batch.update(col("products").doc(productId),{stock:Math.max(0,Number(map.get(productId)?.stock||0)-qty)});batch.set(col("stockMovements").doc(saleRef.id+"_"+productId),{productId,productName:item.name,type:"SALE_OUT",quantity:-qty,branchId,reason:"Sale (offline queued)",offlineQueued:true,createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid,referenceId:saleRef.id})});
+   const grouped=new Map();items.forEach(item=>grouped.set(item.productId,(grouped.get(item.productId)||0)+item.qty));grouped.forEach((qty,productId)=>{const item=items.find(x=>x.productId===productId);batch.update(col("products").doc(productId),{stock:firebase.firestore.FieldValue.increment(-qty)});batch.set(col("stockMovements").doc(saleRef.id+"_"+productId),{productId,productName:item.name,type:"SALE_OUT",quantity:-qty,branchId,reason:"Sale (offline queued)",offlineQueued:true,createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid,referenceId:saleRef.id})});
    batch.set(saleRef,{idempotencyKey:saleFingerprint,productId:items.length===1?items[0].productId:"multi",productName:items.map(x=>x.name).join(", "),branchId,branchName,items,qty:qtyTotal,price:subtotal/Math.max(1,qtyTotal),subtotal,discount,discountType,discountValue:discountInfo.value,total,paid,initialPaid:paid,due:total-paid,customer:$("saleCustomer").value.trim(),customerPhone:$("saleCustomerPhone").value.trim(),cashier:user?.displayName||user?.email||staffRole,createdBy:user.uid,payment:payType,paidMethod,offlineQueued:true,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
    if(canRecordCost&&costsComplete)batch.set(saleCostRef,{cost:costTotal,profit:profitTotal,offlineQueued:true});
    batch.set(auditRef,{action:"sale.create",details:{items:items.map(x=>({productId:x.productId,quantity:x.qty,price:x.price,isFoc:!!x.isFoc})),quantity:qtyTotal,discount,branchId,customer:$("saleCustomer").value.trim()},actorUid:user.uid,actorEmail:user.email||"",offlineQueued:true,createdAt:firebase.firestore.FieldValue.serverTimestamp()});

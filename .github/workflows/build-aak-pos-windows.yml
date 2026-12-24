@@ -12,6 +12,17 @@ on:
       - "package.json"
       - ".github/workflows/test-ak-sale-2.1.317.yml"
       - ".github/workflows/build-aak-pos-windows.yml"
+  pull_request:
+    branches: [feat/aak-pos-317-full-system]
+    paths:
+      - "native/windows-app/**"
+      - "v2/**"
+      - "scripts/**"
+      - "firestore.rules"
+      - "tests/firestore/**"
+      - "package.json"
+      - ".github/workflows/test-ak-sale-2.1.317.yml"
+      - ".github/workflows/build-aak-pos-windows.yml"
   workflow_dispatch:
 
 permissions:

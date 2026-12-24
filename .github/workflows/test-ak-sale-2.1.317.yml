@@ -674,3 +674,26 @@ jobs:
           assert.ok(html.includes('const saved=await writeAudit(action,details);if(saved!==true)'), 'Print history must report audit-write failure');
           console.log('Profit coverage, sales/purchase/refund reconciliation, Viber/Excel totals and refund receipt math are guarded.');
           NODE
+      - name: Verify complete POS history backup, restore and native file export
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const assert = require('node:assert/strict');
+          const html = fs.readFileSync('v2/index.html', 'utf8');
+          const win = fs.readFileSync('native/windows-app/MainWindow.xaml.cs', 'utf8');
+          assert.ok(html.includes('async function loadFullHistory()'), 'Full history loader is missing');
+          for (const collection of ['stocktakes','stockMovements','refunds','cashClosings','auditLogs','adCampaigns','quotations']) {
+            assert.ok(html.includes('getRows("'+collection+'")'), 'Full history backup must page through '+collection);
+          }
+          assert.ok(html.includes('branches:backupSerialize(shopBranches)'), 'Branch records are missing from backup');
+          assert.ok(html.includes('adCampaigns:backupSerialize(history.adCampaigns||adCampaigns)'), 'Ad campaign records are missing from backup');
+          assert.ok(html.includes('quotations:backupSerialize(history.quotations'), 'Quotation records are missing from backup');
+          assert.ok(html.includes('await loadFullHistory(),data=makeBackupSnapshot'), 'Backup must fetch all historical records before export');
+          assert.ok(html.includes('api.shareFile({data:base64,fileName,mimeType:"application/json"'), 'Android backup must use the native file share/save bridge');
+          assert.ok(html.includes('await downloadBackupFile("before-restore")'), 'Restore must finish the pre-restore backup first');
+          assert.ok(html.includes('key==="branches"'), 'Branch restore must target the correct Firestore branch path');
+          assert.ok(html.includes('await loadShopBranches()'), 'Restored branches must be reloaded');
+          assert.ok(html.includes('await loadFullHistory();') && html.includes('async function exportExcelWorkbook()'), 'Excel/CSV/Audit exports must load full history');
+          assert.ok(win.includes('core.DownloadStarting') && win.includes('new SaveFileDialog'), 'Windows exports need a native Save dialog');
+          console.log('Backup/restore and exports include complete POS history and native save/share paths.');
+          NODE

@@ -2253,6 +2253,7 @@ async function downloadBackupFile(label="manual"){
  const history=await loadFullHistory(),data=makeBackupSnapshot(label,history),serialized=JSON.stringify(data,null,2),blob=new Blob([serialized],{type:"application/json"}),fileName="ak-sale-backup-"+(label==="before-restore"?"before-restore-":"")+new Date().toISOString().slice(0,10)+".json";
  if(blob.size>20*1024*1024)throw Error("Backup ဖိုင် 20MB ကျော်နေသည်။ အဟောင်းမှတ်တမ်းများကို သီးခြားခွဲသိမ်းရန်လိုသည်။");
  const api=window.Capacitor?.isNativePlatform?.()&&window.Capacitor?.Plugins?.AkPrinter;
+ if(window.Capacitor?.isNativePlatform?.()&&!api?.shareFile)throw Error("Android File Share Bridge မတွေ့ပါ။ APK Native Plugin ကို ပြန် Build/Install လုပ်ရန်လိုသည်။");
  if(api?.shareFile){
   const reader=new FileReader(),base64=await new Promise((resolve,reject)=>{reader.onload=()=>resolve(String(reader.result||"").split(",")[1]||"");reader.onerror=()=>reject(Error("Backup ဖိုင်ဖတ်မရပါ။"));reader.readAsDataURL(blob)});
   if(!base64)throw Error("Backup ဖိုင်အချက်အလက် မရှိပါ။");
@@ -2751,6 +2752,8 @@ $("printerTestPrint").onclick=async()=>{
    if(nativeApi?.printHtml){
     await nativeApi.printHtml({html,title:"AAK POS Printer Test",paperWidthMm:c.paper==="58mm"?58:c.paper==="80mm"?80:c.width,paperHeightMm:c.paper==="A5"?210:c.paper==="A4"?297:(c.height||297),landscape:c.orientation==="landscape"});
     statusBox.textContent="Android System Print ဖွင့်ပြီးပါပြီ။ Printer ကိုရွေးပြီး Print ကိုနှိပ်ပါ။";
+   }else if(window.Capacitor?.isNativePlatform?.()){
+    throw Error("Android Native Printer Bridge မတွေ့ပါ။ APK Printer Plugin ကို ပြန် Build/Install လုပ်ရန်လိုသည်။");
    }else if(window.chrome?.webview?.postMessage){
     const article=html.slice(html.indexOf("<article"),html.indexOf("</article>")+10),pages=Array.from({length:c.copies},()=>article).join('<div class="copy-break"></div>'),nativeHtml=html.replace(article,pages).replace("</body>",'<style>.copy-break{page-break-after:always;break-after:page}</style></body>');
     await window.akWindowsPrintHtml(nativeHtml,c.paper==="58mm"?58:c.paper==="80mm"?80:c.paper==="A5"?148:c.paper==="A4"?210:c.width,c.paper==="A4"?297:c.paper==="A5"?210:(c.height||250));
@@ -2954,6 +2957,7 @@ $("reportPrint").onclick=async()=>{
  const html='<!doctype html><html lang="my"><meta charset="utf-8"><title>AAK POS စာရင်းချုပ်</title><style>body{font:13px system-ui,"Noto Sans Myanmar",sans-serif;color:#14263c;padding:18px}.report-copy{page-break-after:always;break-after:page}.report-copy:last-child{page-break-after:auto;break-after:auto}h2{margin:0 0 12px}.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.stat{border:1px solid #aebdce;padding:10px}table{width:100%;border-collapse:collapse;margin-top:16px}th,td{border:1px solid #aebdce;padding:6px;text-align:left;font-size:11px}th{background:#edf2f8}</style>'+Array.from({length:copies},()=>'<section class="report-copy">'+body+'</section>').join("")+'</html>';
  const api=window.Capacitor?.isNativePlatform?.()&&window.Capacitor?.Plugins?.AkPrinter;
  if(api?.printHtml){try{await api.printHtml({html,title:"AAK POS အရောင်းစာရင်းချုပ်"});return}catch(e){alert("Print မအောင်မြင်ပါ: "+errText(e));return}}
+ if(window.Capacitor?.isNativePlatform?.()){alert("Android Native Printer Bridge မတွေ့ပါ။ APK Printer Plugin ကို ပြန် Build/Install လုပ်ရန်လိုသည်။");return}
  if(window.chrome?.webview?.postMessage){try{await window.akWindowsPrintHtml(html,210,297);return}catch(e){alert("Windows စာရင်း Print မအောင်မြင်ပါ: "+errText(e));return}}
  const w=window.open("","_blank");if(!w){alert("Print စာမျက်နှာဖွင့်ရန် Browser ခွင့်ပြုချက်လိုသည်။");return}w.document.open();w.document.write(html);w.document.close();w.focus();w.print()
 };

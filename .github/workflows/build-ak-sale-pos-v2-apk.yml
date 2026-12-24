@@ -63,6 +63,8 @@ jobs:
           "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-36" "build-tools;36.0.0"
       - name: Install dependencies
         run: npm install
+      - name: Apply compatible npm security updates
+        run: npm audit fix
       - name: Report npm dependency security advisories
         continue-on-error: true
         run: |

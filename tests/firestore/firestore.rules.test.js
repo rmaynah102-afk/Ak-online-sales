@@ -435,6 +435,20 @@ describe('AK Sale Firestore security baseline', function () {
     }));
   });
 
+  it('allows shop-scoped quotation sync for managers and cashiers', async () => {
+    await seedLicense('shop-a');
+    await testEnv.withSecurityRulesDisabled(async context => {
+      await setDoc(doc(context.firestore(),'shopMembers','manager-a'),{shopId:'shop-a',role:'manager',status:'active',merchantStaff:true});
+      await setDoc(doc(context.firestore(),'shopMembers','cashier-a'),{shopId:'shop-a',role:'cashier',status:'active',merchantStaff:true});
+    });
+    const manager=testEnv.authenticatedContext('manager-a',{email:'manager-a@akstaff.app',email_verified:true}).firestore();
+    const quote=doc(manager,'shops','shop-a','pos','quotations','records','QT-TEST');
+    await assertSucceeds(setDoc(quote,{customer:'Test Customer',items:[{name:'Cable',qty:2,price:100,total:200}],total:200}));
+    const cashier=testEnv.authenticatedContext('cashier-a',{email:'cashier-a@akstaff.app',email_verified:true}).firestore();
+    await assertSucceeds(getDoc(doc(cashier,'shops','shop-a','pos','quotations','records','QT-TEST')));
+    await assertSucceeds(setDoc(doc(cashier,'shops','shop-a','pos','quotations','records','QT-CASHIER'),{customer:'Walk-in',items:[],total:0}));
+  });
+
   it('allows shop owner to read workspace metadata but denies direct workspace writes', async () => {
     await seedLicense('shop-a');
     await testEnv.withSecurityRulesDisabled(async (context) => {

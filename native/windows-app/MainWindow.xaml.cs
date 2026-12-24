@@ -2,6 +2,8 @@ using Microsoft.Web.WebView2.Core;
 using System;
 using System.IO;
 using System.Net.Sockets;
+using System.ComponentModel;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Threading.Tasks;
 using System.Windows;
@@ -17,6 +19,93 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+    }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct DOC_INFO_1
+    {
+        [MarshalAs(UnmanagedType.LPWStr)] public string pDocName;
+        [MarshalAs(UnmanagedType.LPWStr)] public string? pOutputFile;
+        [MarshalAs(UnmanagedType.LPWStr)] public string pDatatype;
+    }
+
+    [DllImport("winspool.drv", EntryPoint = "OpenPrinterW", SetLastError = true, CharSet = CharSet.Unicode)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool OpenPrinter(string printerName, out IntPtr printerHandle, IntPtr defaults);
+
+    [DllImport("winspool.drv", EntryPoint = "StartDocPrinterW", SetLastError = true, CharSet = CharSet.Unicode)]
+    private static extern int StartDocPrinter(IntPtr printerHandle, int level, ref DOC_INFO_1 documentInfo);
+
+    [DllImport("winspool.drv", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool StartPagePrinter(IntPtr printerHandle);
+
+    [DllImport("winspool.drv", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool WritePrinter(IntPtr printerHandle, IntPtr bytes, int count, out int written);
+
+    [DllImport("winspool.drv", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool EndPagePrinter(IntPtr printerHandle);
+
+    [DllImport("winspool.drv", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool EndDocPrinter(IntPtr printerHandle);
+
+    [DllImport("winspool.drv", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool ClosePrinter(IntPtr printerHandle);
+
+    private static void SendRawToWindowsPrinter(string printerName, byte[] data)
+    {
+        if (string.IsNullOrWhiteSpace(printerName))
+            throw new InvalidOperationException("Windows Printer queue name is required. Enter the exact installed printer name.");
+        if (data.Length == 0 || data.Length > 1024 * 1024)
+            throw new InvalidOperationException("ESC/POS print data must be between 1 byte and 1 MB.");
+
+        if (!OpenPrinter(printerName.Trim(), out var handle, IntPtr.Zero))
+            throw new Win32Exception(Marshal.GetLastWin32Error(), "Windows Printer queue could not be opened: " + printerName);
+
+        var document = new DOC_INFO_1
+        {
+            pDocName = "AAK POS ESC/POS Receipt",
+            pOutputFile = null,
+            pDatatype = "RAW"
+        };
+        var documentId = StartDocPrinter(handle, 1, ref document);
+        if (documentId <= 0)
+        {
+            var error = Marshal.GetLastWin32Error();
+            ClosePrinter(handle);
+            throw new Win32Exception(error, "Windows could not start a RAW receipt print job.");
+        }
+
+        var pageStarted = false;
+        try
+        {
+            if (!StartPagePrinter(handle))
+                throw new Win32Exception(Marshal.GetLastWin32Error(), "Windows could not start the printer page.");
+            pageStarted = true;
+            var buffer = Marshal.AllocHGlobal(data.Length);
+            try
+            {
+                Marshal.Copy(data, 0, buffer, data.Length);
+                if (!WritePrinter(handle, buffer, data.Length, out var written))
+                    throw new Win32Exception(Marshal.GetLastWin32Error(), "Windows could not send ESC/POS bytes to the printer.");
+                if (written != data.Length)
+                    throw new IOException("Windows accepted only " + written + " of " + data.Length + " receipt bytes.");
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(buffer);
+            }
+        }
+        finally
+        {
+            if (pageStarted) EndPagePrinter(handle);
+            EndDocPrinter(handle);
+            ClosePrinter(handle);
+        }
     }
 
     private async void Window_Loaded(object sender, RoutedEventArgs e)
@@ -108,17 +197,25 @@ public partial class MainWindow : Window
 
                     var printer = root.GetProperty("printer");
                     var transport = printer.GetProperty("type").GetString();
+                    var data = Convert.FromBase64String(root.GetProperty("data").GetString() ?? "");
+                    if (data.Length == 0 || data.Length > 1024 * 1024)
+                        throw new InvalidOperationException("ESC/POS print data must be between 1 byte and 1 MB.");
+
+                    if (transport == "bluetooth" || transport == "usb")
+                    {
+                        var queueName = printer.TryGetProperty("name", out var nameElement) ? nameElement.GetString() : null;
+                        SendRawToWindowsPrinter(queueName ?? "", data);
+                        core.PostWebMessageAsJson(JsonSerializer.Serialize(new { type = "aak-pos-print-result", id = requestId, ok = true, transport = "windows-spooler-" + transport }));
+                        return;
+                    }
+
                     if (transport != "wifi")
-                        throw new InvalidOperationException("Windows native direct print currently supports Wi-Fi/LAN RAW TCP only.");
+                        throw new InvalidOperationException("Windows RAW printing supports Wi-Fi/LAN TCP 9100 or an installed Bluetooth/USB printer queue.");
 
                     var host = printer.GetProperty("host").GetString();
                     var port = printer.TryGetProperty("port", out var portElement) ? portElement.GetInt32() : 9100;
                     if (string.IsNullOrWhiteSpace(host) || port < 1 || port > 65535)
                         throw new InvalidOperationException("Printer IP address or port is invalid.");
-
-                    var data = Convert.FromBase64String(root.GetProperty("data").GetString() ?? "");
-                    if (data.Length == 0 || data.Length > 1024 * 1024)
-                        throw new InvalidOperationException("ESC/POS print data must be between 1 byte and 1 MB.");
 
                     using var client = new TcpClient();
                     await client.ConnectAsync(host, port).WaitAsync(TimeSpan.FromSeconds(6));

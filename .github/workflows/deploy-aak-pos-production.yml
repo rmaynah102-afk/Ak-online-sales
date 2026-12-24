@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       deploy_production:
-        description: "Confirm deployment of Firestore and Storage rules to ak-onlin-sales"
+        description: "Confirm deployment of Firestore rules, indexes and Storage rules to ak-onlin-sales"
         required: true
         type: boolean
         default: false
@@ -17,8 +17,15 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  skip-production-deploy:
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.deploy_production != true }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Explain why production deployment was skipped
+        run: echo "Production deployment is manual only. Set deploy_production=true in workflow_dispatch to deploy."
+
   deploy:
-    if: ${{ inputs.deploy_production == true }}
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.deploy_production == true }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -53,5 +60,5 @@ jobs:
             --project demo-ak-sale-rules --only firestore \
             "./tests/firestore/node_modules/.bin/mocha tests/firestore/firestore.rules.test.js"
 
-      - name: Deploy Firestore and Firebase Storage security rules
+      - name: Deploy Firestore rules, indexes and Firebase Storage rules
         run: npx --yes firebase-tools@latest deploy --only firestore:rules,firestore:indexes,storage --project ak-onlin-sales --non-interactive

@@ -1900,7 +1900,7 @@ $("saveSale").onclick=async()=>{
  let salePrintWindow=null,reloadWarning="";
  try{
   const selectedPrinter=printerRead().find(p=>p.default)||printerRead()[0];
-  const nativeDirect=window.Capacitor?.isNativePlatform?.()&&selectedPrinter&&["bluetooth","wifi","usb"].includes(selectedPrinter.type)&&["58mm","80mm"].includes($("receiptPaper").value);
+  const nativeDirect=(window.Capacitor?.isNativePlatform?.()||window.chrome?.webview?.postMessage)&&selectedPrinter&&["bluetooth","wifi","usb"].includes(selectedPrinter.type)&&["58mm","80mm"].includes($("receiptPaper").value);
   if(!nativeDirect)salePrintWindow=window.open("","_blank");
   if(!saleCart.length)throw Error("အရောင်းခြင်းတောင်းထဲ ပစ္စည်းထည့်ပါ။");
   const branchId=$("saleBranch").value||"MAIN",branchName=currentBranchName(branchId),items=saleCart.map(x=>({...x,unit:x.unit||"ခု",total:x.isFoc?0:x.qty*x.price})),subtotal=saleCart.reduce((n,x)=>n+x.price*x.qty,0),focDiscount=items.reduce((n,x)=>n+(x.isFoc?x.price*x.qty:0),0),qtyTotal=items.reduce((n,x)=>n+x.qty,0),discountInfo=saleDiscountFor(Math.max(0,subtotal-focDiscount)),discount=focDiscount+discountInfo.amount,discountType=focDiscount>0?(discountInfo.amount>0?"foc+discount":"foc"):discountInfo.kind,total=discountInfo.total,payType=$("salePay").value;
@@ -2384,8 +2384,8 @@ window.akWindowsPrintRaw=async(printer,data)=>new Promise((resolve,reject)=>{
  const finish=(fn,value)=>{clearTimeout(timer);webview.removeEventListener("message",onMessage);fn(value)};
  const onMessage=event=>{const result=event.data;if(result?.type!=="aak-pos-print-result"||result.id!==id)return;result.ok?finish(resolve,result):finish(reject,Error(result.error||"Windows Printer Print မအောင်မြင်ပါ။"))};
  webview.addEventListener("message",onMessage);
- const timer=setTimeout(()=>finish(reject,Error("Windows Printer အဖြေမရပါ။ IP၊ Port နှင့် Network ကို စစ်ပါ။")),9000);
- webview.postMessage({type:"aak-pos-print-raw",id,printer:{type:printer.type,host:printer.host,port:Number(printer.port||9100)},data});
+ const timer=setTimeout(()=>finish(reject,Error("Windows Printer အဖြေမရပါ။ Printer queue၊ IP/Port နှင့် Network ကို စစ်ပါ။")),30000);
+ webview.postMessage({type:"aak-pos-print-raw",id,printer:{type:printer.type,name:printer.name,host:printer.host,port:Number(printer.port||9100)},data});
 });
 window.akWindowsPrintHtml=async(html,paperWidthMm,paperHeightMm)=>new Promise((resolve,reject)=>{
   const webview=window.chrome?.webview;if(!webview?.postMessage)throw Error("Windows Native Printer Bridge မတွေ့ပါ။");
@@ -2400,12 +2400,13 @@ window.akPrintRawToDefault=async value=>{
  const rows=printerRead(),printer=rows.find(p=>p.default)||rows[0];
  if(!printer)throw Error("Default Printer မရှိပါ။ Printer Menu မှာ Printer သိမ်းပါ။");
  if(!window.Capacitor?.isNativePlatform?.()){
-  if(printer.type==="wifi"&&window.chrome?.webview?.postMessage){
+  if(window.chrome?.webview?.postMessage&&["wifi","bluetooth","usb"].includes(printer.type)){
+   if(["bluetooth","usb"].includes(printer.type)&&!String(printer.name||"").trim())throw Error("Windows Printer queue အမည်ကို အတိအကျထည့်ပါ။");
    const result=await window.akWindowsPrintRaw(printer,akPrintBytesToBase64(value));
    if(result?.ok!==true)throw Error("Windows Printer က Print လက်ခံကြောင်း အတည်မပြုနိုင်ပါ။");
    return result;
   }
-  throw Error("Windows တွင် လက်ရှိ Wi-Fi/LAN RAW TCP Printer ကိုသာ တိုက်ရိုက်ပံ့ပိုးထားသည်။ Bluetooth/USB အတွက် Windows Printer Bridge ထပ်လိုအပ်သည်။");
+  throw Error("Windows တွင် Wi-Fi/LAN သို့မဟုတ် Windows တွင် Install လုပ်ထားသော Bluetooth/USB Printer ကိုသာ RAW တိုက်ရိုက်ပံ့ပိုးသည်။");
  }
  const api=window.Capacitor?.Plugins?.AkPrinter;
  if(!api)throw Error("AK Printer Android Plugin မတွေ့ပါ။ APK ကို ပြန် Build လုပ်ရန်လိုသည်။");
@@ -2448,19 +2449,19 @@ function printerLoadProfile(index){
  const p=printerRead()[index];if(!p)return;
  $("printerName").value=p.name||"";$("printerType").value=p.type||"bluetooth";$("printerHost").value=p.host||"";$("printerPort").value=p.port||9100;
  printerTypeChanged();
- if(p.type==="usb"){
+ if(p.type==="usb"&&!p.windowsQueue){
   const option=Array.from($("printerUsbDevice").options).find(o=>o.value===p.deviceName);
   if(!option){const o=document.createElement("option");o.value=p.deviceName||"";o.textContent=(p.name||"USB ESC/POS Printer")+" · "+(p.vendorId||"")+" / "+(p.productId||"");o.dataset.vendorId=String(p.vendorId||"");o.dataset.productId=String(p.productId||"");$("printerUsbDevice").appendChild(o)}
   $("printerUsbDevice").value=p.deviceName||"";
  }
- if(p.type==="bluetooth"){
+ if(p.type==="bluetooth"&&!p.windowsQueue){
   const option=Array.from($("printerBluetoothDevice").options).find(o=>o.value===p.address);
   if(!option){const o=document.createElement("option");o.value=p.address||"";o.textContent=(p.name||"Paired Printer")+" · "+(p.address||"");$("printerBluetoothDevice").appendChild(o)}
   $("printerBluetoothDevice").value=p.address||"";
  }
  status("Printer Profile ကို ပြင်ရန် ဖောင်ထဲသို့ ထည့်ပြီးပါပြီ။","printerStatus");
 }
-function printerTypeChanged(){const t=$("printerType").value;$("printerBluetoothBox").classList.toggle("hidden",t!=="bluetooth");$("printerWifiBox").classList.toggle("hidden",t!=="wifi");$("printerUsbBox").classList.toggle("hidden",t!=="usb")}
+function printerTypeChanged(){const t=$("printerType").value,windows=!!window.chrome?.webview?.postMessage;$("printerBluetoothBox").classList.toggle("hidden",t!=="bluetooth"||windows);$("printerWifiBox").classList.toggle("hidden",t!=="wifi");$("printerUsbBox").classList.toggle("hidden",t!=="usb"||windows);if(windows&&["bluetooth","usb"].includes(t))status("Windows Settings မှာ Printer ကို Pair/Install လုပ်ပြီး Printer အမည်အကွက်ထဲတွင် Windows Printer queue အမည်အတိအကျ ထည့်ပါ။","printerStatus") }
 $("printerType").onchange=printerTypeChanged;
 $("findUsbPrinters").onclick=async()=>{
  const button=$("findUsbPrinters");button.disabled=true;
@@ -2482,12 +2483,12 @@ $("savePrinter").onclick=()=>{
   const type=$("printerType").value,name=$("printerName").value.trim(),address=$("printerBluetoothDevice").value,host=$("printerHost").value.trim(),port=Number($("printerPort").value||9100),usbOption=$("printerUsbDevice").selectedOptions[0],deviceName=$("printerUsbDevice").value,vendorId=Number(usbOption?.dataset.vendorId),productId=Number(usbOption?.dataset.productId);
   if(!name)throw Error("Printer အမည်ထည့်ပါ။");
   if(!["system","bluetooth","wifi","usb"].includes(type))throw Error("Printer အမျိုးအစား မမှန်ပါ။");
-  if(type==="bluetooth"&&!/^([0-9A-F]{2}:){5}[0-9A-F]{2}$/i.test(address))throw Error("Bluetooth Printer ကို ပြန်ရွေးပါ။");
+  if(type==="bluetooth"&&!window.chrome?.webview?.postMessage&&!/^([0-9A-F]{2}:){5}[0-9A-F]{2}$/i.test(address))throw Error("Bluetooth Printer ကို ပြန်ရွေးပါ။");
   if(type==="wifi"&&(!host||/[\s<>]/.test(host)||!Number.isInteger(port)||port<1||port>65535))throw Error("Wi-Fi IP/Host နှင့် Port မှန်ကန်စွာ ဖြည့်ပါ။");
-  if(type==="usb"&&(!deviceName||!Number.isInteger(vendorId)||!Number.isInteger(productId)))throw Error("USB Printer ကို အရင်ရှာပြီး ရွေးပါ။");
-  const rows=printerRead(),same=p=>p.type===type&&(type==="bluetooth"?p.address===address:type==="wifi"?(p.host===host&&Number(p.port||9100)===port):type==="usb"?(Number(p.vendorId)===vendorId&&Number(p.productId)===productId):p.name.toLowerCase()===name.toLowerCase());
+  if(type==="usb"&&!window.chrome?.webview?.postMessage&&(!deviceName||!Number.isInteger(vendorId)||!Number.isInteger(productId)))throw Error("USB Printer ကို အရင်ရှာပြီး ရွေးပါ။");
+  const windows=!!window.chrome?.webview?.postMessage,windowsQueue=windows&&["bluetooth","usb"].includes(type),rows=printerRead(),same=p=>p.type===type&&(type==="bluetooth"?(windowsQueue?p.name.toLowerCase()===name.toLowerCase():p.address===address):type==="wifi"?(p.host===host&&Number(p.port||9100)===port):type==="usb"?(windowsQueue?p.name.toLowerCase()===name.toLowerCase():(Number(p.vendorId)===vendorId&&Number(p.productId)===productId)):p.name.toLowerCase()===name.toLowerCase());
   const index=rows.findIndex(same),wasDefault=index>=0&&rows[index].default;
-  const profile={name,type,address:type==="bluetooth"?address:"",host:type==="wifi"?host:"",port:type==="wifi"?port:9100,deviceName:type==="usb"?deviceName:"",vendorId:type==="usb"?vendorId:null,productId:type==="usb"?productId:null,default:rows.length===0||wasDefault,updatedAt:new Date().toISOString()};
+  const profile={name,type,address:type==="bluetooth"&&!windowsQueue?address:"",host:type==="wifi"?host:"",port:type==="wifi"?port:9100,deviceName:type==="usb"&&!windowsQueue?deviceName:"",vendorId:type==="usb"&&!windowsQueue?vendorId:null,productId:type==="usb"&&!windowsQueue?productId:null,windowsQueue,default:rows.length===0||wasDefault,updatedAt:new Date().toISOString()};
   if(index>=0)rows[index]=profile;else{if(!rows.some(p=>p.default))profile.default=true;rows.push(profile)}
   if(profile.default)rows.forEach((p,i)=>p.default=i===(index>=0?index:rows.length-1));
   printerWrite(rows);status("Printer Profile သိမ်းပြီးပါပြီ။ စမ်းသပ် Print လုပ်ပါ။","printerStatus");
@@ -2581,14 +2582,14 @@ window.printSaleReceipt=async(id,preopenedWindow=null)=>{
  if(staffRole!=="owner"&&staffRole!=="manager"&&!staffCanPrint)throw Error("Printer အသုံးပြုခွင့်ကို ဆိုင်ရှင်က မဖွင့်ပေးရသေးပါ။");
  const sale=sales.find(x=>x.id===id);if(!sale)throw Error("သိမ်းထားသော ဘောင်ချာကို မတွေ့ပါ။ စာရင်းကို ပြန် Refresh လုပ်ပြီး ပြန်ထုတ်ပါ။");
  const c=receiptReadForm(),printer=printerRead().find(x=>x.default)||printerRead()[0];
- if(printer?.type==="wifi"&&window.chrome?.webview?.postMessage&&["58mm","80mm"].includes(c.paper)){
+ if(printer&&["bluetooth","wifi","usb"].includes(printer.type)&&window.chrome?.webview?.postMessage&&["58mm","80mm"].includes(c.paper)){
   if(preopenedWindow&&!preopenedWindow.closed)preopenedWindow.close();
   for(let copy=0;copy<c.copies;copy++)await window.akPrintRawToDefault(await buildReceiptEscPos(sale,c.paper));
-  const auditWarning=await recordPrintAuditSafely("sale.receipt_print",{saleId:id,printer:printer.name,printerType:"wifi",mode:"windows-wifi-escpos",copies:c.copies,paper:c.paper});
-  status("ဘောင်ချာကို Windows Wi-Fi Printer သို့ တိုက်ရိုက်ပို့ပြီးပါပြီ။ စက္ကူထွက်လာကြောင်း စစ်ဆေးပါ။"+(auditWarning?" "+auditWarning:""),"printerStatus");
-  return {mode:"windows-wifi-escpos",printer:printer.name,auditWarning};
+  const auditWarning=await recordPrintAuditSafely("sale.receipt_print",{saleId:id,printer:printer.name,printerType:printer.type,mode:"windows-"+printer.type+"-escpos",copies:c.copies,paper:c.paper});
+  status("ဘောင်ချာကို Windows "+(printer.type==="wifi"?"Wi-Fi/LAN":printer.type==="bluetooth"?"Bluetooth":"USB")+" Printer သို့ RAW ESC/POS ပို့ပြီးပါပြီ။ စက္ကူထွက်လာကြောင်း စစ်ဆေးပါ။"+(auditWarning?" "+auditWarning:""),"printerStatus");
+  return {mode:"windows-"+printer.type+"-escpos",printer:printer.name,auditWarning};
  }
- if(printer&&["bluetooth","wifi","usb"].includes(printer.type)&&window.Capacitor?.isNativePlatform?.()&&["58mm","80mm"].includes(c.paper)){
+ if(printer&&["bluetooth","wifi","usb"].includes(printer.type)&&(window.Capacitor?.isNativePlatform?.()||window.chrome?.webview?.postMessage)&&["58mm","80mm"].includes(c.paper)){
   for(let copy=0;copy<c.copies;copy++)await window.akPrintRawToDefault(await buildReceiptEscPos({...sale,id},c.paper));
   const auditWarning=await recordPrintAuditSafely("sale.receipt_print",{saleId:id,printer:printer.name,printerType:printer.type,mode:"direct-escpos",copies:c.copies,paper:c.paper});
   status("ဘောင်ချာကို "+printer.name+" သို့ ပို့ပြီးပါပြီ။ စာရွက်ထွက်လာကြောင်း စစ်ဆေးပါ။"+(auditWarning?" "+auditWarning:""),"printerStatus");
@@ -2634,7 +2635,7 @@ async function printRefundReceipt(refundId){
  const record={...original,id:String(refund.saleId)+"-R"+String(refundId).slice(-6),createdAt:refund.createdAt||new Date(),items:Array.isArray(refund.items)&&refund.items.length?refund.items:receiptItems(original),subtotal:amount,discount:0,total:amount,paid:amount,due:0,receiptTitle:"ပစ္စည်းပြန်အမ်းဘောင်ချာ",receiptFooter:"ပြန်အမ်းအကြောင်း: "+String(refund.reason||"မှတ်ချက်မရှိ")};
  if(printer&&["bluetooth","wifi","usb"].includes(printer.type)&&window.Capacitor?.isNativePlatform?.()&&["58mm","80mm"].includes(c.paper)){
   for(let copy=0;copy<c.copies;copy++)await window.akPrintRawToDefault(await buildReceiptEscPos(record,c.paper));
-  const auditWarning=await recordPrintAuditSafely("refund.receipt_print",{saleId:refund.saleId,refundId,printer:printer.name,printerType:printer.type,mode:"direct-escpos",copies:c.copies,paper:c.paper});
+  const auditWarning=await recordPrintAuditSafely("refund.receipt_print",{saleId:refund.saleId,refundId,printer:printer.name,printerType:printer.type,mode:window.chrome?.webview?.postMessage?"windows-spooler-"+printer.type:"direct-escpos",copies:c.copies,paper:c.paper});
   status("ပြန်အမ်းဘောင်ချာကို "+printer.name+" သို့ ပို့ပြီးပါပြီ။"+(auditWarning?" "+auditWarning:""),"refundStatus");return {mode:"direct",printer:printer.name,auditWarning};
  }
  const html=receiptMarkup(record,c),nativeApi=window.Capacitor?.isNativePlatform?.()&&window.Capacitor?.Plugins?.AkPrinter;

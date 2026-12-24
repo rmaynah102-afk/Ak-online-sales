@@ -1703,8 +1703,8 @@ function renderBackupCenter(){
  const note=$("backupStorageNote");if(note)note.textContent=navigator.onLine===false?"Offline ဖြစ်နေသည်။ Local JSON Backup ကို ဖုန်းထဲသိမ်းနိုင်သည်။ Cloud Sync ပြန်ရမှသာ Restore လုပ်ပါ။":"Online ဖြစ်နေသည်။ Firestore Sync နှင့် Local JSON Backup နှစ်ခုလုံးကို အသုံးပြုပါ။ ဓာတ်ပုံ/Logo များသည် Cloud Storage ထဲတွင် သီးခြားရှိသည်။";
 }
 $("auditSearch").addEventListener("input",renderAuditCenter);["auditActionFilter","auditFrom","auditTo"].forEach(id=>$(id).addEventListener("change",renderAuditCenter));
-$("refreshAuditBtn").onclick=async()=>{try{await reloadAll()}catch(e){alert("စာရင်းပြန်ဖတ်မရပါ: "+errText(e))}};
-$("exportAuditBtn").onclick=()=>{const rows=[["createdAt","action","actorEmail","actorUid","details"],...auditLogs.map(x=>[dateText(x.createdAt),x.action||"",x.actorEmail||"",x.actorUid||"",JSON.stringify(x.details||{})])];const csv=rows.map(row=>row.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\r\n");const url=URL.createObjectURL(new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8"})),a=document.createElement("a");a.href=url;a.download="ak-sale-audit-"+new Date().toISOString().slice(0,10)+".csv";a.click();setTimeout(()=>URL.revokeObjectURL(url),1500)};
+$("refreshAuditBtn").onclick=async()=>{const b=$("refreshAuditBtn");b.disabled=true;try{await loadFullHistory();renderAuditCenter()}catch(e){alert("စာရင်းပြန်ဖတ်မရပါ: "+errText(e))}finally{b.disabled=false}};
+$("exportAuditBtn").onclick=async()=>{try{await loadFullHistory()}catch(e){alert("Audit Log အပြည့်အစုံ မဖတ်နိုင်ပါ: "+errText(e));return}const rows=[["createdAt","action","actorEmail","actorUid","details"],...auditLogs.map(x=>[dateText(x.createdAt),x.action||"",x.actorEmail||"",x.actorUid||"",JSON.stringify(x.details||{})])];const csv=rows.map(row=>row.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\r\n");const url=URL.createObjectURL(new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8"})),a=document.createElement("a");a.href=url;a.download="ak-sale-audit-"+new Date().toISOString().slice(0,10)+".csv";a.click();setTimeout(()=>URL.revokeObjectURL(url),1500)};
 $("refundRows").addEventListener("click",async e=>{const b=e.target.closest("[data-print-refund]");if(!b)return;try{b.disabled=true;await printRefundReceipt(b.dataset.printRefund)}catch(error){alert("ပြန်အမ်းဘောင်ချာ Print မရပါ: "+errText(error))}finally{b.disabled=false}});
 window.addEventListener("online",renderBackupCenter);window.addEventListener("offline",renderBackupCenter);
 $("saveProduct").onclick=async()=>{
@@ -2216,6 +2216,17 @@ document.addEventListener("touchend",e=>{if(!menuTouchStart||!e.changedTouches?.
 $("salesRefundShortcut").onclick=()=>{const b=$("tabs").querySelector('button[data-tab="refunds"]');if(b)b.click()};
 $("tabs").onclick=e=>{const b=e.target.closest("button[data-tab]");if(!b||b.classList.contains("hidden"))return;const requestedTab=b.dataset.tab,activeTab=requestedTab;const group=b.closest("details.nav-group");if(group){document.querySelectorAll("#tabs details.nav-group").forEach(x=>{if(x!==group)x.open=false});group.open=true}document.querySelectorAll("#tabs button").forEach(x=>x.classList.toggle("active",x===b));document.querySelectorAll("#shopPanel > section[id^='tab-']").forEach(panel=>{const tab=panel.id.slice(4),navButton=Array.from(document.querySelectorAll("#tabs button[data-tab]")).find(x=>x.dataset.tab===tab);panel.classList.toggle("hidden",tab!==activeTab||!navButton||navButton.classList.contains("hidden"))});closeShopMenu();if(requestedTab==="printer")$("tab-printer")?.scrollIntoView({behavior:"smooth",block:"start"})};
 $("shopPanel").addEventListener("click",e=>{const quick=e.target.closest("[data-open-tab]");if(!quick||quick.classList.contains("hidden"))return;const target=Array.from(document.querySelectorAll("#tabs button[data-tab]")).find(x=>x.dataset.tab===quick.dataset.openTab);if(target&&!target.classList.contains("hidden"))target.click()});
+async function loadFullHistory(){
+ if(staffRole!=="owner"&&staffRole!=="manager")throw Error("စာရင်းအပြည့်အစုံဖတ်ရန် ဆိုင်ရှင်/မန်နေဂျာခွင့်ပြုချက်လိုသည်။");
+ const [st,sm,rf,cc,al,ads,cloudQuotes]=await Promise.all([
+  getRows("stocktakes"),getRows("stockMovements"),getRows("refunds"),getRows("cashClosings"),getRows("auditLogs"),getRows("adCampaigns"),getRows("quotations")
+ ]);
+ stocktakes=st;stockMovements=sm;refunds=rf;cashClosings=cc;auditLogs=al;adCampaigns=ads;
+ const localQuotes=typeof window.akQuoteRead==="function"?window.akQuoteRead():[];
+ const quoteMap=new Map();for(const q of [...cloudQuotes,...localQuotes])if(q?.id)quoteMap.set(String(q.id),q);
+ renderAuditCenter();renderAdCampaigns();
+ return {stocktakes,stockMovements,refunds,cashClosings,auditLogs,adCampaigns,quotations:[...quoteMap.values()]};
+}
 function backupSerialize(value){
  if(value&&typeof value.toDate==="function")return value.toDate().toISOString();
  if(Array.isArray(value))return value.map(backupSerialize);
@@ -2228,18 +2239,26 @@ function backupRestoreDates(value,key=""){
  if(typeof value==="string"&&/(At|Date|Time)$/.test(key)&&/^\d{4}-\d{2}-\d{2}T/.test(value)){const d=new Date(value);if(!Number.isNaN(d.getTime()))return d}
  return value;
 }
-function makeBackupSnapshot(label="manual"){
+function makeBackupSnapshot(label="manual",history={}){
  const profile={...(window.akShopProfile||{})};delete profile.logoUrl;
  const receipt={...receiptConfig()};delete receipt.logo;delete receipt.logoUrl;
  return {format:"AK-SALE-BACKUP",version:3,label,exportedAt:new Date().toISOString(),shopId,
   products:backupSerialize(products),sales:backupSerialize(sales),purchases:backupSerialize(purchases),people:backupSerialize(people),expenses:backupSerialize(expenses),
-  stocktakes:backupSerialize(stocktakes),stockMovements:backupSerialize(stockMovements),refunds:backupSerialize(refunds),payments:backupSerialize(payments),
-  cashClosings:backupSerialize(cashClosings),auditLogs:backupSerialize(auditLogs),shopProfile:backupSerialize(profile),
-  receiptSettings:backupSerialize(receipt),printerProfiles:backupSerialize(printerRead())};
+  stocktakes:backupSerialize(history.stocktakes||stocktakes),stockMovements:backupSerialize(history.stockMovements||stockMovements),refunds:backupSerialize(history.refunds||refunds),payments:backupSerialize(payments),
+  cashClosings:backupSerialize(history.cashClosings||cashClosings),auditLogs:backupSerialize(history.auditLogs||auditLogs),adCampaigns:backupSerialize(history.adCampaigns||adCampaigns),
+  branches:backupSerialize(shopBranches),quotations:backupSerialize(history.quotations||(typeof window.akQuoteRead==="function"?window.akQuoteRead():[])),
+  shopProfile:backupSerialize(profile),receiptSettings:backupSerialize(receipt),printerProfiles:backupSerialize(printerRead())};
 }
-function downloadBackupFile(label="manual"){
- const data=makeBackupSnapshot(label),serialized=JSON.stringify(data,null,2),blob=new Blob([serialized],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");
- a.href=url;a.download="ak-sale-backup-"+(label==="before-restore"?"before-restore-":"")+new Date().toISOString().slice(0,10)+".json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);
+async function downloadBackupFile(label="manual"){
+ const history=await loadFullHistory(),data=makeBackupSnapshot(label,history),serialized=JSON.stringify(data,null,2),blob=new Blob([serialized],{type:"application/json"}),fileName="ak-sale-backup-"+(label==="before-restore"?"before-restore-":"")+new Date().toISOString().slice(0,10)+".json";
+ const api=window.Capacitor?.isNativePlatform?.()&&window.Capacitor?.Plugins?.AkPrinter;
+ if(api?.shareFile){
+  const reader=new FileReader(),base64=await new Promise((resolve,reject)=>{reader.onload=()=>resolve(String(reader.result||"").split(",")[1]||"");reader.onerror=()=>reject(Error("Backup ဖိုင်ဖတ်မရပါ။"));reader.readAsDataURL(blob)});
+  if(!base64)throw Error("Backup ဖိုင်အချက်အလက် မရှိပါ။");
+  await api.shareFile({data:base64,fileName,mimeType:"application/json",title:"AAK POS Backup"});
+ }else{
+  const url=URL.createObjectURL(blob),link=document.createElement("a");link.href=url;link.download=fileName;document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
+ }
  localStorage.setItem("ak_pos_backup_meta_"+(shopId||user?.uid||"local"),JSON.stringify({at:new Date().toISOString(),sizeBytes:blob.size,label}));
  renderBackupCenter();
  return {sizeBytes:blob.size};
@@ -2248,7 +2267,7 @@ function validateBackupData(d){
  if(!d||typeof d!=="object"||Array.isArray(d))throw Error("Backup ဖိုင်ပုံစံ မမှန်ပါ။");
  if(d.format!=="AK-SALE-BACKUP"||![2,3].includes(Number(d.version)))throw Error("AAK POS Backup Version 2 သို့မဟုတ် 3 ဖိုင်သာ Restore လုပ်နိုင်ပါသည်။");
  if(!shopId||!d.shopId||String(d.shopId)!==String(shopId))throw Error("ဤ Backup သည် လက်ရှိဆိုင်၏ Backup မဟုတ်ပါ။");
- const keys=["products","sales","purchases","people","expenses","stocktakes","stockMovements","refunds","payments","cashClosings","auditLogs"];
+ const keys=["products","sales","purchases","people","expenses","stocktakes","stockMovements","refunds","payments","cashClosings","auditLogs","adCampaigns","branches","quotations"];
  let total=0;
  for(const key of keys){
   if(d[key]!==undefined&&(!Array.isArray(d[key])||d[key].length>100000))throw Error(key+" စာရင်းပုံစံ မမှန်ပါ။");
@@ -2265,9 +2284,10 @@ function validateBackupData(d){
  if(d.shopProfile!==undefined&&(!d.shopProfile||typeof d.shopProfile!=="object"||Array.isArray(d.shopProfile)))throw Error("Shop profile ပုံစံ မမှန်ပါ။");
  return keys;
 }
-$("exportData").onclick=()=>{
- try{const result=downloadBackupFile("manual");$("backupStatus").textContent="Backup ဖိုင်ထုတ်ပြီးပါပြီ။ ဖိုင်အရွယ်အစား "+(result.sizeBytes/1024).toFixed(1)+" KB ဖြစ်သည်။ ဖုန်း၏ Downloads ထဲတွင် သိမ်းထားပါ။"}
- catch(e){$("backupStatus").textContent="Backup မသိမ်းနိုင်ပါ: "+errText(e)}
+$("exportData").onclick=async()=>{
+ const button=$("exportData");button.disabled=true;
+ try{const result=await downloadBackupFile("manual");$("backupStatus").textContent="Backup ဖိုင်ထုတ်ပြီးပါပြီ။ ဖိုင်အရွယ်အစား "+(result.sizeBytes/1024).toFixed(1)+" KB ဖြစ်သည်။ ဖုန်း၏ Downloads/Share ထဲတွင် သိမ်းထားပါ။"}
+ catch(e){$("backupStatus").textContent="Backup မသိမ်းနိုင်ပါ: "+errText(e)}finally{button.disabled=false}
 };
 $("restoreData").onclick=async()=>{
  try{
@@ -2276,7 +2296,7 @@ $("restoreData").onclick=async()=>{
   const d=JSON.parse(await file.text()),keys=validateBackupData(d);
   if(d.shopProfile?.currencyCode&&String(d.shopProfile.currencyCode)!==currencyCode()&&(products.length||sales.length||purchases.length))throw Error("Backup ၏ MMK/CNY အခြေခံငွေကြေးသည် လက်ရှိဆိုင်နှင့် မတူပါ။ ရှိပြီးသားစာရင်းများ၏ တန်ဖိုး မပျက်စေရန် Restore ကို ရပ်ထားသည်။");
   if(!confirm("Restore မစတင်မီ လက်ရှိဒေတာကို Pre-Restore Backup အဖြစ် Downloads ထဲသို့ အရင်ထုတ်မည်။ ထို့နောက် Backup ထဲပါသော ID များကို Update လုပ်မည်၊ မပါသော ရှိပြီးသားစာရင်းများကို မဖျက်ပါ။ ဆက်လုပ်မလား?"))return;
-  downloadBackupFile("before-restore");
+  await downloadBackupFile("before-restore");
   let batch=db.batch(),ops=0,restored=0;
   const flush=async()=>{if(ops){await batch.commit();batch=db.batch();ops=0}};
   const put=async(ref,data)=>{batch.set(ref,data);ops++;restored++;if(ops>=400)await flush()};
@@ -2299,13 +2319,13 @@ $("restoreData").onclick=async()=>{
     const x=backupRestoreDates({...raw}),id=String(x.id||db.collection("_ids").doc().id);delete x.id;
     if(key==="products"){const cost=Number(x.cost||0);delete x.cost;await put(col("products").doc(id),x);await put(col("productCosts").doc(id),{cost})}
     else if(key==="sales"){const cost=Number(x.cost||0),profit=Number(x.profit||0);delete x.cost;delete x.profit;await put(col("sales").doc(id),x);await put(col("saleCosts").doc(id),{cost,profit})}
-    else await put(col(key).doc(id),x);
+    else if(key==="branches"){await put(db.collection("shops").doc(shopId).collection("branches").doc(id),x)}else await put(col(key).doc(id),x);
    }
   }
   await flush();
   if(d.receiptSettings)localStorage.setItem("ak_pos_receipt_settings_"+shopId,JSON.stringify(d.receiptSettings));
   if(Array.isArray(d.printerProfiles))localStorage.setItem(printerKey(),JSON.stringify(d.printerProfiles));
-  await loadShopProfile();receiptLoadForm();printerRender();await reloadAll();
+  await loadShopProfile();await loadShopBranches();receiptLoadForm();printerRender();await reloadAll();if(typeof window.akQuoteRefresh==="function")await window.akQuoteRefresh();
   $("backupStatus").textContent="Restore ပြီးပါပြီ။ "+restored+" စာရင်းများကို ထည့်သွင်း/Update လုပ်ပြီးပါပြီ။ ရှိပြီးသား အခြားစာရင်းများကို မဖျက်ထားပါ။";
  }catch(e){$("backupStatus").textContent="Restore မအောင်မြင်ပါ: "+errText(e)}
 };
@@ -2866,6 +2886,7 @@ function excelCell(v){if(typeof v==="number")return '<Cell><Data ss:Type="Number
 function excelSheet(name,rows){return '<Worksheet ss:Name="'+xmlEscape(name)+'"><Table>'+rows.map(row=>'<Row>'+row.map(excelCell).join("")+'</Row>').join("")+'</Table></Worksheet>'}
 async function exportExcelWorkbook(){
  try{
+  await loadFullHistory();
   const XLSX=window.XLSX;if(!XLSX?.utils?.book_new)throw Error("Excel Engine မရသေးပါ။ အင်တာနက်ပြန်ချိတ်ပြီး App ကို ပြန်ဖွင့်ပါ။");
   status("Excel Workbook ပြင်ဆင်နေသည်။");
   const stockHistory=await getRows("stockMovements");
@@ -2936,7 +2957,7 @@ $("reportPrint").onclick=async()=>{
  const w=window.open("","_blank");if(!w){alert("Print စာမျက်နှာဖွင့်ရန် Browser ခွင့်ပြုချက်လိုသည်။");return}w.document.open();w.document.write(html);w.document.close();w.focus();w.print()
 };
 $("exportExcel").onclick=async()=>{try{await exportExcelWorkbook()}catch(e){alert("Excel စာရင်းထုတ်မရပါ: "+errText(e))}};
-$("shareReport").onclick=()=>{const active=sales.filter(x=>!x.refunded),missing=active.filter(x=>x.costRecorded!==true),profitText=missing.length?"မပြည့်စုံ · ဝယ်ဈေးမှတ်တမ်းမရှိသော အရောင်း "+missing.length+" စောင်":money(active.reduce((a,x)=>a+Number(x.profit||0),0)-expenses.reduce((a,x)=>a+Number(x.amount||0),0));return shareTextPayload("AAK POS စာရင်းချုပ်",["AAK POS စာရင်းချုပ်","အရောင်းစုစုပေါင်း: "+money(active.reduce((a,x)=>a+Number(x.total||0),0)),"ပြန်အမ်းငွေ: "+money(refunds.reduce((a,x)=>a+Number(x.amount||0),0)),"အဝယ်စုစုပေါင်း: "+money(purchases.filter(x=>!x.orderOnly).reduce((a,x)=>a+Number(x.total||0),0)),"အသုံးစရိတ်: "+money(expenses.reduce((a,x)=>a+Number(x.amount||0),0)),"အမြတ်ခန့်မှန်း: "+profitText,"ရရန်အကြွေး: "+money(active.reduce((a,x)=>a+Number(x.due||0),0)),"ပေးရန်ကျန်ငွေ: "+money(purchases.filter(x=>!x.orderOnly).reduce((a,x)=>a+Number(x.due||0),0))].join("\n")).catch(e=>alert("မျှဝေမရပါ: "+errText(e)))};
+$("shareReport").onclick=async()=>{await loadFullHistory();const active=sales.filter(x=>!x.refunded),missing=active.filter(x=>x.costRecorded!==true),profitText=missing.length?"မပြည့်စုံ · ဝယ်ဈေးမှတ်တမ်းမရှိသော အရောင်း "+missing.length+" စောင်":money(active.reduce((a,x)=>a+Number(x.profit||0),0)-expenses.reduce((a,x)=>a+Number(x.amount||0),0));return shareTextPayload("AAK POS စာရင်းချုပ်",["AAK POS စာရင်းချုပ်","အရောင်းစုစုပေါင်း: "+money(active.reduce((a,x)=>a+Number(x.total||0),0)),"ပြန်အမ်းငွေ: "+money(refunds.reduce((a,x)=>a+Number(x.amount||0),0)),"အဝယ်စုစုပေါင်း: "+money(purchases.filter(x=>!x.orderOnly).reduce((a,x)=>a+Number(x.total||0),0)),"အသုံးစရိတ်: "+money(expenses.reduce((a,x)=>a+Number(x.amount||0),0)),"အမြတ်ခန့်မှန်း: "+profitText,"ရရန်အကြွေး: "+money(active.reduce((a,x)=>a+Number(x.due||0),0)),"ပေးရန်ကျန်ငွေ: "+money(purchases.filter(x=>!x.orderOnly).reduce((a,x)=>a+Number(x.due||0),0))].join("\n")).catch(e=>alert("မျှဝေမရပါ: "+errText(e)))};
 function shareTransactionLedger(kind){
  const rows=(kind==="sales"?sales:purchases.filter(x=>!x.orderOnly)).slice().sort((a,b)=>new Date(b.createdAt?.toDate?.()||b.createdAt||0)-new Date(a.createdAt?.toDate?.()||a.createdAt||0));
  if(!rows.length){alert(kind==="sales"?"အရောင်းစာရင်း မရှိသေးပါ။":"အဝယ်စာရင်း မရှိသေးပါ။");return}
@@ -2957,6 +2978,7 @@ $("shareAllSales").onclick=()=>shareTransactionLedger("sales").catch(e=>alert("�
 $("shareAllPurchases").onclick=()=>shareTransactionLedger("purchases").catch(e=>alert("အဝယ်စာရင်း မျှဝေမရပါ: "+errText(e)));
 
 $("exportCsv").onclick=async()=>{try{
+ await loadFullHistory();
  const rows=[["Type","Name","Category","SKU","Qty","Price","Cost","Total","Paid","Due","Date","Contact","Refunded"]];
  products.forEach(x=>rows.push(["Product",x.name||"",x.category||"",x.sku||"",Number(x.stock||0),Number(x.retail||0),x.costKnown===false?"":(x.cost??""),"","","","",""]));
  sales.forEach(x=>rows.push(["Sale",x.productName||"","","",Number(x.qty||0),Number(x.price||0),"",Number(x.total||0),Number(x.paid||0),Number(x.due||0),dateText(x.createdAt),[x.customer||"",x.customerPhone||""].filter(Boolean).join(" / "),x.refunded?"Yes":"No"]));

@@ -782,7 +782,7 @@ describe('AK Sale Firestore security baseline', function () {
     }, { merge: true }));
     await assertFails(getDoc(doc(cashier, 'shops', 'shop-a', 'pos', 'saleCosts', 'records', 's1')));
     await assertFails(setDoc(doc(manager, 'shops', 'shop-a', 'pos', 'settings', 'records', 'shopProfile'), {
-      staffCostVisible: false,
+      staffCostVisible: true,
     }, { merge: true }));
     await assertSucceeds(getDoc(doc(manager, 'shops', 'shop-a', 'pos', 'productCosts', 'records', 'p1')));
     await assertFails(setDoc(doc(manager, 'shops', 'shop-a', 'pos', 'products', 'records', 'p2'), {

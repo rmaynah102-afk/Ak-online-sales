@@ -3,6 +3,7 @@ using System;
 using System.IO;
 using System.Net.Sockets;
 using System.Text.Json;
+using System.Threading.Tasks;
 using System.Windows;
 
 namespace AKSale.Native.Windows;
@@ -39,6 +40,10 @@ public partial class MainWindow : Window
             var environment = await CoreWebView2Environment.CreateAsync(null, userData);
             await PosView.EnsureCoreWebView2Async(environment);
             var core = PosView.CoreWebView2;
+            await PrintView.EnsureCoreWebView2Async(environment);
+            var printCore = PrintView.CoreWebView2;
+            printCore.Settings.AreDevToolsEnabled = false;
+            printCore.Settings.AreDefaultContextMenusEnabled = false;
 
             // Use the app's existing HTTPS origin so Firebase OAuth and Worker CORS
             // remain consistent across Android, Windows and browser sessions.
@@ -60,10 +65,47 @@ public partial class MainWindow : Window
                 {
                     using var message = JsonDocument.Parse(args.WebMessageAsJson);
                     var root = message.RootElement;
-                    if (!root.TryGetProperty("type", out var type) || type.GetString() != "aak-pos-print-raw")
+                    if (!root.TryGetProperty("type", out var type))
                         return;
 
                     requestId = root.TryGetProperty("id", out var idElement) ? idElement.GetString() : null;
+                    if (type.GetString() == "aak-pos-print-html")
+                    {
+                        var html = root.GetProperty("html").GetString() ?? "";
+                        if (string.IsNullOrWhiteSpace(html) || html.Length > 2_000_000)
+                            throw new InvalidOperationException("Receipt HTML is empty or too large.");
+                        var widthMm = root.TryGetProperty("paperWidthMm", out var widthElement) ? widthElement.GetDouble() : 80d;
+                        var heightMm = root.TryGetProperty("paperHeightMm", out var heightElement) ? heightElement.GetDouble() : 250d;
+                        if (widthMm < 20 || widthMm > 500 || heightMm < 30 || heightMm > 1000)
+                            throw new InvalidOperationException("Receipt paper dimensions are invalid.");
+                        var loaded = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                        void OnLoaded(object? sender, CoreWebView2NavigationCompletedEventArgs navigation)
+                        {
+                            printCore.NavigationCompleted -= OnLoaded;
+                            if (navigation.IsSuccess) loaded.TrySetResult(true);
+                            else loaded.TrySetException(new InvalidOperationException("Windows print content could not be loaded."));
+                        }
+                        printCore.NavigationCompleted += OnLoaded;
+                        printCore.NavigateToString(html);
+                        await loaded.Task.WaitAsync(TimeSpan.FromSeconds(15));
+                        var settings = environment.CreatePrintSettings();
+                        settings.ShouldPrintBackgrounds = true;
+                        settings.ShouldPrintHeaderAndFooter = false;
+                        settings.PageWidth = widthMm / 25.4;
+                        settings.PageHeight = heightMm / 25.4;
+                        settings.MarginTop = 0;
+                        settings.MarginBottom = 0;
+                        settings.MarginLeft = 0;
+                        settings.MarginRight = 0;
+                        var printStatus = await printCore.PrintAsync(settings);
+                        if (printStatus != CoreWebView2PrintStatus.Succeeded)
+                            throw new InvalidOperationException("Windows printer did not complete the receipt print job: " + printStatus);
+                        core.PostWebMessageAsJson(JsonSerializer.Serialize(new { type = "aak-pos-print-result", id = requestId, ok = true, transport = "windows-system-printer" }));
+                        return;
+                    }
+                    if (type.GetString() != "aak-pos-print-raw")
+                        return;
+
                     var printer = root.GetProperty("printer");
                     var transport = printer.GetProperty("type").GetString();
                     if (transport != "wifi")

@@ -693,6 +693,7 @@ jobs:
           assert.ok(html.includes('stocktakeFingerprint'), 'Stocktake retries must reuse stable operation IDs');
           assert.ok(html.includes('pendingRefundKey="ak_pos_pending_refund_"+shopId+"_"+saleId'), 'Refund retries must retain their pending operation state');
           assert.ok(html.includes('pendingRefund?.requiresOnlineCheck&&isOffline'), 'Ambiguous online refunds must be verified before offline retry');
+          assert.ok(html.includes('if(rSnap.exists){refundAlreadySaved=true;return}'), 'Refund retries must treat an existing refund record as already committed');
           assert.ok(html.includes('pendingPaymentKey="ak_pos_pending_customer_payment_"+shopId+"_"+saleId'), 'Customer debt payment retries must reuse stable operation IDs');
           assert.ok(html.includes('pendingPaymentKey="ak_pos_pending_supplier_payment_"+shopId+"_"+purchaseId'), 'Supplier payment retries must reuse stable operation IDs');
           assert.ok(html.includes('pendingKey="ak_pos_pending_expense_"+shopId'), 'Expense retries must reuse stable operation IDs');

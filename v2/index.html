@@ -2642,7 +2642,8 @@ async function printRefundReceipt(refundId){
   const article=html.slice(html.indexOf("<article"),html.indexOf("</article>")+10),pages=Array.from({length:c.copies},()=>article).join('<div class="copy-break"></div>');
   const nativeHtml=html.replace(article,pages).replace("</body>",'<style>.copy-break{page-break-after:always;break-after:page}</style></body>');
   await nativeApi.printHtml({html:nativeHtml,title:"AAK POS ပြန်အမ်းဘောင်ချာ "+String(refundId).slice(-8),paperWidthMm:c.paper==="58mm"?58:c.paper==="80mm"?80:c.paper==="A5"?148:c.paper==="A4"?210:c.width,paperHeightMm:c.paper==="A4"?297:c.paper==="A5"?210:(c.height||297),landscape:c.orientation==="landscape"});
- }else{
+ }else if(window.Capacitor?.isNativePlatform?.())throw Error("Android Native Printer Bridge မတွေ့ပါ။ APK Printer Plugin ကို ပြန် Build/Install လုပ်ရန်လိုသည်။");
+ else{
   const w=window.open("","_blank");if(!w)throw Error("Print စာမျက်နှာ မဖွင့်နိုင်ပါ။");
   const style=html.slice(html.indexOf("<style>"),html.indexOf("</style>")+8),article=html.slice(html.indexOf("<article"),html.indexOf("</article>")+10),pages=Array.from({length:c.copies},()=>article).join('<div class="copy-break"></div>');
   w.onload=()=>{try{w.focus();w.print()}catch(e){console.warn("Refund print:",e)}};

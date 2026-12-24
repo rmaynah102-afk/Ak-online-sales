@@ -2977,7 +2977,7 @@ async function exportExcelWorkbook(){
    const rows=purchases.filter(x=>!x.orderOnly&&ledgerPartyKey(x.supplier,x.supplierPhone)===p.key);
    return [p.name,p.phone,rows.length,rows.reduce((a,x)=>a+Number(x.total||0),0),rows.reduce((a,x)=>a+Number(x.paid||0),0),rows.reduce((a,x)=>a+Number(x.due||0),0)];
   });
-  const refundRows=[["ရက်စွဲ","အရောင်း ID","ပြန်ပေးနည်းလမ်း","ပြန်အမ်းငွေ","အကြောင်းပြချက်"],...refunds.map(x=>[dateText(x.createdAt),x.saleId||x.id||"",x.method||"cash",Number(x.amount||0),x.reason||""])];
+  const refundRows=[["ရက်စွဲ","အရောင်း ID","ပြန်ပေးနည်းလမ်း","ပြန်အမ်းငွေ","ပယ်ဖျက်အကြွေး","အကြောင်းပြချက်"],...refunds.map(x=>[dateText(x.createdAt),x.saleId||x.id||"",x.method||"cash",Number(x.amount||0),Number(x.cancelledDue||0),x.reason||""])];
   const paymentRows=[["Date","Type","Sale ID","Purchase ID","Customer","Supplier","Product","Amount","Method","Note"],...payments.map(x=>[dateText(x.createdAt),x.type||"",x.saleId||"",x.purchaseId||"",x.customer||"",x.supplier||"",x.productName||"",Number(x.amount||0),x.method||"",x.note||""])];
   const contactRows=[["Name","Type","Phone","Created"],...people.map(x=>[x.name||"",x.type||"",x.phone||"",dateText(x.createdAt)])];
   const expenseRows=[["Date","Description","Amount","Payment Method"],...expenses.map(x=>[dateText(x.createdAt),x.name||"",Number(x.amount||0),x.paymentMethod||""])];

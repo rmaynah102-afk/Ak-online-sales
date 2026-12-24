@@ -174,7 +174,7 @@ async function verifyInvoiceMember(request,body,origin) {
     const member=await firestoreGet("shopMembers/"+encodeURIComponent(uid),idToken);
     if(member.response.ok) {
       const fields=decodeFirestoreFields(member.data.fields||{});
-      if(fields.status!=="active"||!fields.shopId||!["owner","manager","cashier"].includes(fields.role))
+      if(fields.status!=="active"||!fields.shopId||!["owner","manager","cashier","employee"].includes(fields.role))
         return {response:json({ok:false,error:"invoice_permission_denied"},403,origin)};
       shopId=String(fields.shopId);role=String(fields.role);
     } else if(member.response.status!==404) {
@@ -341,6 +341,10 @@ async function staffVerifyLogin(request, origin) {
   const status = String(member.status?.stringValue || "");
   const isMerchantStaff = member.merchantStaff?.booleanValue === true;
   const storedCodeHash = String(member.merchantCodeHash?.stringValue || "").toLowerCase();
+  const staffExpiresAt = Date.parse(member.expiresAt?.timestampValue || "");
+  if (!Number.isFinite(staffExpiresAt) || staffExpiresAt <= Date.now()) {
+    return json({ ok:false, error:"merchant_code_expired" }, 403, origin);
+  }
   const hashBytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(code));
   const expectedHash = Array.from(new Uint8Array(hashBytes), x => x.toString(16).padStart(2, "0")).join("");
   if (!shopId || !["manager","cashier","employee"].includes(role) ||
@@ -367,6 +371,7 @@ async function staffVerifyLogin(request, origin) {
     role,
     name:String(member.name?.stringValue || ""),
     canPrint:member.canPrint?.booleanValue === true,
+    staffExpiresAt:new Date(staffExpiresAt).toISOString(),
     licenseExpiresAt:license.expiresAt.timestampValue
   }, 200, origin);
 }
@@ -409,7 +414,7 @@ async function staffProvision(request,origin) {
       catch(e){lastError=e;if(e.message!=="merchant_code_collision")throw e}
     }
     if(!created)throw lastError||new Error("staff_account_create_failed");
-    const now=new Date().toISOString(),slotId=owner.shopId+"_"+slot;
+    const now=new Date(),staffExpiresAt=new Date(now.getTime()+3*24*60*60*1000),slotId=owner.shopId+"_"+slot;
     const memberPath="projects/"+PROJECT_ID+"/databases/(default)/documents/shopMembers/"+created.uid;
     const slotPath="projects/"+PROJECT_ID+"/databases/(default)/documents/shopStaffSlots/"+slotId;
     const hashBytes=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(created.code));
@@ -421,7 +426,7 @@ async function staffProvision(request,origin) {
           shopId:{stringValue:owner.shopId},role:{stringValue:role},status:{stringValue:"active"},
           email:{stringValue:created.email},createdAt:{timestampValue:now},createdBy:{stringValue:owner.uid},
           merchantStaff:{booleanValue:true},name:{stringValue:name},merchantCodeHash:{stringValue:codeHash},
-          slotId:{stringValue:slotId},canPrint:{booleanValue:false}
+          slotId:{stringValue:slotId},canPrint:{booleanValue:false},expiresAt:{timestampValue:staffExpiresAt.toISOString()}
         }},currentDocument:{exists:false}},
         {update:{name:slotPath,fields:{
           shopId:{stringValue:owner.shopId},uid:{stringValue:created.uid},slot:{integerValue:String(slot)},
@@ -431,7 +436,7 @@ async function staffProvision(request,origin) {
     });
     const result=await commit.json().catch(()=>({}));
     if(!commit.ok)throw new Error(String(result.error?.message||"staff_membership_write_failed").slice(0,180));
-    return json({ok:true,uid:created.uid,code:created.code,name,role,slot},200,origin);
+    return json({ok:true,uid:created.uid,code:created.code,name,role,slot,expiresAt:staffExpiresAt.toISOString()},200,origin);
   } catch(e) {
     if(created)await cleanupStaffAuth(owner.apiKey,created.createdToken);
     const reason=String(e.message||"staff_provision_failed");
@@ -454,7 +459,7 @@ async function staffList(request,origin) {
   const members=(Array.isArray(data)?data:[]).filter(x=>x.document).map(x=>{
     const d=x.document,fields=d.fields||{};
     return {uid:d.name.split("/").pop(),name:fields.name?.stringValue||"",role:fields.role?.stringValue||"",
-      status:fields.status?.stringValue||"",merchantStaff:fields.merchantStaff?.booleanValue===true,canPrint:fields.canPrint?.booleanValue===true};
+      status:fields.status?.stringValue||"",merchantStaff:fields.merchantStaff?.booleanValue===true,canPrint:fields.canPrint?.booleanValue===true,expiresAt:fields.expiresAt?.timestampValue||""};
   }).filter(x=>x.merchantStaff);
   return json({ok:true,maxStaff:3,members},200,origin);
 }

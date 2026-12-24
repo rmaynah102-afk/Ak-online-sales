@@ -4,7 +4,16 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 const source = await readFile(new URL("./worker.js", import.meta.url), "utf8");
+const appHtml = await readFile(new URL("../v2/index.html", import.meta.url), "utf8");
 const { default: worker } = await import("data:text/javascript;base64," + Buffer.from(source).toString("base64"));
+
+test("exposes Online Invoice Link from shared POS sales UI on Android and Windows", () => {
+  assert.ok(appHtml.includes('data-online-invoice='));
+  assert.ok(appHtml.includes('async function createOnlineInvoiceLink(saleId)'));
+  assert.ok(appHtml.includes('GATEWAY+"/invoice/create"'));
+  assert.ok(appHtml.includes('Online ဘောင်ချာ Link'));
+  assert.ok(appHtml.includes('ak-sale-backend\\.painglin102\\.workers\\.dev\\/invoice\\?token='));
+});
 
 function testIdToken(provider = "google.com") {
   const payload = Buffer.from(JSON.stringify({ firebase: { sign_in_provider: provider } })).toString("base64url");
@@ -88,6 +97,10 @@ test("provisions a Merchant Code staff account through Firebase Auth REST and at
     assert.equal(writes[0].update.fields.merchantStaff.booleanValue,true);
     assert.equal(writes[0].update.fields.role.stringValue,"cashier");
     assert.equal(writes[0].update.fields.createdBy.stringValue,"shop-owner-uid-123");
+    const staffExpiry=Date.parse(writes[0].update.fields.expiresAt.timestampValue);
+    assert.ok(staffExpiry>Date.now()+2.99*24*60*60*1000);
+    assert.ok(staffExpiry<=Date.now()+3*24*60*60*1000+5000);
+    assert.equal(body.expiresAt,writes[0].update.fields.expiresAt.timestampValue);
     assert.equal(writes[1].update.fields.uid.stringValue,"staff-user-uid-123");
     assert.equal(writes[1].update.fields.role.stringValue,"cashier");
   }finally{globalThis.fetch=originalFetch}
@@ -125,7 +138,7 @@ test("verifies Merchant Code and active membership/license in one client request
     if(u.includes("/documents/shopMembers/merchant-staff-uid"))return new Response(JSON.stringify({fields:{
       shopId:{stringValue:"shop-verified-uid"},role:{stringValue:"cashier"},status:{stringValue:"active"},
       email:{stringValue:email},merchantStaff:{booleanValue:true},merchantCodeHash:{stringValue:hash},
-      name:{stringValue:"Cashier One"},canPrint:{booleanValue:true}
+      name:{stringValue:"Cashier One"},canPrint:{booleanValue:true},expiresAt:{timestampValue:"2099-01-01T00:00:00.000Z"}
     }}),{status:200});
     if(u.includes("/documents/licenses/shop-verified-uid"))return new Response(JSON.stringify({fields:{
       status:{stringValue:"active"},expiresAt:{timestampValue:"2099-01-01T00:00:00.000Z"}
@@ -139,8 +152,36 @@ test("verifies Merchant Code and active membership/license in one client request
     assert.equal(body.uid,"merchant-staff-uid");assert.equal(body.email,email);
     assert.equal(body.shopId,"shop-verified-uid");assert.equal(body.role,"cashier");
     assert.equal(body.name,"Cashier One");assert.equal(body.canPrint,true);
+    assert.equal(body.staffExpiresAt,"2099-01-01T00:00:00.000Z");
     assert.equal(calls.length,3);
   }finally{globalThis.fetch=originalFetch}
+});
+
+
+test("rejects expired or legacy Merchant Codes without a three-day expiry", async () => {
+  const originalFetch=globalThis.fetch;
+  const code="A1B2C3D4E5F6",email="staff."+code.toLowerCase()+"@akstaff.app";
+  const hash=createHash("sha256").update(code).digest("hex");
+  let expiry="2000-01-01T00:00:00.000Z";
+  globalThis.fetch=async(url)=>{
+    const u=String(url);
+    if(u.includes("accounts:lookup"))return new Response(JSON.stringify({users:[{localId:"merchant-staff-uid",email,emailVerified:true}]}),{status:200});
+    if(u.includes("/documents/shopMembers/"))return new Response(JSON.stringify({fields:{
+      shopId:{stringValue:"shop-a"},role:{stringValue:"employee"},status:{stringValue:"active"},
+      email:{stringValue:email},merchantStaff:{booleanValue:true},merchantCodeHash:{stringValue:hash},
+      expiresAt:{timestampValue:expiry}
+    }}),{status:200});
+    throw new Error("Expired staff code must be rejected before license lookup");
+  };
+  try {
+    let response=await worker.fetch(staffRequest("/staff/verify-login",{apiKey:"test-api-key",code},"Bearer "+testIdToken("password")),{});
+    assert.equal(response.status,403);
+    assert.equal((await response.json()).error,"merchant_code_expired");
+    expiry="";
+    response=await worker.fetch(staffRequest("/staff/verify-login",{apiKey:"test-api-key",code},"Bearer "+testIdToken("password")),{});
+    assert.equal(response.status,403);
+    assert.equal((await response.json()).error,"merchant_code_expired");
+  } finally {globalThis.fetch=originalFetch}
 });
 
 test("does not downgrade a Firestore permission denial into an offline-retry response", async () => {
@@ -182,7 +223,8 @@ test("rejects revoked Merchant Code memberships and expired shop licenses", asyn
     if(u.includes("accounts:lookup"))return new Response(JSON.stringify({users:[{localId:"merchant-staff-uid",email,emailVerified:true}]}),{status:200});
     if(u.includes("/documents/shopMembers/"))return new Response(JSON.stringify({fields:{
       shopId:{stringValue:"shop-a"},role:{stringValue:"employee"},status:{stringValue:status},
-      email:{stringValue:email},merchantStaff:{booleanValue:true},merchantCodeHash:{stringValue:hash}
+      email:{stringValue:email},merchantStaff:{booleanValue:true},merchantCodeHash:{stringValue:hash},
+      expiresAt:{timestampValue:"2099-01-01T00:00:00.000Z"}
     }}),{status:200});
     if(u.includes("/documents/licenses/"))return new Response(JSON.stringify({fields:{
       status:{stringValue:"active"},expiresAt:{timestampValue:expiry}

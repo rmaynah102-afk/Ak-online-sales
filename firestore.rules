@@ -124,6 +124,7 @@ service cloud.firestore {
       return isPosShopOwner(shopId)
         || (collection == 'products' && hasShopMemberRole(shopId, ['manager','cashier','employee']))
         || (collection == 'sales' && hasShopMemberRole(shopId, ['manager','cashier','employee']))
+        || (collection == 'quotations' && hasShopMemberRole(shopId, ['manager','cashier']))
         || (collection == 'purchases' && hasShopMemberRole(shopId, ['manager']))
         || (collection == 'people' && hasShopMemberRole(shopId, ['manager','cashier']))
         || (collection == 'payments' && hasShopMemberRole(shopId, ['manager','cashier']))
@@ -140,10 +141,22 @@ service cloud.firestore {
         || (data.discount is number && data.discount == 0);
     }
 
+    function validActiveBranchReference(shopId) {
+      return !('branchId' in request.resource.data.keys())
+        || request.resource.data.branchId == 'MAIN'
+        || (request.resource.data.branchId is string
+          && exists(/databases/$(database)/documents/shops/$(shopId)/branches/$(request.resource.data.branchId))
+          && get(/databases/$(database)/documents/shops/$(shopId)/branches/$(request.resource.data.branchId)).data.status == 'active'
+          && (!('expiresAt' in get(/databases/$(database)/documents/shops/$(shopId)/branches/$(request.resource.data.branchId)).data.keys())
+            || (get(/databases/$(database)/documents/shops/$(shopId)/branches/$(request.resource.data.branchId)).data.expiresAt is timestamp
+              && get(/databases/$(database)/documents/shops/$(shopId)/branches/$(request.resource.data.branchId)).data.expiresAt > request.time)));
+    }
+
     function canCreatePosCollection(shopId, collection) {
       return isPosShopOwner(shopId)
         || (collection == 'products' && hasShopMemberRole(shopId, ['manager']))
         || (collection == 'sales' && hasShopMemberRole(shopId, ['manager','cashier','employee']))
+        || (collection == 'quotations' && hasShopMemberRole(shopId, ['manager','cashier']))
         || (collection == 'purchases' && hasShopMemberRole(shopId, ['manager']))
         || (collection == 'people' && hasShopMemberRole(shopId, ['manager','cashier']))
         || (collection == 'payments' && hasShopMemberRole(shopId, ['manager']))
@@ -151,8 +164,7 @@ service cloud.firestore {
         || (collection == 'expenses' && hasShopMemberRole(shopId, ['manager']))
         || (collection == 'adCampaigns' && hasShopMemberRole(shopId, ['manager']))
         || (collection in ['productCosts','saleCosts','stocktakes','stockMovements','refunds','cashClosings'] && hasShopMemberRole(shopId, ['manager']))
-        || (collection == 'auditLogs' && hasShopMemberRole(shopId, ['manager','cashier','employee']))
-
+        || (collection == 'auditLogs' && hasShopMemberRole(shopId, ['manager','cashier','employee']));
     }
 
     function canUpdateProduct(shopId) {
@@ -171,6 +183,7 @@ service cloud.firestore {
         || (collection != 'products' && (
           isPosShopOwner(shopId)
           || (collection == 'sales' && hasShopMemberRole(shopId, ['manager']))
+          || (collection == 'quotations' && hasShopMemberRole(shopId, ['manager','cashier']))
           || (collection == 'purchases' && hasShopMemberRole(shopId, ['manager']))
           || (collection == 'people' && hasShopMemberRole(shopId, ['manager','cashier']))
           || (collection == 'payments' && hasShopMemberRole(shopId, ['manager']))
@@ -196,9 +209,9 @@ service cloud.firestore {
     }
 
     match /shops/{shopId}/branches/{branchId} {
-      allow read: if isPosShopOwner(shopId) || hasShopMemberRole(shopId, ['manager']);
+      allow read: if isPosShopOwner(shopId) || hasShopMemberRole(shopId, ['manager','cashier','employee']);
       allow create: if (isPosShopOwner(shopId) || hasShopMemberRole(shopId, ['manager']))
-        && request.resource.data.keys().hasOnly(['code','name','address','phone','status','isPrimary','createdAt','updatedAt','createdBy'])
+        && request.resource.data.keys().hasOnly(['code','name','address','phone','status','isPrimary','expiresAt','createdAt','updatedAt','createdBy'])
         && request.resource.data.code == branchId
         && request.resource.data.name is string
         && request.resource.data.name.size() >= 2
@@ -209,6 +222,11 @@ service cloud.firestore {
         && request.resource.data.phone.size() <= 40
         && request.resource.data.status == 'active'
         && request.resource.data.isPrimary == (branchId == 'MAIN')
+        && (branchId == 'MAIN'
+          ? !('expiresAt' in request.resource.data.keys())
+          : (request.resource.data.expiresAt is timestamp
+            && request.resource.data.expiresAt > request.time + duration.value(9, 'd')
+            && request.resource.data.expiresAt <= request.time + duration.value(10, 'd')))
         && request.resource.data.createdAt == request.time
         && request.resource.data.updatedAt == request.time
         && request.resource.data.createdBy == request.auth.uid;
@@ -244,6 +262,7 @@ service cloud.firestore {
           || (collection == 'supportReports'
             && (isPosShopOwner(shopId) || hasShopMemberRole(shopId, ['manager','cashier','employee']))))
         && (collection != 'settings' || validShopLogoData(request.resource.data))
+        && ((collection != 'sales' && collection != 'purchases') || validActiveBranchReference(shopId))
         && (collection != 'settings' || documentId != 'shopProfile'
           || validStaffVisibilitySettings(request.resource.data))
         && (collection != 'settings' || documentId != 'shopProfile'
@@ -371,7 +390,7 @@ service cloud.firestore {
       ) || (
         request.auth != null
         && isPosShopOwner(request.resource.data.shopId)
-        && request.resource.data.keys().hasOnly(['shopId','role','status','email','createdAt','createdBy','merchantStaff','name','merchantCodeHash','slotId','canPrint'])
+        && request.resource.data.keys().hasOnly(['shopId','role','status','email','createdAt','createdBy','merchantStaff','name','merchantCodeHash','slotId','canPrint','expiresAt'])
         && request.resource.data.merchantStaff == true
         && request.resource.data.email is string
         && request.resource.data.email.matches('^staff\\.[a-f0-9]{12}@akstaff\\.app$')
@@ -382,6 +401,9 @@ service cloud.firestore {
         && request.resource.data.createdAt is timestamp
         && request.resource.data.merchantCodeHash is string
         && request.resource.data.merchantCodeHash.size() == 64
+        && request.resource.data.expiresAt is timestamp
+        && request.resource.data.expiresAt > request.time
+        && request.resource.data.expiresAt <= request.time + duration.value(3, 'd')
         && !request.resource.data.merchantCodeHash.matches('.*[^a-f0-9].*')
         && request.resource.data.slotId in [request.resource.data.shopId + '_1', request.resource.data.shopId + '_2', request.resource.data.shopId + '_3']
         && existsAfter(/databases/$(database)/documents/shopStaffSlots/$(request.resource.data.slotId))
@@ -627,7 +649,8 @@ service cloud.firestore {
           && request.auth.token.email_verified == true
           && request.auth.token.firebase.sign_in_provider == 'google.com'
           && request.auth.token.email == email
-          && resource.data.email == email)
+          && (!exists(/databases/$(database)/documents/pendingOwnerInvites/$(email))
+            || resource.data.email == email))
         || (request.auth != null
           && request.auth.token.email_verified == true
           && request.auth.token.firebase.sign_in_provider == 'google.com'
@@ -732,6 +755,15 @@ service cloud.firestore {
         || (exists(/databases/$(database)/documents/shopMembers/$(request.auth.uid))
           && get(/databases/$(database)/documents/shopMembers/$(request.auth.uid)).data.shopId == userId
           && get(/databases/$(database)/documents/shopMembers/$(request.auth.uid)).data.status == 'active'
+          && resource.data.status == 'active'
+          && resource.data.expiresAt is timestamp
+          && resource.data.expiresAt > request.time)
+        // Trusted shopId claims are server-issued; allow a Google shop owner to read
+        // their own active license before loading the POS workspace.
+        || (request.auth.token.email_verified == true
+          && request.auth.token.firebase.sign_in_provider == 'google.com'
+          && request.auth.token.shopId == userId
+          && request.auth.token.shopRole in ['owner','manager','cashier','employee']
           && resource.data.status == 'active'
           && resource.data.expiresAt is timestamp
           && resource.data.expiresAt > request.time)
@@ -1338,7 +1370,7 @@ service cloud.firestore {
         && request.resource.data.saleId is string
         && activeShopLicense(request.resource.data.shopId)
         && (isPosShopOwner(request.resource.data.shopId)
-          || hasShopMemberRole(request.resource.data.shopId, ['manager','cashier']))
+          || hasShopMemberRole(request.resource.data.shopId, ['manager','cashier','employee']))
         && exists(/databases/$(database)/documents/shops/$(request.resource.data.shopId)/pos/sales/records/$(request.resource.data.saleId))
         && (
           (('items' in get(/databases/$(database)/documents/shops/$(request.resource.data.shopId)/pos/sales/records/$(request.resource.data.saleId)).data.keys()) && request.resource.data.items == get(/databases/$(database)/documents/shops/$(request.resource.data.shopId)/pos/sales/records/$(request.resource.data.saleId)).data.items)

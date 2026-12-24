@@ -1,0 +1,55 @@
+name: Deploy Firebase Firestore and Storage security rules
+
+on:
+  workflow_dispatch:
+    inputs:
+      deploy_production:
+        description: "Confirm deployment of Firestore and Storage rules to ak-onlin-sales"
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ak-onlin-sales-firebase-rules-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: ${{ inputs.deploy_production == true }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-service-account.json
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Validate Firebase deployment credentials and rule files
+        env:
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+        run: |
+          set -euo pipefail
+          test -n "$FIREBASE_SERVICE_ACCOUNT_JSON" || { echo "::error::Missing FIREBASE_SERVICE_ACCOUNT_JSON repository secret"; exit 1; }
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT_JSON" > "$GOOGLE_APPLICATION_CREDENTIALS"
+          node -e "const x=require(process.env.GOOGLE_APPLICATION_CREDENTIALS); if(x.project_id!=='ak-onlin-sales' || !x.client_email || !x.private_key) process.exit(1)"
+          test -s firebase.json
+          test -s firestore.rules
+          test -s storage.rules
+
+      - name: Install isolated Firestore rules test dependencies
+        run: npm --prefix tests/firestore install
+
+      - name: Run Firestore Security Rules emulator tests
+        run: |
+          ./tests/firestore/node_modules/.bin/firebase emulators:exec \
+            --project demo-ak-sale-rules --only firestore \
+            "./tests/firestore/node_modules/.bin/mocha tests/firestore/firestore.rules.test.js"
+
+      - name: Deploy Firestore and Firebase Storage security rules
+        run: npx --yes firebase-tools@latest deploy --only firestore:rules,storage --project ak-onlin-sales --non-interactive

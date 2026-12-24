@@ -1,6 +1,8 @@
 using Microsoft.Web.WebView2.Core;
 using System;
 using System.IO;
+using System.Net.Sockets;
+using System.Text.Json;
 using System.Windows;
 
 namespace AKSale.Native.Windows;
@@ -49,6 +51,45 @@ public partial class MainWindow : Window
             core.Settings.AreDefaultContextMenusEnabled = true;
             core.Settings.IsStatusBarEnabled = true;
             core.Settings.IsZoomControlEnabled = true;
+
+            // Windows native RAW ESC/POS bridge for LAN/Wi-Fi printers (TCP 9100).
+            core.WebMessageReceived += async (_, args) =>
+            {
+                string? requestId = null;
+                try
+                {
+                    using var message = JsonDocument.Parse(args.WebMessageAsJson);
+                    var root = message.RootElement;
+                    if (!root.TryGetProperty("type", out var type) || type.GetString() != "aak-pos-print-raw")
+                        return;
+
+                    requestId = root.TryGetProperty("id", out var idElement) ? idElement.GetString() : null;
+                    var printer = root.GetProperty("printer");
+                    var transport = printer.GetProperty("type").GetString();
+                    if (transport != "wifi")
+                        throw new InvalidOperationException("Windows native direct print currently supports Wi-Fi/LAN RAW TCP only.");
+
+                    var host = printer.GetProperty("host").GetString();
+                    var port = printer.TryGetProperty("port", out var portElement) ? portElement.GetInt32() : 9100;
+                    if (string.IsNullOrWhiteSpace(host) || port < 1 || port > 65535)
+                        throw new InvalidOperationException("Printer IP address or port is invalid.");
+
+                    var data = Convert.FromBase64String(root.GetProperty("data").GetString() ?? "");
+                    if (data.Length == 0 || data.Length > 1024 * 1024)
+                        throw new InvalidOperationException("ESC/POS print data must be between 1 byte and 1 MB.");
+
+                    using var client = new TcpClient();
+                    await client.ConnectAsync(host, port).WaitAsync(TimeSpan.FromSeconds(6));
+                    using var stream = client.GetStream();
+                    await stream.WriteAsync(data);
+                    await stream.FlushAsync();
+                    core.PostWebMessageAsJson(JsonSerializer.Serialize(new { type = "aak-pos-print-result", id = requestId, ok = true, transport = "wifi" }));
+                }
+                catch (Exception printError)
+                {
+                    core.PostWebMessageAsJson(JsonSerializer.Serialize(new { type = "aak-pos-print-result", id = requestId, ok = false, error = printError.Message }));
+                }
+            };
 
             core.PermissionRequested += (_, args) =>
             {

@@ -343,6 +343,26 @@ describe('AK Sale Firestore security baseline', function () {
     await assertFails(batch.commit());
   });
 
+  it('allows a Google shop owner with server-issued shop claims to read the active shop license', async () => {
+    await seedLicense('shop-a');
+    const owner = testEnv.authenticatedContext('owner-user-uid', {
+      email: 'owner@example.com', email_verified: true,
+      firebase: { sign_in_provider: 'google.com' },
+      shopId: 'shop-a', shopRole: 'owner',
+    }).firestore();
+    await assertSucceeds(getDoc(doc(owner, 'licenses', 'shop-a')));
+    await assertFails(getDoc(doc(owner, 'licenses', 'shop-b')));
+  });
+
+  it('allows a Google user to check their own missing owner invitation without exposing other invitations', async () => {
+    const user = testEnv.authenticatedContext('new-owner-uid', {
+      email: 'new-owner@example.com', email_verified: true,
+      firebase: { sign_in_provider: 'google.com' },
+    }).firestore();
+    await assertSucceeds(getDoc(doc(user, 'pendingOwnerInvites', 'new-owner@example.com')));
+    await assertFails(getDoc(doc(user, 'pendingOwnerInvites', 'other-owner@example.com')));
+  });
+
   it('allows the verified Platform Owner to invite one shop Gmail without a second owner Gmail', async () => {
     const ownerDb = testEnv.authenticatedContext('platform-owner-uid', {
       email: 'painglin102@gmail.com', email_verified: true,
@@ -408,15 +428,45 @@ describe('AK Sale Firestore security baseline', function () {
     const branch=doc(manager,'shops','shop-a','branches','BR01');
     await assertSucceeds(setDoc(branch,{
       code:'BR01',name:'Branch One',address:'Mandalay',phone:'09',status:'active',
-      isPrimary:false,createdAt:serverTimestamp(),updatedAt:serverTimestamp(),createdBy:'manager-a'
+      isPrimary:false,expiresAt:futureTimestamp(10),createdAt:serverTimestamp(),updatedAt:serverTimestamp(),createdBy:'manager-a'
     }));
     await assertSucceeds(setDoc(branch,{name:'Branch Updated',address:'Yangon',phone:'09',updatedAt:serverTimestamp(),updatedBy:'manager-a'},{merge:true}));
     const cashier=testEnv.authenticatedContext('cashier-a',{email:'cashier-a@akstaff.app',email_verified:true}).firestore();
-    await assertFails(getDoc(doc(cashier,'shops','shop-a','branches','BR01')));
+    await assertSucceeds(getDoc(doc(cashier,'shops','shop-a','branches','BR01')));
     await assertFails(setDoc(doc(cashier,'shops','shop-a','branches','BR02'),{
       code:'BR02',name:'No Access',address:'',phone:'',status:'active',isPrimary:false,
       createdAt:serverTimestamp(),updatedAt:serverTimestamp(),createdBy:'cashier-a'
     }));
+  });
+
+  it('rejects sales assigned to an expired shop branch', async () => {
+    await seedLicense('shop-a');
+    await testEnv.withSecurityRulesDisabled(async context => {
+      await setDoc(doc(context.firestore(),'shopMembers','manager-a'),{shopId:'shop-a',role:'manager',status:'active',merchantStaff:true});
+      await setDoc(doc(context.firestore(),'shops','shop-a','branches','OLD'),{
+        code:'OLD',name:'Expired Branch',address:'',phone:'',status:'active',isPrimary:false,
+        expiresAt:Timestamp.fromMillis(Date.now()-60_000),
+        createdAt:Timestamp.now(),updatedAt:Timestamp.now(),createdBy:'manager-a'
+      });
+    });
+    const manager=testEnv.authenticatedContext('manager-a',{email:'manager-a@akstaff.app',email_verified:true}).firestore();
+    await assertFails(setDoc(doc(manager,'shops','shop-a','pos','sales','records','sale-expired-branch'),{
+      branchId:'OLD',total:100,createdAt:serverTimestamp()
+    }));
+  });
+
+  it('allows shop-scoped quotation sync for managers and cashiers', async () => {
+    await seedLicense('shop-a');
+    await testEnv.withSecurityRulesDisabled(async context => {
+      await setDoc(doc(context.firestore(),'shopMembers','manager-a'),{shopId:'shop-a',role:'manager',status:'active',merchantStaff:true});
+      await setDoc(doc(context.firestore(),'shopMembers','cashier-a'),{shopId:'shop-a',role:'cashier',status:'active',merchantStaff:true});
+    });
+    const manager=testEnv.authenticatedContext('manager-a',{email:'manager-a@akstaff.app',email_verified:true}).firestore();
+    const quote=doc(manager,'shops','shop-a','pos','quotations','records','QT-TEST');
+    await assertSucceeds(setDoc(quote,{customer:'Test Customer',items:[{name:'Cable',qty:2,price:100,total:200}],total:200}));
+    const cashier=testEnv.authenticatedContext('cashier-a',{email:'cashier-a@akstaff.app',email_verified:true}).firestore();
+    await assertSucceeds(getDoc(doc(cashier,'shops','shop-a','pos','quotations','records','QT-TEST')));
+    await assertSucceeds(setDoc(doc(cashier,'shops','shop-a','pos','quotations','records','QT-CASHIER'),{customer:'Walk-in',items:[],total:0}));
   });
 
   it('allows shop owner to read workspace metadata but denies direct workspace writes', async () => {
@@ -887,6 +937,7 @@ describe('AK Sale Firestore security baseline', function () {
       email: 'staff.abcdef012345@akstaff.app', createdAt,
       createdBy: 'co-owner-uid', merchantStaff: true, name: 'Manager',
       merchantCodeHash: 'b'.repeat(64), slotId: 'shop-a_1', canPrint: false,
+      expiresAt: futureTimestamp(3),
     });
     batch.set(doc(ownerDb, 'shopStaffSlots', 'shop-a_1'), {
       shopId: 'shop-a', uid: 'staff-co-owner-001', slot: 1,
@@ -917,6 +968,7 @@ describe('AK Sale Firestore security baseline', function () {
       email: 'staff.0123456789ab@akstaff.app', createdAt,
       createdBy: 'shop-a', merchantStaff: true, name: 'Cashier One',
       merchantCodeHash: 'a'.repeat(64), slotId: 'shop-a_1', canPrint: false,
+      expiresAt: futureTimestamp(3),
     });
     batch.set(doc(ownerDb, 'shopStaffSlots', 'shop-a_1'), {
       shopId: 'shop-a', uid: 'staff-uid-001', slot: 1,
@@ -1365,6 +1417,89 @@ describe("Sale discount authorization", () => {
     } finally {
       await env.cleanup();
     }
+  });
+
+  it('allows an invited secondary owner to claim a linked owner membership atomically', async () => {
+    const { initializeTestEnvironment, assertSucceeds, assertFails } = require('@firebase/rules-unit-testing');
+    const { doc, setDoc, getDoc, Timestamp, serverTimestamp, writeBatch } = require('firebase/firestore');
+    const fs = require('node:fs');
+    const path = require('node:path');
+    const env = await initializeTestEnvironment({
+      projectId: 'demo-ak-sale-secondary-owner-claim-fixed',
+      firestore: { rules: fs.readFileSync(path.join(__dirname, '../../firestore.rules'), 'utf8') }
+    });
+    try {
+    const shopId = 'secondary-primary-shop';
+    const email = 'secondary.owner@example.com';
+    await env.withSecurityRulesDisabled(async ctx => {
+      const admin = ctx.firestore();
+      await setDoc(doc(admin, 'licenses', shopId), {
+        uid: shopId, email: 'primary.owner@example.com', status: 'active',
+        expiresAt: futureTimestamp(30), plan: 'owner-managed'
+      });
+      await setDoc(doc(admin, 'pendingOwnerInvites', email), {
+        email, primaryEmail: 'primary.owner@example.com', shopId, primaryOwnerUid: shopId,
+        shopName: 'Test Shop', industryType: 'general', status: 'pending-secondary',
+        secondaryOwner: true, platformOwnerApproved: true,
+        createdByPlatformOwner: 'painglin102@gmail.com',
+        expiresAt: futureTimestamp(20), invitedBy: 'painglin102@gmail.com'
+      });
+    });
+    const secondaryDb = env.authenticatedContext('secondary-owner-uid', {
+      email, email_verified: true, firebase: { sign_in_provider: 'google.com' }
+    }).firestore();
+    const batch = writeBatch(secondaryDb);
+    batch.set(doc(secondaryDb, 'shopMembers', 'secondary-owner-uid'), {
+      shopId, role: 'owner', status: 'active', email,
+      createdAt: serverTimestamp(), createdBy: shopId, merchantStaff: false, secondaryOwner: true
+    });
+    batch.update(doc(secondaryDb, 'pendingOwnerInvites', email), {
+      status: 'claimed-secondary', claimedUid: 'secondary-owner-uid', claimedAt: serverTimestamp()
+    });
+    await assertSucceeds(batch.commit());
+    await assertSucceeds(getDoc(doc(secondaryDb, 'shopMembers', 'secondary-owner-uid')));
+    await assertSucceeds(getDoc(doc(secondaryDb, 'shops', shopId, 'pos', 'settings', 'records', 'shopProfile')));
+    } finally { await env.cleanup(); }
+  });
+
+  it('allows active cashiers and employees to read branch selectors but not manage branches', async () => {
+    const { initializeTestEnvironment, assertSucceeds, assertFails } = require('@firebase/rules-unit-testing');
+    const { doc, setDoc, getDocs, collection, Timestamp, serverTimestamp } = require('firebase/firestore');
+    const fs = require('node:fs');
+    const path = require('node:path');
+    const env = await initializeTestEnvironment({
+      projectId: 'demo-ak-sale-branch-staff-read',
+      firestore: { rules: fs.readFileSync(path.join(__dirname, '../../firestore.rules'), 'utf8') }
+    });
+    try {
+    const shopId = 'branch-read-shop';
+    await env.withSecurityRulesDisabled(async ctx => {
+      const admin = ctx.firestore();
+      await setDoc(doc(admin, 'licenses', shopId), {
+        uid: shopId, status: 'active', expiresAt: futureTimestamp(30)
+      });
+      await setDoc(doc(admin, 'shops', shopId, 'branches', 'MAIN'), {
+        code: 'MAIN', name: 'Main Shop', address: '', phone: '', status: 'active', isPrimary: true
+      });
+      for (const [uid, role] of [['branch-cashier','cashier'],['branch-employee','employee']]) {
+        await setDoc(doc(admin, 'shopMembers', uid), {
+          shopId, role, status: 'active', email: uid+'@example.com', merchantStaff: false
+        });
+      }
+    });
+    for (const [uid, role] of [['branch-cashier','cashier'],['branch-employee','employee']]) {
+      const db = env.authenticatedContext(uid, {
+        email: uid+'@example.com', email_verified: true, shopId, shopRole: role,
+        firebase: { sign_in_provider: 'password' }
+      }).firestore();
+      await assertSucceeds(getDocs(collection(db, 'shops', shopId, 'branches')));
+      await assertFails(setDoc(doc(db, 'shops', shopId, 'branches', 'BR-1'), {
+        code: 'BR-1', name: 'Branch One', address: '', phone: '', status: 'active',
+        isPrimary: false, expiresAt: futureTimestamp(10), createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(), createdBy: uid
+      }));
+    }
+    } finally { await env.cleanup(); }
   });
 
 });

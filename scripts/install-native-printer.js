@@ -70,6 +70,7 @@ fs.writeFileSync(path.join(xmlDir, 'ak_file_paths.xml'),
   '<?xml version="1.0" encoding="utf-8"?>\n' +
   '<paths xmlns:android="http://schemas.android.com/apk/res/android">\n' +
   '    <cache-path name="ak_receipt_share" path="ak-receipt-share/" />\n' +
+  '    <cache-path name="ak_file_share" path="ak-file-share/" />\n' +
   '</paths>\n'
 );
 

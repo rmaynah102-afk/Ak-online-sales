@@ -1,7 +1,7 @@
 name: Test AK Sale Professional 2.1.317
 on:
   push:
-    branches: [ak-pos-2.1.317-professional-base, ak-pos-2.1.317-account-printer-refactor, work/2.1.317-all-requested-updates, work/2.1.317-support-diagnostics-update, work/2.1.300-based-on-317-repair, work/company-control-center-v1, feat/aak-pos-317-full-system]
+    branches: [ak-pos-2.1.317-professional-base, ak-pos-2.1.317-account-printer-refactor, work/2.1.317-all-requested-updates, work/2.1.317-support-diagnostics-update, work/2.1.300-based-on-317-repair, work/company-control-center-v1, feat/aak-pos-317-full-system, fix/aak-pos-2.1.317-reported-issues]
     paths:
       - "v2/**"
       - "company/**"
@@ -15,7 +15,24 @@ on:
       - "tests/firestore/**"
       - ".github/workflows/test-ak-sale-2.1.317.yml"
       - ".github/workflows/build-ak-sale-pos-v2-apk.yml"
+      - ".github/workflows/build-aak-pos-windows.yml"
+      - ".github/workflows/test-ak-sale-2.1.317.yml"
+  pull_request:
+    branches: [feat/aak-pos-317-full-system]
+    paths:
+      - "v2/**"
+      - "company/**"
+      - "native/android-app/**"
+      - "scripts/**"
+      - "functions/**"
+      - "firebase-config.js"
+      - "cloudflare/**"
+      - "firestore.rules"
+      - "storage.rules"
+      - "tests/firestore/**"
+      - ".github/workflows/test-ak-sale-2.1.317.yml"
       - ".github/workflows/build-ak-sale-pos-v2-apk.yml"
+      - ".github/workflows/build-aak-pos-windows.yml"
   workflow_dispatch:
 permissions:
   contents: read
@@ -54,6 +71,15 @@ jobs:
           node <<'NODE'
           const fs = require('node:fs');
           const html = fs.readFileSync('v2/index.html', 'utf8');
+          const worker = fs.readFileSync('cloudflare/worker.js', 'utf8');
+          const rules = fs.readFileSync('firestore.rules', 'utf8');
+          const staffTests = fs.readFileSync('cloudflare/worker.test.mjs', 'utf8');
+          if (!worker.includes('merchant_code_expired') || !worker.includes('3*24*60*60*1000') ||
+              !worker.includes('staffExpiresAt') || !rules.includes("duration.value(3, 'd')") ||
+              !html.includes('watchMerchantCodeExpiry') || !html.includes('staffExpiry<=new Date()') ||
+              !staffTests.includes('rejects expired or legacy Merchant Codes')) {
+            throw new Error('Three-day Merchant Code expiry must be enforced by Worker, Firestore rules, online/offline app sessions, and regression tests.');
+          }
           const sectionStart = html.indexOf('<section id="tab-staffManagement"');
           const sectionEnd = html.indexOf('</section>', sectionStart);
           const section = sectionStart >= 0 && sectionEnd >= 0 ? html.slice(sectionStart, sectionEnd + 10) : '';
@@ -83,10 +109,10 @@ jobs:
               !html.includes('staffStockListVisible!==false')) {
             throw new Error('Owner-controlled staff purchase-cost and stock-list visibility controls are incomplete.');
           }
-          const rules = fs.readFileSync('firestore.rules', 'utf8');
-          if (!rules.includes('function canReadProductCosts(shopId)') ||
-              !rules.includes("request.resource.data.diff(resource.data).affectedKeys().hasAny(['staffCostVisible','staffStockListVisible'])") ||
-              !rules.includes("isPosShopOwner(shopId)")) {
+          const rulesForCost = fs.readFileSync('firestore.rules', 'utf8');
+          if (!rulesForCost.includes('function canReadProductCosts(shopId)') ||
+              !rulesForCost.includes("request.resource.data.diff(resource.data).affectedKeys().hasAny(['staffCostVisible','staffStockListVisible'])") ||
+              !rulesForCost.includes("isPosShopOwner(shopId)")) {
             throw new Error('Firestore must enforce owner-only cost visibility and staff-only product-cost reads.');
           }
 
@@ -238,7 +264,7 @@ jobs:
             'value="system"',
             'id="printerUsbDevice"',
             'id="salesPrinterPanel"',
-            'const requestedTab=b.dataset.tab,activeTab=requestedTab==="printer"?"sales":requestedTab',
+            'const requestedTab=b.dataset.tab,activeTab=requestedTab',
             'window.printSaleReceipt(saleRef.id,salePrintWindow)',
             'id="findUsbPrinters"',
             'listUsbDevices',
@@ -273,6 +299,8 @@ jobs:
           const direct = receipt.indexOf('["bluetooth","wifi","usb"].includes(printer.type)');
           const system = receipt.indexOf('nativeApi?.printHtml');
           if (direct < 0 || system < direct) throw new Error('Hardware printers must be attempted before Android System Print.');
+          const tabHandler = html.slice(html.indexOf('$("tabs").onclick='), html.indexOf('$("shopPanel").addEventListener("click"'));
+          if (!tabHandler.includes('const requestedTab=b.dataset.tab,activeTab=requestedTab') || !tabHandler.includes('tab!==activeTab') || !tabHandler.includes('scrollIntoView')) throw new Error('Printer Settings must open its own visible menu panel and scroll into view.');
           if (!receipt.includes('Array.from({length:c.copies}')) throw new Error('Receipt copies must be honored by the native System Print fallback.');
           console.log('Direct Bluetooth SPP, Wi-Fi RAW TCP 9100, USB OTG bulk ESC/POS, Myanmar raster receipt and print fallback order checks passed.');
           NODE
@@ -304,18 +332,19 @@ jobs:
           if (!printer.includes('webView.loadDataWithBaseURL("https://localhost/"')) throw new Error('Android receipt printer cannot load bundled QR assets.');
           console.log('Keyboard barcode checkout, Myanmar payment methods, print audit and Android paper-size checks passed.');
           NODE
-      - name: Verify receipt-image sharing replaces online invoice links
+      - name: Verify online invoice links and receipt-image sharing
         run: |
           node <<'NODE'
           const fs = require('node:fs');
           const html = fs.readFileSync('v2/index.html', 'utf8');
-          if (html.includes('data-online-invoice') || html.includes('GATEWAY+"/invoice/create"') || html.includes('sale.online_invoice_create')) {
-            throw new Error('Online invoice links must not be shown or invoked in the POS UI.');
+          const worker = fs.readFileSync('cloudflare/worker.js', 'utf8');
+          const rules = fs.readFileSync('firestore.rules', 'utf8');
+          for (const token of ['data-online-invoice', 'async function createOnlineInvoiceLink(saleId)', 'GATEWAY+"/invoice/create"', 'data-share-receipt', 'window.shareSaleReceipt=async', 'shareReceiptImage']) {
+            if (!html.includes(token)) throw new Error('Missing online invoice or receipt sharing feature: ' + token);
           }
-          for (const token of ['data-share-receipt', 'window.shareSaleReceipt=async', 'shareReceiptImage']) {
-            if (!html.includes(token)) throw new Error('Receipt image sharing is missing: ' + token);
-          }
-          console.log('Sales history uses shareable receipt images; online invoice link action is absent.');
+          if (!worker.includes('url.pathname === "/invoice/create"') || !worker.includes('publicInvoicePage(url)')) throw new Error('Public online invoice Worker routes are missing.');
+          if (!rules.includes('match /publicInvoices/{tokenHash}') || !rules.includes('allow get: if resource.data.tokenHash == tokenHash')) throw new Error('Public invoice Firestore access rules are missing.');
+          console.log('Online invoice link creation, public token page, Firestore rules and receipt-image sharing are present.');
           NODE
       - name: Verify customer ledgers, stock history, ads and Excel features
         run: |

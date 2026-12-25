@@ -662,7 +662,7 @@ jobs:
           const fs = require('node:fs');
           const assert = require('node:assert/strict');
           const html = fs.readFileSync('v2/index.html', 'utf8');
-          assert.ok(html.includes('costRecorded:saleCostMap.has(x.id)'), 'Sales must track whether a cost snapshot exists');
+          assert.ok(html.includes('sales=sales.map(x=>{const sc=saleCostMap.get(x.id),ok=!!sc&&typeof sc.cost===\"number\"&&Number.isFinite(sc.cost)&&typeof sc.profit===\"number\"&&Number.isFinite(sc.profit);return {...x,cost:ok?sc.cost:0,profit:ok?sc.profit:0,costRecorded:ok}})'), 'Sales must track whether a valid cost snapshot exists');
           assert.ok(html.includes('canRecordCost=staffRole==="owner"||staffRole==="manager"'), 'Only owner/manager sales may write cost snapshots until the new Firestore rules are deployed');
           assert.ok(html.includes('manager?getRows("saleCosts"):Promise.resolve([])'), 'Sale cost snapshots must remain manager-only until updated production rules are deployed');
           assert.ok(html.includes('costsComplete=canRecordCost&&costSnaps.length===refs.length'), 'Sale cost snapshots must require every product cost record');

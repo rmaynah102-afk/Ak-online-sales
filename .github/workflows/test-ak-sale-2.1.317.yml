@@ -295,7 +295,11 @@ jobs:
             if (!plugin.includes(token)) throw new Error('Missing native printer transport: ' + token);
           }
           if (!installer.includes('android.hardware.usb.host')) throw new Error('Android USB Host feature is missing.');
-          const receipt = html.slice(html.indexOf('window.printSaleReceipt=async'), html.indexOf('function makeReceiptShareCanvas'));
+          if (!html.includes('const salesRefundShortcut=$("salesRefundShortcut");if(salesRefundShortcut)')) throw new Error('Optional refund shortcut must not abort POS startup when its button is absent.');
+          const receiptStart = html.indexOf('async function printSaleReceipt(');
+          const receiptEnd = html.indexOf('window.printSaleReceipt=printSaleReceipt;', receiptStart);
+          if (receiptStart < 0 || receiptEnd < 0) throw new Error('Sale receipt print function must be defined and exported before use.');
+          const receipt = html.slice(receiptStart, receiptEnd);
           const direct = receipt.indexOf('["bluetooth","wifi","usb"].includes(printer.type)');
           const system = receipt.indexOf('nativeApi?.printHtml');
           if (direct < 0 || system < direct) throw new Error('Hardware printers must be attempted before Android System Print.');

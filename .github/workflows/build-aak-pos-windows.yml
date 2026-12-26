@@ -99,6 +99,22 @@ jobs:
       - name: Publish self-contained Windows x64 desktop
         run: dotnet publish native/windows-app/AKSale.Native.Windows.csproj -c Release -r win-x64 --self-contained true -o native/windows-app/publish
 
+      - name: Verify published Windows POS bundle and receipt print bridge
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $app = "native/windows-app/publish/PosApp/Ak-online-sales/v2/index.html"
+          if (-not (Test-Path $app)) { throw "Published Windows app is missing its bundled v2/index.html." }
+          $html = Get-Content $app -Raw
+          foreach ($needle in @("window.printSaleReceipt=printSaleReceipt", "window.akWindowsPrintRaw", "window.akWindowsPrintHtml")) {
+            if (-not $html.Contains($needle)) { throw "Published Windows app is missing required receipt print bridge: $needle" }
+          }
+          $native = Get-Content "native/windows-app/MainWindow.xaml.cs" -Raw
+          foreach ($needle in @("aak-pos-print-raw", "aak-pos-print-html", "SendRawToWindowsPrinter", "SendRawToSerialPort", "TcpClient")) {
+            if (-not $native.Contains($needle)) { throw "Windows native printer transport is missing: $needle" }
+          }
+          Write-Host "Published bundle, global receipt function, native print receiver and Windows printer transports verified."
+          
       - name: Build per-user AAK POS installer
         shell: pwsh
         run: |

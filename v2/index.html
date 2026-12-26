@@ -1907,7 +1907,7 @@ $("saveSale").onclick=async()=>{
  try{
   const selectedPrinter=printerRead().find(p=>p.default)||printerRead()[0],canRecordCost=staffRole==="owner"||staffRole==="manager";
   const nativeDirect=(window.Capacitor?.isNativePlatform?.()||window.chrome?.webview?.postMessage)&&selectedPrinter&&["bluetooth","wifi","usb"].includes(selectedPrinter.type)&&["58mm","80mm"].includes($("receiptPaper").value);
-  if(!nativeDirect)salePrintWindow=window.open("","_blank");
+  // Never open a browser window for a sale receipt.
   if(!saleCart.length)throw Error("အရောင်းခြင်းတောင်းထဲ ပစ္စည်းထည့်ပါ။");
   const branchId=$("saleBranch").value||"MAIN",branchName=currentBranchName(branchId),items=saleCart.map(x=>({...x,unit:x.unit||"ခု",total:x.isFoc?0:x.qty*x.price})),subtotal=saleCart.reduce((n,x)=>n+x.price*x.qty,0),focDiscount=items.reduce((n,x)=>n+(x.isFoc?x.price*x.qty:0),0),qtyTotal=items.reduce((n,x)=>n+x.qty,0),discountInfo=saleDiscountFor(Math.max(0,subtotal-focDiscount)),discount=focDiscount+discountInfo.amount,discountType=focDiscount>0?(discountInfo.amount>0?"foc+discount":"foc"):discountInfo.kind,total=discountInfo.total,payType=$("salePay").value;
   if(discount>0&&!(staffRole==="owner"||staffRole==="manager"))throw Error("လျှော့ဈေးထည့်ခွင့်သည် ဆိုင်ရှင် / မန်နေဂျာတွင်သာ ရှိသည်။");
@@ -2715,13 +2715,7 @@ window.printSaleReceipt=async(id,preopenedWindow=null)=>{
   return {mode:"windows-native-system",printer:printer?.name||"Windows Default Printer",auditWarning};
  }
  if(window.Capacitor?.isNativePlatform?.())throw Error("Android Native Printer Bridge မတွေ့ပါ။ APK Printer Plugin ကို ပြန် Build/Install လုပ်ရန်လိုသည်။");
- const w=preopenedWindow&&!preopenedWindow.closed?preopenedWindow:window.open("","_blank");
- if(!w)throw Error("Print စာမျက်နှာ မဖွင့်နိုင်ပါ။ Pop-up ခွင့်ပြုပါ သို့မဟုတ် Printer Menu မှ ပြန်ထုတ်ပါ။");
- const style=full.slice(full.indexOf("<style>"),full.indexOf("</style>")+8),article=full.slice(full.indexOf("<article"),full.indexOf("</article>")+10),tail=full.slice(full.indexOf("</article>")+10,full.indexOf("</body>")),pages=Array.from({length:c.copies},()=>article).join('<div class="copy-break"></div>');
- w.onload=()=>{try{w.focus();w.print()}catch(e){status("Print Menu ဖွင့်မရပါ: "+errText(e),"printerStatus")}};
- w.document.open();w.document.write('<!doctype html><html lang="my"><head><meta charset="utf-8">'+style+'<style>.copy-break{page-break-after:always}</style></head><body>'+pages+tail+'</body></html>');w.document.close();
- const auditWarning=await recordPrintAuditSafely("sale.receipt_print",{saleId:id,printer:printer?.name||"System / Browser",printerType:printer?.type||"system",mode:"system-print",copies:c.copies,paper:c.paper});
- return {mode:"system",auditWarning};
+ throw Error("Printer bridge မတွေ့ပါ။ AK POS app တွင် printer ချိတ်ဆက်ပြီး ပြန်စမ်းပါ။");
 };
 async function printRefundReceipt(refundId){
  if(staffRole!=="owner"&&staffRole!=="manager"&&!staffCanPrint)throw Error("Printer အသုံးပြုခွင့်ကို ဆိုင်ရှင်က မဖွင့်ပေးရသေးပါ။");
@@ -2744,10 +2738,7 @@ async function printRefundReceipt(refundId){
   const article=html.slice(html.indexOf("<article"),html.indexOf("</article>")+10),pages=Array.from({length:c.copies},()=>article).join('<div class="copy-break"></div>'),nativeHtml=html.replace(article,pages).replace("</body>",'<style>.copy-break{page-break-after:always;break-after:page}</style></body>');
   await window.akWindowsPrintHtml(nativeHtml,c.paper==="58mm"?58:c.paper==="80mm"?80:c.paper==="A5"?148:c.paper==="A4"?210:c.width,c.paper==="A4"?297:c.paper==="A5"?210:(c.height||250));
  }else{
-  const w=window.open("","_blank");if(!w)throw Error("Print စာမျက်နှာ မဖွင့်နိုင်ပါ။");
-  const style=html.slice(html.indexOf("<style>"),html.indexOf("</style>")+8),article=html.slice(html.indexOf("<article"),html.indexOf("</article>")+10),pages=Array.from({length:c.copies},()=>article).join('<div class="copy-break"></div>');
-  w.onload=()=>{try{w.focus();w.print()}catch(e){console.warn("Refund print:",e)}};
-  w.document.open();w.document.write('<!doctype html><html lang="my"><head><meta charset="utf-8">'+style+'<style>.copy-break{page-break-after:always}</style></head><body>'+pages+'</body></html>');w.document.close();
+  throw Error("Printer bridge မတွေ့ပါ။ AK POS app တွင် printer ချိတ်ဆက်ပြီး ပြန်စမ်းပါ။");
  }
  const auditWarning=await recordPrintAuditSafely("refund.receipt_print",{saleId:refund.saleId,refundId,printer:printer?.name||"System Print",printerType:printer?.type||"system",mode:nativeApi?.printHtml?"android-system-print":"system-print",copies:c.copies,paper:c.paper});
  return {mode:nativeApi?.printHtml?"android-system":"system",auditWarning};

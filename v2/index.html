@@ -2674,7 +2674,7 @@ async function recordPrintAuditSafely(action,details){
  try{const saved=await writeAudit(action,details);if(saved!==true)return "Print History Sync မအောင်မြင်သေးပါ။ Internet/Permission ကို စစ်ပြီး ပြန်စမ်းပါ။";return ""}
  catch(error){console.warn("Receipt was sent but print history could not be saved:",error);return "Print History Sync မအောင်မြင်သေးပါ: "+errText(error)}
 }
-window.printSaleReceipt=async(id,preopenedWindow=null)=>{
+async function printSaleReceipt(id,preopenedWindow=null){
  if(staffRole!=="owner"&&staffRole!=="manager"&&!staffCanPrint)throw Error("Printer အသုံးပြုခွင့်ကို ဆိုင်ရှင်က မဖွင့်ပေးရသေးပါ။");
  const sale=sales.find(x=>x.id===id);if(!sale)throw Error("သိမ်းထားသော ဘောင်ချာကို မတွေ့ပါ။ စာရင်းကို ပြန် Refresh လုပ်ပြီး ပြန်ထုတ်ပါ။");
  const c=receiptReadForm(),printer=printerRead().find(x=>x.default)||printerRead()[0];
@@ -2716,7 +2716,8 @@ window.printSaleReceipt=async(id,preopenedWindow=null)=>{
  }
  if(window.Capacitor?.isNativePlatform?.())throw Error("Android Native Printer Bridge မတွေ့ပါ။ APK Printer Plugin ကို ပြန် Build/Install လုပ်ရန်လိုသည်။");
  throw Error("Printer bridge မတွေ့ပါ။ AK POS app တွင် printer ချိတ်ဆက်ပြီး ပြန်စမ်းပါ။");
-};
+}
+window.printSaleReceipt=printSaleReceipt;
 async function printRefundReceipt(refundId){
  if(staffRole!=="owner"&&staffRole!=="manager"&&!staffCanPrint)throw Error("Printer အသုံးပြုခွင့်ကို ဆိုင်ရှင်က မဖွင့်ပေးရသေးပါ။");
  const refund=refunds.find(x=>x.id===String(refundId));if(!refund)throw Error("ပြန်အမ်းမှတ်တမ်း မတွေ့ပါ။");
